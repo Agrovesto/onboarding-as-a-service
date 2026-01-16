@@ -1,0 +1,277 @@
+export interface FarmerDetailDto {
+  farmer: {
+    id: number;
+    dateOfBirth: string;
+    email: string;
+    gender: string;
+    lga: string;
+    location: string;
+    name: string;
+    onBoardedOn: string;
+    organizationCode: string;
+    phoneNumber: string;
+    state: string;
+    userId: string;
+    ward: string;
+    farmerCategory: string;
+    highestLevelOfEducation: string;
+    yearsInAgric: number;
+    valueChainItems: ValueChainItems[];
+    nin: string | undefined;
+    isNinVerified:boolean;
+    
+  };
+  cooperative: {
+    name: string;
+    phoneNumber: string;
+    userId: string;
+  };
+  agent?: {
+    email: string;
+    name: string;
+    phoneNumber: string;
+    userId: string;
+  };
+  farmerImage?: {
+    imageKey: string;
+  };
+  plotDetails: {
+    areaInDegrees: string;
+    areaInHectare: string;
+    areaInSqMetre: string;
+    coordinateTakenBy: string;
+    createdOn: string;
+    coordinateTakenByUserId: string;
+    farmLga: string;
+    farmLocation: string;
+    farmState: string;
+    farmWard: string;
+    latitude1 : string;
+    latitude2: string;
+    latitude3: string;
+    latitude4: string;
+    longitude1: string;
+    longitude2: string;
+    longitude3: string;
+    longitude4: string;
+    businessCode?: string;
+    organizationCode?: string;
+    isFarmFlaggedBySystem: boolean;
+    flaggedReason: string;
+    coordinateOverlapWithFarmerIds: string;
+    unflagFarm: boolean;
+    farmUnflaggedByUserId: string;
+    farmUnflaggedByName: string;
+    unflaggedOn: string;
+  }[];
+  visitations: {
+    createdOn: string;
+    description: string;
+    farmerLabourCost: number;
+    inputCost:number;
+    inputQuantity: number;
+    inputType: string;
+    officerName: string;
+    otherCost: number;
+    recommendation: string;
+    supportingImageUrl: string;
+    totalCost: string;
+    activityType: string;
+    farmerTransportCost:number;
+  }[];
+
+
+
+}
+
+export interface ValueChainItems{
+  typeName: string;
+  itemName: string;
+}
+export type FarmerCredit = {
+  farmerId: number;
+  businessCode: string;
+    organizationCODE: string;
+  name: string;
+  nin: string;
+  phoneNumber?: string;
+  cooperativeName?: string;
+  score: number;
+  riskLevel: string;
+  lastUpdated: string;
+};
+
+export interface NINVerificationResponse{
+  birthCountry: string;
+  birthdate:string;
+  firstname:string;
+  nin: string;
+  religion: string;
+  surname: string;
+  telephoneno:string;
+  gender: string;
+  middlename:string;
+  photo: string;
+}
+
+export interface FarmPlotDetails {
+    areaInDegrees: string;
+    areaInHectare: string;
+    areaInSqMetre: string;
+    coordinateTakenBy: string;
+    createdOn: string;
+    coordinateTakenByUserId: string;
+    farmLga: string;
+    farmLocation: string;
+    farmState: string;
+    farmWard: string;
+    latitude1 : string;
+    latitude2: string;
+    latitude3: string;
+    latitude4: string;
+    longitude1: string;
+    longitude2: string;
+    longitude3: string;
+    longitude4: string;
+    businessCode?: string;
+    organizationCode?: string;
+    isFarmFlaggedBySystem: boolean;
+    flaggedReason: string;
+    coordinateOverlapWithFarmerIds: string;
+    unflagFarm: boolean;
+    farmUnflaggedByUserId: string;
+    farmUnflaggedByName: string;
+    unflaggedOn: string;
+     farmerName: string;
+     cooperativeName: string;
+     farmerId: number;
+     id: number;
+}
+
+export const valueChainData = [
+  {
+    FarmerCategory: "Production",
+    ValueChainType: [
+      {
+        name: "Crop",
+        FarmerValueChainItem: [
+          { name: "Rice" },
+          { name: "Cowpea" },
+          { name: "Wheat" },
+          { name: "Cassava" },
+          { name: "Maize" },
+          { name: "Sesame" },
+          { name: "Soyabean" },
+          { name: "Potatoes" },
+          { name: "Garlic" },
+          { name: "Sorghum" },
+          { name: "Tomatoes" },
+          { name: "Cocoa" },
+          { name: "Oil Palm" },
+          { name: "Ginger" },
+          { name: "Yam" },
+          { name: "Onion" },
+          { name: "Pepper" },
+          { name: "Millet" }
+        ]
+      },
+      {
+        name: "Animal",
+        FarmerValueChainItem: [
+          { name: "Goat" },
+          { name: "Poultry" },
+          { name: "Sheep" },
+          { name: "Cow" },
+          { name: "Pig" }
+        ]
+      },
+      {
+        name: "Aquaculture",
+        FarmerValueChainItem: [
+          { name: "Artisan Fishery" }
+        ]
+      }
+    ]
+  },
+  {
+    FarmerCategory: "Processing",
+    ValueChainType: []
+  },
+  {
+    FarmerCategory: "Both",
+    ValueChainType: []
+  }
+];
+
+export const education =[
+{
+  Level: "None",
+},
+{
+  Level: "Primary",
+},
+{
+  Level: "Secondary",
+},
+{
+  Level: "Associate's Degree",
+},
+{
+  Level: "Bachelor's Degree",
+},
+{
+  Level: "Master's Degree",
+},
+{
+  Level: "Doctoral Degree",
+},
+{
+  Level: "Professional Degree",
+},
+
+];
+export interface ValueChainSelectionDto {
+  valueChainType: string;
+  items: string[];
+}
+
+export interface UserModel {
+  id?: string;
+  salt?: string;
+  phoneNumber: string;
+  pin?: string;
+  password?: string;
+  email?: string;
+  userType: string;
+  otp?: string;
+  confirmPassword?: string;
+  confirmPin?: string;
+  createdOn?: string;
+  createdBy?: string;
+  dateModified?: string;
+  modifiedBy?: string;
+  isActive: boolean;
+  shouldVerifyNin: boolean;
+  lastLoginDate?: string;
+  firstName?: string;
+  name?: string;
+  middleName?: string;
+  lastName?: string;
+  location?: string;
+  state?: string;
+  lga?: string;
+  ward?: string;
+  gender?: string;
+  dateOfBirth?: string;
+  bvn?: string;
+  nin?: string;
+  bankAccount?: string;
+  bankName?: string;
+  businessCode?: string;
+  alias?: string;
+  organizationCode?: string;
+  farmerCategory?: string;
+  yearsInAgric: number;
+  highestLevelOfEducation?: string;
+  valueChainDto: ValueChainSelectionDto[];
+}

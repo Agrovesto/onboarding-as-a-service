@@ -1,0 +1,49 @@
+
+
+/* @keyframes logo-spin {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(360deg);
+  }
+} */
+@media print {
+  /* Remove background colors, shadows */
+  body {
+    background: white !important;
+  }
+  .btn,
+  button {
+    display: none !important; /* hide buttons in print */
+  }
+  .no-print {
+    display: none !important;
+  }
+
+  /* Adjust modal size to fill page */
+  .printable-content {
+    width: 100% !important;
+    max-width: none !important;
+    box-shadow: none !important;
+    padding: 0 !important;
+  }
+
+  /* Table styles */
+  table {
+    width: 100% !important;
+    border-collapse: collapse !important;
+  }
+  table th,
+  table td {
+    border: 1px solid black !important;
+    padding: 6px !important;
+  }
+
+  /* Fonts */
+  body, p, h1, h2, h3, h4 {
+    color: black !important;
+    font-family: Arial, sans-serif !important;
+  }
+}
+

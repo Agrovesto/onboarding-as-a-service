@@ -1,0 +1,215 @@
+import { API } from "@/config";
+import { MarketDataLog, UpdateFarmerLocation, UploadFarmerImageRequest } from "../agent/type";
+import { WarehouseResponse, WarehouseInventoryResponse, ApiResponse } from "../admin/warehouses/types";
+
+/* eslint-disable @typescript-eslint/no-explicit-any */
+export const operationApis = {
+  cooperativeByAgent: async (params: {
+    pageSize: number;
+    pageNumber: number;
+    agentId: string;
+  }) => {
+    const response = await API.get(
+      `/api/business/cooperatives-byagent?pageSize=${params.pageSize}&pageNumber=${params.pageNumber}&userId=${params.agentId}`
+    );
+    return response.data;
+  },
+  // get farmers by cooperative
+  farmersByCooperative: async (params: {
+    pageSize: number;
+    pageNumber: number;
+    cooperativeId: number;
+  }) => {
+    const response = await API.get(
+      `/api/business/farmers-bycooperative?pageSize=${params.pageSize}&pageNumber=${params.pageNumber}&cooperativeId=${params.cooperativeId}`
+    );
+    return response.data;
+  },
+  // get farmers by agent
+  farmersByAgent: async (params: {
+    pageSize: number;
+    pageNumber: number;
+    agentId: string;
+  }) => {
+    const response = await API.get(
+      `/api/business/farmers-byagent?pageSize=${params.pageSize}&pageNumber=${params.pageNumber}&userId=${params.agentId}`
+    );
+    return response.data;
+  },
+  createCooperative: async (params: any, payloads: any) => {
+    const response = await API.post(
+      `/api/business/register?userType=Cooperative&roleName=Cooperative&businessCode=${params.businessCode}&subAccountType=Cooperative&env=${params.env}`,
+      {
+        ...payloads,
+      }
+    );
+    return response.data;
+  },
+  // create farmer with params and payloads
+  createFarmer: async (params: any, payloads: any) => {
+    const response = await API.post(
+      `/api/business/register?userType=Farmer&roleName=Farmer&businessCode=${params.businessCode}&subAccountType=Farmer&env=${params.env}&cooperativeId=${params.cooperativeId}`,
+      {
+        ...payloads,
+      }
+    );
+    return response.data;
+  },
+  // upload farmer image
+  uploadFarmerImage: async (params: any, payloads: FormData) => {
+    const response: UploadFarmerImageRequest = await API.post(
+      `/api/Business/upload-image?businessCode=${params.businessCode}`,
+      payloads,
+      {
+        headers: {
+          "Content-Type": "multipart/form-data",
+        },
+      }
+    );
+    return response.data;
+  },
+
+  // update farmer location
+  updateFarmerLocation: async (params: any, payloads: UpdateFarmerLocation) => {
+    const response = await API.post(
+      `/api/farm/activities/update-plot-details?businessCode=${params.businessCode}`,
+      payloads
+    );
+    return response.data;
+  },
+
+  //input subscription by agen ..subscription-interests-byagen
+  subscriptionByAgent: async (params: { businessCode: string, env: string },) => {
+    const response = await API.get(
+      `/api/InputFinancingManagement/subscription-interests-byagent?businessCode=${params.businessCode}&env=${params.env}`
+    );
+    return response.data;
+  },
+
+ 
+
+  confirmPayment:  async (params: {businessCode: string, env:string}, payloads: any) => {
+    const response = await API.post<any>(
+      `/api/InputFinancingManagement/confirm-equity-payment?businessCode=${params.businessCode}&env=${params.env}`,
+      {
+        ...payloads,
+      }
+    );
+    return response.data;
+  },
+  
+
+  subscriptionByAgentForDistribution: async (params: { businessCode: string, env: string },) => {
+    const response = await API.get(
+      `/api/InputFinancingManagement/paidsubscription-interests-byagent?businessCode=${params.businessCode}&env=${params.env}`
+    );
+    return response.data;
+  },
+
+  
+  confirmDisbursement:  async (params: {businessCode: string, env:string}, payloads: any) => {
+    const response = await API.post<any>(
+      `/api/InputFinancingManagement/confirm-disbursement=${params.businessCode}&env=${params.env}`,
+      {
+        ...payloads,
+      }
+    );
+    return response.data;
+  },
+  getWarehouses: async (params: { pageSize: number; pageNumber: number, businessCode: string }) => {
+    const response = await API.get<WarehouseResponse>(
+      `api/warehouse-management/warehouse/by-agent?businessCode=${params.businessCode}`,
+      {
+        params,
+      }
+    );
+    return response.data;
+  },
+
+   getWarehouseInventory: async (params: {
+    businessCode: string;
+    warehouseId: string;
+  }) => {
+      const response = await API.get<WarehouseInventoryResponse>(
+        `api/warehouse-management/inputs-by-warehouse?warehouseId=${params.warehouseId}&businessCode=${params.businessCode}`
+      );
+      return response.data;
+    },
+
+    
+      receiveWarehouseInventory: async (
+        params: {
+          businessCode: string;
+          warehouseId: string;
+        },
+        payload: any
+      ) => {
+        const response: WarehouseInventoryResponse = await API.post(
+          `/api/warehouse-management/receive-warehouse-input?warehouseId=${params.warehouseId}&businessCode=${params.businessCode}`,
+          payload
+        );
+        return response;
+      },
+
+
+      logTransaction: async (  params: {
+        businessCode: string;
+        farmerId: number;
+        userId: string;
+      }, payloads: MarketDataLog[]) => {
+        const response = await API.post(
+          `/api/FarmerTransactionManagement/record-sales?farmerId=${params.farmerId}&businessCode=${params.businessCode}&userId=${params.userId}`,
+          {
+            request:payloads,
+          }
+        );
+        return response.data;
+      },
+
+      retrieveLogTransactionByFarmer: async (
+        params: {
+          businessCode: string;         
+        farmerId: number;
+        pageNumber:number;
+        pageSize:number
+        }
+      ) => {
+        const response = await API.get<ApiResponse<MarketDataLog[]>>(
+          `/api/FarmerTransactionManagement/farmer-transaction?farmerId=${params.farmerId}&businessCode=${params.businessCode}&pageNumber=${params.pageNumber}&pageSize=${params.pageNumber}`          
+        );
+        return response;
+      },
+
+      agentsBySupervisor: async (params: {
+        pageSize: number;
+        pageNumber: number;
+      }) => {
+        const response = await API.get(
+          `/api/business/agents-bysupervisor?pageSize=${params.pageSize}&pageNumber=${params.pageNumber}`
+        );
+        return response.data;
+      },
+
+      changePassword: async (payloads: any) => {
+        const response = await API.post(
+          `/api/auth/change-password`,
+          {
+            ...payloads,
+          }
+        );
+        return response.data;
+      },
+
+       retrieveFarmersTransaction: async (
+        params: {
+          businessCode: string; 
+        pageNumber:number;
+        pageSize:number
+        }
+      ) => {
+        const response = await API.get<ApiResponse<MarketDataLog[]>>(
+          `/api/FarmerTransactionManagement/farmer-all-transaction-by-business?businessCode=${params.businessCode}&pageNumber=${params.pageNumber}&pageSize=${params.pageNumber}`          
+        );
+        return response;
+      },
+};

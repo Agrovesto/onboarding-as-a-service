@@ -1,0 +1,90 @@
+
+import { createSlice, PayloadAction } from "@reduxjs/toolkit";
+
+import { UserPayload } from "@/services/auth/types";
+import { RootState } from "../store";
+
+export interface OrganizationDto{
+  organizationCode: string;
+  organizationName: string;
+}
+export interface AuthenticationState {
+  user: UserPayload | null;
+  token: string | null;
+  refreshToken?: string;
+  roles: string[] | null;
+  globalLoading: boolean;
+  organizations: OrganizationDto[]; // New
+
+}
+
+const initialState: AuthenticationState = {
+  user: null,
+  token: null,
+  refreshToken: "",
+  globalLoading: false,
+  roles: null,
+  organizations: [], // default empty array
+
+};
+
+export const AuthSlice = createSlice({
+  initialState,
+  name: "auths",
+  reducers: {
+    setUser: (state, action: PayloadAction<UserPayload>) => {
+      state.user = action.payload;
+    },
+    setToken: (state, action: PayloadAction<string>) => {
+      state.token = action.payload;
+    },
+    setRefreshToken: (state, action) => {
+      state.refreshToken = action.payload;
+    },
+    setRoles: (state, action: PayloadAction<string[]>) => {
+      state.roles = action.payload;
+    },
+    setOrganizations: (state, action: PayloadAction<OrganizationDto[]>) => {
+  state.organizations = action.payload;
+},
+
+    setGlobalLoading: (state, action: PayloadAction<boolean>) => {
+      state.globalLoading = action.payload;
+    },
+      reset: (state) => {
+      Object.assign(state, initialState);
+    },
+    // reset: (state) => {
+    //   state.user = null;
+    //   state.token = null;
+    // },
+    logout: (state) => {
+      Object.assign(state, initialState);
+    },
+  },
+});
+
+export const {
+  setUser,
+  setToken,
+  reset,
+  setRefreshToken,
+  setGlobalLoading,
+  logout,
+  setRoles,
+   setOrganizations,
+} = AuthSlice.actions;
+
+export const selectUser = (state: RootState) => state.auths.user;
+export const selectToken = (state: RootState) => state.auths.token;
+export const globalLoading = (state: RootState) => state.auths.globalLoading;
+export const selectRefreshToken = (state: RootState) =>
+  state.auths.refreshToken;
+export const selectRoles = (state: RootState) => state.auths.roles || [];
+export const isAuthenticated = (state: RootState) =>
+  !!state.auths.token && !!state.auths.user;
+export const selectOrganizations = (state: RootState) =>
+  state.auths.organizations || [];
+export const authReducer = AuthSlice.reducer;
+
+
