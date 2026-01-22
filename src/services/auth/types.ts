@@ -40,12 +40,11 @@ export interface LoadBusinessResponsePayload {
 }
 
   export interface LoginPayloadTypes {
-    username: string;
-    password: string;
+ 
     phonenumber: string;
     pin: string;
     loginMethod: number;
-    bsCd: string;
+
   }
 
 export interface RegisterResponsePayload {
@@ -95,4 +94,76 @@ export interface OrganizationSignupResponsePayload {
       message: string;
       code:number;
       data: string;
+  }
+
+  export interface CreateAccountPayloadTypes {
+    phoneNumber?: string;
+    pin?: string;
+    password?: string;
+    email?: string;
+  }
+  export interface CreateAccountResponse{
+      code: string;
+      succeeded: boolean;
+      message: string;
+      data: {
+        id: string;
+        phoneNumber: string | null;
+        pin: string | null;
+        password: string;
+        email: string;
+      };
+  } 
+
+  export interface CreateProfilePayloadTypes {
+    onboardedByUserId: string;
+      id: string;
+      phoneNumber: string;
+      email: string;
+      createdOn: string;
+      createdBy: string;
+      dateModified: string;
+      modifiedBy: string;
+      firstName: string;
+      fullName: string;
+      middleName: string;
+      lastName: string,
+      location: string,
+      state: string,
+      lga: string,  
+      ward: string,
+      gender: string,
+      dateOfBirth: string,
+      bvn: string,
+      nin: string,
+      farmerCategory: string,
+      yearsInAgric: number,
+      highestLevelOfEducation: string,
+      valueChainDto: [
+        {
+          valueChainType: string,
+          items: [
+            string,
+            string
+          ]
+        },
+        {
+          valueChainType: string,
+          items: [
+            string,
+            string
+          ]
+        }
+      ]
+    }
+  
+  export interface VerifyOtpPayloadTypes {
+code: string;
+    userId: string;
+    purpose: number;
+  }
+  export interface ResendOtpPayloadTypes {
+    otpTarget: number;
+    userId: string;
+    purpose: number;
   }

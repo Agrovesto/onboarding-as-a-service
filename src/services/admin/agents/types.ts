@@ -30,7 +30,7 @@ export interface Bank {
 }
 
 export interface BankResponse {
-  cose: string;
+  code: string;
   succeeded: boolean;
   message: string;
   data: Bank[];
@@ -43,7 +43,7 @@ statesStateId: number
 }
 
 export interface CitiesResponse {
-  cose: string;
+  code: string;
   succeeded: boolean;
   message: string;
   data: Cities[];
@@ -58,7 +58,7 @@ export interface Wards{
 }
 
 export interface WardResponse {
-  cose: string;
+  code: string;
   succeeded: boolean;
   message: string;
   data: Wards[];
@@ -70,7 +70,7 @@ export interface States{
 }
 
 export interface StatesResponse {
-  cose: string;
+  code: string;
   succeeded: boolean;
   message: string;
   data: States[];
