@@ -1,4 +1,3 @@
-import React from "react";
 import { Auth_Image, Splash_Icon } from "@/assets/images";
 import { useNavigate } from "react-router-dom";
 import { motion } from "framer-motion";
