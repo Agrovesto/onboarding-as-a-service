@@ -9,13 +9,18 @@ import {
   LoadBusinessResponsePayload,
   LoginPayloadTypes,
   OrganizationSignupTypes,
+  CreateAccountPayloadTypes,
+  CreateProfilePayloadTypes,
+  VerifyOtpPayloadTypes,
+  ResendOtpPayloadTypes,
+  CreateAccountResponse,
 } from "./types";
 import { getLoginJsonHeaders } from "@/helperFunction";
 export const authApis = {
   // login
-  login: async (payload: LoginPayloadTypes) => {
+  login: async (params: any, payload: LoginPayloadTypes) => {
     const response = await API.post<LoginResponsePayload>(
-      `/api/auth/login?businessCode=${payload.bsCd}  `,
+      `/api/v2/account/login?businessCode=${params.businessCode}  `,
       {
         ...payload,
       },
@@ -41,6 +46,43 @@ export const authApis = {
   //   );
   //   return response.data;
   // },
+
+
+  // create account for all user types
+  CreateAccount: async (params: any, payload: CreateAccountPayloadTypes) => {
+    const response = await API.post<CreateAccountResponse>(
+      `/api/v2/account/create-account?userType=${params.userType}&businessCode=${params.businessCode}`,
+      { ...payload }
+    );
+    return response.data;
+  },
+
+  // create profile 
+  CreateProfile: async (params: any, payload: CreateProfilePayloadTypes) => {
+    const response = await API.post<ApiResponse<string>>(
+      `/api/v2/account/create-profile?userType=${params.userType}&UserId=${params.userId}&businessCode=${params.businessCode}`,
+      { ...payload }
+    );
+    return response.data;
+  },
+
+// verify otp
+VerifyOtp: async ( payload: VerifyOtpPayloadTypes) => {
+  const response = await API.post<ApiResponse<string>>(
+    `/api/v2/account/verify-otp`,
+    { ...payload }
+  );
+  return response.data;
+},
+
+// resend otp
+ResendOtp: async ( payload: ResendOtpPayloadTypes) => {
+  const response = await API.post<ApiResponse<string>>(
+    `/api/v2/account/resend-otp`,
+    { ...payload }
+  );
+  return response.data;
+},
 
   Orgsignup: async (payload: OrganizationSignupTypes, params: any) => {
     const response = await API.post<ApiResponse<string>>(

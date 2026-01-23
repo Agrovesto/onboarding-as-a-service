@@ -1,7 +1,7 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 /* eslint-disable @typescript-eslint/no-unused-vars */
 /* eslint-disable react/no-unescaped-entities */
-import React, { useState, useCallback, useEffect, useMemo } from "react";
+import React, { useState, useEffect, useMemo,  } from "react";
 import { authApis } from "@/services/auth/authApis";
 import { useMutation } from "react-query";
 import {
@@ -13,42 +13,71 @@ import {
   setUser,
 } from "@/states/slices/authReducer";
 import { useAppDispatch } from "@/hooks";
-import { Link, useNavigate, useSearchParams } from "react-router-dom";
+import { Link, useNavigate,  } from "react-router-dom";
 import {
-  LoadBusinessResponsePayload,
   LoginPayloadTypes,
+  LoginResponsePayload,
 } from "@/services/auth/types";
 import { toast } from "react-hot-toast";
-import { Auth_Image } from "@/assets/images";
-import { Loader2, Eye, EyeOff } from "lucide-react";
+import {
+  Auth_User_Icon,
+  Email_Icon,
+  Eye_Off_Icon,
+  Eye_Open_Icon,
+  Password_Icon,
+  Phone_Icon,
+  Arrow_Right_Icon,
+} from "@/assets/images";
+import { Loader2 } from "lucide-react";
 import { handleNavigation } from "@/utils/functions/Navigation";
 import {
-  setSignage,
   setBusinessCode,
-  setBusinessName,
-  setBusinessLogo,
-  setBusinessWebsite,
+
 } from "@/states/slices/businessReducer";
 import { emailRegex, phoneNumberRegex } from "@/helperFunction/utils";
 import { useSelector } from "react-redux";
 import { getSuperRole } from "@/utils/functions/Enums";
+import { motion } from "framer-motion";
+import { AuthWrapper } from "@/components/auth";
 
 const Login = () => {
-  const LoginMutation = useMutation(authApis.login);
+  const LoginMutation = useMutation<LoginResponsePayload, Error, { params: any, payload: LoginPayloadTypes }>(authApis.login as any);
   const dispatch = useAppDispatch();
   const navigate = useNavigate();
-  const [showSignupModal, setShowSignupModal] = useState(false);
+  //const [showSignupModal, setShowSignupModal] = useState(false);
 
-  const [searchParams] = useSearchParams();
-  const bsCd = searchParams.get("bsCd") || import.meta.env.VITE_BSCD;
-  const signage = searchParams.get("signage") || import.meta.env.VITE_SIGNAGE; //
+
+  const bsCd = import.meta.env.VITE_BUSINESS_CODE;
 
   dispatch(setBusinessCode(bsCd));
-  dispatch(setSignage(signage));
+  // dispatch(setSignage(signage));
 
-  const [businessData, setBusinessData] =
-    useState<LoadBusinessResponsePayload | null>(null);
-  const [selectedTab, setSelectedTab] = useState("email");
+  // const [businessData, setBusinessData] =
+  //   useState<LoadBusinessResponsePayload | null>(null);
+
+  // get business data
+  // const getBusinessCode = useCallback(async () => {
+  //   if (!bsCd) return;
+  //   const params = {
+  //     businessCode: bsCd,
+  //   };
+  //   try {
+  //     const response = await authApis.loadBusiness(params);
+  //     setBusinessData(response);
+  //     dispatch(setBusinessName(response?.data?.businessName));
+  //     dispatch(setBusinessCode(response?.data?.businessCode));
+  //     dispatch(setBusinessLogo(response?.data?.businessLogo));
+  //     dispatch(setBusinessWebsite(response?.data?.website));
+  //   } catch (error) {
+  //     toast.error("Failed to fetch business data");
+  //   }
+  // }, [bsCd, signage, dispatch]);
+
+  // useEffect(() => {
+  //   getBusinessCode();
+  // }, [getBusinessCode]);
+
+  const [selectedTab, setSelectedTab] = useState("phone");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [phoneNumber, setPhoneNumber] = useState("");
@@ -58,29 +87,6 @@ const Login = () => {
   const [showPin, setShowPin] = useState(false);
   const [emailError, setEmailError] = useState(false);
   const [phoneNumberError, setPhoneNumberError] = useState(false);
-
-  // get business data
-  const getBusinessCode = useCallback(async () => {
-    if (!bsCd || !signage) return;
-    const params = {
-      businessCode: bsCd,
-      signage: signage,
-    };
-    try {
-      const response = await authApis.loadBusiness(params);
-      setBusinessData(response);
-      dispatch(setBusinessName(response?.data?.businessName));
-      dispatch(setBusinessCode(response?.data?.businessCode));
-      dispatch(setBusinessLogo(response?.data?.businessLogo));
-      dispatch(setBusinessWebsite(response?.data?.website));
-    } catch (error) {
-      toast.error("Failed to fetch business data");
-    }
-  }, [bsCd, signage]);
-
-  useEffect(() => {
-    getBusinessCode();
-  }, [getBusinessCode]);
 
   const authenticated = useSelector(isAuthenticated);
   const userRoles = useSelector(selectRoles);
@@ -129,16 +135,13 @@ const Login = () => {
     setIsLoading(true);
 
     const payload: LoginPayloadTypes = {
-      username: email,
-      password,
-      phonenumber: phoneNumber,
-      pin,
+      phonenumber: phoneNumber || "",
+      pin: pin || "",
       loginMethod: selectedTab === "email" ? 0 : 1,
-      bsCd,
     };
 
     try {
-      const response = await LoginMutation.mutateAsync(payload);
+      const response = await LoginMutation.mutateAsync({ params: { businessCode: bsCd }, payload });
 
       // Save token and roles
       dispatch(setToken(response?.data?.token));
@@ -163,265 +166,246 @@ const Login = () => {
     }
   };
 
-  const handleSignupSelect = (type: string) => {
-    setShowSignupModal(false);
+  // const handleSignupSelect = (type: string) => {
+  //   setShowSignupModal(false);
 
-    if (type === "farmer") navigate("/signup");
-    if (type === "agent") navigate("/auth/agent");
+  //   if (type === "farmer") navigate("/signup");
+  //   if (type === "agent") navigate("/auth/agent");
 
-    if (type === "cooperative") navigate("/auth/cooperative");
-    if (type === "organization") navigate("/organization");
-  };
-
-  // const handleSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
-  //   e.preventDefault();
-  //   setIsLoading(true);
-  //   const payload: LoginPayloadTypes = {
-  //     username: email,
-  //     password,
-  //     phonenumber: phoneNumber,
-  //     pin,
-  //     loginMethod: selectedTab === "email" ? 0 : 1,
-  //     bsCd,
-  //   };
-  //   try {
-  //     const response = await LoginMutation.mutateAsync(payload);
-
-  //     dispatch(setToken(response?.data?.token));
-  //     dispatch(setRoles(response?.data?.roles));
-  //     const userRoles = response?.data?.roles || [];
-  //     const superRole = getSuperRole(userRoles);
-
-  //     handleNavigation(superRole, navigate);
-  //     toast.success(response?.message);
-  //   } catch (error: any) {
-  //     toast.error(error?.response?.data?.message || "Login failed");
-  //     //toast.error("Login failed");
-  //   } finally {
-  //     setIsLoading(false);
-  //   }
+  //   if (type === "cooperative") navigate("/auth/cooperative");
+  //   if (type === "organization") navigate("/organization");
   // };
 
   return (
-    <div className="flex h-screen">
-      <div className="w-1/2 relative hidden md:block">
-        <img
-          src={Auth_Image}
-          alt="login"
-          className="w-full h-full object-cover"
-        />
-      </div>
-      <div className="w-full lg:w-1/2 flex flex-col items-center justify-center p-8 relative">
-        <div className="w-full lg:w-1/2 flex">
-          {businessData?.data?.businessLogo && (
-            <img
-              src={businessData.data.businessLogo}
-              alt="business logo"
-              className="absolute top-4 left-4 w-24 rounded-full"
-            />
-          )}
-        </div>
-        {businessData?.data?.businessName && (
-          <h1 className="absolute top-4 right-4 text-lg font-bold">
-            {businessData.data.businessName}
-          </h1>
-        )}
-        <h1 className="text-[40px] font-bold">Welcome Back!</h1>
+    <AuthWrapper
+      // businessLogo={businessData?.data?.businessLogo}
+      // businessName={businessData?.data?.businessName}
+    >
+      <div className="w-full max-w-md flex flex-col gap-[32px]">
+            <div className="flex flex-col gap-[8px] items-start">
+              <img src={Auth_User_Icon} alt="user" className="w-10 h-10" />
+              <h1 className="text-[32px] font-medium text-left w-full text-[#1E1E1E]">
+                Sign in
+              </h1>
+              <p className="text-[16px] font-normal text-left w-full text-[#686868]">
+                Enter your credentials to access your account
+              </p>
+            </div>
 
-        <div className="w-full max-w-md">
-          <div className="flex border-b mb-4">
-            <button
-              className={`flex-1 py-2 text-center ${
-                selectedTab === "email"
-                  ? "border-b-2 border-green-500 font-bold"
-                  : ""
-              }`}
-              onClick={() => setSelectedTab("email")}
-            >
-              Login with Email
-            </button>
-            <button
-              className={`flex-1 py-2 text-center ${
-                selectedTab === "phone"
-                  ? "border-b-2 border-green-500 font-bold"
-                  : ""
-              }`}
-              onClick={() => setSelectedTab("phone")}
-            >
-              Login with Phone Number
-            </button>
-          </div>
-          <form onSubmit={handleSubmit} className="space-y-4">
-            {selectedTab === "email" ? (
-              <>
-                <div className="relative">
-                  <input
-                    type="email"
-                    placeholder="Email"
-                    value={email}
-                    onChange={handleEmailChange}
-                    className={`  w-full border p-3 rounded focus:outline-none focus:ring-0 focus:border-green-500 ${
-                      emailError ? "border-red-500" : ""
-                    }`}
-                  />
-                  {emailError && (
-                    <p className="text-red-500 text-sm">
-                      Please enter a valid email
-                    </p>
-                  )}
-                </div>
-                <div className="relative">
-                  <input
-                    type={showPassword ? "text" : "password"}
-                    placeholder="Password"
-                    value={password}
-                    onChange={(e) => setPassword(e.target.value.trim())}
-                    className="w-full border p-3 rounded focus:outline-none focus:ring-0 focus:border-green-500"
-                  />
-                  <button
-                    type="button"
-                    className="absolute right-3 top-3"
-                    onClick={() => setShowPassword(!showPassword)}
-                  >
-                    {showPassword ? <EyeOff /> : <Eye />}
-                  </button>
-                </div>
-              </>
-            ) : (
-              <>
-                <input
-                  type="text"
-                  placeholder="Phone Number"
-                  value={phoneNumber}
-                  onChange={handlePhoneNumberChange}
-                  className={`  w-full border p-3 rounded focus:outline-none focus:ring-0 focus:border-green-500 ${
-                    phoneNumberError ? "border-red-500" : ""
-                  }`}
-                />
-                {phoneNumberError && (
-                  <p className="text-red-500 text-sm">
-                    Please enter a valid phone number
+            <div className="flex bg-[#f7f7f7] border border-[#E9E9E9] rounded-[12px] p-[4px] tabs">
+              <button
+                className={`flex-1 py-2 text-center ${
+                  selectedTab === "phone"
+                    ? "bg-white border rounded-[10px] border-[#ECECF0] text-[#1E1E1E] text-[16px] leading-[21.12px] font-regular"
+                    : "text-[#686868] text-[16px] leading-[21.12px] font-regular"
+                }`}
+                onClick={() => setSelectedTab("phone")}
+              >
+                Phone Number
+              </button>
+              <button
+                className={`flex-1 py-2 text-center ${
+                  selectedTab === "email"
+                    ? "bg-white border rounded-[10px] border-[#ECECF0] text-[#1E1E1E] text-[16px] leading-[21.12px] font-regular"
+                    : "text-[#686868] text-[16px] leading-[21.12px] font-regular"
+                }`}
+                onClick={() => setSelectedTab("email")}
+              >
+                Email Address
+              </button>
+            </div>
+            <form onSubmit={handleSubmit} className="space-y-4">
+              {selectedTab === "email" ? (
+                <>
+                  <div className="relative flex flex-col gap-[8px]">
+                    <label
+                      htmlFor="email"
+                      className="text-[16px] leading-[21.12px] font-regular text-[#686868]"
+                    >
+                      Email Address
+                    </label>
+                    <div className="relative">
+                      <img
+                        src={Email_Icon}
+                        alt="email"
+                        className="absolute top-[18px] left-3 w-5 h-5"
+                      />
+                      <input
+                        type="email"
+                        placeholder="Enter email address"
+                        value={email}
+                        onChange={handleEmailChange}
+                        className={`  w-full border rounded-[12px] border-[#E4E4E6] p-[16px] pl-10 focus:outline-none shadow-[0px_1px_2px_0px_rgba(16,24,40,0.05)] focus:ring-0 focus:border-green-500 ${
+                          emailError ? "border-red-500" : ""
+                        }`}
+                      />
+                    </div>
+
+                    {emailError && (
+                      <p className="text-red-500 text-sm">
+                        Please enter a valid email
+                      </p>
+                    )}
+                  </div>
+                  <div className="relative flex flex-col gap-[8px]">
+                    <label
+                      htmlFor="password"
+                      className="text-[16px] leading-[21.12px] font-regular text-[#686868]"
+                    >
+                      Password
+                    </label>
+                    <div className="relative">
+                      <img
+                        src={Password_Icon}
+                        alt="password"
+                        className="absolute top-[18px] left-3 w-5 h-5"
+                      />
+                      <input
+                        type={showPassword ? "text" : "password"}
+                        placeholder="Enter password"
+                        value={password}
+                        onChange={(e) => setPassword(e.target.value.trim())}
+                        className="w-full border rounded-[12px] border-[#E4E4E6] p-[16px] pl-10 focus:outline-none shadow-[0px_1px_2px_0px_rgba(16,24,40,0.05)] focus:ring-0 focus:border-green-500"
+                      />
+                      <button
+                        type="button"
+                        className="absolute right-3 top-[18px]"
+                        onClick={() => setShowPassword(!showPassword)}
+                      >
+                        {showPassword ? (
+                          <img
+                            src={Eye_Off_Icon}
+                            alt="eye-off"
+                            className="w-5 h-5"
+                          />
+                        ) : (
+                          <img
+                            src={Eye_Open_Icon}
+                            alt="eye-open"
+                            className="w-5 h-5"
+                          />
+                        )}
+                      </button>
+                    </div>
+                  </div>
+                </>
+              ) : (
+                <>
+                  <div className="relative flex flex-col gap-[8px]">
+                    <label
+                      htmlFor="phoneNumber"
+                      className="text-[16px] leading-[21.12px] font-regular text-[#686868]"
+                    >
+                      Phone Number
+                    </label>
+                    <div className="relative">
+                      <img
+                        src={Phone_Icon}
+                        alt="phone"
+                        className="absolute top-[18px] left-3 w-5 h-5"
+                      />
+                      <input
+                        type="text"
+                        placeholder="Phone Number"
+                        value={phoneNumber}
+                        onChange={handlePhoneNumberChange}
+                        className={`  w-full border rounded-[12px] border-[#E4E4E6] p-[16px] pl-10 focus:outline-none shadow-[0px_1px_2px_0px_rgba(16,24,40,0.05)] focus:ring-0 focus:border-green-500 ${
+                          phoneNumberError ? "border-red-500" : ""
+                        }`}
+                      />
+                      {phoneNumberError && (
+                        <p className="text-red-500 text-sm">
+                          Please enter a valid phone number
+                        </p>
+                      )}
+                    </div>
+                  </div>
+                  <div className="relative flex flex-col gap-[8px]">
+                    <label
+                      htmlFor="pin"
+                      className="text-[16px] leading-[21.12px] font-regular text-[#686868]"
+                    >
+                      PIN
+                    </label>
+                    <div className="relative">
+                      <img
+                        src={Password_Icon}
+                        alt="pin"
+                        className="absolute top-[18px] left-3 w-5 h-5"
+                      />
+                      <input
+                        type={showPin ? "text" : "password"}
+                        placeholder="PIN"
+                        value={pin}
+                        onChange={(e) => setPin(e.target.value)}
+                        className="w-full border rounded-[12px] border-[#E4E4E6] p-[16px] pl-10 focus:outline-none shadow-[0px_1px_2px_0px_rgba(16,24,40,0.05)] focus:ring-0 focus:border-green-500 "
+                      />
+                      <button
+                        type="button"
+                        className="absolute right-3 top-[18px]"
+                        onClick={() => setShowPin(!showPin)}
+                      >
+                        {showPin ? (
+                          <img
+                            src={Eye_Off_Icon}
+                            alt="eye-off"
+                            className="w-5 h-5"
+                          />
+                        ) : (
+                          <img
+                            src={Eye_Open_Icon}
+                            alt="eye-open"
+                            className="w-5 h-5"
+                          />
+                        )}
+                      </button>
+                    </div>
+                  </div>
+                </>
+              )}
+              <div className="flex justify-end">
+                <Link
+                  to="/forgot-password"
+                  className="text-[16px] leading-[21.12px] font-regular text-[#059669]"
+                >
+                  Forgot Password?
+                </Link>
+              </div>
+              <motion.button
+                whileHover={{ scale: 1.05 }}
+                type="submit"
+                disabled={isLoading || handleButtonDisable()}
+                className="text-[14px] font-medium  w-full h-[50px] bg-[#059669]  text-white rounded-[16px] shadow-[0px_1px_2px_0px_rgba(12,156,111,0.06)] disabled:opacity-50"
+              >
+                {isLoading ? (
+                  <Loader2 className="animate-spin inline-block" />
+                ) : (
+                  <p className="text-[14px] font-medium ">
+                    Sign in <img src={Arrow_Right_Icon} alt="arrow-right" className="w-4 h-4 inline-block" />
                   </p>
                 )}
-                <div className="relative">
-                  <input
-                    type={showPin ? "text" : "password"}
-                    placeholder="PIN"
-                    value={pin}
-                    onChange={(e) => setPin(e.target.value)}
-                    className="w-full border p-3 rounded focus:outline-none focus:ring-0 focus:border-green-500 "
-                  />
+              </motion.button>
+            </form>
+         
+              {/* Signup + Forgot Password */}
+              <div className="text-sm text-center ">
+                <p className="text-[14px] leading-[21.12px] font-regular text-[#686868]">
+                 New to NomaOS?{" "}
                   <button
-                    type="button"
-                    className="absolute right-3 top-3"
-                    onClick={() => setShowPin(!showPin)}
+                    onClick={() => navigate("/signup")}
+                    className="text-[#059669] underline"
                   >
-                    {showPin ? <EyeOff /> : <Eye />}
-                  </button>
-                </div>
-              </>
-            )}
-            <button
-              type="submit"
-              className="w-full bg-green-500 text-white py-3 rounded disabled:opacity-50"
-              disabled={isLoading || handleButtonDisable()}
-            >
-              {isLoading ? (
-                <Loader2 className="animate-spin inline-block" />
-              ) : (
-                "Login"
-              )}
-            </button>
-          </form>
-          <div className="text-sm text-center mt-4">
-            {/* <p>
-              Don't have account?{" "}
-              <button
-                onClick={() => setShowSignupModal(true)}
-                className="text-green-500 underline"
-              >
-                Sign up
-              </button>
-            </p> */}
+                    Create account
+                  </button> 
+                   &nbsp;to get started
+                </p>
 
-            {/* <p>
-              As a farmer?{" "}
-              <Link to="/signup" className="text-green-500">
-                Sign up
-              </Link>
-            </p> */}
-            {/* <p>
-              <Link to="/forgot-password" className="text-green-500">
-                Reset Password
-              </Link>
-            </p> */}
-            {/* Signup + Forgot Password */}
-            <div className="text-sm text-center mt-4">
-              <p>
-                Don't have an account?{" "}
-                <button
-                  onClick={() => setShowSignupModal(true)}
-                  className="text-green-500 underline"
-                >
-                  Sign up
-                </button>
-              </p>
+                
+              </div>
 
-              <p>
-                <Link to="/forgot-password" className="text-green-500">
-                  Reset Password
-                </Link>
-              </p>
-            </div>
-          </div>
-        </div>
       </div>
-      {/* SIGNUP MODAL */}
-      {showSignupModal && (
-        <div className="fixed inset-0 bg-black bg-opacity-40 flex items-center justify-center z-50">
-          <div className="bg-white w-80 p-6 rounded-xl shadow-lg">
-            <h2 className="text-lg font-semibold mb-4 text-center">
-              Select Signup Type
-            </h2>
 
-            <div className="flex flex-col gap-3">
-              <button
-                onClick={() => handleSignupSelect("farmer")}
-                className="w-full p-3 bg-green-600 text-white rounded-lg"
-              >
-                Sign up as Farmer
-              </button>
-              <button
-                onClick={() => handleSignupSelect("cooperative")}
-                className="w-full p-3 bg-red-600 text-white rounded-lg"
-              >
-                Sign up as Cooperative
-              </button>
-              <button
-                onClick={() => handleSignupSelect("agent")}
-                className="w-full p-3 bg-blue-600 text-white rounded-lg"
-              >
-                Sign up as Agent
-              </button>
-
-              <button
-                onClick={() => handleSignupSelect("organization")}
-                className="w-full p-3 bg-orange-600 text-white rounded-lg"
-              >
-                Sign up as an Organization
-              </button>
-            </div>
-
-            <button
-              onClick={() => setShowSignupModal(false)}
-              className="mt-4 w-full text-center text-gray-500 hover:text-gray-700 text-sm"
-            >
-              Cancel
-            </button>
-          </div>
-        </div>
-      )}
-    </div>
+    </AuthWrapper>
   );
 };
 
