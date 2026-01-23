@@ -40,10 +40,11 @@ export interface LoadBusinessResponsePayload {
 }
 
   export interface LoginPayloadTypes {
- 
-    phonenumber: string;
-    pin: string;
-    loginMethod: number;
+    email?: string;
+    password?: string;
+    phonenumber?: string;
+    pin?: string;
+    loginMethod?: number;
 
   }
 
