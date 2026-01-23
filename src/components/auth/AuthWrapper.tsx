@@ -1,5 +1,6 @@
 import React from 'react';
 import { Auth_background, Auth_Image } from '@/assets/images';
+import { Link } from 'react-router-dom';
 
 interface AuthWrapperProps {
   children: React.ReactNode;
@@ -16,13 +17,13 @@ const AuthWrapper: React.FC<AuthWrapperProps> = ({
   return (
     <div className="flex h-screen">
       <div className="w-full lg:w-1/2 flex flex-col p-8 relative">
-        <div className="w-full flex items-start ">
+        <Link to="/" className="w-full flex items-start ">
           <img
             src={Auth_Image}
             alt="splash"
-            className=" h-full object-contain "
+            className=" h-full w-[120px]"
           />
-        </div>
+        </Link>
         <div className="w-full lg:w-1/2 flex">
           {businessLogo && (
             <img

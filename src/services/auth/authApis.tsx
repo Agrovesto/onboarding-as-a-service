@@ -15,18 +15,15 @@ import {
   ResendOtpPayloadTypes,
   CreateAccountResponse,
 } from "./types";
-import { getLoginJsonHeaders } from "@/helperFunction";
+//import { getLoginJsonHeaders } from "@/helperFunction";
 export const authApis = {
   // login
   login: async (params: any, payload: LoginPayloadTypes) => {
     const response = await API.post<LoginResponsePayload>(
-      `/api/v2/account/login?businessCode=${params.businessCode}  `,
+      `/api/v2/account/login?businessCode=${params.businessCode}`,
       {
         ...payload,
       },
-      {
-        headers: getLoginJsonHeaders(true),
-      }
     );
     return response.data;
   },

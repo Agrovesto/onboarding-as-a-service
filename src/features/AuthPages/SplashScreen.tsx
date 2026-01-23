@@ -1,5 +1,5 @@
 import { Auth_Image, Splash_Icon } from "@/assets/images";
-import { useNavigate } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 import { motion } from "framer-motion";
 
 const SplashScreen = () => {
@@ -63,18 +63,20 @@ const SplashScreen = () => {
   return (
     <section className="h-screen">
       <div className="h-[5vh] w-full px-6 flex items-start ">
+        <Link to="/" className="w-full flex items-start pt-5 lg:pt-4">
         <img
           src={Auth_Image}
           alt="splash"
-          className=" h-full object-contain "
+          className=" h-full w-[120px]"
         />
+        </Link>
       </div>
-      <div className="flex flex-col items-center justify-center h-[95vh]">
+      <div className="flex flex-col items-center justify-center h-[95vh] px-6 lg:px-0">
         <motion.div
           variants={containerVariants}
           initial="hidden"
           animate="visible"
-          className="w-[470px] h-[243px] flex flex-col items-center justify-center gap-[32px]"
+          className="lg:w-[470px] w-full h-[243px] flex flex-col items-center justify-center gap-[32px]"
         >
           <motion.img
             src={Splash_Icon}
@@ -95,7 +97,7 @@ const SplashScreen = () => {
             </p>
           </motion.div>
 
-          <motion.div className="flex gap-[16px]" variants={buttonVariants}>
+          <motion.div className="flex flex-col lg:flex-row gap-[16px] w-full" variants={buttonVariants}>
             <motion.button
               whileHover={{ scale: 1.05 }}
               onClick={() => navigate("/login")}
