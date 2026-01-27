@@ -1,6 +1,7 @@
 export interface FarmerDetailDto {
   farmer: {
     id: number;
+    belongToBusinessCode: string;
     dateOfBirth: string;
     email: string;
     gender: string;
@@ -13,28 +14,68 @@ export interface FarmerDetailDto {
     state: string;
     userId: string;
     ward: string;
-    farmerCategory: string;
     highestLevelOfEducation: string;
     yearsInAgric: number;
     valueChainItems: ValueChainItems[];
-    nin: string | undefined;
+    nin: string | null;
+    bvn: string | null;
+    farmerCategory: string;
     isNinVerified:boolean;
+    farmerImage: string | null;
+    onboardedByUserId: string | null;
+    selectedItems: string[] | null; 
+    cooperativeIds: number[] | null,
+    agentIds: number[] | null,
+    cooperativeNames: string[] | null,
+    cooperativeName: string | null
     
   };
-  cooperative: {
-    name: string;
-    phoneNumber: string;
-    userId: string;
-  };
-  agent?: {
-    email: string;
-    name: string;
-    phoneNumber: string;
-    userId: string;
-  };
+  cooperatives: {
+    
+      name:string,
+      location: string,
+      state: string,
+      lga: string,
+      ward: string,
+      contactPerson: string | null,
+      email: string | null,
+      phoneNumber: string | null,
+      userId: string,
+      id: number,
+      belongToBusinessCode: string,
+      organizationCode: string | null,
+      cooperativeLeaderFirstName: string | null,
+      cooperativeLeaderMiddleName: string | null,
+      cooperativeLeaderLastName: string | null,
+      cooperativeLeaderGender: string | null,
+      hasbeenAssignedAgent: boolean,
+      onBoardedOn: string,
+      isAssignedToAgentId: string,
+      totalFarmers: number,
+      farmers: null,
+      wallet: null,
+      onboardedById: string
+    }[]
+
+  agents: {
+    name: string,
+    location: string,
+    state: string,
+    lga: string,
+    ward: string,
+    email: string | null,
+    phoneNumber: string,
+    userId: string,
+    id: number,
+    belongToBusinessCode: string,
+    onBoardedOn: string,
+    supervisorUserId: string | null,
+    organizationCode: string | null,
+    onboardedById: string | null
+  }[] | null;
   farmerImage?: {
     imageKey: string;
-  };
+  } | null;
   plotDetails: {
     areaInDegrees: string;
     areaInHectare: string;
@@ -79,9 +120,16 @@ export interface FarmerDetailDto {
     activityType: string;
     farmerTransportCost:number;
   }[];
-
-
-
+  repayments:{
+  amount: number;
+  repaymentDate: string;
+  repaymentMode: string;
+  repaymentStatus: string;
+  repaymentType: string;
+  repaymentId: string;
+  repaymentAmount: number;
+}[];
+valueChainItems: ValueChainItems[];
 }
 
 export interface ValueChainItems{

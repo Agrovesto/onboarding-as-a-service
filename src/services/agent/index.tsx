@@ -12,6 +12,10 @@ import {
   SubscriptionInterestRequest,
   SubscriptionInteresResponse,
   MarketDataLog,
+  FarmersResponse,
+  Cooperatives,
+  GetCooperativesFromAgentResponse,
+  CooperativeFromAgent,
 } from "./type";
 export const agentManagementApis = {
   getWarehouseStockData: async (params: any) => {
@@ -43,7 +47,7 @@ export const agentManagementApis = {
   },
   // get farmers by agent
   farmersByAgent: async (params: any) => {
-    const response = await API.get(
+    const response : ApiResponse<FarmersResponse> = await API.get(
       `/api/business/farmers-byagent?pageSize=${params.pageSize}&pageNumber=${params.pageNumber}&userId=${params.userId}&businessCode=${params.businessCode}`
     );
     return response.data;
@@ -284,3 +288,77 @@ export const agentManagementApis = {
     return response.data;
   },
 };
+
+// get cooperatives from agent
+export const getCooperativesFromAgent = async (params: {
+  businessCode: string;
+}) => {
+  const response = await API.get<ApiResponse<CooperativeFromAgent[]>>(
+    `/api/v2/agent/cooperatives?businessCode=${params.businessCode}`
+  );
+  return response.data;
+}
+
+// assign farmer to cooperative
+export const assignFarmerToCooperative = async (params: {
+  businessCode: string;
+  cooperativeIds: string[];
+  farmerId: number;
+}) => {
+  const response = await API.post(
+    `/api/v2/account/assign-cooperatives-to-farmer?businessCode=${params.businessCode}&cooperativeIds=${params.cooperativeIds}&id=${params.farmerId}`
+  );
+  return response.data;
+}
+
+// remove farmer from cooperative
+export const removeFarmerFromCooperative = async (params: {
+  businessCode: string;
+  cooperativeId: number;
+  farmerId: number;
+}) => {
+  const response = await API.post(
+    `/api/v2/profile/remove-farmer-from-cooperative?businessCode=${params.businessCode}&id=${params.cooperativeId}&userId=${params.farmerId}`
+  );
+  return response.data;
+}
+
+//update farmer profile
+export const updateFarmerProfile = async (params: {
+  businessCode: string;
+  farmerId: number;
+}) => {
+  const response = await API.post(
+    `/api/v2/profile/update-farmer-profile?businessCode=${params.businessCode}&userId=${params.farmerId}`
+  );
+  return response.data;
+}
+
+// upload farmer live image 
+export const uploadFarmerLiveImage = async (params: {
+  businessCode: string;
+  farmerId: number;
+  userType?: string;
+}, payload: FormData) => {
+  const userType = params.userType || 'Farmer';
+  const response = await API.post(
+    `/api/v2/profile/face-upload?businessCode=${params.businessCode}&userId=${params.farmerId}&userType=${userType}`,
+    payload,
+    {
+      headers: {
+        "Content-Type": "multipart/form-data",
+      },
+    }
+  );
+  return response.data;
+}
+
+// get farmer profile
+export const getFarmerProfile = async (params: {
+  farmerId: number;
+}) => {
+  const response = await API.get(
+    `/api/v2/profile/farmer?userId=${params.farmerId}`
+  );
+  return response.data;
+}

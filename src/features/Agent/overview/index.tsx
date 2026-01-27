@@ -1,28 +1,23 @@
 import { useEffect, useState } from "react";
-import {
-  Award,
-  FileText,
-  PlusCircle,
-  Truck,
-  UserPlus2Icon,
-} from "lucide-react";
+
 import {
   OverviewSummary,
-  WarehouseData,
-  WarehouseStock,
 } from "@/services/admin/overview/types";
 import { agentApis } from "@/services/admin/agents/agentApis";
 import { useSelector } from "react-redux";
 import {
   selectBusinessCode,
-  selectBusinessName,
 } from "@/states/slices/businessReducer";
 import { useNavigate } from "react-router-dom";
-import farmvisitationApis from "@/services/admin/farmvisitation/farmvisitationApis";
-import { VisitationLog } from "@/services/admin/farmvisitation/types";
-import moment from "moment";
+import { selectUser } from "@/states/slices/authReducer";
 import { agentManagementApis } from "@/services/agent";
-import { PieChart, Pie, Cell, Tooltip, Legend } from "recharts";
+import StatCard from "@/components/dashboard/StatCard";
+import WelcomeSection from "@/components/dashboard/WelcomeSection";
+import FarmMappingChart from "@/components/dashboard/FarmMappingChart";
+import FarmersOverviewChart from "@/components/dashboard/FarmersOverviewChart";
+import AddFarmerDrawer from "@/components/farmer/AddFarmerDrawer";
+import { Farms_Icon, Total_Coop_Icon, Total_Farmsize_Icon, Total_Farmers_Icon } from "@/assets/images";
+import { Farmers } from "@/services/agent/type";
 
 /* ---------------- TYPES ---------------- */
 // interface LeaderboardItem {
@@ -40,22 +35,13 @@ import { PieChart, Pie, Cell, Tooltip, Legend } from "recharts";
 const Overview = () => {
   const navigate = useNavigate();
   const businessCode = useSelector(selectBusinessCode);
-  const businessName = useSelector(selectBusinessName);
+  const user = useSelector(selectUser);
 
   const [summaries, setSummary] = useState<OverviewSummary>(
     {} as OverviewSummary
   );
-  const [warehouses, setWarehouses] = useState<WarehouseData[]>([]);
-  const [selectedWarehouse, setSelectedWarehouse] = useState("");
-  const [warehouseStockData, setWarehouseStockData] = useState<
-    WarehouseStock[]
-  >([]);
-  const [visitationLogs, setLogs] = useState<VisitationLog[]>([]);
-  // const [leaderboard, setLeaderboard] = useState<LeaderboardItem[]>([]);
-  //const [trendData, setTrendData] = useState<PerformanceTrend[]>([]);
-  const [isLoading, setIsLoading] = useState(true);
-
-  const COLORS = ["#08AC5C", "#FFD700", "#8B4513"];
+  const [farmersData, setFarmersData] = useState<Farmers[] | null>(null);
+  const [isDrawerOpen, setIsDrawerOpen] = useState(false);
 
   /* ---------------- DATA FETCHING ---------------- */
   const getSummary = async () => {
@@ -67,43 +53,21 @@ const Overview = () => {
     }
   };
 
-  const getLogs = async () => {
+  const getFarmersData = async () => {
     try {
-      const res = await farmvisitationApis.getVisitationLogByAgent({
-        businessCode,
-      });
-      setLogs(res.data?.slice(0, 4) ?? []);
-    } finally {
-      setIsLoading(false);
-    }
-  };
+      if (user?.id) {
+        const response = await agentManagementApis.farmersByAgent({
+          businessCode,
+          userId: user.id,
+          pageSize: 1000,
+          pageNumber: 1,
+        });
 
-  const getWarehouseStockData = async () => {
-    try {
-      const params = { businessCode };
-      const response = await agentManagementApis.getWarehouseStockData(params);
-      const warehouseList = response?.data ?? [];
-      setWarehouses(warehouseList);
-      if (warehouseList.length > 0) {
-        const firstWarehouse = warehouseList[0];
-        setSelectedWarehouse(firstWarehouse.warehouseName);
-        setWarehouseStockData(
-          firstWarehouse?.stockSummary?.length > 0
-            ? firstWarehouse.stockSummary.map((item) => ({
-                name: item.name,
-                value: item.value,
-                initialStockUp: item.value,
-              }))
-            : []
-        );
-      } else {
-        setSelectedWarehouse("");
-        setWarehouseStockData([]);
+        console.log(response);
+        setFarmersData(response?.data || []);
       }
     } catch (error) {
-      console.error("Error fetching warehouse data:", error);
-      setWarehouses([]);
-      setWarehouseStockData([]);
+      console.error("Error fetching farmers data:", error);
     }
   };
 
@@ -136,322 +100,98 @@ const Overview = () => {
 
   useEffect(() => {
     getSummary();
-    getLogs();
-    getWarehouseStockData();
-    //getLeaderboard();
-    //getTrend();
-  }, []);
+    getFarmersData();
+  }, [businessCode, user?.id]);
 
-  const hasNonZeroStock = warehouseStockData.some((i) => i.value > 0);
-  const zeroStockItems = warehouseStockData.filter((i) => i.value === 0);
-  const nonZeroStockItems = warehouseStockData.filter((i) => i.value > 0);
+  // Calculate farm size (placeholder - adjust based on actual data structure)
+  const totalFarmSize = summaries?.totalMappedFarms ? `${summaries.totalMappedFarms * 1.5} hectares` : "0 hectares";
+  
+  // Calculate farmers linked to cooperatives
+  const linkedToCooperatives = farmersData?.filter((farmer) => farmer.cooperativeStatus === 'Linked')?.length || 0;
+  const notLinkedToCooperatives = (summaries?.totalFarmer || 0) - linkedToCooperatives;
+  
+  // Calculate mapped vs unmapped farms
+  const mappedFarms = summaries?.totalMappedFarms || 0;
+  const totalFarms = summaries?.totalMappedFarms || 0; // Adjust based on actual total farms data
+  const unmappedFarms = Math.max(0, totalFarms - mappedFarms);
 
-  const actions = [
-    {
-      name: "Add Visit Log",
-      route: "farm-visitation/log-visitation",
-      icon: <PlusCircle size={20} />,
-    },
-    {
-      name: "Update Farm Details",
-      route: "cooperative-management",
-      icon: <FileText size={20} />,
-    },
-    {
-      name: "Manage Input Distribution",
-      route: "input-distribution",
-      icon: <Truck size={20} />,
-    },
-    {
-      name: "Add Farmer",
-      route: "cooperative-management/add-farmer",
-      icon: <UserPlus2Icon size={20} />,
-    },
-    {
-      name: "Add Cooperative",
-      route: "cooperative-management/add-cooperative",
-      icon: <UserPlus2Icon size={20} />,
-    },
-    //,
-    // {
-    //   name: "Submit Payment Confirmation",
-    //   route: "input-subscription",
-    //   icon: <CheckCircle size={20} />,
-    // },
-  ];
-
-  /* ---------------- UI ---------------- */
   return (
-    <div className="p-6 bg-gray-50 min-h-screen space-y-8">
-      {/* Header */}
-      <header className="flex flex-col md:flex-row justify-between items-center mb-4">
-        <h1 className="text-3xl font-extrabold text-transparent bg-clip-text bg-gradient-to-r from-green-700 to-yellow-500">
-          Dashboard
-        </h1>
-        <input
-          type="text"
-          placeholder={`Search anything in ${businessName}`}
-          className="border p-2 rounded-md w-full md:w-auto"
-        />
-      </header>
+    <div className="w-full  mx-auto">
+      {/* Welcome Section */}
+      <WelcomeSection
+        userName={user?.name || "User"}
+        onActionClick={() => setIsDrawerOpen(true)}
+      />
 
-      {/* Summary Cards */}
-      {/* <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-        <SummaryCard
+      {/* Add Farmer Drawer */}
+      <AddFarmerDrawer
+        isOpen={isDrawerOpen}
+        onClose={() => {
+          setIsDrawerOpen(false);
+          // Refresh data after adding farmer
+          getSummary();
+          getFarmersData();
+        }}
+      />
+
+      {/* Stat Cards */}
+      <div className="flex  gap-[7.33px] mb-6 justify-center lg:justify-start">
+        <StatCard
           title="Total Cooperatives"
           value={summaries?.totalCooperative ?? 0}
-          trend={summaries?.percentageCooperativePerformance ?? 0}
-          icon={<Users />}
+          icon={<img src={Total_Coop_Icon} alt="Total Cooperatives" className="" />}
+          onSeeMore={() => navigate("/agent/cooperative-management")}
         />
-        <SummaryCard
+        <StatCard
           title="Total Farmers"
           value={summaries?.totalFarmer ?? 0}
-          trend={summaries?.percentageFarmerPerformance ?? 0}
-          icon={<Hourglass />}
+          icon={<img src={Total_Farmers_Icon} alt="Total Farmers" className="" />}
+          onSeeMore={() => navigate("/agent/cooperative-management")}
         />
-        <SummaryCard
-          title="Warehouses"
-          value={summaries?.totalWarehouse ?? 0}
-          trend={summaries?.percentageWarehousePerformance ?? 0}
-          icon={<Warehouse />}
+        <StatCard
+          title="Total Farm Size"
+          value={totalFarmSize}
+          icon={<img src={Total_Farmsize_Icon} alt="Total Farm Size" className="" />}
+          onSeeMore={() => navigate("/agent/cooperative-management")}
         />
-      </div> */}
-
-      {/* Leaderboard + Performance Chart */}
-      <section className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-        {/* Performance */}
-        <div className="col-span-2 bg-white rounded-lg shadow p-6">
-          <h2 className="text-lg font-semibold text-green-700 mb-4 flex items-center gap-2">
-            <Award className="text-green-600" /> My Performance Summary
-          </h2>
-          <div className="grid grid-cols-2 md:grid-cols-3 gap-4 text-center">
-            <PerformanceCard
-              title="Farmers Onboarded"
-              value={summaries?.totalFarmer ?? 0}
-            />
-            <PerformanceCard
-              title="Cooperatives Onboarded"
-              value={summaries?.totalCooperative ?? 0}
-            />
-            <PerformanceCard
-              title="Mapped Farms"
-              value={summaries?.totalMappedFarms ?? 0}
-            />
-            <PerformanceCard
-              title="Assigned Warehouses"
-              value={summaries?.totalWarehouse ?? 0}
-            />
-            <PerformanceCard
-              title="Transactions Processed"
-              value={summaries?.trainingPoints ?? 0}
-            />
-            <PerformanceCard
-              title="Commissions Earned"
-              value={summaries?.trainingPoints ?? 0}
-            />
-          </div>
-
-          {/* <h3 className="mt-6 text-sm font-semibold text-gray-600 flex items-center gap-2">
-            <TrendingUp size={16} className="text-green-500" /> Monthly Progress
-          </h3>
-          <ResponsiveContainer width="100%" height={250}>
-            <LineChart data={trendData}>
-              <CartesianGrid strokeDasharray="3 3" />
-              <XAxis dataKey="week" />
-              <YAxis />
-              <Tooltip />
-              <Line
-                type="monotone"
-                dataKey="points"
-                stroke="#22c55e"
-                strokeWidth={2}
-              />
-            </LineChart>
-          </ResponsiveContainer> */}
-
-          {/* <div className="mt-4 flex justify-end">
-            <button
-              onClick={() => navigate("/learning-hub")}
-              className="flex items-center gap-2 px-4 py-2 bg-gradient-to-r from-green-700 to-yellow-500 text-white font-medium rounded-md shadow hover:opacity-90"
-            >
-              <BookOpen size={18} /> Open Learning Hub
-            </button>
-          </div> */}
-        </div>
-
-        {/* Leaderboard */}
-        {/* <div className="bg-white rounded-lg p-6 shadow">
-          <h2 className="text-lg font-semibold text-green-700 mb-4 flex items-center gap-2">
-            <Trophy className="text-yellow-500" /> Top Agents
-          </h2>
-          <ul className="space-y-3">
-            {leaderboard.map((agent) => (
-              <li
-                key={agent.rank}
-                className="flex justify-between items-center border-b pb-2"
-              >
-                <span className="font-medium">
-                  #{agent.rank} {agent.name}
-                </span>
-                <span className="text-green-700 font-semibold">
-                  {agent.points} pts
-                </span>
-              </li>
-            ))}
-          </ul>
-        </div> */}
-      </section>
-
-      {/* Quick Actions */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-4">
-        {actions.map(({ name, route, icon }) => (
-          <button
-            key={name}
-            onClick={() => navigate(route)}
-            className="flex flex-col items-center p-4 border rounded-lg text-green-700 border-green-500 hover:bg-green-50 transition"
-          >
-            {icon}
-            <span className="mt-2 text-sm font-medium">{name}</span>
-          </button>
-        ))}
+        <StatCard
+          title="Farms"
+          value={summaries?.totalMappedFarms ?? 0}
+          icon={<img src={Farms_Icon} alt="Farms" className="" />}
+          footer={
+            <div className="flex items-center justify-between gap-2 w-full">
+              <span className="text-[#686868] text-[13px] font-regular">Mapped</span>
+              <div className="w-[29px] h-4 bg-[#999] rounded-full relative">
+                <div className="absolute top-[10%] left-[5%] w-[14px] h-[14px] bg-white rounded-full"></div>
+              </div>
+              <span className="text-[#686868] text-[13px] font-regular">Unmapped</span>
+            </div>
+          }
+        />
       </div>
 
-      {/* Activities + Warehouse */}
-      <section className="grid grid-cols-1 md:grid-cols-2 gap-6">
-        {/* Recent Activities */}
-        <div>
-          <h2 className="text-xl font-semibold text-green-700 mb-4">
-            Recent Activities
-          </h2>
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-            {isLoading ? (
-              <p>Loading...</p>
-            ) : visitationLogs.length > 0 ? (
-              visitationLogs.map((log, idx) => (
-                <ActivityCard
-                  key={idx}
-                  title="Farm Visit"
-                  date={moment(log.createdOn).format("DD/MM/YYYY | hh:mm A")}
-                  location={log.recommendation || "Unknown"}
-                  bundleType={log.description || "N/A"}
-                />
-              ))
-            ) : (
-              <p>No recent activities</p>
-            )}
-          </div>
+      {/* Operational Overview */}
+      <div className="mb-6">
+        <h2 className="text-[#1e1e1e] text-[13px] font-medium mb-4">Operational Overview</h2>
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+          <FarmMappingChart
+            totalFarms={totalFarms}
+            mappedFarms={mappedFarms}
+            unmappedFarms={unmappedFarms}
+            percentageChange={7}
+            onContinueMapping={() => navigate("/agent/cooperative-management")}
+          />
+          <FarmersOverviewChart
+            totalFarmers={summaries?.totalFarmer ?? 0}
+            linkedToCooperatives={linkedToCooperatives}
+            notLinkedToCooperatives={notLinkedToCooperatives}
+            onViewFarmers={() => navigate("/agent/cooperative-management")}
+          />
         </div>
-
-        {/* Warehouse Chart */}
-        <div className="bg-white p-6 rounded-lg shadow flex flex-col items-center">
-          <h2 className="text-lg font-semibold mb-4 text-green-700">
-            Warehouse Inventory Data
-          </h2>
-          <select
-            className="mb-4 p-2 border rounded-md"
-            value={selectedWarehouse}
-            onChange={(e) => setSelectedWarehouse(e.target.value)}
-          >
-            {warehouses.map((wh, i) => (
-              <option key={i} value={wh.warehouseName}>
-                {wh.warehouseName}
-              </option>
-            ))}
-          </select>
-
-          {hasNonZeroStock ? (
-            <PieChart width={300} height={300}>
-              <Pie
-                data={nonZeroStockItems}
-                cx="50%"
-                cy="50%"
-                outerRadius={100}
-                dataKey="value"
-                label
-              >
-                {nonZeroStockItems.map((_, i) => (
-                  <Cell key={i} fill={COLORS[i % COLORS.length]} />
-                ))}
-              </Pie>
-              <Tooltip />
-              <Legend />
-            </PieChart>
-          ) : (
-            <p className="text-gray-500">No stock available.</p>
-          )}
-
-          {zeroStockItems.length > 0 && (
-            <div className="mt-4 space-y-2 w-full">
-              {zeroStockItems.map((item, idx) => (
-                <p
-                  key={idx}
-                  className="text-sm text-yellow-700 bg-yellow-100 px-3 py-2 rounded-md"
-                >
-                  🚚 <strong>{item.name}</strong> added but yet to be stocked.
-                </p>
-              ))}
-            </div>
-          )}
-        </div>
-      </section>
+      </div>
     </div>
   );
 };
 
-/* ---------------- SUB COMPONENTS ---------------- */
-// const SummaryCard = ({
-//   title,
-//   value,
-//   trend,
-//   icon,
-// }: {
-//   title: string;
-//   value: number;
-//   trend: number;
-//   icon: JSX.Element;
-// }) => (
-//   <div className="bg-white p-4 rounded-lg shadow flex items-center gap-4">
-//     <div className="p-3 bg-gradient-to-br from-green-100 to-yellow-50 text-green-700 rounded-full">
-//       {icon}
-//     </div>
-//     <div>
-//       <p className="text-gray-600">{title}</p>
-//       <h2 className="text-xl font-bold text-green-700">{value}</h2>
-//       <p className="text-sm text-green-600">{trend}% vs last month</p>
-//     </div>
-//   </div>
-// );
-
-const PerformanceCard = ({
-  title,
-  value,
-}: {
-  title: string;
-  value: number;
-}) => (
-  <div className="bg-gradient-to-br from-green-50 to-yellow-50 rounded-md p-4 border border-green-100">
-    <p className="text-sm text-gray-600">{title}</p>
-    <h3 className="text-2xl font-bold text-green-700">{value}</h3>
-  </div>
-);
-
-const ActivityCard = ({
-  title,
-  date,
-  location,
-  bundleType,
-}: {
-  title: string;
-  date: string;
-  location: string;
-  bundleType: string;
-}) => (
-  <div className="bg-gray-50 p-4 rounded-lg shadow-sm border border-green-50">
-    <h3 className="text-lg font-semibold text-green-700">{title}</h3>
-    <p>Date: {date}</p>
-    {location && <p>Recommendation: {location}</p>}
-    {bundleType && <p>Description: {bundleType}</p>}
-  </div>
-);
 
 export default Overview;

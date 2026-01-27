@@ -1,3 +1,4 @@
+/* eslint-disable @typescript-eslint/no-explicit-any */
 import { FarmPlotDetails } from "@/services/shared/type";
 import { API } from "../../../config";
 import { ApiResponse } from "../warehouses/types";
