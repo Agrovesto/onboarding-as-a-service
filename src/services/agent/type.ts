@@ -77,3 +77,98 @@ export interface SubscriptionInteresResponse {
   message: string;
   data: AccountDetails;
 }
+
+export interface Farmers {
+  farmerUserId: string;
+  fullName: string;
+  state: string;
+  lga: string;
+  cooperativeStatus: string;
+  mappingStatus: string;
+  dateAdded: string;
+  totalLinkedFarmers: number;
+  totalMappedFarms: number;
+}
+export interface FarmersResponse {
+  code: string;
+  succeeded: boolean;
+  message: string;
+  data: Farmers[];
+  count: number;
+  pageSize: number;
+  pageNumber: number;
+  totalPages: number;
+}
+
+export interface Cooperatives {
+    id: number;
+    firstName: string;
+    middleName: string;
+    lastName: string;
+    location: string;
+    state: string;
+    lga: string;
+    ward: string;
+    gender: string;
+    dateOfBirth: string;
+    bvn: string;  
+    nin: string;
+    farmerCategory: string;
+    yearsInAgric: number;
+    highestLevelOfEducation: string;
+    valueChainDto: ValueChainDto[];
+}
+
+export interface ValueChainDto {
+    valueChainType: string;
+    items: string[];
+}
+
+export interface GetCooperativesFromAgentResponse {
+  
+    code: string;
+    succeeded: boolean;
+    message: string;
+    data: CooperativeFromAgent[] | null,
+    count: number;
+    pageSize: number;
+    pageNumber: number;
+    totalPages: number;
+}
+
+export interface CooperativeFromAgent {
+  name: string,
+  location: string,
+  state: string,
+  lga: string,
+  ward: string,
+  contactPerson: string,
+  email: string,
+  phoneNumber: string,
+  userId: string,
+  id: number,
+  belongToBusinessCode: string,
+  organizationCode: null,
+  cooperativeLeaderFirstName: null,
+  cooperativeLeaderMiddleName: null,
+  cooperativeLeaderLastName: null,
+  cooperativeLeaderGender: null,
+  hasbeenAssignedAgent: false,
+  onBoardedOn: string,
+  isAssignedToAgentId: null,
+  totalFarmers: 1,
+  farmers: null,
+  wallet: null,
+  onboardedById: null
+}
+
+export interface AgentDashboard {
+  totalCooperatives: number;
+  totalFarmers: number;
+  totalFarmSizeHectares: number;
+  totalFarms: number;
+  mappedFarms: number;
+  unmappedFarms: number;
+  farmersLinkedToCooperatives: number;
+  farmersNotLinkedToCooperatives: number;
+}

@@ -1,3 +1,4 @@
+/* eslint-disable @typescript-eslint/no-explicit-any */
 import {
   LineChart,
   Line,
@@ -7,14 +8,15 @@ import {
   ResponsiveContainer,
   CartesianGrid,
 } from "recharts";
-import { Input } from "@headlessui/react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { selectBusinessName } from "@/states/slices/businessReducer";
 import { useSelector } from "react-redux";
 import { sharedApis } from "@/services/shared";
 import { useEffect, useState } from "react";
 import WithdrawModal from "@/components/ui/withdrawalModal";
-import { selectOrganizations } from "@/states/slices/authReducer";
+import { selectOrganizations, selectUser } from "@/states/slices/authReducer";
+import StatCard from "@/components/dashboard/StatCard";
+import WelcomeSection from "@/components/dashboard/WelcomeSection";
+import { Wallet, TrendingUp, Receipt, Package } from "lucide-react";
 
 //import { useNavigate } from "react-router-dom";
 type Transaction = {
@@ -73,9 +75,8 @@ const getDateRange = (range: DateRangeOption) => {
 };
 
 const FarmerDashboard = () => {
-  const businessName = useSelector(selectBusinessName);
   const organizations = useSelector(selectOrganizations);
-  //  const navigate = useNavigate();
+  const user = useSelector(selectUser);
   const [accountDetails, setAccountDetails] = useState<any>(null);
   const [dashboardSummary, setDashboardSummary] =
     useState<DashboardSummary | null>(null);
@@ -148,75 +149,58 @@ const FarmerDashboard = () => {
   }, []);
 
   return (
-    <div className="flex flex-col min-h-screen bg-gray-100">
-      <header className="flex flex-col sm:flex-row justify-between items-center p-6 bg-white shadow-sm rounded-md mb-4">
-        <div>
-          <h1 className="text-2xl font-bold text-gray-800">
-            Welcome back, <span className="text-green-600">Farmer</span> 👋
-          </h1>
-          <p className="text-sm text-gray-500 mt-1">
-            Track your performance, income, and sales trends
-          </p>
-        </div>
-        <div className="flex items-center gap-3 mt-4 sm:mt-0">
-          <Input
-            placeholder={`Search anything in ${businessName}`}
-            className="w-64 border rounded-lg px-3 py-2 shadow-sm focus:outline-none focus:ring-2 focus:ring-green-400 transition"
-          />
-          <WithdrawModal availableBalance={accountDetails?.availableBalance} />
-        </div>
-      </header>
+    <div className="w-full  mx-auto">
+      {/* Welcome Section */}
+      <WelcomeSection
+        userName={user?.name || "Farmer"}
+        subtitle="Track your performance, income, and sales trends"
+        actionButtonText="Withdraw"
+        onActionClick={() => {
+          // WithdrawModal will be handled separately
+        }}
+      />
+
+      {/* Withdraw Modal Button */}
+      <div className="mb-6 flex justify-end">
+        <WithdrawModal availableBalance={accountDetails?.availableBalance} />
+      </div>
 
       {/* Organizations */}
       {organizations && organizations.length > 0 && (
-        <div className="mx-6 mb-6 bg-white rounded-lg shadow-sm p-4">
+        <div className="mb-6 bg-white rounded-lg shadow-sm p-4">
           <h2 className="text-lg font-semibold mb-2">View Organizations</h2>
           {/* redirect to org management page */}
         </div>
       )}
 
       {/* Stat Cards */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 px-6 mb-6">
-        {[
-          {
-            title: "Wallet Balance",
-            value: accountDetails?.availableBalance ?? 0,
-            color: "text-green-600",
-          },
-          {
-            title: "Total Income",
-            value: dashboardSummary?.totalIncome ?? 0,
-            color: "text-blue-600",
-          },
-          {
-            title: "Transactions",
-            value: dashboardSummary?.totalTransactions ?? 0,
-            color: "text-purple-600",
-          },
-          { title: "Input Value", value: 0, color: "text-orange-600" },
-        ].map((item, i) => (
-          <Card
-            key={i}
-            className="transition-all hover:shadow-md border-t-4 border-green-500 rounded-lg"
-          >
-            <CardHeader>
-              <CardTitle className="text-gray-700 text-sm font-semibold">
-                {item.title}
-              </CardTitle>
-            </CardHeader>
-            <CardContent>
-              <p className={`text-2xl font-bold ${item.color}`}>
-                {item.value.toLocaleString("en-NG", {
-                  style: "currency",
-                  currency: "NGN",
-                })}
-              </p>
-              <p className="text-xs text-gray-400 mt-1">
-                Compared to last period
-              </p>
-            </CardContent>
-          </Card>
-        ))}
+      <div className="flex flex-wrap gap-[7.33px] mb-6 justify-center lg:justify-start">
+        <StatCard
+          title="Wallet Balance"
+          value={accountDetails?.availableBalance?.toLocaleString("en-NG", {
+            style: "currency",
+            currency: "NGN",
+          }) || "₦0"}
+          icon={<Wallet className="w-4 h-4 text-[#686868]" />}
+        />
+        <StatCard
+          title="Total Income"
+          value={dashboardSummary?.totalIncome?.toLocaleString("en-NG", {
+            style: "currency",
+            currency: "NGN",
+          }) || "₦0"}
+          icon={<TrendingUp className="w-4 h-4 text-[#686868]" />}
+        />
+        <StatCard
+          title="Transactions"
+          value={dashboardSummary?.totalTransactions ?? 0}
+          icon={<Receipt className="w-4 h-4 text-[#686868]" />}
+        />
+        <StatCard
+          title="Input Value"
+          value="₦0"
+          icon={<Package className="w-4 h-4 text-[#686868]" />}
+        />
       </div>
 
       {/* Filters */}

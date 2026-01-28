@@ -1,7 +1,6 @@
-
-/* eslint-disable react/react-in-jsx-scope */
 import { API } from "@/config";
 import { Farmers, FarmPlotDetails, FarmResponse } from "@/services/admin/farmers/types";
+import { Farmers as AgentFarmers } from "@/services/agent/type";
 import { agentManagementApis } from "@/services/agent";
 import {  FieldDefinition } from "@/services/shared/mandetype";
 import { selectBusinessCode } from "@/states/slices/businessReducer";
@@ -68,8 +67,31 @@ useEffect(() => {
         userId: "",
         businessCode: businessCode,
     pageNumber});
-  setFarmers(response.data);
-  setFarmerOptions(response.data); 
+  
+  // Map agent Farmers type to admin Farmers type
+  const mappedFarmers: Farmers[] = response.data.map((agentFarmer: AgentFarmers) => ({
+    belongToBusinessCode: businessCode || '',
+    name: agentFarmer.fullName,
+    location: agentFarmer.state || '',
+    state: agentFarmer.state,
+    lga: agentFarmer.lga,
+    phoneNumber: '', // Not available in agent type
+    email: null,
+    userId: agentFarmer.farmerUserId,
+    id: parseInt(agentFarmer.farmerUserId) || 0,
+    onBoardedOn: agentFarmer.dateAdded,
+    gender: '',
+    cooperativeName: agentFarmer.cooperativeStatus || '',
+    belongToCooperativeId: 0,
+    farmerImage: '',
+    Bvn: undefined,
+    isNinVerified: false,
+    nin: undefined,
+    organizationCode: undefined,
+  }));
+  
+  setFarmers(mappedFarmers);
+  setFarmerOptions(mappedFarmers); 
   setSearchLoading(false);
 };
 
@@ -128,6 +150,7 @@ useEffect(() => {
         businessCode
       };
     try {
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
       const fieldData: Record<string, any> = {};
     fields.forEach(f => {
       fieldData[f.key.toString()] = formData[f.key] || "";

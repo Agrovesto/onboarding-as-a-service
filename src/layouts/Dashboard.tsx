@@ -24,7 +24,7 @@ const DashboardLayout = (props: LayoutProps) => {
   }, [isMobileView]);
 
   return (
-    <div className="lg:flex h-screen w-screen ">
+    <div className="lg:flex h-[100vh]  bg-[#F1F1F3]">
       {isMobileView || isTabletView ? (
         <div
           className={`fixed top-0 left-0 bottom-0 w-full bg-gray-800/60 z-20 ${isSideNavVisible ? "" : "hidden"
@@ -41,15 +41,13 @@ const DashboardLayout = (props: LayoutProps) => {
         }}
       />
 
-      <div className="w-full lg:w-[82vw] h-full flex-1 ">
+      <div className="w-full lg:flex-1 h-[calc(100vh-40px)] overflow-hidden bg-white m-5 border border-[#E4E4E6] rounded-[16px]">
         <Header onMenu={() => setSideNavVisible(true)} />
 
-        <div className=" w-full  overflow-x-hidden h-[80%] bg-[#f4f4f4] ">
-          <div className=" pb-0 md:pb-80  px-4 lg:px-0 lg:pb-0 ">
-
+        <div className="w-full  overflow-y-auto h-[calc(100vh-100px)]">
+          <div className="p-4 lg:p-8">
             {props.children}
           </div>
-          
         </div>
       </div>
     </div>

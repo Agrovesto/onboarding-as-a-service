@@ -45,15 +45,15 @@ export default function FarmerInfoTab({ data }: { data: FarmerDetailDto }) {
           {new Date(data.farmer?.onBoardedOn).toLocaleDateString()}
         </p>
         <p>
-          <strong>Cooperative:</strong> {data.cooperative?.name}{" "}
+          <strong>Cooperative:</strong> {data.cooperatives[0]?.name}{" "}
         </p>
-        {data.agent && (
+        {data.agents && (
           <>
             <p>
-              <strong>Agent:</strong> {data.agent?.name}
+              <strong>Agent:</strong> {data.agents[0]?.name}
             </p>
             <p>
-              <strong>Agent Phone:</strong> {data.agent?.phoneNumber}
+              <strong>Agent Phone:</strong> {data.agents[0]?.phoneNumber}
             </p>
           </>
         )}

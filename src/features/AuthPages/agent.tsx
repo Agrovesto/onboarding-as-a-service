@@ -111,7 +111,7 @@ const Agent = ({ onGoBack }: AgentProps) => {
       bvn: "",
       nin: "",
       farmerCategory: "",
-      yearsInAgric: 0,
+    yearsInAgric: 0,
       highestLevelOfEducation: "",
       valueChainDto: [
         {
@@ -125,7 +125,7 @@ const Agent = ({ onGoBack }: AgentProps) => {
       ],
       onboardedByUserId: "",
       id: "",
-    });
+  });
 
   const getStates = async () => {
     try {
@@ -277,7 +277,7 @@ const Agent = ({ onGoBack }: AgentProps) => {
 
     if (!createdUserId) {
       toast.error("User ID not found. Please start over.");
-      return;
+        return;
     }
 
     try {
@@ -537,7 +537,7 @@ const Agent = ({ onGoBack }: AgentProps) => {
 
   // Success page
   if (isSuccess) {
-    return (
+  return (
       <AuthWrapper
       // businessLogo={businessData?.data?.businessLogo}
       // businessName={businessData?.data?.businessName}
@@ -545,7 +545,7 @@ const Agent = ({ onGoBack }: AgentProps) => {
         <div className="w-full max-w-md flex flex-col gap-[32px] items-center text-center">
           <div className="w-16 h-16 bg-[#059669] rounded-[16px] flex items-center justify-center">
             <CheckCircle2 className="w-8 h-8 text-white" />
-          </div>
+      </div>
           <div className="flex flex-col gap-[8px]">
             <h1 className="text-[32px] font-medium text-[#1E1E1E]">
               Welcome to NomaOS
@@ -580,12 +580,12 @@ const Agent = ({ onGoBack }: AgentProps) => {
             <span className="text-[15px] font-normal text-[#686868]">
               Step {step} of 4
             </span>
+                </div>
           </div>
-        </div>
 
-        {/* FORM STEPS */}
+          {/* FORM STEPS */}
         <form onSubmit={handleSubmit} className="flex flex-col gap-[24px]">
-          {step === 1 && (
+            {step === 1 && (
             // <>
             // {isRegistered ? (
             //   <>
@@ -935,8 +935,8 @@ const Agent = ({ onGoBack }: AgentProps) => {
               </div>
 
               <div className="flex bg-[#f7f7f7] border border-[#E9E9E9] rounded-[12px] p-[4px]">
-                <button
-                  type="button"
+                    <button
+                      type="button"
                   onClick={() => handleTabSwitch("phone")}
                   className={`flex-1 py-2 text-center rounded-[10px] transition ${
                     selectedTab === "phone"
@@ -945,7 +945,7 @@ const Agent = ({ onGoBack }: AgentProps) => {
                   }`}
                 >
                   Phone Number
-                </button>
+                    </button>
                 <button
                   type="button"
                   onClick={() => handleTabSwitch("email")}
@@ -957,10 +957,10 @@ const Agent = ({ onGoBack }: AgentProps) => {
                 >
                   Email Address
                 </button>
-              </div>
+                </div>
 
-              {selectedTab === "email" ? (
-                <>
+                {selectedTab === "email" ? (
+                  <>
                   <div className="relative flex flex-col gap-[8px]">
                     <label
                       htmlFor="email"
@@ -975,14 +975,14 @@ const Agent = ({ onGoBack }: AgentProps) => {
                         className="absolute top-[18px] left-3 w-5 h-5"
                       />
                       <input
-                        type="email"
+                      type="email"
                         name="email"
                         placeholder="Enter email address"
                         value={formData.email || ""}
-                        onChange={handleChange}
+                      onChange={handleChange}
                         className="w-full border rounded-[12px] border-[#E4E4E6] p-[16px] pl-10 focus:outline-none shadow-[0px_1px_2px_0px_rgba(16,24,40,0.05)] focus:ring-0 focus:border-green-500"
-                        required
-                      />
+                      required
+                    />
                     </div>
                   </div>
                   <div className="relative flex flex-col gap-[8px]">
@@ -1000,7 +1000,7 @@ const Agent = ({ onGoBack }: AgentProps) => {
                       />
                       <input
                         type={showEmailPin ? "text" : "password"}
-                        name="password"
+                      name="password"
                         placeholder="Enter password"
                         value={formData.password || ""}
                         onChange={handlePasswordChange}
@@ -1042,7 +1042,7 @@ const Agent = ({ onGoBack }: AgentProps) => {
                       />
                       <input
                         type={showConfirmEmailPin ? "text" : "password"}
-                        name="confirmPassword"
+                      name="confirmPassword"
                         placeholder="Confirm password"
                         value={confirmPassword}
                         onChange={handleConfirmPasswordChange}
@@ -1071,9 +1071,9 @@ const Agent = ({ onGoBack }: AgentProps) => {
                       </button>
                     </div>
                   </div>
-                </>
-              ) : (
-                <>
+                  </>
+                ) : (
+                  <>
                   <div className="relative flex flex-col gap-[8px]">
                     <label
                       htmlFor="phoneNumber"
@@ -1088,14 +1088,14 @@ const Agent = ({ onGoBack }: AgentProps) => {
                         className="absolute top-[18px] left-3 w-5 h-5"
                       />
                       <input
-                        type="tel"
+                      type="tel"
                         name="phoneNumber"
                         placeholder="Enter phone number (e.g. 08012345678)"
                         value={formData.phoneNumber || ""}
-                        onChange={handleChange}
+                      onChange={handleChange}
                         className="w-full border rounded-[12px] border-[#E4E4E6] p-[16px] pl-10 focus:outline-none shadow-[0px_1px_2px_0px_rgba(16,24,40,0.05)] focus:ring-0 focus:border-green-500"
-                        required
-                      />
+                      required
+                    />
                     </div>
                   </div>
                   <div className="relative flex flex-col gap-[8px]">
@@ -1115,7 +1115,7 @@ const Agent = ({ onGoBack }: AgentProps) => {
                         type={showPhonePin ? "number" : "password"}
                         name="pin"
                         placeholder="Enter pin"
-                        value={formData.pin || ""}
+                      value={formData.pin || ""}
                         onChange={handlePinChange}
                         className="w-full border rounded-[12px] border-[#E4E4E6] p-[16px] pl-10 pr-10 focus:outline-none shadow-[0px_1px_2px_0px_rgba(16,24,40,0.05)] focus:ring-0 focus:border-green-500"
                       />
@@ -1184,13 +1184,13 @@ const Agent = ({ onGoBack }: AgentProps) => {
                       </button>
                     </div>
                   </div>
-                </>
-              )}
+                  </>
+                )}
 
               <motion.button
                 whileHover={{ scale: 1.05 }}
-                type="button"
-                onClick={nextStep}
+                  type="button"
+                  onClick={nextStep}
                 disabled={isCreatingAccount}
                 className="text-[14px] font-medium w-full h-[50px] bg-[#059669] text-white rounded-[16px] shadow-[0px_1px_2px_0px_rgba(12,156,111,0.06)] flex items-center justify-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed"
               >
@@ -1207,11 +1207,11 @@ const Agent = ({ onGoBack }: AgentProps) => {
                   </>
                 )}
               </motion.button>
-            </>
-          )}
+              </>
+            )}
 
-          {step === 2 && (
-            <>
+            {step === 2 && (
+              <>
               <div className="flex flex-col gap-[8px] items-start">
                 <h1 className="text-[32px] font-medium text-left w-full text-[#1E1E1E]">
                   Tell us about yourself
@@ -1223,15 +1223,15 @@ const Agent = ({ onGoBack }: AgentProps) => {
               </div>
 
               <div className="flex flex-col gap-4 w-full">
-                {(userId || orgCode) && (
-                  <InputField
-                    label="Organization Code"
-                    name="organizationCode"
-                    value={orgCode || ""}
-                    readOnly
-                    disabled
-                  />
-                )}
+                  {(userId || orgCode) && (
+                    <InputField
+                      label="Organization Code"
+                      name="organizationCode"
+                      value={orgCode || ""}
+                      readOnly
+                      disabled
+                    />
+                  )}
                 {/* <SelectField
                     label="Alias"
                     name="alias"
@@ -1256,22 +1256,22 @@ const Agent = ({ onGoBack }: AgentProps) => {
                   />
                 </div>
 
-                <InputField
+                  <InputField
                   label="Middle Name"
                   name="middleName"
                   placeholder="Enter middle name"
-                  onChange={handleChange}
-                />
+                    onChange={handleChange}
+                  />
 
-                <InputField
-                  label="Phone Number"
-                  name="phoneNumber"
-                  type="tel"
+                  <InputField
+                    label="Phone Number"
+                    name="phoneNumber"
+                    type="tel"
                   placeholder="Enter phone number"
                   value={formData.phoneNumber || ""}
-                  onChange={handleChange}
-                  required
-                />
+                    onChange={handleChange}
+                    required
+                  />
 
                 <div className="flex w-full gap-2">
                   <SelectField
@@ -1317,75 +1317,75 @@ const Agent = ({ onGoBack }: AgentProps) => {
                   Tell us where you operate as an agent. This helps NomaOS
                   connect you with farmers and cooperatives in your region.
                 </p>
-              </div>
-
-              <div className="relative">
-                <label
-                  htmlFor="state"
-                  className="text-[16px] leading-[21.12px] font-regular text-[#686868] mb-2 block"
-                >
-                  State
-                </label>
-                <div
-                  className="flex items-center justify-between border border-[#E4E4E6] bg-[#ffffff] rounded-[12px] p-[16px] cursor-pointer"
-                  onClick={() => setIsStateDropdownOpen(!isStateDropdownOpen)}
-                >
-                  <input
-                    type="text"
-                    id="state"
-                    name="state"
-                    value={selectedState?.state ? selectedState?.state : ""}
-                    className={`w-full bg-transparent focus:outline-none ${
-                      selectedState?.state ? "text-[#1E1E1E]" : "text-[#686868]"
-                    }`}
-                    placeholder="Select"
-                    readOnly
-                  />
-                  <ChevronDown className="text-[#686868]" size={20} />
                 </div>
 
-                {isStateDropdownOpen && (
+                <div className="relative">
+                  <label
+                    htmlFor="state"
+                  className="text-[16px] leading-[21.12px] font-regular text-[#686868] mb-2 block"
+                  >
+                  State
+                  </label>
+                  <div
+                  className="flex items-center justify-between border border-[#E4E4E6] bg-[#ffffff] rounded-[12px] p-[16px] cursor-pointer"
+                    onClick={() => setIsStateDropdownOpen(!isStateDropdownOpen)}
+                  >
+                    <input
+                      type="text"
+                      id="state"
+                      name="state"
+                      value={selectedState?.state ? selectedState?.state : ""}
+                    className={`w-full bg-transparent focus:outline-none ${
+                      selectedState?.state ? "text-[#1E1E1E]" : "text-[#686868]"
+                      }`}
+                    placeholder="Select"
+                      readOnly
+                    />
+                  <ChevronDown className="text-[#686868]" size={20} />
+                  </div>
+
+                  {isStateDropdownOpen && (
                   <div className="absolute z-10 w-full mt-1 bg-white border border-[#E4E4E6] rounded-[12px] shadow-lg max-h-60 overflow-auto">
                     <div className="sticky top-0 bg-white p-2 border-b border-[#E4E4E6]">
-                      <div className="relative">
-                        <input
-                          type="text"
-                          value={stateSearchTerm}
-                          onChange={(e) => setStateSearchTerm(e.target.value)}
+                        <div className="relative">
+                          <input
+                            type="text"
+                            value={stateSearchTerm}
+                            onChange={(e) => setStateSearchTerm(e.target.value)}
                           className="w-full py-2 pl-8 pr-4 text-sm border border-[#E4E4E6] bg-transparent rounded-[12px] focus:outline-none focus:ring-2 focus:ring-green-500"
-                          placeholder="Search states..."
-                        />
+                            placeholder="Search states..."
+                          />
                         <Search
                           className="absolute left-2 top-1/2 transform -translate-y-1/2 text-[#686868]"
                           size={16}
                         />
+                        </div>
                       </div>
-                    </div>
-                    {filteredStates.map((st) => (
-                      <div
-                        key={st.state}
+                      {filteredStates.map((st) => (
+                        <div
+                          key={st.state}
                         className="px-4 py-2 hover:bg-[#f7f7f7] cursor-pointer"
-                        onClick={() => {
-                          setSelectedState(st);
-                          setFormData((prev) => ({
-                            ...prev,
-                            state: st.state,
-                          }));
-                          setIsStateDropdownOpen(false);
-                          setStateSearchTerm("");
-                        }}
-                      >
-                        {st.state}
-                      </div>
-                    ))}
-                    {filteredStates.length === 0 && (
+                          onClick={() => {
+                            setSelectedState(st);
+                            setFormData((prev) => ({
+                              ...prev,
+                              state: st.state,
+                            }));
+                            setIsStateDropdownOpen(false);
+                            setStateSearchTerm("");
+                          }}
+                        >
+                          {st.state}
+                        </div>
+                      ))}
+                      {filteredStates.length === 0 && (
                       <div className="px-4 py-2 text-[#686868]">
-                        No state found
-                      </div>
-                    )}
-                  </div>
-                )}
-              </div>
+                          No state found
+                        </div>
+                      )}
+                    </div>
+                  )}
+                </div>
 
               <div className="flex items-center gap-2">
                 <div className="relative">
@@ -1519,21 +1519,21 @@ const Agent = ({ onGoBack }: AgentProps) => {
                     </div>
                   )}
                 </div>
-              </div>
+                </div>
 
               <InputField
                 label="Location"
-                name="location"
+                    name="location"
                 placeholder="Enter address"
                 value={UpdateProfileFormData.location || ""}
-                onChange={handleChange}
-              />
+                    onChange={handleChange}
+                  />
 
               <div className="flex w-full">
                 <motion.button
                   whileHover={{ scale: 1.05 }}
-                  onClick={nextStep}
-                  type="button"
+                    onClick={nextStep}
+                    type="button"
                   className="text-[14px] w-full font-medium px-6 h-[50px] bg-[#059669] text-white rounded-[16px] shadow-[0px_1px_2px_0px_rgba(12,156,111,0.06)] flex items-center justify-center gap-2"
                 >
                   Continue{" "}
@@ -1543,9 +1543,9 @@ const Agent = ({ onGoBack }: AgentProps) => {
                     className="w-4 h-4"
                   />
                 </motion.button>
-              </div>
-            </>
-          )}
+                </div>
+              </>
+            )}
 
           {step === 4 && (
             <>
@@ -1649,30 +1649,30 @@ const Agent = ({ onGoBack }: AgentProps) => {
               <div className="flex w-full">
                 <motion.button
                   whileHover={{ scale: 1.05 }}
-                  type="submit"
-                  disabled={isLoading}
+                    type="submit"
+                    disabled={isLoading}
                   className="text-[14px] w-full font-medium px-6 h-[50px] bg-[#059669] text-white rounded-[16px] shadow-[0px_1px_2px_0px_rgba(12,156,111,0.06)] disabled:opacity-50 flex items-center justify-center gap-2"
-                >
-                  {isLoading ? (
+                  >
+                    {isLoading ? (
                     <Loader2 className="animate-spin w-5 h-5" />
-                  ) : (
+                    ) : (
                     <>Create account </>
-                  )}
+                    )}
                 </motion.button>
-              </div>
-            </>
-          )}
-        </form>
+                </div>
+              </>
+            )}
+          </form>
 
-        <button
+            <button
           onClick={() => {
             prevStep();
           }}
           className="text-center text-[14px] font-normal text-[#686868]"
         >
           Go back
-        </button>
-      </div>
+            </button>
+        </div>
     </AuthWrapper>
   );
 };
