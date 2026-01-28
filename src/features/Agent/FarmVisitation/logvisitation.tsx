@@ -10,6 +10,7 @@ import { VisitationLogRequest, VisitationType } from "@/services/admin/farmvisit
 import farmvisitationApis from "@/services/admin/farmvisitation/farmvisitationApis";
 import { agentManagementApis } from "@/services/agent";
 import { Farmers } from "@/services/admin/farmers/types";
+import type { Farmers as AgentFarmersType } from "@/services/agent/type";
 import { API } from "@/config";
 const Logvisitation = () => {
   const navigate = useNavigate();
@@ -75,11 +76,34 @@ const handleImageChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const response = await agentManagementApis.farmersByAgent({
       pageSize,
       pageNumber,
-      
-        userId:'',
-        businessCode: businessCode
+      userId: "",
+      businessCode,
     });
-    setFarmers(response.data);
+
+    const mappedFarmers: Farmers[] = (response.data || []).map(
+      (agentFarmer: AgentFarmersType) => ({
+        belongToBusinessCode: businessCode || "",
+        name: agentFarmer.fullName,
+        location: agentFarmer.state || "",
+        state: agentFarmer.state,
+        lga: agentFarmer.lga,
+        phoneNumber: "",
+        email: null,
+        userId: agentFarmer.farmerUserId,
+        id: parseInt(agentFarmer.farmerUserId, 10) || 0,
+        onBoardedOn: agentFarmer.dateAdded,
+        gender: "",
+        cooperativeName: agentFarmer.cooperativeStatus || "",
+        belongToCooperativeId: 0,
+        farmerImage: "",
+        Bvn: undefined,
+        isNinVerified: false,
+        nin: undefined,
+        organizationCode: undefined,
+      })
+    );
+
+    setFarmers(mappedFarmers);
   };
 
   useEffect(() => {

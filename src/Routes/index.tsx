@@ -21,7 +21,7 @@ const MainRoutes = () => {
             const superRole = getSuperRole(roles);
 //console.log('super role', superRole);
             switch (superRole) {
-              case UserType.AGENT:
+              case UserType.AGENT:                
                 return agentDashboardRoutes.map((route, index) => (
                   <Route key={index} path={route.path} element={<route.element />} />
                 ));

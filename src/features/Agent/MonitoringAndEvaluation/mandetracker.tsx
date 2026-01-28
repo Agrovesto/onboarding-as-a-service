@@ -1,4 +1,4 @@
-/* eslint-disable react/react-in-jsx-scope */
+/* eslint-disable @typescript-eslint/no-explicit-any */
 import { API } from "@/config";
 import {
   Farmers,
@@ -7,6 +7,7 @@ import {
 } from "@/services/admin/farmers/types";
 import { ApiResponse } from "@/services/admin/warehouses/types";
 import { agentManagementApis } from "@/services/agent";
+import type { Farmers as AgentFarmersType } from "@/services/agent/type";
 import { FieldDefinition } from "@/services/shared/mandetype";
 import { selectBusinessCode } from "@/states/slices/businessReducer";
 import { Search, ArrowLeft } from "lucide-react";
@@ -74,8 +75,33 @@ const AgentMandETracker = () => {
       businessCode: businessCode,
       pageNumber,
     });
-    setFarmers(response.data);
-    setFarmerOptions(response.data);
+
+    // Map agent Farmers type to admin Farmers type
+    const mappedFarmers: Farmers[] = (response.data || []).map(
+      (agentFarmer: AgentFarmersType) => ({
+        belongToBusinessCode: businessCode || "",
+        name: agentFarmer.fullName,
+        location: agentFarmer.state || "",
+        state: agentFarmer.state,
+        lga: agentFarmer.lga,
+        phoneNumber: "", // Not available in agent type
+        email: null,
+        userId: agentFarmer.farmerUserId,
+        id: parseInt(agentFarmer.farmerUserId) || 0,
+        onBoardedOn: agentFarmer.dateAdded,
+        gender: "",
+        cooperativeName: agentFarmer.cooperativeStatus || "",
+        belongToCooperativeId: 0,
+        farmerImage: "",
+        Bvn: undefined,
+        isNinVerified: false,
+        nin: undefined,
+        organizationCode: undefined,
+      })
+    );
+
+    setFarmers(mappedFarmers);
+    setFarmerOptions(mappedFarmers);
     setSearchLoading(false);
   };
 

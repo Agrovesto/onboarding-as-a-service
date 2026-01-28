@@ -5,7 +5,7 @@ import InputDistribution from "@/features/Agent/InputDistribution";
 import PaymentManagement from "@/features/Agent/PaymentManagement";
 import Settings from "@/features/Agent/settings";
 import Notification from "@/features/Agent/notification";
-import AddFarmer from "@/features/Agent/CooperativeManagement/AddFarmer";
+import AddFarmer from "@/features/Agent/CooperativeManagement/FarmerList";
 import FarmersByCooperatives from "@/features/Agent/CooperativeManagement/FamersByCooperatives";
 import FarmerImage from "@/features/Agent/CooperativeManagement/FarmerImage";
 //import FarmerCoordinates from "@/features/Agent/CooperativeManagement/FarmerCoordinates";
@@ -30,13 +30,15 @@ import AgentMonitoringAndEvaluation from "@/features/Agent/MonitoringAndEvaluati
 import AgentMandESubActivities from "@/features/Agent/MonitoringAndEvaluation/subActivity";
 import AgentMandETracker from "@/features/Agent/MonitoringAndEvaluation/mandetracker";
 import FarmerSettings from "@/features/Agent/AgentSettings/farmersettings";
-import AgentCooperative from "@/features/Agent/CooperativeManagement/cooperatives";
+
 import Profilesettings from "@/features/Agent/AgentSettings/profileconfig";
 import Wallet from "@/features/Agent/AgentSettings/walletconfig";
 import UpdateProfile from "@/features/Agent/AgentSettings/profileform";
 import changepassword from "@/features/Agent/changepassword";
-import FarmersList from "@/features/Agent/CooperativeManagement/farmers";
+
 import AddFarmPlot from "@/features/Agent/CooperativeManagement/AddFarmPlot";
+import FarmersList from "@/features/Agent/CooperativeManagement/FarmerList";
+import ViewFarmer from "@/features/Agent/CooperativeManagement/ViewFarmer";
   export const agentDashboardRoutes = [
   {
     id: 1,
@@ -57,12 +59,7 @@ import AddFarmPlot from "@/features/Agent/CooperativeManagement/AddFarmPlot";
     path: "agent/cooperative-management",
     element: CooperativeManagement,
   },
-  {
-    id: 3,
-    name: "Cooperatives",
-    path: "agent/cooperative-management/cooperatives",
-    element: AgentCooperative,
-  },
+
   {
     id: 3,
     name: "Farmers By Cooperative",
@@ -78,8 +75,14 @@ import AddFarmPlot from "@/features/Agent/CooperativeManagement/AddFarmPlot";
    {
     id: 6,
     name: "Add Farmer",
-    path: "agent/cooperative-management/add-farmer",
-    element: AddFarmer,
+    path: "agent/farmers",
+    element: FarmersList,
+  },
+  {
+    id: 6,
+    name: "View Farmer",
+    path: "agent/farmers/view-farmer/:farmerId",
+    element: ViewFarmer,
   },
   {
     id: 2,

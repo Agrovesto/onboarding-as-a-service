@@ -6,10 +6,11 @@ import { useState } from "react";
 import { AuthWrapper } from "@/components/auth";
 import { Email_Icon, Auth_Forgot_Icon, Link_Icon } from "@/assets/images";
 import { motion } from "framer-motion";
+import { Link } from "react-router-dom";
 
 const ForgotPassword = () => {
   const [email, setEmail] = useState("");
-  const [isEmailSent, setIsEmailSent] = useState(true);
+  const [isEmailSent, setIsEmailSent] = useState(false);
 
   return (
     <AuthWrapper>
@@ -74,6 +75,7 @@ const ForgotPassword = () => {
             </p>
           </motion.button>
         </form>
+        <div className="flex justify-center"> <Link to="/login">Back to Login</Link> </div>
       </div>
     </AuthWrapper>
   );
