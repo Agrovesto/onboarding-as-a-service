@@ -53,7 +53,7 @@ const Overview = () => {
     <div className="w-full  mx-auto">
       {/* Welcome Section */}
       <WelcomeSection
-        userName={user?.name || "User"}
+        userName={user?.name}
         onActionClick={() => setIsDrawerOpen(true)}
       />
 

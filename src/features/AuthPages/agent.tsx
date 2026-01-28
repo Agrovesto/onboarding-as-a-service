@@ -219,6 +219,10 @@ const Agent = ({ onGoBack }: AgentProps) => {
     e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>
   ) => setFormData({ ...formData, [e.target.name]: e.target.value });
 
+  const handleUpdateProfileChange = (
+    e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>
+  ) => setUpdateProfileFormData({ ...UpdateProfileFormData, [e.target.name]: e.target.value });
+
   // Handle PIN input (for phone registration)
   const handlePinChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const value = e.target.value;
@@ -1244,14 +1248,14 @@ const Agent = ({ onGoBack }: AgentProps) => {
                     label="First Name"
                     name="firstName"
                     placeholder="Enter first name"
-                    onChange={handleChange}
+                    onChange={handleUpdateProfileChange}
                     className="w-full"
                   />
                   <InputField
                     label="Last Name"
                     name="lastName"
                     placeholder="Enter last name"
-                    onChange={handleChange}
+                    onChange={handleUpdateProfileChange}
                     className="w-full"
                   />
                 </div>
@@ -1260,7 +1264,7 @@ const Agent = ({ onGoBack }: AgentProps) => {
                   label="Middle Name"
                   name="middleName"
                   placeholder="Enter middle name"
-                    onChange={handleChange}
+                    onChange={handleUpdateProfileChange}
                   />
 
                   <InputField
@@ -1268,8 +1272,8 @@ const Agent = ({ onGoBack }: AgentProps) => {
                     name="phoneNumber"
                     type="tel"
                   placeholder="Enter phone number"
-                  value={formData.phoneNumber || ""}
-                    onChange={handleChange}
+                  value={UpdateProfileFormData.phoneNumber || ""}
+                    onChange={handleUpdateProfileChange}
                     required
                   />
 
@@ -1278,13 +1282,13 @@ const Agent = ({ onGoBack }: AgentProps) => {
                     label="Gender"
                     name="gender"
                     options={["Male", "Female"]}
-                    onChange={handleChange}
+                    onChange={handleUpdateProfileChange}
                   />
                   <InputField
                     label="Date of Birth"
                     name="dateOfBirth"
                     type="date"
-                    onChange={handleChange}
+                    onChange={handleUpdateProfileChange}
                   />
                 </div>
               </div>
@@ -1367,7 +1371,7 @@ const Agent = ({ onGoBack }: AgentProps) => {
                         className="px-4 py-2 hover:bg-[#f7f7f7] cursor-pointer"
                           onClick={() => {
                             setSelectedState(st);
-                            setFormData((prev) => ({
+                            setUpdateProfileFormData((prev) => ({
                               ...prev,
                               state: st.state,
                             }));
@@ -1503,7 +1507,7 @@ const Agent = ({ onGoBack }: AgentProps) => {
                           className="px-4 py-2 hover:bg-[#f7f7f7] cursor-pointer"
                           onClick={() => {
                             setSelectedWard(wd);
-                            setFormData((prev) => ({ ...prev, ward: wd.name }));
+                            setUpdateProfileFormData((prev) => ({ ...prev, ward: wd.name }));
                             setIsWardDropdownOpen(false);
                             setWardSearchTerm("");
                           }}
@@ -1526,7 +1530,7 @@ const Agent = ({ onGoBack }: AgentProps) => {
                     name="location"
                 placeholder="Enter address"
                 value={UpdateProfileFormData.location || ""}
-                    onChange={handleChange}
+                    onChange={handleUpdateProfileChange}
                   />
 
               <div className="flex w-full">
@@ -1638,11 +1642,11 @@ const Agent = ({ onGoBack }: AgentProps) => {
                 </div>
                 <div className="text-[14px] flex items-center justify-between gap-2 font-normal text-[#686868]">
                   <span className="font-regular text-[#686868]">Ward:</span>
-                  <p className="text-[#686868]">{selectedWard?.name || "NA"}</p>
+                  <p className="text-[#686868]">{UpdateProfileFormData.ward || "NA"}</p>
                 </div>
                 <div className="text-[14px] flex items-center justify-between gap-2 font-normal text-[#686868]">
                   <span className="font-regular text-[#686868]">Location:</span>
-                  <p className="text-[#686868]">{selectedLga?.name || "NA"}</p>
+                  <p className="text-[#686868]">{UpdateProfileFormData?.location || "NA"}</p>
                 </div>
               </div>
 

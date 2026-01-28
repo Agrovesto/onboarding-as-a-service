@@ -15,7 +15,7 @@ export interface LoginResponsePayload {
   data: {
     token: string;
     tokenType: number;
-    expiresOn: string;
+    expiresOn: string;    
     id: string;
     twoFactorEnabled: boolean;
     expiresIn: number;

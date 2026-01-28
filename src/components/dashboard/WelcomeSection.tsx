@@ -9,7 +9,7 @@ interface WelcomeSectionProps {
 }
 
 const WelcomeSection: React.FC<WelcomeSectionProps> = ({
-  userName = 'User',
+  userName,
   subtitle = 'Overview of your farmers, cooperatives, and farm mapping activity',
   actionButtonText = 'Add farmer',
   onActionClick,
