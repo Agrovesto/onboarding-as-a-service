@@ -16,6 +16,7 @@ import {
   Cooperatives,
   GetCooperativesFromAgentResponse,
   CooperativeFromAgent,
+  AgentDashboard,
 } from "./type";
 export const agentManagementApis = {
   getWarehouseStockData: async (params: any) => {
@@ -303,10 +304,10 @@ export const getCooperativesFromAgent = async (params: {
 export const assignFarmerToCooperative = async (params: {
   businessCode: string;
   cooperativeIds: string[];
-  farmerId: number;
+  Id: number;
 }) => {
   const response = await API.post(
-    `/api/v2/account/assign-cooperatives-to-farmer?businessCode=${params.businessCode}&cooperativeIds=${params.cooperativeIds}&id=${params.farmerId}`
+    `/api/v2/account/assign-cooperatives-to-farmer?businessCode=${params.businessCode}&cooperativeIds=${params.cooperativeIds}&id=${params.Id}`
   );
   return response.data;
 }
@@ -315,7 +316,7 @@ export const assignFarmerToCooperative = async (params: {
 export const removeFarmerFromCooperative = async (params: {
   businessCode: string;
   cooperativeId: number;
-  farmerId: number;
+  farmerId: string;
 }) => {
   const response = await API.post(
     `/api/v2/profile/remove-farmer-from-cooperative?businessCode=${params.businessCode}&id=${params.cooperativeId}&userId=${params.farmerId}`
@@ -326,7 +327,7 @@ export const removeFarmerFromCooperative = async (params: {
 //update farmer profile
 export const updateFarmerProfile = async (params: {
   businessCode: string;
-  farmerId: number;
+  farmerId: string;
 }) => {
   const response = await API.post(
     `/api/v2/profile/update-farmer-profile?businessCode=${params.businessCode}&userId=${params.farmerId}`
@@ -337,7 +338,7 @@ export const updateFarmerProfile = async (params: {
 // upload farmer live image 
 export const uploadFarmerLiveImage = async (params: {
   businessCode: string;
-  farmerId: number;
+  farmerId: string;
   userType?: string;
 }, payload: FormData) => {
   const userType = params.userType || 'Farmer';
@@ -359,6 +360,16 @@ export const getFarmerProfile = async (params: {
 }) => {
   const response = await API.get(
     `/api/v2/profile/farmer?userId=${params.farmerId}`
+  );
+  return response.data;
+}
+
+// get agent dashbpard 
+export const getAgentDashboard = async (params: {
+  businessCode: string;
+}) => {
+  const response = await API.get<ApiResponse<AgentDashboard>>(
+    `/api/v2/agent/dashboard?businessCode=${params.businessCode}`
   );
   return response.data;
 }

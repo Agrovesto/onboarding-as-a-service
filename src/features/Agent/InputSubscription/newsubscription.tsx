@@ -10,6 +10,7 @@ import { Farmers } from "@/services/admin/farmers/types";
 import {
   AccountDetails,
   SubscriptionInterestRequest,
+  Farmers as AgentFarmers,
 } from "@/services/agent/type";
 import { Bundle } from "@/services/admin/bundlemgt/types";
 import bundleMgtApis from "@/services/admin/bundlemgt/bundleMgtApis";
@@ -74,8 +75,31 @@ const NewSubscription = () => {
         userId: "",
         businessCode,
       });
-      setFarmers(response.data || []);
-      if (!response.data || response.data.length === 0) {
+      
+      // Map agent Farmers type to admin Farmers type
+      const mappedFarmers: Farmers[] = (response.data || []).map((agentFarmer: AgentFarmers) => ({
+        belongToBusinessCode: businessCode || '',
+        name: agentFarmer.fullName,
+        location: agentFarmer.state || '',
+        state: agentFarmer.state,
+        lga: agentFarmer.lga,
+        phoneNumber: '', // Not available in agent type
+        email: null,
+        userId: agentFarmer.farmerUserId,
+        id: parseInt(agentFarmer.farmerUserId) || 0,
+        onBoardedOn: agentFarmer.dateAdded,
+        gender: '',
+        cooperativeName: agentFarmer.cooperativeStatus || '',
+        belongToCooperativeId: 0,
+        farmerImage: '',
+        Bvn: undefined,
+        isNinVerified: false,
+        nin: undefined,
+        organizationCode: undefined,
+      }));
+      
+      setFarmers(mappedFarmers);
+      if (!mappedFarmers || mappedFarmers.length === 0) {
         setFarmersError("No farmers available");
       }
     } catch (error: any) {

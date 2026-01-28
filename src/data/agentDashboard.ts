@@ -30,7 +30,7 @@ import AgentMonitoringAndEvaluation from "@/features/Agent/MonitoringAndEvaluati
 import AgentMandESubActivities from "@/features/Agent/MonitoringAndEvaluation/subActivity";
 import AgentMandETracker from "@/features/Agent/MonitoringAndEvaluation/mandetracker";
 import FarmerSettings from "@/features/Agent/AgentSettings/farmersettings";
-import AgentCooperative from "@/features/Agent/CooperativeManagement/cooperatives";
+
 import Profilesettings from "@/features/Agent/AgentSettings/profileconfig";
 import Wallet from "@/features/Agent/AgentSettings/walletconfig";
 import UpdateProfile from "@/features/Agent/AgentSettings/profileform";
@@ -59,12 +59,7 @@ import ViewFarmer from "@/features/Agent/CooperativeManagement/ViewFarmer";
     path: "agent/cooperative-management",
     element: CooperativeManagement,
   },
-  {
-    id: 3,
-    name: "Cooperatives",
-    path: "agent/cooperative-management/cooperatives",
-    element: AgentCooperative,
-  },
+
   {
     id: 3,
     name: "Farmers By Cooperative",

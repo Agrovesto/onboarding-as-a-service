@@ -128,7 +128,7 @@ const ViewFarmer = () => {
 
   // Confirm removal after modal confirmation
   const handleConfirmRemove = async () => {
-    if (!selectedCooperativeForRemoval || !farmerData?.farmer.id || !businessCode) {
+    if (!selectedCooperativeForRemoval || !farmerId || !businessCode) {
       toast.error('Missing required information');
       return;
     }
@@ -138,7 +138,7 @@ const ViewFarmer = () => {
       await removeFarmerFromCooperative({
         businessCode,
         cooperativeId: selectedCooperativeForRemoval.id,
-        farmerId: farmerData.farmer.id,
+        farmerId: farmerId || '',
       });
 
       toast.success('Farmer removed from cooperative successfully');
@@ -159,7 +159,7 @@ const ViewFarmer = () => {
 
   // Handle update farmer profile
   const handleUpdateProfile = async () => {
-    if (!farmerData?.farmer.id || !businessCode) {
+    if (!farmerId || !businessCode) {
       toast.error('Missing required information');
       return;
     }
@@ -167,7 +167,7 @@ const ViewFarmer = () => {
     try {
       await updateFarmerProfile({
         businessCode,
-        farmerId: farmerData.farmer.id,
+        farmerId: farmerId || '',
       });
 
       toast.success('Farmer profile updated successfully');
@@ -554,7 +554,7 @@ const ViewFarmer = () => {
         isOpen={isLinkModalOpen}
         onClose={() => setIsLinkModalOpen(false)}
         businessCode={businessCode}
-        farmerId={farmerData?.farmer.id || 0}
+        Id={farmer.id as number}
         onSuccess={refreshFarmerData}
       />
 
@@ -563,7 +563,7 @@ const ViewFarmer = () => {
         isOpen={isUploadImageModalOpen}
         onClose={() => setIsUploadImageModalOpen(false)}
         businessCode={businessCode}
-        farmerId={farmerData?.farmer.id || 0}
+        farmerId={farmerId || ''}
         onSuccess={refreshFarmerData}
       />
 

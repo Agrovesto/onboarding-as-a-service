@@ -9,7 +9,7 @@ interface UploadLiveImageModalProps {
   isOpen: boolean;
   onClose: () => void;
   businessCode: string | null;
-  farmerId: number;
+  farmerId: string;
   onSuccess?: () => void;
 }
 
@@ -74,7 +74,7 @@ const UploadLiveImageModal = ({
       await uploadFarmerLiveImage(
         {
           businessCode,
-          farmerId,
+           farmerId,
           userType: 'Farmer',
         },
         formData

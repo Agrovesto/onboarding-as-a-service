@@ -11,7 +11,7 @@ interface LinkCooperativeModalProps {
   isOpen: boolean;
   onClose: () => void;
   businessCode: string | null;
-  farmerId: number;
+  Id: number;
   onSuccess?: () => void;
 }
 
@@ -19,7 +19,7 @@ const LinkCooperativeModal = ({
   isOpen,
   onClose,
   businessCode,
-  farmerId,
+  Id,
   onSuccess,
 }: LinkCooperativeModalProps) => {
   const [cooperatives, setCooperatives] = useState<CooperativeFromAgent[]>([]);
@@ -88,7 +88,7 @@ const LinkCooperativeModal = ({
       return;
     }
 
-    if (!farmerId || !businessCode) {
+    if (!Id || !businessCode) {
       toast.error('Missing required information');
       return;
     }
@@ -98,7 +98,7 @@ const LinkCooperativeModal = ({
       await assignFarmerToCooperative({
         businessCode,
         cooperativeIds: [selectedCooperativeId],
-        farmerId
+         Id
       });
       toast.success('Farmer linked to cooperative successfully');
       onClose();

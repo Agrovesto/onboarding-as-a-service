@@ -74,6 +74,11 @@ export interface FarmerDetailDto {
     onboardedById: string | null
   }[] | null;
   farmerImage?: {
+    id: number;
+    imageName: string;
+    farmerUserId: string;
+    belongToBusinessCode: string;
+    organizationCode: string;
     imageKey: string;
   } | null;
   plotDetails: {

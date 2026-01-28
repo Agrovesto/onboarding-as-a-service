@@ -1,4 +1,3 @@
-/* eslint-disable react/react-in-jsx-scope */
 import { useEffect, useState } from "react";
 import { Search, Pencil, ViewIcon } from "lucide-react";
 import { useNavigate } from "react-router-dom";
@@ -15,6 +14,7 @@ import { MoreVertical, User } from "lucide-react";
 import moment from "moment";
 import { Farmers } from "@/services/admin/farmers/types";
 import { agentManagementApis } from "@/services/agent";
+import type { Farmers as AgentFarmersType } from "@/services/agent/type";
 import { selectBusinessCode, selectBusinessName } from "@/states/slices/businessReducer";
 import { useSelector } from "react-redux";
 const AgentFarmers = () => {
@@ -43,10 +43,32 @@ const businessCode = useSelector(selectBusinessCode);
         businessCode: businessCode
       });
 
-      if (!response.data || response.data.length === 0) {
+      // Map agent Farmers type to admin Farmers type
+      const mappedFarmers: Farmers[] = (response.data || []).map((agentFarmer: AgentFarmersType) => ({
+        belongToBusinessCode: businessCode || '',
+        name: agentFarmer.fullName,
+        location: agentFarmer.state || '',
+        state: agentFarmer.state,
+        lga: agentFarmer.lga,
+        phoneNumber: '', // Not available in agent type
+        email: null,
+        userId: agentFarmer.farmerUserId,
+        id: parseInt(agentFarmer.farmerUserId) || 0,
+        onBoardedOn: agentFarmer.dateAdded,
+        gender: '',
+        cooperativeName: agentFarmer.cooperativeStatus || '',
+        belongToCooperativeId: 0,
+        farmerImage: '',
+        Bvn: undefined,
+        isNinVerified: false,
+        nin: undefined,
+        organizationCode: undefined,
+      }));
+
+      if (!mappedFarmers || mappedFarmers.length === 0) {
         setDataAvailable(false);
       } else {
-        setFarmers(response.data);
+        setFarmers(mappedFarmers);
         setDataAvailable(true);
       }
 

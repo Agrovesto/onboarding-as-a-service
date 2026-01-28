@@ -161,3 +161,14 @@ export interface CooperativeFromAgent {
   wallet: null,
   onboardedById: null
 }
+
+export interface AgentDashboard {
+  totalCooperatives: number;
+  totalFarmers: number;
+  totalFarmSizeHectares: number;
+  totalFarms: number;
+  mappedFarms: number;
+  unmappedFarms: number;
+  farmersLinkedToCooperatives: number;
+  farmersNotLinkedToCooperatives: number;
+}
