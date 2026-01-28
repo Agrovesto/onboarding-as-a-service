@@ -188,9 +188,11 @@ const Login = () => {
     if (tab === "email") {
       setEmail("");
       setPassword("");
+      setEmailError(false);
     } else {
       setPhoneNumber("");
       setPin("");
+      setPhoneNumberError(false);
     }
     setSelectedTab(tab);
   };
