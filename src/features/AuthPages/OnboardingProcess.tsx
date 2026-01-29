@@ -31,12 +31,14 @@ import {
   CreateAccountPayloadTypes,
   CreateProfilePayloadTypes,
 } from "@/services/auth/types";
+import { emailRegex, phoneNumberRegex } from "@/helperFunction/utils";
 
-interface AgentProps {
+interface OnboardingProcessProps {
   onGoBack?: () => void;
+  selectedRole?: string;
 }
 
-const Agent = ({ onGoBack }: AgentProps) => {
+const OnboardingProcess = ({ onGoBack, selectedRole }: OnboardingProcessProps) => {
   const navigate = useNavigate();
   const dispatch = useAppDispatch();
   const [searchParams] = useSearchParams();
@@ -89,6 +91,10 @@ const Agent = ({ onGoBack }: AgentProps) => {
   });
   const [confirmPin, setConfirmPin] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
+  const [emailError, setEmailError] = useState(false);
+  const [phoneNumberError, setPhoneNumberError] = useState(false);
+  const [emailTouched, setEmailTouched] = useState(false);
+  const [phoneNumberTouched, setPhoneNumberTouched] = useState(false);
 
   const [UpdateProfileFormData, setUpdateProfileFormData] =
     useState<CreateProfilePayloadTypes>({
@@ -126,6 +132,10 @@ const Agent = ({ onGoBack }: AgentProps) => {
       onboardedByUserId: "",
       id: "",
   });
+
+  // Validation computed values (only for button disable, not for showing errors)
+  const isEmailValid = emailRegex.test(formData.email || "");
+  const isPhoneNumberValid = phoneNumberRegex.test(formData.phoneNumber || "");
 
   const getStates = async () => {
     try {
@@ -264,6 +274,8 @@ const Agent = ({ onGoBack }: AgentProps) => {
         pin: "",
       }));
       setConfirmPin("");
+      setPhoneNumberError(false);
+      setPhoneNumberTouched(false);
     } else {
       setFormData((prev) => ({
         ...prev,
@@ -271,8 +283,43 @@ const Agent = ({ onGoBack }: AgentProps) => {
         password: "",
       }));
       setConfirmPassword("");
+      setEmailError(false);
+      setEmailTouched(false);
     }
     setSelectedTab(tab);
+  };
+
+  // Handle email blur validation
+  const handleEmailBlur = () => {
+    setEmailTouched(true);
+    const isValid = emailRegex.test(formData.email || "");
+    setEmailError(!isValid);
+    if (!isValid && formData.email) {
+      toast.error("Please enter a valid email address");
+    }
+  };
+
+  // Handle phone number blur validation
+  const handlePhoneNumberBlur = () => {
+    setPhoneNumberTouched(true);
+    const isValid = phoneNumberRegex.test(formData.phoneNumber || "");
+    setPhoneNumberError(!isValid);
+    if (!isValid && formData.phoneNumber) {
+      toast.error("Please enter a valid phone number (11 digits)");
+    }
+  };
+
+  // Edit handlers for review step
+  // const handleEditAccountInfo = () => {
+  //   setStep(1);
+  // };
+
+  const handleEditPersonalInfo = () => {
+    setStep(2);
+  };
+
+  const handleEditCoverageArea = () => {
+    setStep(3);
   };
 
   //Submit (Create Profile handler)
@@ -339,8 +386,16 @@ const Agent = ({ onGoBack }: AgentProps) => {
 
   // Handle account creation (Step 1 - Create Account)
   const handleCreateAccount = async () => {
-    // Validate required fields
     if (selectedTab === "email") {
+      // Validate email fields
+      if (!formData.email) {
+        toast.error("Please enter your email address");
+        return;
+      }
+      if (!isEmailValid) {
+        toast.error("Please enter a valid email address");
+        return;
+      }
       if (!formData.email) {
         toast.error("Please enter your email address");
         return;
@@ -358,8 +413,13 @@ const Agent = ({ onGoBack }: AgentProps) => {
         return;
       }
     } else {
+      // Validate phone fields
       if (!formData.phoneNumber) {
         toast.error("Please enter your phone number");
+        return;
+      }
+      if (!isPhoneNumberValid) {
+        toast.error("Please enter a valid phone number (11 digits)");
         return;
       }
       if (!formData.pin) {
@@ -379,7 +439,7 @@ const Agent = ({ onGoBack }: AgentProps) => {
     try {
       setIsCreatingAccount(true);
       const params = {
-        userType: "Agent",
+        userType: selectedRole,
         businessCode: bsCd,
       };
 
@@ -984,9 +1044,19 @@ const Agent = ({ onGoBack }: AgentProps) => {
                         placeholder="Enter email address"
                         value={formData.email || ""}
                       onChange={handleChange}
-                        className="w-full border rounded-[12px] border-[#E4E4E6] p-[16px] pl-10 focus:outline-none shadow-[0px_1px_2px_0px_rgba(16,24,40,0.05)] focus:ring-0 focus:border-green-500"
-                      required
+                        onBlur={handleEmailBlur}
+                        className={`w-full border rounded-[12px] p-[16px] pl-10 focus:outline-none shadow-[0px_1px_2px_0px_rgba(16,24,40,0.05)] focus:ring-0 ${
+                          emailTouched && emailError
+                            ? "border-red-500 focus:border-red-500"
+                            : "border-[#E4E4E6] focus:border-green-500"
+                        }`}
+     
                     />
+                    {emailTouched && emailError && (
+                      <p className="text-[14px] text-red-600 mt-1">
+                        Please enter a valid email address
+                      </p>
+                    )}
                     </div>
                   </div>
                   <div className="relative flex flex-col gap-[8px]">
@@ -1097,9 +1167,19 @@ const Agent = ({ onGoBack }: AgentProps) => {
                         placeholder="Enter phone number (e.g. 08012345678)"
                         value={formData.phoneNumber || ""}
                       onChange={handleChange}
-                        className="w-full border rounded-[12px] border-[#E4E4E6] p-[16px] pl-10 focus:outline-none shadow-[0px_1px_2px_0px_rgba(16,24,40,0.05)] focus:ring-0 focus:border-green-500"
-                      required
+                        onBlur={handlePhoneNumberBlur}
+                        className={`w-full border rounded-[12px] p-[16px] pl-10 focus:outline-none shadow-[0px_1px_2px_0px_rgba(16,24,40,0.05)] focus:ring-0 ${
+                          phoneNumberTouched && phoneNumberError
+                            ? "border-red-500 focus:border-red-500"
+                            : "border-[#E4E4E6] focus:border-green-500"
+                        }`}
+                    
                     />
+                    {phoneNumberTouched && phoneNumberError && (
+                      <p className="text-[14px] text-red-600 mt-1">
+                        Please enter a valid phone number (11 digits)
+                      </p>
+                    )}
                     </div>
                   </div>
                   <div className="relative flex flex-col gap-[8px]">
@@ -1195,7 +1275,7 @@ const Agent = ({ onGoBack }: AgentProps) => {
                 whileHover={{ scale: 1.05 }}
                   type="button"
                   onClick={nextStep}
-                disabled={isCreatingAccount}
+                disabled={isCreatingAccount || (selectedTab === "email" && !isEmailValid) || (selectedTab === "phone" && !isPhoneNumberValid)}
                 className="text-[14px] font-medium w-full h-[50px] bg-[#059669] text-white rounded-[16px] shadow-[0px_1px_2px_0px_rgba(12,156,111,0.06)] flex items-center justify-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed"
               >
                 {isCreatingAccount ? (
@@ -1210,7 +1290,9 @@ const Agent = ({ onGoBack }: AgentProps) => {
                     />
                   </>
                 )}
+                
               </motion.button>
+             
               </>
             )}
 
@@ -1250,6 +1332,7 @@ const Agent = ({ onGoBack }: AgentProps) => {
                     placeholder="Enter first name"
                     onChange={handleUpdateProfileChange}
                     className="w-full"
+                    value={UpdateProfileFormData.firstName || ""}
                   />
                   <InputField
                     label="Last Name"
@@ -1257,6 +1340,7 @@ const Agent = ({ onGoBack }: AgentProps) => {
                     placeholder="Enter last name"
                     onChange={handleUpdateProfileChange}
                     className="w-full"
+                    value={UpdateProfileFormData.lastName || ""}
                   />
                 </div>
 
@@ -1265,6 +1349,7 @@ const Agent = ({ onGoBack }: AgentProps) => {
                   name="middleName"
                   placeholder="Enter middle name"
                     onChange={handleUpdateProfileChange}
+                    value={UpdateProfileFormData.middleName || ""}
                   />
 
                   <InputField
@@ -1272,9 +1357,10 @@ const Agent = ({ onGoBack }: AgentProps) => {
                     name="phoneNumber"
                     type="tel"
                   placeholder="Enter phone number"
-                  value={UpdateProfileFormData.phoneNumber || ""}
+  
                     onChange={handleUpdateProfileChange}
-                    required
+             
+                    value={UpdateProfileFormData.phoneNumber || ""}
                   />
 
                 <div className="flex w-full gap-2">
@@ -1283,13 +1369,16 @@ const Agent = ({ onGoBack }: AgentProps) => {
                     name="gender"
                     options={["Male", "Female"]}
                     onChange={handleUpdateProfileChange}
+                    value={UpdateProfileFormData.gender || ""}
                   />
                   <InputField
                     label="Date of Birth"
                     name="dateOfBirth"
                     type="date"
                     onChange={handleUpdateProfileChange}
+                    value={UpdateProfileFormData.dateOfBirth || ""}
                   />
+
                 </div>
               </div>
 
@@ -1568,22 +1657,26 @@ const Agent = ({ onGoBack }: AgentProps) => {
                   <h3 className="text-[14px] font-medium text-[#686868]">
                     Account Information
                   </h3>
-                  <button type="button" className="text-[#059669] text-sm">
+                  {/* <button type="button" className="text-[#059669] text-sm">
                     <img src={Edit_Icon} alt="edit" className="w-4 h-4" />
-                  </button>
+                  </button> */}
                 </div>
                 <div className="text-[14px] flex items-center justify-between gap-2 font-normal text-[#686868]">
                   <span className="font-regular text-[#686868]">
-                    Email address:
+                    {selectedTab === "email" ? "Email address:" : "Phone number:"}
                   </span>
-                  <p className="text-[#686868]">{formData.email || "NA"}</p>
+                  <p className="text-[#686868]">{selectedTab === "email" ? formData.email || "NA" : formData.phoneNumber || "NA"}</p>
                 </div>
 
                 <div className="flex justify-between items-center pt-3 border-t border-[#EFEFF3]">
                   <h3 className="text-[14px] font-medium text-[#686868]">
                     Personal Information
                   </h3>
-                  <button type="button" className="text-[#059669] text-sm">
+                  <button 
+                    type="button" 
+                    onClick={handleEditPersonalInfo}
+                    className="text-[#059669] text-sm hover:opacity-80 transition-opacity"
+                  >
                     <img src={Edit_Icon} alt="edit" className="w-4 h-4" />
                   </button>
                 </div>
@@ -1624,7 +1717,11 @@ const Agent = ({ onGoBack }: AgentProps) => {
                   <h3 className="text-[14px] font-medium text-[#686868]">
                     Agent Coverage Area
                   </h3>
-                  <button type="button" className="text-[#059669] text-sm">
+                  <button 
+                    type="button" 
+                    onClick={handleEditCoverageArea}
+                    className="text-[#059669] text-sm hover:opacity-80 transition-opacity"
+                  >
                     <img src={Edit_Icon} alt="edit" className="w-4 h-4" />
                   </button>
                 </div>
@@ -1723,4 +1820,4 @@ const SelectField = ({
   </div>
 );
 
-export default Agent;
+export default OnboardingProcess;
