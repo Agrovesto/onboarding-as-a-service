@@ -50,7 +50,7 @@ const Overview = () => {
   const notLinkedToCooperatives = agentDashboard?.farmersNotLinkedToCooperatives ?? 0;
 
   return (
-    <div className="w-full  mx-auto">
+    <div className="w-full  mx-auto p-4 lg:p-0">
       {/* Welcome Section */}
       <WelcomeSection
         userName={user?.name}
@@ -68,7 +68,7 @@ const Overview = () => {
       />
 
       {/* Stat Cards */}
-      <div className="flex  gap-[7.33px] mb-6 justify-center lg:justify-start">
+      <div className="flex flex-col lg:flex-row gap-[7.33px] mb-6 justify-center lg:justify-start">
         <StatCard
           title="Total Cooperatives"
           value={totalCooperatives}

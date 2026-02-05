@@ -1,11 +1,12 @@
-import { MenuIcon, Search, Bell, ChevronDown } from "lucide-react";
+import { Search, Bell, ChevronDown } from "lucide-react";
 import { useSelector } from "react-redux";
 import { selectUser } from "@/states/slices/authReducer";
 import { selectRoles } from "@/states/slices/authReducer";
-import { getSuperRole, UserType } from "@/utils/functions/Enums";
+import { getSuperRole } from "@/utils/functions/Enums";
+import { getSidebarTitle } from "@/utils/functions";
 import { useState, useEffect, useRef } from "react";
 import { useLocation } from "react-router-dom";
-import { organizeAgentLinks, organizeFarmerLinks } from "./SidebarData";
+import { Menu_Icon } from "@/assets/images";
 
 interface HeaderProps {
   onMenu: () => void;
@@ -40,48 +41,22 @@ const Header = (props: HeaderProps) => {
     };
   }, []);
 
-  const getSidebarTitle = () => {
-    // Get sidebar sections based on user role
-    let sections;
-    switch (superRole) {
-      case UserType.AGENT:
-      case UserType.FIELD:
-      case UserType.WAREHOUSE:
-      case UserType.OPERATION:
-        sections = organizeAgentLinks();
-        break;
-      case UserType.FARMER:
-        sections = organizeFarmerLinks();
-        break;
-      default:
-        return "Dashboard";
-    }
-
-    // Flatten all links from all sections
-    const allLinks = sections.flatMap((section) => section.links);
-
-    // Find the link that matches the current pathname
-    const currentLink = allLinks.find((link) => link.path === location.pathname);
-
-    // Return the label of the current link, or "Dashboard" as fallback
-    return currentLink?.label || "Dashboard";
-  };
 
   return (
     <div className="h-[58px] flex items-center justify-between px-4 border-b border-[#e4e4e6] sticky top-0 z-10">
       {/* Mobile Menu Button */}
       <div className="flex items-center lg:hidden">
         <button onClick={props.onMenu} className="p-2">
-          <MenuIcon className="w-5 h-5 text-[#686868]" />
+            <img src={Menu_Icon} alt="Menu Icon" className="" />
         </button>
       </div>
-      <div className="flex items-center lg:flex">
-        <h1 className="leading-[28px] text-[#1E1E1E] font-bold text-[16px]">{getSidebarTitle()}</h1>
+      <div className=" items-center lg:flex hidden">
+        <h1 className="leading-[28px] text-[#1E1E1E] font-bold text-[16px]">{getSidebarTitle(superRole, location.pathname)}</h1>
 
       </div>
 
       {/* Desktop Header Content */}
-      <div className="hidden lg:flex lg:flex-1 lg:items-center lg:justify-end lg:gap-2">
+      <div className=" lg:flex lg:flex-1 lg:items-center lg:justify-end lg:gap-2">
         {/* Search Bar */}
         <div className="relative w-full max-w-[252px] hidden xl:block">
           <button className="w-full bg-white border border-[#e4e4e6] rounded-[12px] px-[10px] py-[9px] shadow-[0px_1px_2px_0px_rgba(229,229,229,0.38)] flex items-center gap-[26px]">
@@ -93,6 +68,7 @@ const Header = (props: HeaderProps) => {
         </div>
 
         {/* Notification Button */}
+        <div className="flex items-center gap-2">
         <div className="relative" ref={notificationRef}>
           <button
             onClick={() => setShowNotifications(!showNotifications)}
@@ -113,10 +89,10 @@ const Header = (props: HeaderProps) => {
         <div className="relative" ref={userMenuRef}>
           <button
             onClick={() => setShowUserMenu(!showUserMenu)}
-            className="bg-white rounded-[10px] px-2 py-1 flex items-center gap-[24px] hover:bg-[#f1f1f3] transition-colors"
+            className="bg-white rounded-[10px] px-2 py-1 flex items-center lg:gap-[24px] gap-2 hover:bg-[#f1f1f3] transition-colors"
           >
             <div className="flex items-center gap-[6px]">
-              <div className="w-[25px] h-[25px] rounded-full bg-[#f1f1f3] flex items-center justify-center overflow-hidden">
+              <div className="w-[25px]  h-[25px] rounded-full bg-[#f1f1f3] flex items-center justify-center overflow-hidden">
                 {user?.name ? (
                   <span className="text-[10px] text-[#686868] font-medium">
                     {user.name.charAt(0).toUpperCase()}
@@ -127,7 +103,7 @@ const Header = (props: HeaderProps) => {
                   </div>
                 )}
               </div>
-              <div className="flex flex-col items-start  lg:flex">
+              <div className=" flex-col items-start hidden lg:flex">
                 <span className="text-[13px] text-[#686868] font-medium">
                   {userName}
                 </span>
@@ -149,6 +125,8 @@ const Header = (props: HeaderProps) => {
             </div>
           )}
         </div>
+        </div>
+       
       </div>
     </div>
   );

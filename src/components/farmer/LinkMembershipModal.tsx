@@ -2,12 +2,12 @@ import { useState, useEffect, useRef, Fragment } from 'react';
 import { Dialog, Transition } from '@headlessui/react';
 import { ChevronDown, Search, X } from 'lucide-react';
 import { Link_Farmer_To_Coop_Icon } from '@/assets/images';
-import { getCooperativesFromAgent, assignFarmerToCooperative } from '@/services/agent';
+import { assignFarmerToMembership, getMemberships } from '@/services/agent';
 import toast from 'react-hot-toast';
-import { CooperativeFromAgent } from '@/services/agent/type';
+import { Membership } from '@/services/agent/type'; 
 
 
-interface LinkCooperativeModalProps {
+interface LinkMembershipModalProps {
   isOpen: boolean;
   onClose: () => void;
   businessCode: string | null;
@@ -15,76 +15,75 @@ interface LinkCooperativeModalProps {
   onSuccess?: () => void;
 }
 
-const LinkCooperativeModal = ({
+const LinkMembershipModal = ({
   isOpen,
   onClose,
   businessCode,
   Id,
   onSuccess,
-}: LinkCooperativeModalProps) => {
-  const [cooperatives, setCooperatives] = useState<CooperativeFromAgent[]>([]);
-  const [isLoadingCooperatives, setIsLoadingCooperatives] = useState(false);
-  const [selectedCooperativeId, setSelectedCooperativeId] = useState<string | null>(null);
+}: LinkMembershipModalProps) => {
+  const [memberships, setMemberships] = useState<Membership[]>([]);
+  const [isLoadingMemberships, setIsLoadingMemberships] = useState(false);
+  const [selectedMembershipId, setSelectedMembershipId] = useState<string | null>(null);
   const [isLinking, setIsLinking] = useState(false);
-  const [isCoopDropdownOpen, setIsCoopDropdownOpen] = useState(false);
-  const [coopSearchTerm, setCoopSearchTerm] = useState('');
-  const coopDropdownRef = useRef<HTMLDivElement>(null);
+  const [isMembershipDropdownOpen, setIsMembershipDropdownOpen] = useState(false);
+  const [membershipSearchTerm, setMembershipSearchTerm] = useState('');
+  const membershipDropdownRef = useRef<HTMLDivElement>(null);
 
-  // Fetch cooperatives when modal opens
+  // Fetch memberships when modal opens
   useEffect(() => {
-    const fetchCooperatives = async () => {
+    const fetchMemberships = async () => {
       if (isOpen && businessCode) {
-        setIsLoadingCooperatives(true);
+        setIsLoadingMemberships(true);
         try {
-          const response = await getCooperativesFromAgent({ businessCode });
-          setCooperatives(response.data);
-          console.log(response.data);
+          const response = await getMemberships({ businessCode });
+          setMemberships(response.data);
         } catch (error) {
-          console.error('Error fetching cooperatives:', error);
-          toast.error('Failed to load cooperatives');
+          console.error('Error fetching memberships:', error);
+          toast.error('Failed to load memberships');
         } finally {
-          setIsLoadingCooperatives(false);
+          setIsLoadingMemberships(false);
         }
       }
     };
 
-    fetchCooperatives();
+    fetchMemberships();
   }, [isOpen, businessCode]);
 
   // Close dropdown when clicking outside
   useEffect(() => {
     const handleClickOutside = (event: MouseEvent) => {
-      if (coopDropdownRef.current && !coopDropdownRef.current.contains(event.target as Node)) {
-        setIsCoopDropdownOpen(false);
+      if (membershipDropdownRef.current && !membershipDropdownRef.current.contains(event.target as Node)) {
+        setIsMembershipDropdownOpen(false);
       }
     };
 
-    if (isCoopDropdownOpen) {
+    if (isMembershipDropdownOpen) {
       document.addEventListener('mousedown', handleClickOutside);
       return () => {
         document.removeEventListener('mousedown', handleClickOutside);
       };
     }
-  }, [isCoopDropdownOpen]);
+  }, [isMembershipDropdownOpen]);
 
   // Reset modal state when it closes
   useEffect(() => {
     if (!isOpen) {
-      setSelectedCooperativeId(null);
-      setCoopSearchTerm('');
-      setIsCoopDropdownOpen(false);
+      setSelectedMembershipId(null);
+      setMembershipSearchTerm('');
+      setIsMembershipDropdownOpen(false);
     }
   }, [isOpen]);
 
-  const filteredCooperatives = cooperatives.filter((coop) =>
-    coop.name.toLowerCase().includes(coopSearchTerm.toLowerCase())
+  const filteredMemberships = memberships.filter((membership) =>
+    membership.name.toLowerCase().includes(membershipSearchTerm.toLowerCase())
   );
 
-  const selectedCooperative = cooperatives.find((coop) => String(coop.id) === selectedCooperativeId);
+  const selectedMembership = memberships.find((membership) => String(membership.id) === selectedMembershipId);
 
   const handleLinkCooperative = async () => {
-    if (!selectedCooperativeId) {
-      toast.error('Please select a cooperative');
+    if (!selectedMembershipId) {
+      toast.error('Please select a membership');
       return;
     }
 
@@ -95,20 +94,20 @@ const LinkCooperativeModal = ({
 
     setIsLinking(true);
     try {
-      await assignFarmerToCooperative({
+      await assignFarmerToMembership({
         businessCode,
-        cooperativeIds: [selectedCooperativeId],
+        cooperativeIds: [selectedMembershipId],
          Id
       });
-      toast.success('Farmer linked to cooperative successfully');
+      toast.success('Farmer linked to membership successfully');
       onClose();
       if (onSuccess) {
         onSuccess();
       }
     } catch (error: unknown) {
-      console.error('Error linking farmer to cooperative:', error);
+      console.error('Error linking farmer to membership:', error);
       const errorMessage = (error as { response?: { data?: { message?: string } } })?.response?.data?.message;
-      toast.error(errorMessage || 'Failed to link farmer to cooperative');
+      toast.error(errorMessage || 'Failed to link farmer to membership');
     } finally {
       setIsLinking(false);
     }
@@ -140,7 +139,7 @@ const LinkCooperativeModal = ({
               leaveFrom="opacity-100 scale-100"
               leaveTo="opacity-0 scale-95"
             >
-              <Dialog.Panel className="w-full max-w-[539px] transform overflow-hidden rounded-[16px] bg-white text-left align-middle shadow-xl transition-all">
+              <Dialog.Panel className="w-full max-w-[539px] transform overflow-auto rounded-[16px] bg-white text-left align-middle shadow-xl transition-all">
                 <div className="px-[16px] py-[24px]">
                   {/* Close Button */}
                   <button
@@ -152,7 +151,7 @@ const LinkCooperativeModal = ({
 
                   {/* Icon */}
                   <div className="flex justify-center my-[24px]">
-                    <img src={Link_Farmer_To_Coop_Icon} alt="link farmer to cooperative" className="w-16 h-16" />
+                    <img src={Link_Farmer_To_Coop_Icon} alt="link farmer to membership" className="w-16 h-16" />
                   </div>
 
                   {/* Title */}
@@ -160,65 +159,65 @@ const LinkCooperativeModal = ({
                     as="h3"
                     className="text-[#1e1e1e] text-[20px] font-semibold text-center mb-2"
                   >
-                    Link Farmer to Cooperative
+                    Link Farmer to  Membership
                   </Dialog.Title>
 
                   {/* Description */}
-                  <p className="text-[#686868] text-[13px] text-center mb-6">
-                    Select a cooperative to associate with this farmer.
+                  <p className="text-[#686868] text-[16px] text-center mb-6">
+                    Select a membership to associate with this farmer.
                   </p>
                 </div>
 
                 {/* Dropdown */}
-                <div className="mb-6 bg-[#fcfcfc] p-[16px] border-t border-[#e4e4e6]">
-                  <label className="block text-[#686868] text-[13px] mb-2">Select cooperative</label>
-                  <div className="relative" ref={coopDropdownRef}>
+                <div className="pb-6 bg-[#fcfcfc] p-[16px] border-t border-[#e4e4e6] flex flex-col gap-4">
+                  <label className="block text-[#686868] text-[16px] ">Select membership</label>
+                  <div className="relative" ref={membershipDropdownRef}>
                     <div
                       className="flex items-center justify-between border border-[#e4e4e6] rounded-[12px] px-3 py-2 cursor-pointer bg-white hover:border-[#059669] transition-colors"
-                      onClick={() => setIsCoopDropdownOpen(!isCoopDropdownOpen)}
+                      onClick={() => setIsMembershipDropdownOpen(!isMembershipDropdownOpen)}
                     >
-                      <span className={`text-[13px] ${selectedCooperative ? 'text-[#1e1e1e]' : 'text-[#b9b9b9]'}`}>
-                        {selectedCooperative?.name || 'Select'}
+                      <span className={`text-[13px] ${selectedMembership ? 'text-[#1e1e1e]' : 'text-[#b9b9b9]'}`}>
+                        {selectedMembership?.name || 'Select'}
                       </span>
-                      <ChevronDown className={`w-4 h-4 text-[#686868] transition-transform ${isCoopDropdownOpen ? 'rotate-180' : ''}`} />
+                      <ChevronDown className={`w-4 h-4 text-[#686868] transition-transform ${isMembershipDropdownOpen ? 'rotate-180' : ''}`} />
                     </div>
 
-                    {isCoopDropdownOpen && (
+                    {isMembershipDropdownOpen && (
                       <div className="absolute z-10 w-full mt-1 bg-white border border-[#e4e4e6] rounded-[12px] shadow-lg max-h-60 overflow-auto">
                         <div className="sticky top-0 bg-white p-2 border-b border-[#e4e4e6]">
                           <div className="relative">
                             <input
                               type="text"
-                              value={coopSearchTerm}
-                              onChange={(e) => setCoopSearchTerm(e.target.value)}
+                              value={membershipSearchTerm}
+                              onChange={(e) => setMembershipSearchTerm(e.target.value)}
                               className="w-full px-3 py-2 pl-8 pr-4 text-[13px] border border-[#e4e4e6] rounded-[12px] focus:outline-none focus:ring-2 focus:ring-[#059669]"
-                              placeholder="Search cooperatives..."
+                              placeholder="Search memberships..."
                               onClick={(e) => e.stopPropagation()}
                             />
                             <Search className="absolute left-2 top-1/2 transform -translate-y-1/2 w-4 h-4 text-[#b9b9b9]" />
                           </div>
                         </div>
-                        {isLoadingCooperatives ? (
+                        {isLoadingMemberships ? (
                           <div className="px-3 py-4 text-center text-[#686868] text-[13px]">
-                            Loading cooperatives...
+                            Loading memberships...
                           </div>
-                        ) : filteredCooperatives.length > 0 ? (
-                          filteredCooperatives.map((coop) => (
+                        ) : filteredMemberships.length > 0 ? (
+                          filteredMemberships.map((membership) => (
                             <div
-                              key={coop.id}
+                              key={membership.id}
                               className="px-3 py-2 hover:bg-[#f1f1f3] cursor-pointer text-[13px] text-[#1e1e1e]"
                               onClick={() => {
-                                setSelectedCooperativeId(String(coop.id));
-                                setIsCoopDropdownOpen(false);
-                                setCoopSearchTerm('');
+                                setSelectedMembershipId(String(membership.id));
+                                setIsMembershipDropdownOpen(false);
+                                setMembershipSearchTerm('');
                               }}
                             >
-                              {coop.name}
+                              {membership.name}
                             </div>
                           ))
                         ) : (
                           <div className="px-3 py-4 text-center text-[#686868] text-[13px]">
-                            No cooperatives found
+                            No memberships found
                           </div>
                         )}
                       </div>
@@ -237,7 +236,7 @@ const LinkCooperativeModal = ({
                   </button>
                   <button
                     onClick={handleLinkCooperative}
-                    disabled={!selectedCooperativeId || isLinking}
+                    disabled={!selectedMembershipId || isLinking}
                     className="flex-1 px-4 py-2 bg-[#059669] rounded-[16px] text-white text-[14px] font-medium hover:bg-[#047857] transition-colors disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-2"
                   >
                     {isLinking ? (
@@ -249,7 +248,7 @@ const LinkCooperativeModal = ({
                         Linking...
                       </>
                     ) : (
-                      'Link cooperative'
+                      'Link membership'
                     )}
                   </button>
                 </div>
@@ -262,4 +261,4 @@ const LinkCooperativeModal = ({
   );
 };
 
-export default LinkCooperativeModal;
+export default LinkMembershipModal;

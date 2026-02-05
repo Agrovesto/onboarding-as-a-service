@@ -4,6 +4,9 @@ import { JSX, useEffect, useState } from "react";
 import { Sidebar } from "@/components/Sidebar/Sidebar";
 import Header from "@/components/Sidebar/Header";
 import { useMediaQuery } from "@/hooks/useMediaQuery";
+import { getSidebarTitle } from "@/utils/functions";
+import { selectRoles } from "@/states/slices/authReducer";
+import { useSelector } from "react-redux";
 
 interface LayoutProps {
   children: JSX.Element;
@@ -13,7 +16,7 @@ const DashboardLayout = (props: LayoutProps) => {
   const isMobileView = useMediaQuery("(max-width: 640px)");
   const isTabletView = useMediaQuery("(max-width: 840px)");
   const [isSideNavVisible, setSideNavVisible] = useState(true);
-  // const [setOpen] = useState(false);
+  const roles = useSelector(selectRoles);
 
   useEffect(() => {
     if (isMobileView) {
@@ -23,6 +26,7 @@ const DashboardLayout = (props: LayoutProps) => {
     }
   }, [isMobileView]);
 
+  
   return (
     <div className="lg:flex h-[100vh]  bg-[#F1F1F3]">
       {isMobileView || isTabletView ? (
@@ -41,11 +45,17 @@ const DashboardLayout = (props: LayoutProps) => {
         }}
       />
 
-      <div className="w-full lg:flex-1 h-[calc(100vh-40px)] overflow-hidden bg-white m-5 border border-[#E4E4E6] rounded-[16px]">
+      <div className=" lg:flex-1 lg:h-[calc(100vh-40px)] h-full overflow-hidden bg-white lg:m-5 border border-[#E4E4E6] lg:rounded-[16px]">
         <Header onMenu={() => setSideNavVisible(true)} />
+        <div className="lg:hidden">
+        <div className="flex items-center lg:flex p-4 border-b border-[#E4E4E6]">
+        <h1 className="leading-[28px] text-[#1E1E1E] font-bold text-[16px]">{getSidebarTitle(roles, location.pathname)}</h1>
 
-        <div className="w-full  overflow-y-auto h-[calc(100vh-100px)]">
-          <div className="p-4 lg:p-8">
+      </div>
+        </div>
+
+        <div className="w-full  overflow-y-auto lg:h-[calc(100vh-100px)] h-full lg:pb-0 pb-10">
+          <div className="p-0 lg:p-8">
             {props.children}
           </div>
         </div>

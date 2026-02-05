@@ -2,21 +2,21 @@ import { Fragment } from 'react';
 import { Dialog, Transition } from '@headlessui/react';
 import { X, AlertTriangle } from 'lucide-react';
 
-interface RemoveCooperativeModalProps {
+interface RemoveMembershipModalProps {
   isOpen: boolean;
   onClose: () => void;
   onConfirm: () => void;
-  cooperativeName?: string;
+  membershipName?: string;
   isRemoving?: boolean;
 }
 
-const RemoveCooperativeModal = ({
+const RemoveMembershipModal = ({
   isOpen,
   onClose,
   onConfirm,
-  cooperativeName,
+  membershipName,
   isRemoving = false,
-}: RemoveCooperativeModalProps) => {
+}: RemoveMembershipModalProps) => {
   return (
     <Transition appear show={isOpen} as={Fragment}>
       <Dialog as="div" className="relative z-50" onClose={onClose}>
@@ -52,7 +52,7 @@ const RemoveCooperativeModal = ({
                       as="h3"
                       className="text-[#1e1e1e] text-[16px] font-semibold"
                     >
-                      Remove from Cooperative
+                      Remove from Membership
                     </Dialog.Title>
                   </div>
                   <button
@@ -69,7 +69,7 @@ const RemoveCooperativeModal = ({
                   <p className="text-[#686868] text-[14px] mb-6">
                     Are you sure you want to remove this farmer from{' '}
                     <span className="font-semibold text-[#1e1e1e]">
-                      {cooperativeName || 'the cooperative'}
+                      {membershipName || 'the membership'}
                     </span>
                     ? This action cannot be undone.
                   </p>
@@ -111,4 +111,4 @@ const RemoveCooperativeModal = ({
   );
 };
 
-export default RemoveCooperativeModal;
+export default RemoveMembershipModal;

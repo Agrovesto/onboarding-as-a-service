@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
-import { Link, useNavigate, useSearchParams } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 import { useAppDispatch } from '@/hooks';
 import authApis from '@/services/auth/authApis';
 import { toast } from 'react-hot-toast';
@@ -13,7 +13,7 @@ import {
 import { AuthWrapper } from '@/components/auth';
 import { Arrow_Right_Icon, Signup_User_Icon } from '@/assets/images';
 import { motion } from 'framer-motion';
-import OnboardingProcess from './onboardingProcess';
+import OnboardingProcess from './OnboardingProcess';
 
 const SignUp = () => {
   const dispatch = useAppDispatch();
@@ -141,7 +141,7 @@ const SignUp = () => {
           type="button"
           onClick={handleNext}
           disabled={!selectedRole}
-          className="text-[14px] font-medium w-full h-[50px] bg-[#059669] text-white rounded-[16px] shadow-[0px_1px_2px_0px_rgba(12,156,111,0.06)] flex items-center justify-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed"
+          className="text-[14px] font-medium w-full h-[50px] bg-[#059669] text-white rounded-[16px] border border-white px-4 py-3 shadow-[0px_1px_2px_0px_rgba(12,156,111,0.48),0px_0px_0px_1px_#10d194]  hover:bg-[#047857] disabled:opacity-50 flex items-center justify-center gap-2  disabled:cursor-not-allowed"
         >
           Next{' '}
           <img src={Arrow_Right_Icon} alt="arrow-right" className="w-4 h-4" />

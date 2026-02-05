@@ -1,4 +1,4 @@
-/* eslint-disable @typescript-eslint/no-explicit-any */
+
 export interface UploadFarmerImage {
   File: string | Blob | null;
   FarmerUserId: string;
@@ -124,44 +124,51 @@ export interface ValueChainDto {
     items: string[];
 }
 
-export interface GetCooperativesFromAgentResponse {
-  
+export interface GetMembershipsFromAgentResponse {
+  data: {
     code: string;
     succeeded: boolean;
     message: string;
-    data: CooperativeFromAgent[] | null,
+    data: Membership[] | null,
     count: number;
     pageSize: number;
     pageNumber: number;
     totalPages: number;
+  }
 }
 
-export interface CooperativeFromAgent {
-  name: string,
-  location: string,
-  state: string,
-  lga: string,
-  ward: string,
-  contactPerson: string,
-  email: string,
-  phoneNumber: string,
-  userId: string,
-  id: number,
-  belongToBusinessCode: string,
-  organizationCode: null,
-  cooperativeLeaderFirstName: null,
-  cooperativeLeaderMiddleName: null,
-  cooperativeLeaderLastName: null,
-  cooperativeLeaderGender: null,
-  hasbeenAssignedAgent: false,
-  onBoardedOn: string,
-  isAssignedToAgentId: null,
-  totalFarmers: 1,
-  farmers: null,
-  wallet: null,
-  onboardedById: null
+export interface Membership {
+  isLeaderAFarmer: boolean;
+  memberShipTypeId: number;
+  name: string;
+  password: string | null;
+  pin: string | null;
+  membershipType: string;
+  location: string;
+  state: string;
+  lga: string;
+  ward: string | null;
+  contactPerson: string;
+  email: string;
+  phoneNumber: string;
+  userId: string;
+  id: number;
+  belongToBusinessCode: string;
+  organizationCode: string | null;
+  membershipLeaderFirstName: string | null;
+  membershipLeaderMiddleName: string | null;
+  membershipLeaderLastName: string | null;
+  membershipLeaderGender: string | null;
+  hasbeenAssignedAgent: boolean;
+  onBoardedOn: string;
+  isAssignedToAgentId: string | null;
+  totalFarmers: number;
+  farmers: null;
+  wallet:  null;
+  onboardedById: string | null;
+  tier: string;
 }
-
+         
 export interface AgentDashboard {
   totalCooperatives: number;
   totalFarmers: number;
