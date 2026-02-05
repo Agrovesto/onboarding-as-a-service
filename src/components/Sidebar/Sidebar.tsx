@@ -11,7 +11,6 @@ import { useMediaQuery } from "@/hooks/useMediaQuery";
 import { logout, selectRoles } from "@/states/slices/authReducer";
 import { useDispatch, useSelector } from "react-redux";
 import { getSuperRole, UserType } from "@/utils/functions/Enums";
-import { LogOut, X } from "lucide-react";
 import { Dialog, Transition } from "@headlessui/react";
 
 import {
@@ -19,7 +18,7 @@ import {
   //selectBusinessWebsite,
 } from "@/states/slices/businessReducer";
 import { Fragment } from "react";
-import { Auth_Image, Dashboard_Logo_Icon, Logout_Icon, Right_Sidebar_Icon } from "@/assets/images";
+import { Close_Menu_Icon, Dashboard_Logo_Icon, Logout_Icon, Right_Sidebar_Icon } from "@/assets/images";
 interface SidebarProps {
   open: boolean;
   onClose: () => void;
@@ -65,8 +64,12 @@ export const Sidebar = (props: SidebarProps) => {
         </h1>
         </div>
 
-        <button className="flex items-center gap-2" onClick={props.onClose}>
+        <button className="lg:flex items-center gap-2 hidden " onClick={props.onClose}>
         <img src={Right_Sidebar_Icon} alt="Right Sidebar Icon" className="" />
+        </button>
+
+        <button className="lg:hidden flex items-center gap-2" onClick={props.onClose}>
+        <img src={Close_Menu_Icon} alt="Close Menu Icon" className="" />
         </button>
         
         
@@ -136,13 +139,9 @@ export const Sidebar = (props: SidebarProps) => {
               leaveFrom="translate-x-0"
               leaveTo="-translate-x-full"
             >
-              <Dialog.Panel className="relative w-64 bg-white h-full shadow-xl">
+              <Dialog.Panel className="relative w-64 bg-[#F1F1F3] h-full shadow-xl">
                 {/* Close button */}
-                <div className="absolute top-4 right-4">
-                  <button onClick={props.onClose}>
-                    <X className="h-6 w-6 text-white" />
-                  </button>
-                </div>
+              
                 {sidebarContent}
               </Dialog.Panel>
             </Transition.Child>

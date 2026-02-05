@@ -101,7 +101,7 @@ const SplashScreen = () => {
             <motion.button
               whileHover={{ scale: 1.05 }}
               onClick={() => navigate("/login")}
-              className="text-[14px] font-medium lg:w-[227px] w-full h-[50px] bg-[#059669]  text-white rounded-[16px] shadow-[0px_1px_2px_0px_rgba(12,156,111,0.06)]"
+              className="text-[14px] font-medium lg:w-[227px] w-full h-[50px] bg-[#059669]  text-white rounded-[16px] border border-white px-4 py-3 shadow-[0px_1px_2px_0px_rgba(12,156,111,0.48),0px_0px_0px_1px_#10d194]  hover:bg-[#047857] disabled:opacity-50 flex items-center justify-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed"
             >
               Sign in
             </motion.button>

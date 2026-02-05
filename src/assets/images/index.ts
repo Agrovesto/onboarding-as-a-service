@@ -51,3 +51,6 @@ export {default as User_sharing_Icon} from './user-sharing-icon.svg';
 export {default as Pencil_Icon} from './edit-icon.svg';
 export {default as Link_Coop_Icon} from './add-circle.svg';
 export {default as Link_Farmer_To_Coop_Icon} from './link-farmer-coop-icon.svg';
+export {default as Menu_Icon} from './menu-icon.svg';
+export {default as Close_Menu_Icon} from './multiplication-sign.svg';
+export {default as Add_Location_Icon} from './add-farmer-location-icon.svg';

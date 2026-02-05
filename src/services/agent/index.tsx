@@ -6,6 +6,7 @@ import {
   WarehouseInventoryResponse,
   WarehouseResponse,
 } from "../admin/warehouses/types";
+import { FarmerProfileDto, FarmerProfileResponse } from "../shared/type";
 import {
   UploadFarmerImageRequest,
   UpdateFarmerLocation,
@@ -13,10 +14,9 @@ import {
   SubscriptionInteresResponse,
   MarketDataLog,
   FarmersResponse,
-  Cooperatives,
-  GetCooperativesFromAgentResponse,
-  CooperativeFromAgent,
+
   AgentDashboard,
+  Membership,
 } from "./type";
 export const agentManagementApis = {
   getWarehouseStockData: async (params: any) => {
@@ -47,9 +47,20 @@ export const agentManagementApis = {
     return response.data;
   },
   // get farmers by agent
-  farmersByAgent: async (params: any) => {
+  farmersByAgent: async (params: {
+    pageSize: number;
+    pageNumber: number;
+    userId: string;
+    businessCode: string;
+    startDate: string;
+    endDate: string;
+    state: string;
+    mappingStatus: string;
+    cooperativeStatus: string;
+  }) => {
     const response : ApiResponse<FarmersResponse> = await API.get(
-      `/api/business/farmers-byagent?pageSize=${params.pageSize}&pageNumber=${params.pageNumber}&userId=${params.userId}&businessCode=${params.businessCode}`
+      `/api/v2/agent/farmers?pageSize=${params.pageSize}&pageNumber=${params.pageNumber}&userId=${params.userId}&businessCode=${params.businessCode}
+      &startDate=${params.startDate}&endDate=${params.endDate}&state=${params.state}&mappingStatus=${params.mappingStatus}&cooperativeStatus=${params.cooperativeStatus}`
     );
     return response.data;
   },
@@ -290,18 +301,18 @@ export const agentManagementApis = {
   },
 };
 
-// get cooperatives from agent
-export const getCooperativesFromAgent = async (params: {
+// get memberships
+export const getMemberships = async (params: {
   businessCode: string;
 }) => {
-  const response = await API.get<ApiResponse<CooperativeFromAgent[]>>(
-    `/api/v2/agent/cooperatives?businessCode=${params.businessCode}`
+  const response = await API.get<ApiResponse<Membership[]>>(
+    `/api/v2/agent/memberships?businessCode=${params.businessCode}`
   );
   return response.data;
 }
 
-// assign farmer to cooperative
-export const assignFarmerToCooperative = async (params: {
+// assign farmer to membership
+export const assignFarmerToMembership = async (params: {
   businessCode: string;
   cooperativeIds: string[];
   Id: number;
@@ -312,8 +323,8 @@ export const assignFarmerToCooperative = async (params: {
   return response.data;
 }
 
-// remove farmer from cooperative
-export const removeFarmerFromCooperative = async (params: {
+// remove farmer from membership
+export const removeFarmerFromMembership = async (params: {
   businessCode: string;
   cooperativeId: number;
   farmerId: string;
@@ -328,9 +339,25 @@ export const removeFarmerFromCooperative = async (params: {
 export const updateFarmerProfile = async (params: {
   businessCode: string;
   farmerId: string;
+  payload?: {
+    // Location fields
+    state?: string;
+    lga?: string;
+    ward?: string;
+    location?: string;
+    // Personal information fields
+    name?: string;
+    gender?: string;
+    dateOfBirth?: string;
+    phoneNumber?: string;
+    email?: string | null;
+    bvn?: string | null;
+    nin?: string | null;
+  };
 }) => {
-  const response = await API.post(
-    `/api/v2/profile/update-farmer-profile?businessCode=${params.businessCode}&userId=${params.farmerId}`
+  const response = await API.put(
+    `/api/v2/profile/update-farmer-profile?businessCode=${params.businessCode}&userId=${params.farmerId}`,
+    params.payload || {}
   );
   return response.data;
 }
@@ -356,12 +383,13 @@ export const uploadFarmerLiveImage = async (params: {
 
 // get farmer profile
 export const getFarmerProfile = async (params: {
-  farmerId: number;
-}) => {
-  const response = await API.get(
-    `/api/v2/profile/farmer?userId=${params.farmerId}`
+  userId: string;
+}): Promise<FarmerProfileDto> => {
+  const response = await API.get<FarmerProfileResponse>(
+    `/api/v2/profile/farmer?userId=${params.userId}`
   );
-  return response.data;
+
+  return response.data.data;
 }
 
 // get agent dashbpard 

@@ -3,7 +3,6 @@
 /* eslint-disable react/no-unescaped-entities */
 import React, { useState, useEffect, useMemo } from "react";
 import { authApis } from "@/services/auth/authApis";
-import { useMutation } from "react-query";
 import {
   isAuthenticated,
   setToken,
@@ -14,7 +13,7 @@ import {
 } from "@/states/slices/authReducer";
 import { useAppDispatch } from "@/hooks";
 import { Link, useNavigate } from "react-router-dom";
-import { LoginPayloadTypes, LoginResponsePayload } from "@/services/auth/types";
+import { LoginPayloadTypes, LoginResponsePayload, UserPayload } from "@/services/auth/types";
 import { toast } from "react-hot-toast";
 import {
   Auth_User_Icon,
@@ -164,7 +163,7 @@ const Login = () => {
       // Save token and roles
       dispatch(setToken(response?.data?.token));
       dispatch(setRoles(response?.data?.roles));
-      dispatch(setUser({ id: response?.data?.id } as any));
+      dispatch(setUser(response?.data as UserPayload));
 
       const orgs = response?.data?.organizations || [];
       // Save organization codes in Redux
@@ -406,7 +405,7 @@ const Login = () => {
             whileHover={{ scale: 1.05 }}
             type="submit"
             disabled={isLoading || handleButtonDisable()}
-            className="text-[14px] font-medium  w-full h-[50px] bg-[#059669]  text-white rounded-[16px] shadow-[0px_1px_2px_0px_rgba(12,156,111,0.06)] disabled:opacity-50"
+            className="text-[14px] font-medium  w-full h-[50px] bg-[#059669]  text-white rounded-[16px] border border-white px-4 py-3 shadow-[0px_1px_2px_0px_rgba(12,156,111,0.48),0px_0px_0px_1px_#10d194]  hover:bg-[#047857] disabled:opacity-50"
           >
             {isLoading ? (
               <Loader2 className="animate-spin inline-block" />
