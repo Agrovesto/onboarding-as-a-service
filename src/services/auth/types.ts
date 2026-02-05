@@ -1,10 +1,16 @@
 import { OrganizationDto } from "@/states/slices/authReducer";
 
 export interface UserPayload {
+  token: string;
+  tokenType: number;
+  expiresOn: string;    
   id: string;
-  name: string;
-  email: string;
   phone_number: string;
+  email: string;
+  twoFactorEnabled: boolean;
+  expiresIn: number;
+  roles: string[];
+  organizations: OrganizationDto[] | null;
 }
 
 
@@ -15,8 +21,10 @@ export interface LoginResponsePayload {
   data: {
     token: string;
     tokenType: number;
-    expiresOn: string;
+    expiresOn: string;    
     id: string;
+    phone_number: string;
+    email: string;
     twoFactorEnabled: boolean;
     expiresIn: number;
     roles: string[];

@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
-import { Link, useNavigate, useSearchParams } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 import { useAppDispatch } from '@/hooks';
 import authApis from '@/services/auth/authApis';
 import { toast } from 'react-hot-toast';
@@ -13,10 +13,9 @@ import {
 import { AuthWrapper } from '@/components/auth';
 import { Arrow_Right_Icon, Signup_User_Icon } from '@/assets/images';
 import { motion } from 'framer-motion';
-import Agent from './agent';
+import OnboardingProcess from './OnboardingProcess';
 
 const SignUp = () => {
-  const navigate = useNavigate();
   const dispatch = useAppDispatch();
   const [searchParams] = useSearchParams();
   const bsCd = searchParams.get('bsCd') || import.meta.env.VITE_BSCD;
@@ -68,25 +67,28 @@ const SignUp = () => {
     if (selectedRole === 'Agent') {
       // Show Agent form inline
       setShowForm(true);
+      setSelectedRole('Agent');
     } else if (selectedRole === 'Cooperative') {
-      navigate('/auth/cooperative');
+      setShowForm(true);
+      setSelectedRole('Cooperative');
     } else if (selectedRole === 'Organization') {
-      navigate('/organization');
+      setShowForm(true);
+      setSelectedRole('Organization');
     } else if (selectedRole === 'Farmer') {
-      // For now, navigate to farmer signup - can be updated later
-      navigate('/signup/farmer');
+      setShowForm(true);
+      setSelectedRole('Farmer');
     }
   };
-  
+
 
   const handleGoBack = () => {
     setShowForm(false);
     setSelectedRole('');
   };
 
-  // If Agent is selected and Next is clicked, render the Agent component
-  if (selectedRole === 'Agent' && showForm) {
-    return <Agent onGoBack={handleGoBack} />;
+  // If selectedRole is Agent, Cooperative, Organization, or Farmer and showForm is true, render the Agent component
+  if ((selectedRole === 'Agent' || selectedRole === 'Cooperative' || selectedRole === 'Organization' || selectedRole === 'Farmer') && showForm) {
+    return <OnboardingProcess onGoBack={handleGoBack} selectedRole={selectedRole} />;
   }
 
   return (
@@ -101,15 +103,15 @@ const SignUp = () => {
               src={Signup_User_Icon}
               alt="user"
               className=""
-        />
-      </div>
+            />
+          </div>
           <h1 className="text-[32px] font-medium text-[#1E1E1E]">
             Create your NomaOS account
-            </h1>
+          </h1>
           <p className="text-[16px] font-normal text-[#686868]">
             Choose how you want to use NomaOS
-            </p>
-          </div>
+          </p>
+        </div>
 
         <div className="grid grid-cols-2 gap-4">
           {[
@@ -122,25 +124,24 @@ const SignUp = () => {
               key={role.value}
               whileHover={{ scale: 1.02 }}
               whileTap={{ scale: 0.98 }}
-                      type="button"
+              type="button"
               onClick={() => handleRoleSelect(role.value)}
-              className={`p-4 text-[14px] leading-[21.12px] font-medium border rounded-[12px] text-center transition ${
-                selectedRole === role.value
+              className={`p-4 text-[14px] leading-[21.12px] font-medium border rounded-[12px] text-center transition ${selectedRole === role.value
                   ? 'border-[#B2DED1] bg-[#E6F5F0] text-[#059669]'
                   : 'border-[#EFEFF3] bg-white text-[#686868] hover:border-[#059669]'
-              }`}
+                }`}
             >
               <span className="text-[16px] font-medium">{role.label}</span>
             </motion.button>
-                  ))}
-                </div>
+          ))}
+        </div>
 
         <motion.button
           whileHover={{ scale: 1.05 }}
-                  type="button"
+          type="button"
           onClick={handleNext}
           disabled={!selectedRole}
-          className="text-[14px] font-medium w-full h-[50px] bg-[#059669] text-white rounded-[16px] shadow-[0px_1px_2px_0px_rgba(12,156,111,0.06)] flex items-center justify-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed"
+          className="text-[14px] font-medium w-full h-[50px] bg-[#059669] text-white rounded-[16px] border border-white px-4 py-3 shadow-[0px_1px_2px_0px_rgba(12,156,111,0.48),0px_0px_0px_1px_#10d194]  hover:bg-[#047857] disabled:opacity-50 flex items-center justify-center gap-2  disabled:cursor-not-allowed"
         >
           Next{' '}
           <img src={Arrow_Right_Icon} alt="arrow-right" className="w-4 h-4" />
@@ -150,8 +151,8 @@ const SignUp = () => {
           Have an account already?{' '}
           <Link to="/login" className="text-[#059669] underline">
             Sign In
-            </Link>
-          </p>
+          </Link>
+        </p>
       </div>
     </AuthWrapper>
   );
