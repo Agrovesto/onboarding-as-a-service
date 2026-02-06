@@ -260,7 +260,7 @@ const FarmersList = () => {
     <div className="w-full">
       {/* Tabs */}
       <div className="border-b border-[#e4e4e6] mb-4">
-        <div className="flex gap-2">
+        <div className="flex gap-2 pt-2">
           <button
             onClick={() => setActiveTab('Farmers')}
             className={`px-4 py-2 text-[16px] leading-[21.12px] font-medium transition-colors ${activeTab === 'Farmers'
@@ -283,11 +283,11 @@ const FarmersList = () => {
       </div>
 
       {/* Header */}
-      <div className="p-4 lg:p-0 flex lg:flex-row flex-col items-start lg:items-center gap-4 lg:gap-0 justify-between mb-6">
+      <div className="p-4 lg:p-0 flex lg:flex-row flex-col items-start lg:items-center gap-4 lg:gap-0 justify-between mb-4">
         <p className="text-[#686868] text-[16px] leading-[21.12px] font-medium text-left">
           Manage all farmers in your coverage area
         </p>
-        <div className="flex  lg:flex-row flex-col items-start lg:items-center gap-4 w-[50%] justify-between mb-6 lg:mb-0">
+        <div className="flex  lg:flex-row flex-col items-start lg:items-center gap-4 w-full sm:w-[50%] justify-between lg:mb-0">
         <div className="relative w-full">
           <button className="w-full bg-white border border-[#e4e4e6] rounded-[12px] px-[16px] py-[12px] shadow-[0px_1px_2px_0px_rgba(229,229,229,0.38)] flex items-center gap-[26px]">
             <div className="flex flex-1 items-center gap-2">
@@ -550,7 +550,7 @@ const FarmersList = () => {
           </div>
 
           {/* Mobile Card View */}
-          <div className="lg:hidden space-y-4">
+          <div className="lg:hidden space-y-4 p-4">
             {isLoading ? (
               <div className="p-8 text-center text-[#686868] text-[13px]">
                 Loading...
