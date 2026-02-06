@@ -1,23 +1,21 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
-import React, { useEffect, useState } from "react";
 import { ArrowLeft } from "lucide-react";
-import { useNavigate } from "react-router-dom";
-
+import React, { useEffect, useState } from "react";
 import toast from "react-hot-toast";
 import { useSelector } from "react-redux";
-import { selectBusinessCode } from "@/states/slices/businessReducer";
+import { useNavigate } from "react-router-dom";
 
-import { agentManagementApis } from "@/services/agent";
+import Modal from "@/components/ui/modal";
+import bundleMgtApis from "@/services/admin/bundlemgt/bundleMgtApis";
+import { Bundle } from "@/services/admin/bundlemgt/types";
 import { Farmers } from "@/services/admin/farmers/types";
+import { agentManagementApis } from "@/services/agent";
 import {
   AccountDetails,
   SubscriptionInterestRequest,
   Farmers as AgentFarmers,
 } from "@/services/agent/type";
-import { Bundle } from "@/services/admin/bundlemgt/types";
-import bundleMgtApis from "@/services/admin/bundlemgt/bundleMgtApis";
-
-import Modal from "@/components/ui/modal";
+import { selectBusinessCode } from "@/states/slices/businessReducer";
 
 const Subscribe = () => {
   const navigate = useNavigate();
@@ -50,7 +48,7 @@ const Subscribe = () => {
   const getBundles = async () => {
     try {
       const response = await bundleMgtApis.getBundles({ businessCode });
-      setBundles(response?.data || []);
+      setBundles(response.data || []);
     } catch (error) {
       toast.error("Failed to load bundles");
     }
@@ -64,8 +62,13 @@ const Subscribe = () => {
       const response = await agentManagementApis.farmersByAgent({
         pageSize,
         pageNumber,
-        userId: "",
+        userId: "", 
         businessCode,
+        startDate: "",
+        endDate: "",
+        state: "",
+        mappingStatus: "",
+        cooperativeStatus: "",
       });
 
       // Map agent Farmers type to admin Farmers type

@@ -1,6 +1,9 @@
+import { Search, Pencil, ViewIcon , MoreVertical, User } from "lucide-react";
+import moment from "moment";
 import { useEffect, useState } from "react";
-import { Search, Pencil, ViewIcon } from "lucide-react";
+import { useSelector } from "react-redux";
 import { useNavigate } from "react-router-dom";
+
 import {
   Pagination,
   PaginationContent,
@@ -10,13 +13,11 @@ import {
   PaginationNext,
   PaginationPrevious,
 } from "@/components/ui/pagination";
-import { MoreVertical, User } from "lucide-react";
-import moment from "moment";
 import { Farmers } from "@/services/admin/farmers/types";
 import { agentManagementApis } from "@/services/agent";
 import type { Farmers as AgentFarmersType } from "@/services/agent/type";
 import { selectBusinessCode, selectBusinessName } from "@/states/slices/businessReducer";
-import { useSelector } from "react-redux";
+
 const AgentFarmers = () => {
   const navigate = useNavigate();
   const [dropdownIndex, setDropdownIndex] = useState<number | null>(null);
@@ -38,9 +39,13 @@ const businessCode = useSelector(selectBusinessCode);
       const response = await agentManagementApis.farmersByAgent({
         pageSize,
         pageNumber,
-        
-        userId:'',
-        businessCode: businessCode
+        startDate: "",
+        endDate: "",
+        state: "",
+        mappingStatus: "",
+        cooperativeStatus: "",
+        userId: "",
+        businessCode: businessCode,
       });
 
       // Map agent Farmers type to admin Farmers type
@@ -92,12 +97,12 @@ const businessCode = useSelector(selectBusinessCode);
   });
 
   //paginated farmers
-  const paginatedFarmers = filteredFarmers?.slice(
+  const paginatedFarmers = filteredFarmers.slice(
     (pageNumber - 1) * pageSize,
     pageNumber * pageSize
   );
   //total pages
-  const totalPages = Math.ceil(filteredFarmers?.length / pageSize);
+  const totalPages = Math.ceil(filteredFarmers.length / pageSize);
 
 
   //handle page change
@@ -164,7 +169,7 @@ const businessCode = useSelector(selectBusinessCode);
                           <div className="flex items-start lg:items-center gap-6 lg:flex-row flex-col">
                             <p className="text-[#222222] text-[14px]">
                               <span className="font-semibold">Contact:</span>{" "}
-                              {farmer?.phoneNumber}
+                              {farmer.phoneNumber}
                             </p>
                             <p className="text-[#222222] text-[14px]">
                               <span className="font-semibold">State:</span>{" "}
