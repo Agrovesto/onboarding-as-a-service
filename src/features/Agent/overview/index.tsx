@@ -1,17 +1,17 @@
 import { useEffect, useState } from "react";
-
 import { useSelector } from "react-redux";
-import { selectBusinessCode } from "@/states/slices/businessReducer";
 import { useNavigate } from "react-router-dom";
-import { selectUser } from "@/states/slices/authReducer";
-import { getAgentDashboard } from "@/services/agent";
+
+import { Farms_Icon, Total_Coop_Icon, Total_Farmsize_Icon, Total_Farmers_Icon } from "@/assets/images";
+import FarmersOverviewChart from "@/components/dashboard/FarmersOverviewChart";
+import FarmMappingChart from "@/components/dashboard/FarmMappingChart";
 import StatCard from "@/components/dashboard/StatCard";
 import WelcomeSection from "@/components/dashboard/WelcomeSection";
-import FarmMappingChart from "@/components/dashboard/FarmMappingChart";
-import FarmersOverviewChart from "@/components/dashboard/FarmersOverviewChart";
 import AddFarmerDrawer from "@/components/farmer/AddFarmerDrawer";
-import { Farms_Icon, Total_Coop_Icon, Total_Farmsize_Icon, Total_Farmers_Icon } from "@/assets/images";
+import { getAgentDashboard } from "@/services/agent";
 import { AgentDashboard } from "@/services/agent/type";
+import { selectUser } from "@/states/slices/authReducer";
+import { selectBusinessCode } from "@/states/slices/businessReducer";
 
 
 
@@ -62,7 +62,6 @@ const Overview = () => {
         isOpen={isDrawerOpen}
         onClose={() => {
           setIsDrawerOpen(false);
-          // Refresh dashboard data after adding farmer
           getAgentDashboardData();
         }}
       />
