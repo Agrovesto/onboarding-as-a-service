@@ -1,4 +1,10 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
+import { Search, ArrowLeft } from "lucide-react";
+import { useEffect, useMemo, useRef, useState } from "react";
+import toast from "react-hot-toast";
+import { useSelector } from "react-redux";
+import { useNavigate, useParams } from "react-router-dom";
+
 import { API } from "@/config";
 import {
   Farmers,
@@ -10,11 +16,6 @@ import { agentManagementApis } from "@/services/agent";
 import type { Farmers as AgentFarmersType } from "@/services/agent/type";
 import { FieldDefinition } from "@/services/shared/mandetype";
 import { selectBusinessCode } from "@/states/slices/businessReducer";
-import { Search, ArrowLeft } from "lucide-react";
-import { useEffect, useMemo, useRef, useState } from "react";
-import toast from "react-hot-toast";
-import { useSelector } from "react-redux";
-import { useNavigate, useParams } from "react-router-dom";
 
 const AgentMandETracker = () => {
   const navigate = useNavigate();
@@ -70,8 +71,12 @@ const AgentMandETracker = () => {
     console.log(searchLoading);
     const response = await agentManagementApis.farmersByAgent({
       pageSize,
-
-      userId: "",
+      startDate: "",
+      endDate: "",
+      state: "",
+      mappingStatus: "",
+      cooperativeStatus: "",
+      userId: "", 
       businessCode: businessCode,
       pageNumber,
     });
@@ -117,8 +122,8 @@ const AgentMandETracker = () => {
       setFarmerOptions(
         farmers.filter(
           (f) =>
-            f.name?.toLowerCase().includes(search.toLowerCase()) ||
-            f.phoneNumber?.toLowerCase().includes(search.toLowerCase())
+            f.name.toLowerCase().includes(search.toLowerCase()) ||
+            f.phoneNumber.toLowerCase().includes(search.toLowerCase())
         )
       );
     }

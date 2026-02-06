@@ -1,20 +1,21 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
-import React, { useEffect, useState } from "react";
 import { ArrowLeft } from "lucide-react";
-import { useNavigate } from "react-router-dom";
+import React, { useEffect, useState } from "react";
 import toast from "react-hot-toast";
 import { useSelector } from "react-redux";
-import { selectBusinessCode } from "@/states/slices/businessReducer";
-import { agentManagementApis } from "@/services/agent";
+import { useNavigate } from "react-router-dom";
+
+import Modal from "@/components/ui/modal";
+import bundleMgtApis from "@/services/admin/bundlemgt/bundleMgtApis";
+import { Bundle } from "@/services/admin/bundlemgt/types";
 import { Farmers } from "@/services/admin/farmers/types";
+import { agentManagementApis } from "@/services/agent";
 import {
   AccountDetails,
   SubscriptionInterestRequest,
   Farmers as AgentFarmers,
 } from "@/services/agent/type";
-import { Bundle } from "@/services/admin/bundlemgt/types";
-import bundleMgtApis from "@/services/admin/bundlemgt/bundleMgtApis";
-import Modal from "@/components/ui/modal";
+import { selectBusinessCode } from "@/states/slices/businessReducer";
 
 const NewSubscription = () => {
   const navigate = useNavigate();
@@ -72,6 +73,11 @@ const NewSubscription = () => {
       const response = await agentManagementApis.farmersByAgent({
         pageSize,
         pageNumber,
+        startDate: "",
+        endDate: "",
+        state: "",
+        mappingStatus: "",
+        cooperativeStatus: "",
         userId: "",
         businessCode,
       });
@@ -146,7 +152,7 @@ const NewSubscription = () => {
         params,
         formData
       );
-      const accountNumber = response?.data?.accountNumber;
+      const {accountNumber} = response.data;
 
       if (accountNumber) {
         setAccountDetails(response.data);

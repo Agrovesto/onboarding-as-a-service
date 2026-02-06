@@ -1,12 +1,10 @@
-/* eslint-disable react/react-in-jsx-scope */
-
 import { ArrowLeft } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 
 const CreditScore = () => {
   const navigate = useNavigate();
 
-  // Mock preview data (for "Coming Soon")
+
   const sampleData = [
     { name: "John Doe", nin: "12345678901", cooperative: "GreenFarm Coop", score: 750, risk: "Low" },
     { name: "Amina Yusuf", nin: "98765432109", cooperative: "Agro Women Coop", score: 620, risk: "Moderate" },
