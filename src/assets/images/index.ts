@@ -1,6 +1,6 @@
 export {default as Auth_Image} from './noma-logo.svg';
 export {default as Hero_Image} from './agri-hero-cT0VoS2N.jpg';
-export {default as Logo} from '../LandingPage/Logo.svg';
+// Logo removed - LandingPage feature was removed
 export {default as Splash_Icon} from './smiley-icon.svg';
 export {default as Auth_background} from './auth-bg.png';
 export {default as Auth_User_Icon} from './user-auth-icon.svg';

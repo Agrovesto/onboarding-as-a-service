@@ -1,5 +1,4 @@
-/* eslint-disable react/react-in-jsx-scope */
-import { Activity_Active_Icon, Activity_Inactive_Icon, Coop_Active_Icon, Coop_Inactive_Icon, Dashboard_Active_Icon, Dashboard_Inactive_Icon, Farmer_Active_Icon, Farmer_Inactive_Icon, Profile_Active_Icon, Profile_Inactive_Icon, Report_Active_Icon, Report_Inactive_Icon, Settings_Active_Icon, Settings_Inactive_Icon } from "@/assets/images";
+ 
 import {
   FileQuestion,
   HomeIcon,
@@ -9,6 +8,8 @@ import {
   Wallet2Icon,
   WarehouseIcon,
 } from "lucide-react";
+
+import { Activity_Active_Icon, Activity_Inactive_Icon, Coop_Active_Icon, Coop_Inactive_Icon, Dashboard_Active_Icon, Dashboard_Inactive_Icon, Farmer_Active_Icon, Farmer_Inactive_Icon, Profile_Active_Icon, Profile_Inactive_Icon, Report_Active_Icon, Report_Inactive_Icon, Settings_Active_Icon, Settings_Inactive_Icon } from "@/assets/images";
 
 
 export const agentSidebarLinks = [
@@ -422,48 +423,10 @@ export const organizeAgentLinks = (): SidebarSection[] => {
         },
         {
           label: "Membership",
-          path: "/agent/membership",
+          path: "/agent/cooperative-management",
           icon: <img src={Coop_Active_Icon} alt="Coop Active Icon" />,
           iconInActive: <img src={Coop_Inactive_Icon} alt="Coop Inactive Icon" />,
           alt: "Cooperatives",
-        },
-      ],
-    },
-    {
-      title: "REPORTING & INSIGHTS",
-      links: [
-        {
-          label: "Activities",
-          path: "/agent/m-and-e",
-          icon: <img src={Activity_Active_Icon} alt="Activity Active Icon" />,
-          iconInActive: <img src={Activity_Inactive_Icon} alt="Activity Inactive Icon" />,
-          alt: "Activities",
-        },
-        {
-          label: "Reports",
-          path: "/agent/transaction-management",
-          icon: <img src={Report_Active_Icon} alt="Report Active Icon" />,
-          iconInActive: <img src={Report_Inactive_Icon} alt="Report Inactive Icon" />,
-          alt: "Reports",
-        },
-      ],
-    },
-    {
-      title: "ACCOUNT & PREFERENCES",
-      links: [
-        {
-          label: "Profile",
-          path: "/agent/profile",
-          icon: <img src={Profile_Active_Icon} alt="Profile Active Icon" />,
-          iconInActive: <img src={Profile_Inactive_Icon} alt="Profile Inactive Icon" />,
-          alt: "Profile",
-        },
-        {
-          label: "Settings",
-          path: "/agent/settings",
-          icon: <img src={Settings_Active_Icon} alt="Settings Active Icon" />,
-          iconInActive: <img src={Settings_Inactive_Icon} alt="Settings Inactive Icon" />,
-          alt: "Settings",
         },
       ],
     },
@@ -479,41 +442,9 @@ export const organizeFarmerLinks = (): SidebarSection[] => {
           label: "Dashboard",
           path: "/farmer",
           icon: <img src={Dashboard_Active_Icon} alt="Dashboard Home Icon" />,
-          iconInActive: <img src={Dashboard_Active_Icon} alt="Dashboard Home Icon" />,
+          iconInActive: <img src={Dashboard_Inactive_Icon} alt="Dashboard Inactive Icon" />,
           alt: "Overview",
         },
-      ], // Dashboard
-    },
-    {
-      title: "REPORTING & INSIGHTS",
-      links: [
-        {
-          label: "Activities",
-          path: "/farmer/farm-visitation",
-          icon: <UserIcon className="w-4 h-4" />,
-          iconInActive: <UserIcon className="w-4 h-4" />,
-          alt: "Activities",
-        },
-        {
-          label: "Reports",
-          path: "/farmer/market-record",
-          icon: <UserIcon className="w-4 h-4" />,
-          iconInActive: <UserIcon className="w-4 h-4" />,
-          alt: "Reports",
-        },
-      ],
-    },
-    {
-      title: "ACCOUNT & PREFERENCES",
-      links: [
-        {
-          label: "Profile",
-          path: "/farmer/profile",
-          icon: <UserIcon className="w-4 h-4" />,
-          iconInActive: <UserIcon className="w-4 h-4" />,
-          alt: "Profile",
-        },
-        farmerSidebarLinks.find((link) => link.label === "Settings") || farmerSidebarLinks[farmerSidebarLinks.length - 2],
       ],
     },
   ];

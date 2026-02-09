@@ -50,7 +50,7 @@ const Overview = () => {
   const notLinkedToCooperatives = agentDashboard?.farmersNotLinkedToCooperatives ?? 0;
 
   return (
-    <div className="w-full  mx-auto p-4 lg:p-0">
+    <div className="w-full  mx-auto p-4 lg:p-0 mb-[80px] lg:mb-0">
       {/* Welcome Section */}
       <WelcomeSection
         userName={user?.name}
@@ -78,7 +78,7 @@ const Overview = () => {
           title="Total Farmers"
           value={totalFarmers}
           icon={<img src={Total_Farmers_Icon} alt="Total Farmers" className="" />}
-          onSeeMore={() => navigate("/agent/cooperative-management")}
+          onSeeMore={() => navigate("/agent/farmers")}
         />
         <StatCard
           title="Total Farm Size"
