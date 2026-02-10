@@ -1,4 +1,5 @@
 import React from 'react';
+
 import { Plus_Icon } from '@/assets/images';
 
 interface WelcomeSectionProps {
@@ -15,7 +16,7 @@ const WelcomeSection: React.FC<WelcomeSectionProps> = ({
   onActionClick,
 }) => {
   return (
-    <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between mb-6 gap-4">
+    <div className="p-4 flex flex-col sm:flex-row items-start sm:items-center justify-between mb-6 gap-4">
       <div className="flex flex-col gap-[6px]">
         <h1 className="text-[#1e1e1e] text-[24px] leading-[31.2px] font-medium">
           Welcome back, {userName}!

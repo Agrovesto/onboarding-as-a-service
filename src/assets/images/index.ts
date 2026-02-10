@@ -1,6 +1,6 @@
 export {default as Auth_Image} from './noma-logo.svg';
 export {default as Hero_Image} from './agri-hero-cT0VoS2N.jpg';
-export {default as Logo} from '../LandingPage/Logo.svg';
+// Logo removed - LandingPage feature was removed
 export {default as Splash_Icon} from './smiley-icon.svg';
 export {default as Auth_background} from './auth-bg.png';
 export {default as Auth_User_Icon} from './user-auth-icon.svg';
@@ -54,3 +54,5 @@ export {default as Link_Farmer_To_Coop_Icon} from './link-farmer-coop-icon.svg';
 export {default as Menu_Icon} from './menu-icon.svg';
 export {default as Close_Menu_Icon} from './multiplication-sign.svg';
 export {default as Add_Location_Icon} from './add-farmer-location-icon.svg';
+export {default as Add_Membership_Icon} from './add-membership-icon.svg';
+export {default as People_Icon} from './people-icon.svg';

@@ -1,17 +1,18 @@
-/* eslint-disable @typescript-eslint/no-explicit-any */
+import { ChevronDown, Search, Pencil } from 'lucide-react';
 import { useState, useEffect } from 'react';
+import toast from 'react-hot-toast';
 import { useSelector } from 'react-redux';
-import { selectBusinessCode } from '@/states/slices/businessReducer';
-import { selectUser } from '@/states/slices/authReducer';
+
+import { Drawer_Farmer_Icon } from '@/assets/images';
+import Drawer from '@/components/ui/Drawer';
+import { Cities, States, Wards } from '@/services/admin/agents/types';
+import cooperativeApis from '@/services/admin/cooperatives/cooperativeApis';
+import { Cooperatives, CooperativesResponse } from '@/services/admin/cooperatives/types';
 import { authApis } from '@/services/auth/authApis';
 import { sharedApis } from '@/services/shared';
-import cooperativeApis from '@/services/admin/cooperatives/cooperativeApis';
-import { Cities, States, Wards } from '@/services/admin/agents/types';
 import { valueChainData } from '@/services/shared/type';
-import Drawer from '@/components/ui/Drawer';
-import { ChevronDown, Search, X, Pencil, Tractor } from 'lucide-react';
-import toast from 'react-hot-toast';
-import { Drawer_Farmer_Icon } from '@/assets/images';
+import { selectUser } from '@/states/slices/authReducer';
+import { selectBusinessCode } from '@/states/slices/businessReducer';
 
 interface AddFarmerDrawerProps {
   isOpen: boolean;
@@ -49,8 +50,8 @@ const AddFarmerDrawer = ({ isOpen, onClose }: AddFarmerDrawerProps) => {
   const [isWardDropdownOpen, setIsWardDropdownOpen] = useState(false);
 
   // Step 3: Cooperative
-  const [cooperatives, setCooperatives] = useState<any[]>([]);
-  const [cooperativeId, setCooperativeId] = useState<string | null>(null);
+  const [cooperatives, setCooperatives] = useState<Cooperatives[]>([]);
+  const [cooperativeId, setCooperativeId] = useState<number | null>(null);
   const [isCoopDropdownOpen, setIsCoopDropdownOpen] = useState(false);
   const [coopSearchTerm, setCoopSearchTerm] = useState('');
 
@@ -80,13 +81,13 @@ const AddFarmerDrawer = ({ isOpen, onClose }: AddFarmerDrawerProps) => {
     const getStates = async () => {
       try {
         const response = await sharedApis.getStates();
-        setStates(response.data || []);
+        setStates(response.data);
       } catch (error) {
         console.error('Error fetching states:', error);
       }
     };
     if (isOpen) {
-      getStates();
+      void getStates();
     }
   }, [isOpen]);
 
@@ -96,13 +97,13 @@ const AddFarmerDrawer = ({ isOpen, onClose }: AddFarmerDrawerProps) => {
       if (selectedState?.stateId) {
         try {
           const response = await sharedApis.getCities(Number(selectedState.stateId));
-          setCities(response.data || []);
+          setCities(response.data);
         } catch (error) {
           console.error('Error fetching cities:', error);
         }
       }
     };
-    getCities();
+    void getCities();
   }, [selectedState]);
 
   // Fetch wards when LGA is selected
@@ -111,27 +112,29 @@ const AddFarmerDrawer = ({ isOpen, onClose }: AddFarmerDrawerProps) => {
       if (selectedLga?.lgaId) {
         try {
           const response = await sharedApis.getWards(Number(selectedLga.lgaId));
-          setWards(response.data || []);
+          setWards(response.data);
         } catch (error) {
           console.error('Error fetching wards:', error);
         }
       }
     };
-    getWards();
+    void getWards();
   }, [selectedLga]);
 
   // Fetch cooperatives
   useEffect(() => {
     const fetchCooperatives = async () => {
       try {
-        const response = await cooperativeApis.getCooperatives({ businessCode });
-        setCooperatives(response.data || []);
+        const response = await cooperativeApis.getCooperatives({ businessCode: businessCode ?? '' }) as CooperativesResponse;
+        if (Array.isArray(response.data)) {
+          setCooperatives(response.data);
+        }
       } catch (error) {
         console.error('Error fetching cooperatives:', error);
       }
     };
     if (isOpen && step >= 3) {
-      fetchCooperatives();
+      void fetchCooperatives();
     }
   }, [isOpen, step, businessCode]);
 
@@ -146,7 +149,7 @@ const AddFarmerDrawer = ({ isOpen, onClose }: AddFarmerDrawerProps) => {
     ward.name.toLowerCase().includes(wardSearchTerm.toLowerCase())
   );
   const filteredCooperatives = cooperatives.filter((coop) =>
-    coop.name?.toLowerCase().includes(coopSearchTerm.toLowerCase())
+    coop.name.toLowerCase().includes(coopSearchTerm.toLowerCase())
   );
 
   // Step 1: Create Account
@@ -167,12 +170,12 @@ const AddFarmerDrawer = ({ isOpen, onClose }: AddFarmerDrawerProps) => {
         businessCode,
       };
 
-      const payload: any = {};
+      const payload: { email?: string; phoneNumber?: string } = {};
       if (email) payload.email = email;
       if (phoneNumber) payload.phoneNumber = phoneNumber;
 
       const response = await authApis.CreateAccount(params, payload);
-      const userId = response?.data?.id;
+      const userId = response.data.id;
       if (userId) {
         setCreatedUserId(userId);
         setStep(2);
@@ -180,8 +183,9 @@ const AddFarmerDrawer = ({ isOpen, onClose }: AddFarmerDrawerProps) => {
       } else {
         toast.error('Failed to create account');
       }
-    } catch (error: any) {
-      toast.error(error.response?.data?.message || 'Account creation failed');
+    } catch (error: unknown) {
+      const errorMessage = (error as { response?: { data?: { message?: string } } }).response?.data?.message;
+      toast.error(errorMessage ?? 'Account creation failed');
     } finally {
       setIsLoading(false);
     }
@@ -209,8 +213,8 @@ const AddFarmerDrawer = ({ isOpen, onClose }: AddFarmerDrawerProps) => {
 
       const fullName = [firstName, lastName].filter(Boolean).join(' ');
 
-      const payload: any = {
-        onboardedByUserId: currentUser?.id || '',
+      const payload = {
+        onboardedByUserId: currentUser?.id ?? '',
         id: createdUserId,
         phoneNumber: phoneNumber || '',
         email: email || '',
@@ -222,10 +226,10 @@ const AddFarmerDrawer = ({ isOpen, onClose }: AddFarmerDrawerProps) => {
         fullName: fullName.trim() || '',
         middleName: '',
         lastName: lastName || '',
-        location: selectedWard.name || '',
-        state: selectedState.state || '',
-        lga: selectedLga.name || '',
-        ward: selectedWard.name || '',
+        location: selectedWard.name,
+        state: selectedState.state,
+        lga: selectedLga.name,
+        ward: selectedWard.name,
         gender: '',
         dateOfBirth: '',
         bvn: bvn || '',
@@ -233,14 +237,33 @@ const AddFarmerDrawer = ({ isOpen, onClose }: AddFarmerDrawerProps) => {
         farmerCategory: farmerCategory || '',
         yearsInAgric: 0,
         highestLevelOfEducation: '',
-        valueChainDto: [],
+        valueChainDto: [
+          {
+            valueChainType: '',
+            items: ['', ''] as [string, string],
+          },
+          {
+            valueChainType: '',
+            items: ['', ''] as [string, string],
+          },
+        ] as [
+          {
+            valueChainType: string;
+            items: [string, string];
+          },
+          {
+            valueChainType: string;
+            items: [string, string];
+          },
+        ],
       };
 
       const response = await authApis.CreateProfile(params, payload);
-      toast.success(response?.message || 'Farmer added successfully');
+      toast.success(response.message || 'Farmer added successfully');
       onClose();
-    } catch (error: any) {
-      toast.error(error.response?.data?.message || 'Failed to add farmer');
+    } catch (error: unknown) {
+      const errorMessage = (error as { response?: { data?: { message?: string } } }).response?.data?.message;
+      toast.error(errorMessage ?? 'Failed to add farmer');
     } finally {
       setIsLoading(false);
     }
@@ -248,7 +271,7 @@ const AddFarmerDrawer = ({ isOpen, onClose }: AddFarmerDrawerProps) => {
 
   const handleNext = () => {
     if (step === 1) {
-      handleCreateAccount();
+      void handleCreateAccount();
     } else if (step === 2) {
       if (!selectedState || !selectedLga || !selectedWard) {
         toast.error('Please complete all location fields');
@@ -258,7 +281,7 @@ const AddFarmerDrawer = ({ isOpen, onClose }: AddFarmerDrawerProps) => {
     } else if (step === 3) {
       setStep(4);
     } else if (step === 4) {
-      handleCreateProfile();
+      void handleCreateProfile();
     }
   };
 
@@ -394,9 +417,20 @@ const AddFarmerDrawer = ({ isOpen, onClose }: AddFarmerDrawerProps) => {
                   setIsLgaDropdownOpen(false);
                   setIsWardDropdownOpen(false);
                 }}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter' || e.key === ' ') {
+                    e.preventDefault();
+                    setIsStateDropdownOpen(!isStateDropdownOpen);
+                    setIsLgaDropdownOpen(false);
+                    setIsWardDropdownOpen(false);
+                  }
+                }}
+                role="button"
+                tabIndex={0}
+                aria-label="Select state"
               >
                 <span className={`text-[13px] ${selectedState ? 'text-[#1e1e1e]' : 'text-[#b9b9b9]'}`}>
-                  {selectedState?.state || 'Select'}
+                  {selectedState?.state ?? 'Select'}
                 </span>
                 <ChevronDown className="w-4 h-4 text-[#686868]" />
               </div>
@@ -427,6 +461,21 @@ const AddFarmerDrawer = ({ isOpen, onClose }: AddFarmerDrawerProps) => {
                         setIsStateDropdownOpen(false);
                         setStateSearchTerm('');
                       }}
+                      onKeyDown={(e) => {
+                        if (e.key === 'Enter' || e.key === ' ') {
+                          e.preventDefault();
+                          setSelectedState(state);
+                          setSelectedLga(null);
+                          setSelectedWard(null);
+                          setCities([]);
+                          setWards([]);
+                          setIsStateDropdownOpen(false);
+                          setStateSearchTerm('');
+                        }
+                      }}
+                      role="button"
+                      tabIndex={0}
+                      aria-label={`Select ${state.state}`}
                     >
                       {state.state}
                     </div>
@@ -447,9 +496,21 @@ const AddFarmerDrawer = ({ isOpen, onClose }: AddFarmerDrawerProps) => {
                     setIsWardDropdownOpen(false);
                   }
                 }}
+                onKeyDown={(e) => {
+                  if ((e.key === 'Enter' || e.key === ' ') && selectedState) {
+                    e.preventDefault();
+                    setIsLgaDropdownOpen(!isLgaDropdownOpen);
+                    setIsStateDropdownOpen(false);
+                    setIsWardDropdownOpen(false);
+                  }
+                }}
+                role="button"
+                tabIndex={0}
+                aria-label="Select LGA"
+                aria-disabled={!selectedState}
               >
                 <span className={`text-[13px] ${selectedLga ? 'text-[#1e1e1e]' : 'text-[#b9b9b9]'}`}>
-                  {selectedLga?.name || 'Select'}
+                  {selectedLga?.name ?? 'Select'}
                 </span>
                 <ChevronDown className="w-4 h-4 text-[#686868]" />
               </div>
@@ -478,6 +539,19 @@ const AddFarmerDrawer = ({ isOpen, onClose }: AddFarmerDrawerProps) => {
                         setIsLgaDropdownOpen(false);
                         setLgaSearchTerm('');
                       }}
+                      onKeyDown={(e) => {
+                        if (e.key === 'Enter' || e.key === ' ') {
+                          e.preventDefault();
+                          setSelectedLga(lga);
+                          setSelectedWard(null);
+                          setWards([]);
+                          setIsLgaDropdownOpen(false);
+                          setLgaSearchTerm('');
+                        }
+                      }}
+                      role="button"
+                      tabIndex={0}
+                      aria-label={`Select ${lga.name}`}
                     >
                       {lga.name}
                     </div>
@@ -498,9 +572,21 @@ const AddFarmerDrawer = ({ isOpen, onClose }: AddFarmerDrawerProps) => {
                     setIsLgaDropdownOpen(false);
                   }
                 }}
+                onKeyDown={(e) => {
+                  if ((e.key === 'Enter' || e.key === ' ') && selectedLga) {
+                    e.preventDefault();
+                    setIsWardDropdownOpen(!isWardDropdownOpen);
+                    setIsStateDropdownOpen(false);
+                    setIsLgaDropdownOpen(false);
+                  }
+                }}
+                role="button"
+                tabIndex={0}
+                aria-label="Select ward"
+                aria-disabled={!selectedLga}
               >
                 <span className={`text-[13px] ${selectedWard ? 'text-[#1e1e1e]' : 'text-[#b9b9b9]'}`}>
-                  {selectedWard?.name || 'Select'}
+                  {selectedWard?.name ?? 'Select'}
                 </span>
                 <ChevronDown className="w-4 h-4 text-[#686868]" />
               </div>
@@ -527,6 +613,17 @@ const AddFarmerDrawer = ({ isOpen, onClose }: AddFarmerDrawerProps) => {
                         setIsWardDropdownOpen(false);
                         setWardSearchTerm('');
                       }}
+                      onKeyDown={(e) => {
+                        if (e.key === 'Enter' || e.key === ' ') {
+                          e.preventDefault();
+                          setSelectedWard(ward);
+                          setIsWardDropdownOpen(false);
+                          setWardSearchTerm('');
+                        }
+                      }}
+                      role="button"
+                      tabIndex={0}
+                      aria-label={`Select ${ward.name}`}
                     >
                       {ward.name}
                     </div>
@@ -571,18 +668,27 @@ const AddFarmerDrawer = ({ isOpen, onClose }: AddFarmerDrawerProps) => {
         </p>
       </div>
 
-      <div>
-        <label className="block text-[13px] text-[#686868] mb-1">Select cooperative</label>
-        <div className="relative">
-          <div
-            className="flex items-center justify-between border border-[#e4e4e6] rounded-[12px] px-3 py-2 cursor-pointer bg-white"
-            onClick={() => {
-              setIsCoopDropdownOpen(!isCoopDropdownOpen);
-            }}
-          >
-            <span className={`text-[13px] ${cooperativeId ? 'text-[#1e1e1e]' : 'text-[#b9b9b9]'}`}>
-              {cooperatives.find((c) => c.id === cooperativeId)?.name || 'Select'}
-            </span>
+        <div>
+          <label className="block text-[13px] text-[#686868] mb-1">Select cooperative</label>
+          <div className="relative">
+            <div
+              className="flex items-center justify-between border border-[#e4e4e6] rounded-[12px] px-3 py-2 cursor-pointer bg-white"
+              onClick={() => {
+                setIsCoopDropdownOpen(!isCoopDropdownOpen);
+              }}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter' || e.key === ' ') {
+                  e.preventDefault();
+                  setIsCoopDropdownOpen(!isCoopDropdownOpen);
+                }
+              }}
+              role="button"
+              tabIndex={0}
+              aria-label="Select cooperative"
+            >
+              <span className={`text-[13px] ${cooperativeId ? 'text-[#1e1e1e]' : 'text-[#b9b9b9]'}`}>
+                {cooperatives.find((c) => c.id === cooperativeId)?.name ?? 'Select'}
+              </span>
             <ChevronDown className="w-4 h-4 text-[#686868]" />
           </div>
           {isCoopDropdownOpen && (
@@ -608,6 +714,17 @@ const AddFarmerDrawer = ({ isOpen, onClose }: AddFarmerDrawerProps) => {
                     setIsCoopDropdownOpen(false);
                     setCoopSearchTerm('');
                   }}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter' || e.key === ' ') {
+                      e.preventDefault();
+                      setCooperativeId(coop.id);
+                      setIsCoopDropdownOpen(false);
+                      setCoopSearchTerm('');
+                    }
+                  }}
+                  role="button"
+                  tabIndex={0}
+                  aria-label={`Select ${coop.name}`}
                 >
                   {coop.name}
                 </div>
@@ -624,7 +741,7 @@ const AddFarmerDrawer = ({ isOpen, onClose }: AddFarmerDrawerProps) => {
 
   // Render Step 4
   const renderStep4 = () => {
-    const selectedCooperative = cooperatives.find((c) => c.id === cooperativeId);
+    const selectedCooperative = cooperativeId ? cooperatives.find((c) => c.id === cooperativeId) : undefined;
 
     return (
       <div className="px-6 py-4">
@@ -704,15 +821,15 @@ const AddFarmerDrawer = ({ isOpen, onClose }: AddFarmerDrawerProps) => {
             <div className="space-y-2">
               <div className="flex justify-between">
                 <span className="text-[#686868] text-[13px]">State:</span>
-                <span className="text-[#1e1e1e] text-[13px] font-medium">{selectedState?.state || 'N/A'}</span>
+                <span className="text-[#1e1e1e] text-[13px] font-medium">{selectedState?.state ?? 'N/A'}</span>
               </div>
               <div className="flex justify-between">
                 <span className="text-[#686868] text-[13px]">LGA:</span>
-                <span className="text-[#1e1e1e] text-[13px] font-medium">{selectedLga?.name || 'N/A'}</span>
+                <span className="text-[#1e1e1e] text-[13px] font-medium">{selectedLga?.name ?? 'N/A'}</span>
               </div>
               <div className="flex justify-between">
                 <span className="text-[#686868] text-[13px]">Location:</span>
-                <span className="text-[#1e1e1e] text-[13px] font-medium">{selectedWard?.name || 'N/A'}</span>
+                <span className="text-[#1e1e1e] text-[13px] font-medium">{selectedWard?.name ?? 'N/A'}</span>
               </div>
             </div>
           </div>
@@ -785,7 +902,7 @@ const AddFarmerDrawer = ({ isOpen, onClose }: AddFarmerDrawerProps) => {
             disabled={isLoading}
             className="px-4 py-2 w-full justify-center bg-[#059669] rounded-[12px] text-white text-[14px] font-medium hover:bg-[#047857] transition-colors disabled:opacity-50 disabled:cursor-not-allowed flex items-center gap-2"
           >
-            {isLoading ? (
+            {isLoading && (
               <>
                 <svg className="animate-spin h-4 w-4" viewBox="0 0 24 24">
                   <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" fill="none" />
@@ -793,11 +910,9 @@ const AddFarmerDrawer = ({ isOpen, onClose }: AddFarmerDrawerProps) => {
                 </svg>
                 Loading...
               </>
-            ) : step === 4 ? (
-              'Add farmer'
-            ) : (
-              'Continue'
             )}
+            {!isLoading && step === 4 && 'Add farmer'}
+            {!isLoading && step !== 4 && 'Continue'}
           </button>
         </div>
       </div>

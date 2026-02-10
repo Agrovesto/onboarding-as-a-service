@@ -1,4 +1,7 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
+import { Wallet, TrendingUp, Receipt, Package } from "lucide-react";
+import { useEffect, useState } from "react";
+import { useSelector } from "react-redux";
 import {
   LineChart,
   Line,
@@ -8,15 +11,14 @@ import {
   ResponsiveContainer,
   CartesianGrid,
 } from "recharts";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { useSelector } from "react-redux";
-import { sharedApis } from "@/services/shared";
-import { useEffect, useState } from "react";
-import WithdrawModal from "@/components/ui/withdrawalModal";
-import { selectOrganizations, selectUser } from "@/states/slices/authReducer";
+
 import StatCard from "@/components/dashboard/StatCard";
 import WelcomeSection from "@/components/dashboard/WelcomeSection";
-import { Wallet, TrendingUp, Receipt, Package } from "lucide-react";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import WithdrawModal from "@/components/ui/withdrawalModal";
+import { sharedApis } from "@/services/shared";
+import { selectOrganizations, selectUser } from "@/states/slices/authReducer";
+
 
 //import { useNavigate } from "react-router-dom";
 type Transaction = {
@@ -145,14 +147,14 @@ const FarmerDashboard = () => {
   };
 
   useEffect(() => {
-    getUserWallet();
+   void getUserWallet();
   }, []);
 
   return (
     <div className="w-full  mx-auto">
       {/* Welcome Section */}
       <WelcomeSection
-        userName={user?.name || "Farmer"}
+        userName={user?.name ?? "Farmer"}
         subtitle="Track your performance, income, and sales trends"
         actionButtonText="Withdraw"
         onActionClick={() => {
@@ -185,7 +187,7 @@ const FarmerDashboard = () => {
         />
         <StatCard
           title="Total Income"
-          value={dashboardSummary?.totalIncome?.toLocaleString("en-NG", {
+          value={dashboardSummary?.totalIncome.toLocaleString("en-NG", {
             style: "currency",
             currency: "NGN",
           }) || "₦0"}
@@ -247,7 +249,7 @@ const FarmerDashboard = () => {
             <CardTitle className="text-gray-700">Recent Transactions</CardTitle>
           </CardHeader>
           <CardContent className="space-y-2">
-            {dashboardSummary?.transactions?.length ? (
+            {dashboardSummary?.transactions.length ? (
               dashboardSummary.transactions.map((tx, idx) => (
                 <div
                   key={idx}
@@ -317,7 +319,7 @@ const FarmerDashboard = () => {
             </CardTitle>
           </CardHeader>
           <CardContent>
-            {dashboardSummary?.topCrops?.length ? (
+            {dashboardSummary?.topCrops.length ? (
               <table className="w-full text-left text-sm">
                 <thead>
                   <tr className="bg-gray-100 text-gray-600">

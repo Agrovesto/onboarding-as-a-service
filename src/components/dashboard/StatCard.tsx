@@ -1,4 +1,5 @@
 import React from 'react';
+
 import { Arrow_Up_Right_Icon } from '@/assets/images';
 
 interface StatCardProps {
