@@ -1,19 +1,20 @@
-import { useEffect, useState } from 'react';
-import { useParams, Link } from 'react-router-dom';
-import { useSelector } from 'react-redux';
-import { selectBusinessCode } from '@/states/slices/businessReducer';
-import { sharedApis } from '@/services/shared';
-import { FarmerProfileDto } from '@/services/shared/type';
 import { Trash2 } from 'lucide-react';
-import toast from 'react-hot-toast';
 import moment from 'moment';
+import { useEffect, useState } from 'react';
+import toast from 'react-hot-toast';
+import { useSelector } from 'react-redux';
+import { useParams, Link } from 'react-router-dom';
+
 import { Link_Coop_Icon, Pencil_Icon, User_sharing_Icon } from '@/assets/images';
-import { getFarmerProfile, removeFarmerFromMembership, updateFarmerProfile } from '@/services/agent';
-import UploadLiveImageModal from '@/components/farmer/UploadLiveImageModal';
-import RemoveMembershipModal from '@/components/farmer/RemoveMembershipModal';
-import LinkMembershipModal from '@/components/farmer/LinkMembershipModal';
 import EditLocationModal from '@/components/farmer/EditLocationModal';
 import EditPersonalInformationModal from '@/components/farmer/EditPersonalInformationModal';
+import LinkMembershipModal from '@/components/farmer/LinkMembershipModal';
+import RemoveMembershipModal from '@/components/farmer/RemoveMembershipModal';
+import UploadLiveImageModal from '@/components/farmer/UploadLiveImageModal';
+import { getFarmerProfile, removeFarmerFromMembership, updateFarmerProfile } from '@/services/agent';
+import { sharedApis } from '@/services/shared';
+import { FarmerProfileDto } from '@/services/shared/type';
+import { selectBusinessCode } from '@/states/slices/businessReducer';
 
 const ViewFarmer = () => {
   const { farmerId } = useParams<{ farmerId: string }>();
@@ -104,7 +105,7 @@ const ViewFarmer = () => {
             businessCode,
             env,
           });
-          setWalletData(response?.data?.data || null);
+          setWalletData(response.data.data || null);
         } catch (error) {
           console.error('Error fetching wallet data:', error);
           toast.error('Failed to load wallet information');
@@ -162,7 +163,7 @@ const ViewFarmer = () => {
       }
     } catch (error: unknown) {
       console.error('Error removing farmer from membership:', error);
-      const errorMessage = (error as { response?: { data?: { message?: string } } })?.response?.data?.message;
+      const errorMessage = (error as { response?: { data?: { message?: string } } }).response?.data?.message;
       toast.error(errorMessage || 'Failed to remove farmer from membership');
     } finally {
       setIsRemoving(false);
@@ -199,7 +200,7 @@ const ViewFarmer = () => {
       }
     } catch (error: unknown) {
       console.error('Error updating farmer location:', error);
-      const errorMessage = (error as { response?: { data?: { message?: string } } })?.response?.data?.message;
+      const errorMessage = (error as { response?: { data?: { message?: string } } }).response?.data?.message;
       toast.error(errorMessage || 'Failed to update farmer location');
     } finally {
       setIsUpdatingLocation(false);
@@ -247,7 +248,7 @@ const ViewFarmer = () => {
       }
     } catch (error: unknown) {
       console.error('Error updating personal information:', error);
-      const errorMessage = (error as { response?: { data?: { message?: string } } })?.response?.data?.message;
+      const errorMessage = (error as { response?: { data?: { message?: string } } }).response?.data?.message;
       toast.error(errorMessage || 'Failed to update personal information');
     } finally {
       setIsUpdatingPersonalInfo(false);
@@ -259,7 +260,7 @@ const ViewFarmer = () => {
       <div className="w-full p-4">
         <div className="bg-white border border-[#e4e4e6] rounded-[16px] p-4">
           <div className="flex items-center justify-center py-12">
-            <div className="text-[#686868] text-[13px]">Loading farmer details...</div>
+            <div className="animate-spin rounded-full h-8 w-8 border-t-2 border-b-2 border-[#059669]"></div>
           </div>
         </div>
       </div>
@@ -284,7 +285,7 @@ const ViewFarmer = () => {
 
   const getInitials = (name: string) => {
     return name
-      ?.split(' ')
+      .split(' ')
       .map((n) => n[0])
       .join('')
       .toUpperCase()
@@ -399,15 +400,15 @@ const ViewFarmer = () => {
               <div className="flex items-center lg:justify-between  lg:w-[200px] w-full gap-12">
               <div className="flex items-start gap-[7px] flex-col">
                 <p className="text-[#686868] text-[13px]">Status</p>
-                <div className={`${personalInfo?.isActive ? 'bg-[#d1fae5] text-[#059669]' : 'bg-[#fee2e2] text-[#dc2626]'} px-3 py-1 rounded-full text-[13px] font-medium`}>
-                  {personalInfo?.isActive ? 'Active' : 'Inactive'}
+                <div className={`${personalInfo.isActive ? 'bg-[#d1fae5] text-[#059669]' : 'bg-[#fee2e2] text-[#dc2626]'} px-3 py-1 rounded-full text-[13px] font-medium`}>
+                  {personalInfo.isActive ? 'Active' : 'Inactive'}
                 </div>
               </div>
 
               {/* Level */}
               <div className="flex items-start gap-[7px] flex-col">
                 <p className="text-[#686868] text-[13px]">Level</p>
-                <p className="text-[#1e1e1e] text-[13px] font-medium">{personalInfo?.farmerLevel || 'N/A'}</p>
+                <p className="text-[#1e1e1e] text-[13px] font-medium">{personalInfo.farmerLevel || 'N/A'}</p>
               </div>
               </div>
              
@@ -610,13 +611,13 @@ const ViewFarmer = () => {
                 <div>
                   <p className="text-[#686868] text-[13px] mb-1">Account Balance</p>
                   <p className="text-[#1e1e1e] text-[20px] font-semibold">
-                    ₦{walletData?.accountBalance?.toLocaleString() || '0.00'}
+                    ₦{walletData.accountBalance?.toLocaleString() || '0.00'}
                   </p>
                 </div>
     <div>
                   <p className="text-[#686868] text-[13px] mb-1">Wallet Provider</p>
                   <p className="text-[#1e1e1e] text-[14px] font-medium">
-                    {walletData?.walletProvider || 'N/A'}
+                    {walletData.walletProvider || 'N/A'}
                   </p>
                 </div>
               </div>

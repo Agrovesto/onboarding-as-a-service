@@ -1,14 +1,16 @@
-import { useEffect, useState, useRef } from 'react';
+import { ChevronDown, MoreHorizontal, Filter, Search, Eye } from 'lucide-react';
+import moment from 'moment';
+import { useEffect, useState, useRef, useCallback } from 'react';
 import { useSelector } from 'react-redux';
-import { selectBusinessCode } from '@/states/slices/businessReducer';
-import { selectUser } from '@/states/slices/authReducer';
+import { Link } from 'react-router-dom';
+
+import { Plus_Icon, Linked_Icon, Unlink_Icon } from '@/assets/images';
+import AddFarmerDrawer from '@/components/farmer/AddFarmerDrawer';
 import { agentManagementApis } from '@/services/agent';
 import { Farmers } from '@/services/agent/type';
-import AddFarmerDrawer from '@/components/farmer/AddFarmerDrawer';
-import { ChevronDown, MoreHorizontal, Filter, Search, Eye } from 'lucide-react';
-import { Plus_Icon, Linked_Icon, Unlink_Icon } from '@/assets/images';
-import moment from 'moment';
-import { Link } from 'react-router-dom';
+import { selectUser } from '@/states/slices/authReducer';
+import { selectBusinessCode } from '@/states/slices/businessReducer';
+
 
 
 interface FilterState {
@@ -43,7 +45,7 @@ const FarmersList = () => {
 
 
   // Fetch farmers with server-side filtering
-  const getFarmers = async () => {
+  const getFarmers = useCallback(async () => {
     setIsLoading(true);
     try {
       // If client-side filters (search or LGA) are active, fetch all pages
@@ -54,8 +56,8 @@ const FarmersList = () => {
       const response = await agentManagementApis.farmersByAgent({
         pageSize: fetchPageSize,
         pageNumber: fetchPageNumber,
-        userId: user?.id || '',
-        businessCode,
+        userId: user?.id ?? '',
+        businessCode: businessCode as string,
         startDate: '',
         endDate: '',
         state: filters.state || '',
@@ -75,10 +77,10 @@ const FarmersList = () => {
         const searchLower = search.toLowerCase().trim();
         farmersData = farmersData.filter((farmer) => {
           return (
-            farmer.fullName?.toLowerCase().includes(searchLower) ||
-            farmer.farmerUserId?.toLowerCase().includes(searchLower) ||
-            farmer.state?.toLowerCase().includes(searchLower) ||
-            farmer.lga?.toLowerCase().includes(searchLower)
+            farmer.fullName.toLowerCase().includes(searchLower) ||
+            farmer.farmerUserId.toLowerCase().includes(searchLower) ||
+            farmer.state.toLowerCase().includes(searchLower) ||
+            farmer.lga.toLowerCase().includes(searchLower)
           );
         });
       }
@@ -104,7 +106,7 @@ const FarmersList = () => {
       if (allStates.length === 0 && farmersData.length > 0) {
         const uniqueStates = Array.from(
           new Set(farmersData.map((f) => f.state).filter(Boolean))
-        ).sort() as string[];
+        ).sort();
         setAllStates(uniqueStates);
       }
     } catch (error) {
@@ -112,16 +114,16 @@ const FarmersList = () => {
     } finally {
       setIsLoading(false);
     }
-  };
+  }, [search, filters.lga, filters.state, filters.mappingStatus, filters.cooperativeStatus, pageSize, pageNumber, user?.id, businessCode, allStates.length]);
 
   // Fetch all states for filter dropdown (one-time fetch)
-  const fetchAllStates = async () => {
+  const fetchAllStates = useCallback(async () => {
     try {
       const response = await agentManagementApis.farmersByAgent({
         pageSize: 1000, // Fetch enough to get all states
         pageNumber: 1,
-        userId: user?.id || '',
-        businessCode,
+        userId: user?.id ?? '',
+        businessCode: businessCode ?? '',
         startDate: '',
         endDate: '',
         state: '',
@@ -132,16 +134,16 @@ const FarmersList = () => {
       const farmersData = Array.isArray(response.data) ? response.data : [];
       const uniqueStates = Array.from(
         new Set(farmersData.map((f) => f.state).filter(Boolean))
-      ).sort() as string[];
+      ).sort();
       setAllStates(uniqueStates);
     } catch (error) {
       console.error('Error fetching states:', error);
     }
-  };
+  }, [user?.id, businessCode]);
 
   // Handle search input (client-side only)
   const handleSearch = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const value = e.target.value;
+    const {value} = e.target;
     setSearch(value);
     // Page will reset in useEffect when search changes
   };
@@ -188,9 +190,9 @@ const FarmersList = () => {
   // Fetch all states on mount (for filter dropdown)
   useEffect(() => {
     if (activeTab === 'Farmers' && businessCode && user?.id) {
-      fetchAllStates();
+   void   fetchAllStates();
     }
-  }, [activeTab, businessCode, user?.id]);
+  }, [activeTab, businessCode, fetchAllStates, user?.id]);
 
   // Reset to page 1 when client-side filters change
   useEffect(() => {
@@ -202,11 +204,11 @@ const FarmersList = () => {
   // Fetch farmers when filters, pagination, or dependencies change
   useEffect(() => {
     if (activeTab === 'Farmers' && businessCode && user?.id) {
-      getFarmers();
+     void getFarmers();
     }
     // Note: When search or filters.lga are active, we fetch all pages (1000) 
     // and apply client-side filtering + pagination
-  }, [pageNumber, filters.state, filters.cooperativeStatus, filters.mappingStatus, filters.lga, search, activeTab, businessCode, user?.id]);
+  }, [pageNumber, filters.state, filters.cooperativeStatus, filters.mappingStatus, filters.lga, search, activeTab, businessCode, user?.id, getFarmers]);
 
   // Close dropdowns when clicking outside
   useEffect(() => {
@@ -233,7 +235,7 @@ const FarmersList = () => {
 
   const handleDrawerClose = () => {
     setIsDrawerOpen(false);
-    getFarmers();
+    void getFarmers();
   };
 
   // Calculate serial number for current page
@@ -259,7 +261,7 @@ const FarmersList = () => {
   return (
     <div className="w-full">
       {/* Tabs */}
-      <div className="border-b border-[#e4e4e6] mb-4">
+      <div className="border-b border-[#e4e4e6] mb-4 px-4">
         <div className="flex gap-2 pt-2">
           <button
             onClick={() => setActiveTab('Farmers')}
@@ -283,7 +285,7 @@ const FarmersList = () => {
       </div>
 
       {/* Header */}
-      <div className="p-4 lg:p-0 flex lg:flex-row flex-col items-start lg:items-center gap-4 lg:gap-0 justify-between mb-4">
+      <div className="p-4 flex lg:flex-row flex-col items-start lg:items-center gap-4 lg:gap-0 justify-between mb-4">
         <p className="text-[#686868] text-[16px] leading-[21.12px] font-medium text-left">
           Manage all farmers in your coverage area
         </p>
@@ -302,7 +304,7 @@ const FarmersList = () => {
           <div className="relative w-full" ref={filterRef}>
             <button
               onClick={() => setIsFilterOpen(!isFilterOpen)}
-              className={`bg-white px-[16px] py-[10px] w-full  border justify-center border-[#e5e5e5] rounded-[16px]  shadow-[0px_1px_2px_0px_rgba(229,229,229,0.58),0px_0px_0px_1px_#e5e5e5] flex items-center gap-2 hover:bg-[#f1f1f3] transition-colors ${
+              className={`bg-white px-[16px] py-[10px] w-full  border justify-center border-[#e5e5e5] rounded-[16px]   flex items-center gap-2 hover:bg-[#f1f1f3] transition-colors ${
                 Object.values(filters).some((v) => v) ? 'border-[#059669]' : ''
               }`}
             >
@@ -405,7 +407,7 @@ const FarmersList = () => {
 
       {/* Table */}
       {activeTab === 'Farmers' && (
-        <div className="bg-white overflow-hidden">
+        <div className="bg-white overflow-hidden px-4">
           {/* Desktop Table View */}
           <div className="hidden lg:block">
             {/* Table Header */}
@@ -441,12 +443,14 @@ const FarmersList = () => {
 
             {/* Table Body */}
             <div className="divide-y divide-[#efeff3]">
-              {isLoading ? (
-                <div className="p-8 text-center text-[#686868] text-[13px]">
-                  Loading...
+              {isLoading && (
+                <div className="flex items-center justify-center py-12">
+                  <div className="animate-spin rounded-full h-8 w-8 border-t-2 border-b-2 border-[#059669]"></div>
                 </div>
-              ) : farmers.length > 0 ? (
-                farmers.map((farmer, index) => {
+              )}
+              {!isLoading && farmers.length > 0 && (
+                <>
+                  {farmers.map((farmer, index) => {
                   const isLinked = isLinkedToCooperative(farmer);
                   const isMapped = hasMapping(farmer);
 
@@ -540,8 +544,10 @@ const FarmersList = () => {
                       </div>
                     </div>
                   );
-                })
-              ) : (
+                  })}
+                </>
+              )}
+              {!isLoading && farmers.length === 0 && (
                 <div className="p-8 text-center text-[#686868] text-[13px]">
                   No farmers found
                 </div>
@@ -551,12 +557,14 @@ const FarmersList = () => {
 
           {/* Mobile Card View */}
           <div className="lg:hidden space-y-4 p-4">
-            {isLoading ? (
+            {isLoading && (
               <div className="p-8 text-center text-[#686868] text-[13px]">
                 Loading...
               </div>
-            ) : farmers.length > 0 ? (
-              farmers.map((farmer, index) => {
+            )}
+            {!isLoading && farmers.length > 0 && (
+              <>
+                {farmers.map((farmer, index) => {
                 const isLinked = isLinkedToCooperative(farmer);
                 const isMapped = hasMapping(farmer);
 
@@ -636,8 +644,10 @@ const FarmersList = () => {
                     </div>
                   </div>
                 );
-              })
-            ) : (
+                })}
+              </>
+            )}
+            {!isLoading && farmers.length === 0 && (
               <div className="p-8 text-center text-[#686868] text-[13px]">
                 No farmers found
               </div>
@@ -645,7 +655,7 @@ const FarmersList = () => {
           </div>
 
       {/* Pagination */}
-      {activeTab === 'Farmers' && totalPages > 0 && (
+      {totalPages > 0 && (
         <div className="flex items-center justify-center gap-2 my-8">
           <button
             onClick={() => handlePageChange(pageNumber - 1)}
@@ -693,7 +703,7 @@ const FarmersList = () => {
 
       {/* Farms Tab Content*/}
       {activeTab === 'Farms' && (
-        <div className="bg-white border border-[#e4e4e6] rounded-[16px] p-8 text-center text-[#686868] text-[13px]">
+        <div className=" border border-[#e4e4e6] rounded-[16px] p-8 text-center text-[#686868] text-[13px]">
           Farms content coming soon
         </div>
       )}

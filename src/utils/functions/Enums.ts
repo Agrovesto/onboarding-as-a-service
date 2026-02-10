@@ -12,6 +12,7 @@ export enum UserType {
   ADMIN = "Admin",
   SUPERVISOR = "Supervisor"
 }
+
   export const rolePriority: Record<UserType, number> = {
     [UserType.ADMIN]: 110,
     [UserType.BUSINESS]: 100,

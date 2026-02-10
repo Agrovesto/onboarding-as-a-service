@@ -1,12 +1,14 @@
-/* eslint-disable react/react-in-jsx-scope */
+ 
  
 import { JSX, useEffect, useState } from "react";
-import { Sidebar } from "@/components/Sidebar/Sidebar";
-import Header from "@/components/Sidebar/Header";
-import { useMediaQuery } from "@/hooks/useMediaQuery";
-import { getSidebarTitle } from "@/utils/functions";
-import { selectRoles } from "@/states/slices/authReducer";
 import { useSelector } from "react-redux";
+
+import Header from "@/components/Sidebar/Header";
+import { Sidebar } from "@/components/Sidebar/Sidebar";
+import { useMediaQuery } from "@/hooks/useMediaQuery";
+import { selectRoles } from "@/states/slices/authReducer";
+import { getSidebarTitle } from "@/utils/functions";
+import { getSuperRole } from "@/utils/functions/Enums";
 
 interface LayoutProps {
   children: JSX.Element;
@@ -34,6 +36,15 @@ const DashboardLayout = (props: LayoutProps) => {
           className={`fixed top-0 left-0 bottom-0 w-full bg-gray-800/60 z-20 ${isSideNavVisible ? "" : "hidden"
             }`}
           onClick={() => setSideNavVisible(false)}
+          onKeyDown={(e) => {
+            if (e.key === 'Enter' || e.key === ' ') {
+              e.preventDefault();
+              setSideNavVisible(false);
+            }
+          }}
+          role="button"
+          tabIndex={0}
+          aria-label="Close sidebar"
         />
       ) : null}
 
@@ -49,13 +60,13 @@ const DashboardLayout = (props: LayoutProps) => {
         <Header onMenu={() => setSideNavVisible(true)} />
         <div className="lg:hidden">
         <div className="flex items-center lg:flex p-4 border-b border-[#E4E4E6]">
-        <h1 className="leading-[28px] text-[#1E1E1E] font-bold text-[16px]">{getSidebarTitle(roles, location.pathname)}</h1>
+        <h1 className="leading-[28px] text-[#1E1E1E] font-bold text-[16px]">{getSidebarTitle(getSuperRole(roles), location.pathname)}</h1>
 
       </div>
         </div>
 
         <div className="w-full  overflow-y-auto lg:h-[calc(100vh-100px)] h-full lg:pb-0 pb-10">
-          <div className="p-0 lg:p-8">
+          <div className="p-0">
             {props.children}
           </div>
         </div>

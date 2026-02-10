@@ -1,8 +1,7 @@
-import AddCooperative from "@/features/Agent/CooperativeManagement/AddCooperative";
-import AddFarmPlot from "@/features/Agent/CooperativeManagement/AddFarmPlot";
-import FarmersByCooperatives from "@/features/Agent/CooperativeManagement/FamersByCooperatives";
-import FarmersList from "@/features/Agent/CooperativeManagement/FarmerList";
-import ViewFarmer from "@/features/Agent/CooperativeManagement/ViewFarmer";
+import FarmersList from "@/features/Agent/FarmersManagement/FarmerList";
+import ViewFarmer from "@/features/Agent/FarmersManagement/ViewFarmer";
+import MembershipList from "@/features/Agent/MembershipManagement/MembershipList";
+import ViewMembership from "@/features/Agent/MembershipManagement/ViewMembership";
 import Overview from "@/features/Agent/overview";
 
 export const agentDashboardRoutes = [
@@ -12,19 +11,8 @@ export const agentDashboardRoutes = [
     path: "agent",
     element: Overview,
   },
-  // Cooperative Management
-  {
-    id: 2,
-    name: "Cooperative Management",
-    path: "agent/cooperative-management",
-    element: FarmersList,
-  },
-  {
-    id: 3,
-    name: "Farmers By Cooperative",
-    path: "agent/cooperative-management/farmers-by-cooperative/:cooperativeId",
-    element: FarmersByCooperatives,
-  },
+
+
   {
     id: 4,
     name: "Farmers",
@@ -39,14 +27,14 @@ export const agentDashboardRoutes = [
   },
   {
     id: 6,
-    name: "Add Cooperative",
-    path: "agent/cooperative-management/add-cooperative",
-    element: AddCooperative,
+    name: "Membership",
+    path: "agent/membership",
+    element: MembershipList,
   },
   {
     id: 7,
-    name: "Farmer Coordinates",
-    path: "agent/cooperative-management/capture-coordinates/:farmerId",
-    element: AddFarmPlot,
+    name: "View Membership",
+    path: "agent/membership/:membershipId",
+    element: ViewMembership,
   },
 ];

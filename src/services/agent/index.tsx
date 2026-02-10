@@ -3,10 +3,9 @@ import { API } from "../../config";
 import { WarehouseDataResponse } from "../admin/overview/types";
 import {
   ApiResponse,
-  WarehouseInventoryResponse,
-  WarehouseResponse,
 } from "../admin/warehouses/types";
 import { FarmerProfileDto, FarmerProfileResponse } from "../shared/type";
+
 import {
   UploadFarmerImageRequest,
   UpdateFarmerLocation,
@@ -17,9 +16,12 @@ import {
 
   AgentDashboard,
   Membership,
+  CreateMembershipPayload,
 } from "./type";
 export const agentManagementApis = {
-  getWarehouseStockData: async (params: any) => {
+  getWarehouseStockData: async (params: {
+    businessCode: string;
+  }) => {
     const response = await API.get<WarehouseDataResponse>(
       `api/business/agent/warehouse/stocks/summary?businessCode=${params.businessCode}`
     );
@@ -84,7 +86,9 @@ export const agentManagementApis = {
     return response.data;
   },
   // upload farmer image
-  uploadFarmerImage: async (params: any, payloads: FormData) => {
+  uploadFarmerImage: async (params: {
+    businessCode: string;
+  }, payloads: FormData) => {
     const response: UploadFarmerImageRequest = await API.post(
       `/api/Business/upload-image?businessCode=${params.businessCode}`,
       payloads,
@@ -98,7 +102,9 @@ export const agentManagementApis = {
   },
 
   // update farmer location
-  updateFarmerLocation: async (params: any, payloads: UpdateFarmerLocation) => {
+  updateFarmerLocation: async (params: {
+    businessCode: string;
+  }, payloads: UpdateFarmerLocation) => {
     const response = await API.post(
       `/api/farm/activities/update-plot-details?businessCode=${params.businessCode}`,
       payloads
@@ -169,107 +175,12 @@ export const agentManagementApis = {
     return response.data;
   },
 
-  subscriptionByAgentForDistribution: async (params: {
-    businessCode: string;
-    env: string;
-  }) => {
-    const response = await API.get(
-      `/api/InputFinancingManagement/paidsubscription-interests-byagent?businessCode=${params.businessCode}&env=${params.env}`
-    );
-    return response.data;
-  },
 
-  disbursement: async (params: {
-    businessCode: string;
-    env: string;
-    pageNumber: number;
-    pageSize: number;
-  }) => {
-    const response = await API.get<ApiResponse<any>>(
-      `/api/InputFinancingManagement/agent-disbursement?businessCode=${params.businessCode}&env=${params.env}&pageNumber=${params.pageNumber}&pageSize=${params.pageSize}`
-    );
-    return response.data;
-  },
 
-  confirmDisbursement: async (
-    params: { businessCode: string; env: string },
-    payloads: FormData
-  ) => {
-    const response = await API.post<any>(
-      `/api/InputFinancingManagement/confirm-disbursement?businessCode=${params.businessCode}&env=${params.env}`,
-      payloads,
-      {
-        headers: {
-          "Content-Type": "multipart/form-data",
-        },
-      }
-    );
-    return response.data;
-  },
 
-  warehouseBundles: async (params: {
-    businessCode: string;
-    pageNumber: number;
-    pageSize: number;
-  }) => {
-    const response = await API.get<any>(
-      `api/warehouse-management/bundles/warehouse-manager?businessCode=${params.businessCode}&pageNumber=${params.pageNumber}&pageSize=${params.pageSize}`
-    );
-    return response.data;
-  },
-  getWarehouses: async (params: {
-    pageSize: number;
-    pageNumber: number;
-    businessCode: string;
-  }) => {
-    const response = await API.get<WarehouseResponse>(
-      `api/warehouse-management/warehouse/by-agent?businessCode=${params.businessCode}`,
-      {
-        params,
-      }
-    );
-    return response.data;
-  },
 
-  getWarehouseInventory: async (params: {
-    businessCode: string;
-    warehouseId: string;
-  }) => {
-    const response = await API.get<WarehouseInventoryResponse>(
-      `api/warehouse-management/inputs-by-warehouse?warehouseId=${params.warehouseId}&businessCode=${params.businessCode}`
-    );
-    return response.data;
-  },
 
-  receiveWarehouseInventory: async (
-    params: {
-      businessCode: string;
-      warehouseId: string;
-    },
-    payload: any
-  ) => {
-    const response: WarehouseInventoryResponse = await API.post(
-      `/api/warehouse-management/receive-warehouse-input?warehouseId=${params.warehouseId}&businessCode=${params.businessCode}`,
-      payload
-    );
-    return response;
-  },
 
-  logTransaction: async (
-    params: {
-      businessCode: string;
-      farmerId: number;
-    },
-    payloads: MarketDataLog[]
-  ) => {
-    const response = await API.post(
-      `/api/FarmerTransactionManagement/record-sales?farmerId=${params.farmerId}&businessCode=${params.businessCode}`,
-      {
-        request: payloads,
-      }
-    );
-    return response.data;
-  },
 
   retrieveLogTransactionByFarmer: async (params: {
     businessCode: string;
@@ -307,6 +218,42 @@ export const getMemberships = async (params: {
 }) => {
   const response = await API.get<ApiResponse<Membership[]>>(
     `/api/v2/agent/memberships?businessCode=${params.businessCode}`
+  );
+  return response.data;
+}
+// create membership
+export const createMembership = async (params: {
+  businessCode: string;
+  userType: string;
+}, payloads: CreateMembershipPayload) => {
+  const response = await API.post(
+    `/api/v2/agent/create-membership?businessCode=${params.businessCode}&userType=${params.userType}`
+  , {
+    ...payloads,
+  });
+  return response.data;
+}
+
+//membership dashboard
+export const getMembershipDashboard = async (params: {
+  businessCode: string;
+  userId: string;
+}) => {
+  const response = await API.get<ApiResponse<any>>(
+    `/api/v2/memberships/dashboard?businessCode=${params.businessCode}&userId=${params.userId}`
+  );
+  return response.data;
+}
+
+// get farmers by membership
+export const getFarmersByMembership = async (params: {
+  businessCode: string;
+  userId: string;
+  pageNumber: number;
+  pageSize: number;
+}) => {
+  const response = await API.get<ApiResponse<any>>(
+    `/api/v2/memberships/farmers?businessCode=${params.businessCode}&userId=${params.userId}&pageNumber=${params.pageNumber}&pageSize=${params.pageSize}`
   );
   return response.data;
 }
@@ -398,6 +345,24 @@ export const getAgentDashboard = async (params: {
 }) => {
   const response = await API.get<ApiResponse<AgentDashboard>>(
     `/api/v2/agent/dashboard?businessCode=${params.businessCode}`
+  );
+  return response.data;
+}
+
+
+// bulk upload farmers
+export const bulkUploadFarmers = async (params: {
+  businessCode: string;
+  userType: string;
+}, payload: FormData) => {
+  const response = await API.post(
+    `/api/v2/account/bulk-onboard?businessCode=${params.businessCode}&userType=${params.userType}`,
+    payload,
+    {
+      headers: {
+        "Content-Type": "multipart/form-data",
+      },
+    }
   );
   return response.data;
 }

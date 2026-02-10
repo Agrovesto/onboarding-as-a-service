@@ -1,5 +1,15 @@
-import { createSlice } from "@reduxjs/toolkit";
+import { createSlice, PayloadAction } from "@reduxjs/toolkit";
+
 import { RootState } from "../store";
+
+interface BusinessState {
+  businessCode: string | null;
+  businessName: string | null;
+  businessLogo: string | null;
+  businessWebsite: string | null;
+  signage: string | null;
+}
+
 export const businessSlice = createSlice({
   name: "business",
   initialState: {
@@ -7,23 +17,22 @@ export const businessSlice = createSlice({
     businessName: null,
     businessLogo: null,
     businessWebsite: null,
-
-    signage: null
-  },
+    signage: null,
+  } as BusinessState,
   reducers: {
-    setBusinessCode: (state, action) => {   
+    setBusinessCode: (state, action: PayloadAction<string | null>) => {
       state.businessCode = action.payload;
     },
-    setBusinessName: (state, action) => {
+    setBusinessName: (state, action: PayloadAction<string | null>) => {
       state.businessName = action.payload;
     },
-    setBusinessLogo: (state, action) => {
+    setBusinessLogo: (state, action: PayloadAction<string | null>) => {
       state.businessLogo = action.payload;
     },
-    setBusinessWebsite: (state, action) => {
+    setBusinessWebsite: (state, action: PayloadAction<string | null>) => {
       state.businessWebsite = action.payload;
     },
-    setSignage: (state, action) => {
+    setSignage: (state, action: PayloadAction<string | null>) => {
       state.signage = action.payload;
     },
   },
