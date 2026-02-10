@@ -1,6 +1,6 @@
 import { Eye, Plus, Upload, Tractor, Book, Map, TrendingUp } from 'lucide-react';
 import moment from 'moment';
-import { useEffect, useState } from 'react';
+import { useEffect, useState, useCallback } from 'react';
 import toast from 'react-hot-toast';
 import { useSelector } from 'react-redux';
 import { useParams, useNavigate, Link } from 'react-router-dom';
@@ -59,7 +59,7 @@ const ViewMembership = () => {
         const response = await getMemberships({ businessCode });
         const memberships = Array.isArray(response.data) ? response.data : [];
         const foundMembership = memberships.find((m) => m.userId === membershipId || m.id.toString() === membershipId);
-        setMembership(foundMembership || null);
+        setMembership(foundMembership ?? null);
       } catch (error) {
         console.error('Error fetching membership:', error);
         toast.error('Failed to load membership details');
@@ -68,7 +68,7 @@ const ViewMembership = () => {
       }
     };
 
-    fetchMembership();
+    void fetchMembership();
   }, [businessCode, membershipId]);
 
   // Fetch dashboard data
@@ -81,13 +81,13 @@ const ViewMembership = () => {
           businessCode,
           userId: membershipId,
         });
-        setDashboardData(response.data || {});
+        setDashboardData(response.data);
       } catch (error) {
         console.error('Error fetching dashboard:', error);
       }
     };
 
-    fetchDashboard();
+    void fetchDashboard();
   }, [businessCode, membershipId, activeTab]);
 
   // Fetch farmers
@@ -105,9 +105,16 @@ const ViewMembership = () => {
         });
         
         // Map response data to Farmer interface
-        const farmersData = Array.isArray(response.data) ? response.data : [];
+        const farmersData = response.data.farmers.map((f) => ({
+          id: f.farmerUserId,
+          name: f.fullName,
+          farmerId: f.farmerUserId,
+          level: f.farmerLevel,
+          farms: f.totalMappedFarms,
+          landSize: f.totalFarmSizeHectares,
+        }));
         setFarmers(farmersData);
-        setTotalPages(response.totalPages || 1);
+        setTotalPages(response.data.totalPages || 1);
       } catch (error) {
         console.error('Error fetching farmers:', error);
         toast.error('Failed to load farmers');
@@ -116,7 +123,7 @@ const ViewMembership = () => {
       }
     };
 
-    fetchFarmers();
+    void fetchFarmers();
   }, [businessCode, membershipId, activeTab, pageNumber, pageSize]);
 
   const formatDate = (dateString: string | undefined): string => {
@@ -129,29 +136,37 @@ const ViewMembership = () => {
     setPageNumber(page);
   };
 
+  const refreshFarmers = useCallback(async () => {
+    if (!businessCode || !membershipId) return;
+    setIsLoadingFarmers(true);
+    try {
+      const response = await getFarmersByMembership({
+        businessCode,
+        userId: membershipId,
+        pageNumber,
+        pageSize,
+      });
+      const farmersData = response.data.farmers.map((f) => ({
+        id: f.farmerUserId,
+        name: f.fullName,
+        farmerId: f.farmerUserId,
+        level: f.farmerLevel,
+        farms: f.totalMappedFarms,
+        landSize: f.totalFarmSizeHectares,
+      }));
+      setFarmers(farmersData);
+    } catch (error) {
+      console.error('Error fetching farmers:', error);
+    } finally {
+      setIsLoadingFarmers(false);
+    }
+  }, [businessCode, membershipId, pageNumber, pageSize]);
+
   const handleDrawerClose = () => {
     setIsDrawerOpen(false);
     // Refresh farmers list
     if (activeTab === 'farmers') {
-      const fetchFarmers = async () => {
-        if (!businessCode || !membershipId) return;
-        setIsLoadingFarmers(true);
-        try {
-          const response = await getFarmersByMembership({
-            businessCode,
-            userId: membershipId,
-            pageNumber,
-            pageSize,
-          });
-          const farmersData = Array.isArray(response.data) ? response.data : [];
-          setFarmers(farmersData);
-        } catch (error) {
-          console.error('Error fetching farmers:', error);
-        } finally {
-          setIsLoadingFarmers(false);
-        }
-      };
-      fetchFarmers();
+      void refreshFarmers();
     }
   };
 
@@ -173,11 +188,11 @@ const ViewMembership = () => {
     );
   }
 
-  const totalFarms = dashboardData?.totalFarms || 0;
-  const mappedFarms = dashboardData?.mappedFarms || 0;
-  const inProgressFarms = dashboardData?.inProgressFarms || 0;
-  const notStartedFarms = dashboardData?.notStartedFarms || 0;
-  const completedFarms = dashboardData?.completedFarms || mappedFarms;
+  const totalFarms = dashboardData?.totalFarms ?? 0;
+  const mappedFarms = dashboardData?.mappedFarms ?? 0;
+  const inProgressFarms = dashboardData?.inProgressFarms ?? 0;
+  const notStartedFarms = dashboardData?.notStartedFarms ?? 0;
+  const completedFarms = dashboardData?.completedFarms ?? mappedFarms;
   const mappingProgress = totalFarms > 0 ? Math.round((completedFarms / totalFarms) * 100) : 0;
 
   // Chart data for donut chart
@@ -265,7 +280,7 @@ const ViewMembership = () => {
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4 mb-6">
               <StatCard
                 title="Total Farmers"
-                value={dashboardData?.totalFarmers || 0}
+                value={dashboardData?.totalFarmers ?? 0}
                 icon={<Tractor className="w-4 h-4 text-[#059669]" />}
               />
               <StatCard
@@ -310,8 +325,8 @@ const ViewMembership = () => {
                         startAngle={90}
                         endAngle={-270}
                       >
-                        {chartData.map((entry, index) => (
-                          <Cell key={`cell-${index}`} fill={entry.color} />
+                        {chartData.map((entry) => (
+                          <Cell key={`cell-${entry.name}`} fill={entry.color} />
                         ))}
                       </Pie>
                     </PieChart>
@@ -364,15 +379,17 @@ const ViewMembership = () => {
           </div>
 
           {/* Farmers Table */}
-          {isLoadingFarmers ? (
+          {isLoadingFarmers && (
             <div className="flex items-center justify-center py-12">
               <div className="animate-spin rounded-full h-8 w-8 border-t-2 border-b-2 border-[#059669]"></div>
             </div>
-          ) : farmers.length === 0 ? (
+          )}
+          {!isLoadingFarmers && farmers.length === 0 && (
             <div className="bg-white border border-[#e4e4e6] rounded-[16px] p-12 text-center">
               <p className="text-[#686868] text-[14px]">No farmers found</p>
             </div>
-          ) : (
+          )}
+          {!isLoadingFarmers && farmers.length > 0 && (
             <div className="bg-white border border-[#e4e4e6] rounded-[16px] overflow-hidden">
               <div className="overflow-x-auto">
                 <table className="w-full">
@@ -398,7 +415,7 @@ const ViewMembership = () => {
                         <td className="px-6 py-4 text-[#686868] text-[13px]">{farmer.landSize || 0}</td>
                         <td className="px-6 py-4">
                           <button
-                            onClick={() => navigate(`/agent/farmers/view-farmer/${farmer.id}`)}
+                            onClick={() => void navigate(`/agent/farmers/view-farmer/${farmer.id}`)}
                             className="flex items-center gap-1 px-3 py-1.5 text-[#059669] text-[13px] font-medium hover:bg-[#f0fdf4] rounded-[8px] transition-colors"
                           >
                             <Eye className="w-4 h-4" />

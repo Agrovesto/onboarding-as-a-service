@@ -147,14 +147,14 @@ const FarmerDashboard = () => {
   };
 
   useEffect(() => {
-    getUserWallet();
+   void getUserWallet();
   }, []);
 
   return (
     <div className="w-full  mx-auto">
       {/* Welcome Section */}
       <WelcomeSection
-        userName={user?.name || "Farmer"}
+        userName={user?.name ?? "Farmer"}
         subtitle="Track your performance, income, and sales trends"
         actionButtonText="Withdraw"
         onActionClick={() => {

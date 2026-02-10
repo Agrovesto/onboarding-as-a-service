@@ -13,14 +13,14 @@ interface BulkUploadModalProps {
   membershipId?: string;
 }
 
-const BulkUploadModal = ({ isOpen, onClose, onSuccess, businessCode, membershipId }: BulkUploadModalProps) => {
+const BulkUploadModal = ({ isOpen, onClose, onSuccess, businessCode }: BulkUploadModalProps) => {
   const [file, setFile] = useState<File | null>(null);
   const [isUploading, setIsUploading] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    if (e.target.files && e.target.files[0]) {
-      const selectedFile = e.target.files[0];
+    const selectedFile = e.target.files?.[0];
+    if (selectedFile) {
       // Validate file type
       const validTypes = ['application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', 'application/vnd.ms-excel', 'application/pdf', 'image/png'];
       if (!validTypes.includes(selectedFile.type)) {
@@ -44,25 +44,24 @@ const BulkUploadModal = ({ isOpen, onClose, onSuccess, businessCode, membershipI
   const handleDrop = (e: React.DragEvent) => {
     e.preventDefault();
     e.stopPropagation();
-    if (e.dataTransfer.files && e.dataTransfer.files[0]) {
-      const droppedFile = e.dataTransfer.files[0];
-      const validTypes = ['application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', 'application/vnd.ms-excel', 'application/pdf', 'image/png'];
-      if (!validTypes.includes(droppedFile.type)) {
-        toast.error('Please upload a valid file (Excel, PDF, or PNG)');
-        return;
-      }
-      if (droppedFile.size > 2 * 1024 * 1024) {
-        toast.error('File size must be less than 2MB');
-        return;
-      }
-      setFile(droppedFile);
+    if (e.dataTransfer.files.length === 0) return;
+    const droppedFile = e.dataTransfer.files[0];
+    const validTypes = ['application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', 'application/vnd.ms-excel', 'application/pdf', 'image/png'];
+    if (!validTypes.includes(droppedFile.type)) {
+      toast.error('Please upload a valid file (Excel, PDF, or PNG)');
+      return;
     }
+    if (droppedFile.size > 2 * 1024 * 1024) {
+      toast.error('File size must be less than 2MB');
+      return;
+    }
+    setFile(droppedFile);
   };
 
   const handleDownloadTemplate = () => {
     // Create a download link for template
     // This would typically fetch a template file from the server
-    toast.info('Template download feature coming soon');
+    toast('Template download feature coming soon');
   };
 
   const handleUpload = async () => {
@@ -93,10 +92,10 @@ const BulkUploadModal = ({ isOpen, onClose, onSuccess, businessCode, membershipI
       onSuccess?.();
       onClose();
       setFile(null);
-    } catch (error: any) {
+    } catch (error: unknown) {
       console.error('Error uploading farmers:', error);
-      const errorMessage = error?.response?.data?.message || 'Failed to upload farmers';
-      toast.error(errorMessage);
+      const errorMessage = (error as { response?: { data?: { message?: string } } }).response?.data?.message;
+      toast.error(errorMessage ?? 'Failed to upload farmers');
     } finally {
       setIsUploading(false);
     }
@@ -177,6 +176,15 @@ const BulkUploadModal = ({ isOpen, onClose, onSuccess, businessCode, membershipI
                     onDrop={handleDrop}
                     className="border-2 border-dashed border-[#e4e4e6] rounded-[12px] p-8 text-center cursor-pointer hover:border-[#059669] transition-colors"
                     onClick={() => fileInputRef.current?.click()}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter' || e.key === ' ') {
+                        e.preventDefault();
+                        fileInputRef.current?.click();
+                      }
+                    }}
+                    role="button"
+                    tabIndex={0}
+                    aria-label="Upload file"
                   >
                     <input
                       ref={fileInputRef}
@@ -215,7 +223,7 @@ const BulkUploadModal = ({ isOpen, onClose, onSuccess, businessCode, membershipI
                   </button>
                   <button
                     type="button"
-                    onClick={handleUpload}
+                    onClick={() => void handleUpload()}
                     disabled={isUploading || !file}
                     className="px-4 py-2 flex-1 bg-[#059669] rounded-[12px] text-white text-[14px] font-medium hover:bg-[#047857] transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
                   >

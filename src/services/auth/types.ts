@@ -7,6 +7,7 @@ export interface UserPayload {
   id: string;
   phone_number: string;
   email: string;
+  name: string;
   twoFactorEnabled: boolean;
   expiresIn: number;
   roles: string[];

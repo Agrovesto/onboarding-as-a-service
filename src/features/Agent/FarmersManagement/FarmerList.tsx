@@ -7,7 +7,7 @@ import { Link } from 'react-router-dom';
 import { Plus_Icon, Linked_Icon, Unlink_Icon } from '@/assets/images';
 import AddFarmerDrawer from '@/components/farmer/AddFarmerDrawer';
 import { agentManagementApis } from '@/services/agent';
-import { Farmers } from '@/services/agent/type';
+import { Farmers, FarmersResponse } from '@/services/agent/type';
 import { selectUser } from '@/states/slices/authReducer';
 import { selectBusinessCode } from '@/states/slices/businessReducer';
 
@@ -53,11 +53,11 @@ const FarmersList = () => {
       const fetchPageSize = hasClientSideFilters ? 1000 : pageSize;
       const fetchPageNumber = hasClientSideFilters ? 1 : pageNumber;
 
-      const response = await agentManagementApis.farmersByAgent({
+      const response: FarmersResponse = await agentManagementApis.farmersByAgent({
         pageSize: fetchPageSize,
         pageNumber: fetchPageNumber,
         userId: user?.id ?? '',
-        businessCode: businessCode as string,
+        businessCode: businessCode ?? '',
         startDate: '',
         endDate: '',
         state: filters.state || '',
@@ -65,17 +65,17 @@ const FarmersList = () => {
         cooperativeStatus: filters.cooperativeStatus || '',
       });
 
-      let farmersData = Array.isArray(response.data) ? response.data : [];
+      let farmersData: Farmers[] = Array.isArray(response.data) ? response.data : [];
       
       // Apply client-side filters (LGA and search) since API doesn't support them
       if (filters.lga) {
-        farmersData = farmersData.filter((farmer) => farmer.lga === filters.lga);
+        farmersData = farmersData.filter((farmer: Farmers) => farmer.lga === filters.lga);
       }
 
       // Apply search filter (client-side)
       if (search.trim()) {
         const searchLower = search.toLowerCase().trim();
-        farmersData = farmersData.filter((farmer) => {
+        farmersData = farmersData.filter((farmer: Farmers) => {
           return (
             farmer.fullName.toLowerCase().includes(searchLower) ||
             farmer.farmerUserId.toLowerCase().includes(searchLower) ||
@@ -105,7 +105,7 @@ const FarmersList = () => {
       // Extract unique states for filter dropdown (only on first load or when needed)
       if (allStates.length === 0 && farmersData.length > 0) {
         const uniqueStates = Array.from(
-          new Set(farmersData.map((f) => f.state).filter(Boolean))
+          new Set(farmersData.map((f: Farmers) => f.state).filter((state): state is string => Boolean(state)))
         ).sort();
         setAllStates(uniqueStates);
       }
@@ -119,7 +119,7 @@ const FarmersList = () => {
   // Fetch all states for filter dropdown (one-time fetch)
   const fetchAllStates = useCallback(async () => {
     try {
-      const response = await agentManagementApis.farmersByAgent({
+      const response: FarmersResponse = await agentManagementApis.farmersByAgent({
         pageSize: 1000, // Fetch enough to get all states
         pageNumber: 1,
         userId: user?.id ?? '',
@@ -131,9 +131,9 @@ const FarmersList = () => {
         cooperativeStatus: '',
       });
 
-      const farmersData = Array.isArray(response.data) ? response.data : [];
+      const farmersData: Farmers[] = Array.isArray(response.data) ? response.data : [];
       const uniqueStates = Array.from(
-        new Set(farmersData.map((f) => f.state).filter(Boolean))
+        new Set(farmersData.map((f: Farmers) => f.state).filter((state): state is string => Boolean(state)))
       ).sort();
       setAllStates(uniqueStates);
     } catch (error) {

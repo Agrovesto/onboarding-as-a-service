@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useState, useCallback } from "react";
 import { useSelector } from "react-redux";
 import { useNavigate } from "react-router-dom";
 
@@ -25,18 +25,19 @@ const Overview = () => {
 
 
   // get agent dashboard data
-  const getAgentDashboardData = async () => {
+  const getAgentDashboardData = useCallback(async () => {
+    if (!businessCode) return;
     try {
-      const response = await getAgentDashboard({ businessCode: businessCode });
-      setAgentDashboard(response.data ?? {});
-      console.log('agent dashboard', response);
+      const response = await getAgentDashboard({ businessCode });
+      setAgentDashboard(response.data);
     } catch (error) {
       console.error("Error fetching agent dashboard:", error);
     }
-  };
-  useEffect(() => {
-    getAgentDashboardData();
   }, [businessCode]);
+
+  useEffect(() => {
+    void getAgentDashboardData();
+  }, [getAgentDashboardData]);
 
 
   // Calculate values from agent dashboard
@@ -62,7 +63,7 @@ const Overview = () => {
         isOpen={isDrawerOpen}
         onClose={() => {
           setIsDrawerOpen(false);
-          getAgentDashboardData();
+          void getAgentDashboardData();
         }}
       />
 
@@ -72,19 +73,19 @@ const Overview = () => {
           title="Total Cooperatives"
           value={totalCooperatives}
           icon={<img src={Total_Coop_Icon} alt="Total Cooperatives" className="" />}
-          onSeeMore={() => navigate("/agent/cooperative-management")}
+          onSeeMore={() => void navigate("/agent/cooperative-management")}
         />
         <StatCard
           title="Total Farmers"
           value={totalFarmers}
           icon={<img src={Total_Farmers_Icon} alt="Total Farmers" className="" />}
-          onSeeMore={() => navigate("/agent/farmers")}
+          onSeeMore={() => void navigate("/agent/farmers")}
         />
         <StatCard
           title="Total Farm Size"
           value={totalFarmSize}
           icon={<img src={Total_Farmsize_Icon} alt="Total Farm Size" className="" />}
-          onSeeMore={() => navigate("/agent/cooperative-management")}
+          onSeeMore={() => void navigate("/agent/cooperative-management")}
         />
         <StatCard
           title="Farms"
@@ -111,13 +112,13 @@ const Overview = () => {
             mappedFarms={mappedFarms}
             unmappedFarms={unmappedFarms}
             percentageChange={7}
-            onContinueMapping={() => navigate("/agent/farmers")}
+            onContinueMapping={() => void navigate("/agent/farmers")}
           />
           <FarmersOverviewChart
             totalFarmers={totalFarmers}
             linkedToCooperatives={linkedToCooperatives}
             notLinkedToCooperatives={notLinkedToCooperatives}
-            onViewFarmers={() => navigate("/agent/farmers")}
+            onViewFarmers={() => void navigate("/agent/farmers")}
           />
         </div>
       </div>
