@@ -3,7 +3,7 @@ import { useState, useEffect, useRef } from 'react';
 import toast from 'react-hot-toast';
 import { useSelector } from 'react-redux';
 
-import { Link_Farmer_To_Coop_Icon } from '@/assets/images';
+import { Add_Membership_Icon } from '@/assets/images';
 import Drawer from '@/components/ui/Drawer';
 import { Cities, States, Wards, StatesResponse, CitiesResponse, WardResponse } from '@/services/admin/agents/types';
 import { createMembership } from '@/services/agent';
@@ -81,13 +81,13 @@ const AddMembershipDrawer = ({ isOpen, onClose, onSuccess }: AddMembershipDrawer
     const getStates = async () => {
       try {
         const response: StatesResponse = await sharedApis.getStates();
-        setStates(response.data || []);
+        setStates(response.data);
       } catch (error) {
         console.error('Error fetching states:', error);
       }
     };
     if (isOpen) {
-      getStates();
+      void getStates();
     }
   }, [isOpen]);
 
@@ -97,7 +97,7 @@ const AddMembershipDrawer = ({ isOpen, onClose, onSuccess }: AddMembershipDrawer
       if (selectedState?.stateId) {
         try {
           const response: CitiesResponse = await sharedApis.getCities(Number(selectedState.stateId));
-          setCities(response.data || []);
+          setCities(response.data);
         } catch (error) {
           console.error('Error fetching cities:', error);
         }
@@ -107,7 +107,7 @@ const AddMembershipDrawer = ({ isOpen, onClose, onSuccess }: AddMembershipDrawer
       }
     };
     if (isOpen && selectedState) {
-      getCities();
+      void getCities();
     }
   }, [selectedState, isOpen]);
 
@@ -117,7 +117,7 @@ const AddMembershipDrawer = ({ isOpen, onClose, onSuccess }: AddMembershipDrawer
       if (selectedLga?.lgaId) {
         try {
           const response: WardResponse = await sharedApis.getWards(Number(selectedLga.lgaId));
-          setWards(response.data || []);
+          setWards(response.data);
         } catch (error) {
           console.error('Error fetching wards:', error);
         }
@@ -127,7 +127,7 @@ const AddMembershipDrawer = ({ isOpen, onClose, onSuccess }: AddMembershipDrawer
       }
     };
     if (isOpen && selectedLga) {
-      getWards();
+      void getWards();
     }
   }, [selectedLga, isOpen]);
 
@@ -235,10 +235,10 @@ const AddMembershipDrawer = ({ isOpen, onClose, onSuccess }: AddMembershipDrawer
       toast.success('Membership created successfully');
       onSuccess?.();
       onClose();
-    } catch (error: any) {
+    } catch (error: unknown) {
+      const errorMessage = (error as { response?: { data?: { message?: string } } }).response?.data?.message;
       console.error('Error creating membership:', error);
-      const errorMessage = error?.response?.data?.message || 'Failed to create membership';
-      toast.error(errorMessage);
+      toast.error(errorMessage ?? 'Failed to create membership');
     } finally {
       setIsLoading(false);
     }
@@ -250,8 +250,8 @@ const AddMembershipDrawer = ({ isOpen, onClose, onSuccess }: AddMembershipDrawer
         {/* Header */}
         <div className="px-6 pt-4 pb-6 border-b border-[#e4e4e6]">
           <div className="flex items-center justify-center mb-4">
-            <div className="w-16 h-16 rounded-full border-2 border-[#059669] flex items-center justify-center">
-              <img src={Link_Farmer_To_Coop_Icon} alt="Membership Icon" className="w-8 h-8" />
+            <div className="">
+              <img src={Add_Membership_Icon} alt="Membership Icon" className="" />
             </div>
           </div>
           <h1 className="text-[#1e1e1e] text-[20px] font-bold text-center mb-2">Add Membership</h1>
@@ -262,7 +262,7 @@ const AddMembershipDrawer = ({ isOpen, onClose, onSuccess }: AddMembershipDrawer
 
         {/* Content */}
         <div className="flex-1 overflow-y-auto px-6 py-4">
-          <form onSubmit={handleSubmit} className="space-y-6">
+          <form onSubmit={(e) => void handleSubmit(e)} className="space-y-6">
             {/* Membership name */}
             <div>
               <label className="block text-[#686868] text-[14px] font-medium mb-2">
@@ -287,9 +287,18 @@ const AddMembershipDrawer = ({ isOpen, onClose, onSuccess }: AddMembershipDrawer
                 <div
                   className="flex items-center justify-between border border-[#e4e4e6] rounded-[12px] px-4 py-2 cursor-pointer bg-white hover:border-[#059669] transition-colors"
                   onClick={() => setIsTypeDropdownOpen(!isTypeDropdownOpen)}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter' || e.key === ' ') {
+                      e.preventDefault();
+                      setIsTypeDropdownOpen(!isTypeDropdownOpen);
+                    }
+                  }}
+                  role="button"
+                  tabIndex={0}
+                  aria-label="Select membership type"
                 >
                   <span className={`text-[14px] ${selectedMembershipType ? 'text-[#1e1e1e]' : 'text-[#b9b9b9]'}`}>
-                    {selectedMembershipType?.name || 'Select'}
+                    {selectedMembershipType?.name ?? 'Select'}
                   </span>
                   <ChevronDown className={`w-4 h-4 text-[#686868] transition-transform ${isTypeDropdownOpen ? 'rotate-180' : ''}`} />
                 </div>
@@ -304,6 +313,16 @@ const AddMembershipDrawer = ({ isOpen, onClose, onSuccess }: AddMembershipDrawer
                           setMembershipTypeId(type.id);
                           setIsTypeDropdownOpen(false);
                         }}
+                        onKeyDown={(e) => {
+                          if (e.key === 'Enter' || e.key === ' ') {
+                            e.preventDefault();
+                            setMembershipTypeId(type.id);
+                            setIsTypeDropdownOpen(false);
+                          }
+                        }}
+                        role="button"
+                        tabIndex={0}
+                        aria-label={`Select ${type.name}`}
                       >
                         {type.name}
                       </div>
@@ -396,9 +415,18 @@ const AddMembershipDrawer = ({ isOpen, onClose, onSuccess }: AddMembershipDrawer
                   <div
                     className="flex items-center justify-between border border-[#e4e4e6] rounded-[12px] px-4 py-2 cursor-pointer bg-white hover:border-[#059669] transition-colors"
                     onClick={() => setIsStateDropdownOpen(!isStateDropdownOpen)}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter' || e.key === ' ') {
+                        e.preventDefault();
+                        setIsStateDropdownOpen(!isStateDropdownOpen);
+                      }
+                    }}
+                    role="button"
+                    tabIndex={0}
+                    aria-label="Select state"
                   >
                     <span className={`text-[14px] ${selectedState ? 'text-[#1e1e1e]' : 'text-[#b9b9b9]'}`}>
-                      {selectedState?.state || 'Select'}
+                      {selectedState?.state ?? 'Select'}
                     </span>
                     <ChevronDown className={`w-4 h-4 text-[#686868] transition-transform ${isStateDropdownOpen ? 'rotate-180' : ''}`} />
                   </div>
@@ -427,6 +455,17 @@ const AddMembershipDrawer = ({ isOpen, onClose, onSuccess }: AddMembershipDrawer
                             setIsStateDropdownOpen(false);
                             setStateSearchTerm('');
                           }}
+                          onKeyDown={(e) => {
+                            if (e.key === 'Enter' || e.key === ' ') {
+                              e.preventDefault();
+                              setSelectedState(state);
+                              setIsStateDropdownOpen(false);
+                              setStateSearchTerm('');
+                            }
+                          }}
+                          role="button"
+                          tabIndex={0}
+                          aria-label={`Select ${state.state}`}
                         >
                           {state.state}
                         </div>
@@ -444,9 +483,18 @@ const AddMembershipDrawer = ({ isOpen, onClose, onSuccess }: AddMembershipDrawer
                     <div
                       className="flex items-center justify-between border border-[#e4e4e6] rounded-[12px] px-4 py-2 cursor-pointer bg-white hover:border-[#059669] transition-colors"
                       onClick={() => setIsLgaDropdownOpen(!isLgaDropdownOpen)}
+                      onKeyDown={(e) => {
+                        if (e.key === 'Enter' || e.key === ' ') {
+                          e.preventDefault();
+                          setIsLgaDropdownOpen(!isLgaDropdownOpen);
+                        }
+                      }}
+                      role="button"
+                      tabIndex={0}
+                      aria-label="Select LGA"
                     >
                       <span className={`text-[14px] ${selectedLga ? 'text-[#1e1e1e]' : 'text-[#b9b9b9]'}`}>
-                        {selectedLga?.name || 'Select'}
+                        {selectedLga?.name ?? 'Select'}
                       </span>
                       <ChevronDown className={`w-4 h-4 text-[#686868] transition-transform ${isLgaDropdownOpen ? 'rotate-180' : ''}`} />
                     </div>
@@ -475,6 +523,17 @@ const AddMembershipDrawer = ({ isOpen, onClose, onSuccess }: AddMembershipDrawer
                               setIsLgaDropdownOpen(false);
                               setLgaSearchTerm('');
                             }}
+                            onKeyDown={(e) => {
+                              if (e.key === 'Enter' || e.key === ' ') {
+                                e.preventDefault();
+                                setSelectedLga(lga);
+                                setIsLgaDropdownOpen(false);
+                                setLgaSearchTerm('');
+                              }
+                            }}
+                            role="button"
+                            tabIndex={0}
+                            aria-label={`Select ${lga.name}`}
                           >
                             {lga.name}
                           </div>
@@ -493,9 +552,18 @@ const AddMembershipDrawer = ({ isOpen, onClose, onSuccess }: AddMembershipDrawer
                     <div
                       className="flex items-center justify-between border border-[#e4e4e6] rounded-[12px] px-4 py-2 cursor-pointer bg-white hover:border-[#059669] transition-colors"
                       onClick={() => setIsWardDropdownOpen(!isWardDropdownOpen)}
+                      onKeyDown={(e) => {
+                        if (e.key === 'Enter' || e.key === ' ') {
+                          e.preventDefault();
+                          setIsWardDropdownOpen(!isWardDropdownOpen);
+                        }
+                      }}
+                      role="button"
+                      tabIndex={0}
+                      aria-label="Select ward"
                     >
                       <span className={`text-[14px] ${selectedWard ? 'text-[#1e1e1e]' : 'text-[#b9b9b9]'}`}>
-                        {selectedWard?.name || 'Select'}
+                        {selectedWard?.name ?? 'Select'}
                       </span>
                       <ChevronDown className={`w-4 h-4 text-[#686868] transition-transform ${isWardDropdownOpen ? 'rotate-180' : ''}`} />
                     </div>
@@ -524,6 +592,17 @@ const AddMembershipDrawer = ({ isOpen, onClose, onSuccess }: AddMembershipDrawer
                               setIsWardDropdownOpen(false);
                               setWardSearchTerm('');
                             }}
+                            onKeyDown={(e) => {
+                              if (e.key === 'Enter' || e.key === ' ') {
+                                e.preventDefault();
+                                setSelectedWard(ward);
+                                setIsWardDropdownOpen(false);
+                                setWardSearchTerm('');
+                              }
+                            }}
+                            role="button"
+                            tabIndex={0}
+                            aria-label={`Select ${ward.name}`}
                           >
                             {ward.name}
                           </div>
@@ -549,7 +628,7 @@ const AddMembershipDrawer = ({ isOpen, onClose, onSuccess }: AddMembershipDrawer
           </button>
           <button
             type="submit"
-            onClick={handleSubmit}
+            onClick={(e) => void handleSubmit(e)}
             disabled={isLoading}
             className="px-4 py-2 w-full bg-[#059669] rounded-[12px] text-white text-[14px] font-medium hover:bg-[#047857] transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
           >

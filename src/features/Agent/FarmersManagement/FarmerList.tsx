@@ -297,7 +297,7 @@ const FarmersList = () => {
               <input type="text" placeholder="Search" className="text-[13px] text-[#b9b9b9] font-regular w-full outline-none" value={search} onChange={handleSearch} />
             </div>
           </button>
-        </div>
+        </div>2
 
           {/* Filter Button */}
           <div className="flex items-center w-full gap-2">

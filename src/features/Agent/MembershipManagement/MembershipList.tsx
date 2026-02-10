@@ -1,4 +1,4 @@
-import { Search, Filter, Eye, Plus, ChevronDown } from 'lucide-react';
+import { Search, Filter, Eye, ChevronDown } from 'lucide-react';
 import moment from 'moment';
 import { useEffect, useState, useRef, useCallback } from 'react';
 import toast from 'react-hot-toast';
@@ -7,6 +7,7 @@ import { useNavigate } from 'react-router-dom';
 
 import AddMembershipDrawer from './AddMembershipDrawer';
 
+import { Plus_Icon } from '@/assets/images';
 import { getMemberships } from '@/services/agent';
 import { Membership } from '@/services/agent/type';
 import { selectBusinessCode } from '@/states/slices/businessReducer';
@@ -120,39 +121,35 @@ const MembershipList = () => {
   };
 
   return (
-    <div className="w-full p-6">
-      {/* Header */}
-      <div className="mb-6">
-        <h1 className="text-[#1e1e1e] text-[24px] font-semibold mb-2">Membership</h1>
-        <p className="text-[#686868] text-[14px]">
-          Manage and monitor all registered memberships and their farmers.
-        </p>
-      </div>
+    <div className="w-full">
 
       {/* Action Bar */}
-      <div className="flex flex-col lg:flex-row items-start lg:items-center justify-between gap-4 mb-6">
-        <div className="relative w-full lg:w-96">
-          <div className="relative">
-            <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 w-4 h-4 text-[#b9b9b9]" />
-            <input
-              type="text"
-              placeholder="Search Memberships"
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-              className="w-full pl-10 pr-4 py-2 border border-[#e4e4e6] rounded-[12px] text-[13px] text-[#1e1e1e] focus:outline-none focus:ring-2 focus:ring-[#059669] focus:border-transparent"
-            />
-          </div>
+      <div className="p-4 flex lg:flex-row flex-col items-start lg:items-center gap-4 lg:gap-0 justify-between mb-4">
+      <p className="text-[#686868] text-[16px] leading-[21.12px] font-medium text-left">
+          Manage and monitor all registered memberships and their farmers.
+        </p>
+        <div className="flex  lg:flex-row flex-col items-start lg:items-center gap-4 w-full sm:w-[50%] justify-between lg:mb-0">
+        <div className="relative w-full">
+        <button className="w-full bg-white border border-[#e4e4e6] rounded-[12px] px-[16px] py-[12px] shadow-[0px_1px_2px_0px_rgba(229,229,229,0.38)] flex items-center gap-[26px]">
+            <div className="flex flex-1 items-center gap-2">
+              <Search className="w-[14px] h-[14px] text-[#b9b9b9]" />
+              <input type="text" placeholder="Search" className="text-[13px] text-[#b9b9b9] font-regular w-full outline-none" value={search} onChange={(e) => setSearch(e.target.value)} />
+            </div>
+          </button>
+   
         </div>
 
-        <div className="flex items-center gap-3">
+        <div className="flex items-center w-full gap-2">
           {/* Filter Button */}
           <div className="relative" ref={filterRef}>
             <button
               onClick={() => setIsFilterOpen(!isFilterOpen)}
-              className="flex items-center gap-2 px-4 py-2 bg-white border border-[#e4e4e6] rounded-[12px] text-[#686868] text-[14px] font-medium hover:bg-[#f9f9f9] transition-colors"
+              className={`bg-white px-[16px] py-[10px] w-full  border justify-center border-[#e5e5e5] rounded-[16px]   flex items-center gap-2 hover:bg-[#f1f1f3] transition-colors ${
+                Object.values(filters).some((v) => v) ? 'border-[#059669]' : ''
+              }`}
             >
-              <Filter className="w-4 h-4" />
-              Filter
+              <Filter className="w-4 h-4 text-[#686868]" />
+              <span className="text-[#686868] text-[14px] font-medium">Filter</span>
               <ChevronDown className={`w-4 h-4 transition-transform ${isFilterOpen ? 'rotate-180' : ''}`} />
             </button>
 
@@ -208,12 +205,13 @@ const MembershipList = () => {
           {/* Add Membership Button */}
           <button
             onClick={() => setIsDrawerOpen(true)}
-            className="flex items-center gap-2 px-4 py-2 bg-[#059669] text-white rounded-[12px] text-[14px] font-medium hover:bg-[#047857] transition-colors"
+           className="bg-[#059669] justify-center px-[16px] py-[10px] w-full  border border-white rounded-[16px] shadow-[0px_1px_2px_0px_rgba(12,156,111,0.48),0px_0px_0px_1px_#10d194] flex items-center gap-2 hover:bg-[#047857] transition-colors"
           >
-            <Plus className="w-4 h-4" />
-            Add Membership
+          <img src={Plus_Icon} alt="Plus Icon" className="w-4 h-4" />
+            <span className="text-white text-[14px] font-medium">Add Membership</span>
           </button>
         </div>
+      </div>
       </div>
 
       {/* Table */}
@@ -228,57 +226,159 @@ const MembershipList = () => {
         </div>
       )}
       {!isLoading && memberships.length > 0 && (
-        <div className="bg-white border border-[#e4e4e6] rounded-[16px] overflow-hidden">
-          <div className="overflow-x-auto">
-            <table className="w-full">
-              <thead className="bg-[#f9f9f9] border-b border-[#e4e4e6]">
-                <tr>
-                  <th className="px-6 py-3 text-left text-[#686868] text-[13px] font-medium">S/n</th>
-                  <th className="px-6 py-3 text-left text-[#686868] text-[13px] font-medium">Membership Name</th>
-                  <th className="px-6 py-3 text-left text-[#686868] text-[13px] font-medium">Type</th>
-                  <th className="px-6 py-3 text-left text-[#686868] text-[13px] font-medium">Level</th>
-                  <th className="px-6 py-3 text-left text-[#686868] text-[13px] font-medium">Farmers</th>
-                  <th className="px-6 py-3 text-left text-[#686868] text-[13px] font-medium">Status</th>
-                  <th className="px-6 py-3 text-left text-[#686868] text-[13px] font-medium">Date added</th>
-                  <th className="px-6 py-3 text-left text-[#686868] text-[13px] font-medium">Action</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-[#e4e4e6]">
-                {memberships.map((membership, index) => (
-                  <tr key={membership.id} className="hover:bg-[#f9f9f9] transition-colors">
-                    <td className="px-6 py-4 text-[#1e1e1e] text-[13px]">{index + 1}</td>
-                    <td className="px-6 py-4 text-[#1e1e1e] text-[13px] font-medium">{membership.name}</td>
-                    <td className="px-6 py-4 text-[#686868] text-[13px]">{membership.membershipType || 'N/A'}</td>
-                    <td className="px-6 py-4 text-[#686868] text-[13px]">{membership.tier || 'N/A'}</td>
-                    <td className="px-6 py-4 text-[#1e1e1e] text-[13px]">{membership.totalFarmers || 0}</td>
-                    <td className="px-6 py-4">
-                      <span className="inline-flex items-center gap-1 px-2 py-1 rounded-full bg-[#f0fdf4] text-[#059669] text-[12px] font-medium">
-                        <span className="w-1.5 h-1.5 rounded-full bg-[#059669]"></span>
-                        Active
-                      </span>
-                    </td>
-                    <td className="px-6 py-4 text-[#686868] text-[13px]">
+        <div className="bg-white overflow-hidden px-4">
+          {/* Desktop Table View */}
+          <div className="hidden lg:block">
+            {/* Table Header */}
+            <div className="bg-[#fafafa] border rounded-[12px] border-[#e4e4e6] grid grid-cols-8 items-center">
+              <div className="px-4 py-[10px] text-left">
+                <span className="text-[#686868] text-[13px] font-regular">S/n</span>
+              </div>
+              <div className="px-4 py-[10px] text-left">
+                <span className="text-[#686868] text-[13px] font-regular">Membership Name</span>
+              </div>
+              <div className="px-4 py-[10px] text-left">
+                <span className="text-[#686868] text-[13px] font-regular">Type</span>
+              </div>
+              <div className="px-4 py-[10px] text-left">
+                <span className="text-[#686868] text-[13px] font-regular">Level</span>
+              </div>
+              <div className="px-4 py-[10px] text-left">
+                <span className="text-[#686868] text-[13px] font-regular">Farmers</span>
+              </div>
+              <div className="px-4 py-[10px] text-left">
+                <span className="text-[#686868] text-[13px] font-regular">Status</span>
+              </div>
+              <div className="px-4 py-[10px] text-left">
+                <span className="text-[#686868] text-[13px] font-regular">Date added</span>
+              </div>
+              <div className="px-4 py-[10px] text-left">
+                <span className="text-[#686868] text-[13px] font-regular">Action</span>
+              </div>
+            </div>
+
+            {/* Table Body */}
+            <div className="divide-y divide-[#efeff3]">
+              {memberships.map((membership, index) => (
+                <div
+                  key={membership.id}
+                  className="grid grid-cols-8 items-center hover:bg-[#fafafa] transition-colors"
+                >
+                  {/* S/n */}
+                  <div className="px-4 py-[14px] text-left">
+                    <span className="text-[#686868] text-[13px]">{index + 1}</span>
+                  </div>
+
+                  {/* Membership Name */}
+                  <div className="px-4 py-[14px] text-left">
+                    <span className="text-[#686868] text-[13px]">{membership.name}</span>
+                  </div>
+
+                  {/* Type */}
+                  <div className="px-4 py-[14px] text-left">
+                    <span className="text-[#686868] text-[13px]">{membership.membershipType || 'N/A'}</span>
+                  </div>
+
+                  {/* Level */}
+                  <div className="px-4 py-[14px] text-left">
+                    <span className="text-[#686868] text-[13px]">{membership.tier || 'N/A'}</span>
+                  </div>
+
+                  {/* Farmers */}
+                  <div className="px-4 py-[14px] text-left">
+                    <span className="text-[#686868] text-[13px]">{membership.totalFarmers || 0}</span>
+                  </div>
+
+                  {/* Status */}
+                  <div className="px-4 py-[13px] flex items-center justify-left">
+                    <span className="inline-flex items-center gap-1 px-2 py-1 rounded-full bg-[#f0fdf4] text-[#059669] text-[12px] font-medium">
+                      <span className="w-1.5 h-1.5 rounded-full bg-[#059669]"></span>
+                      Active
+                    </span>
+                  </div>
+
+                  {/* Date added */}
+                  <div className="px-4 py-[14px] text-left">
+                    <span className="text-[#686868] text-[13px]">
                       {membership.onBoardedOn ? formatDate(membership.onBoardedOn) : 'N/A'}
-                    </td>
-                    <td className="px-6 py-4">
-                      <button
-                        onClick={() => handleViewMembership(membership.userId)}
-                        className="flex items-center gap-1 px-3 py-1.5 text-[#059669] text-[13px] font-medium hover:bg-[#f0fdf4] rounded-[8px] transition-colors"
-                      >
-                        <Eye className="w-4 h-4" />
-                        View
-                      </button>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
+                    </span>
+                  </div>
+
+                  {/* Action */}
+                  <div className="px-4 py-[13px] flex items-center justify-left">
+                    <button
+                      onClick={() => handleViewMembership(membership.userId)}
+                      className="bg-white border border-[#e8e8e8] rounded-[12px] px-3 py-[10px] hover:bg-[#f1f1f3] transition-colors flex items-center gap-2"
+                    >
+                      <Eye className="w-[14px] h-[14px] text-[#686868]" />
+                      <span className="text-[#686868] text-[13px] font-medium">View</span>
+
+                    </button>
+                  </div>
+                </div>
+              ))}
+            </div>
+          </div>
+
+          {/* Mobile Card View */}
+          <div className="lg:hidden space-y-4 p-4">
+            {memberships.map((membership, index) => (
+              <div
+                key={membership.id}
+                className="bg-white border border-[#e4e4e6] rounded-[12px] p-4"
+              >
+                <div className="space-y-3">
+                  <div className="flex items-center justify-between">
+                    <span className="text-[#686868] text-[13px]">S/n</span>
+                    <span className="text-[#1e1e1e] text-[13px] font-medium">{index + 1}</span>
+                  </div>
+                  <div className="flex items-center justify-between">
+                    <span className="text-[#686868] text-[13px]">Membership Name</span>
+                    <span className="text-[#1e1e1e] text-[13px] font-medium">{membership.name}</span>
+                  </div>
+                  <div className="flex items-center justify-between">
+                    <span className="text-[#686868] text-[13px]">Type</span>
+                    <span className="text-[#686868] text-[13px]">{membership.membershipType || 'N/A'}</span>
+                  </div>
+                  <div className="flex items-center justify-between">
+                    <span className="text-[#686868] text-[13px]">Level</span>
+                    <span className="text-[#686868] text-[13px]">{membership.tier || 'N/A'}</span>
+                  </div>
+                  <div className="flex items-center justify-between">
+                    <span className="text-[#686868] text-[13px]">Farmers</span>
+                    <span className="text-[#686868] text-[13px]">{membership.totalFarmers || 0}</span>
+                  </div>
+                  <div className="flex items-center justify-between">
+                    <span className="text-[#686868] text-[13px]">Status</span>
+                    <span className="inline-flex items-center gap-1 px-2 py-1 rounded-full bg-[#f0fdf4] text-[#059669] text-[12px] font-medium">
+                      <span className="w-1.5 h-1.5 rounded-full bg-[#059669]"></span>
+                      Active
+                    </span>
+                  </div>
+                  <div className="flex items-center justify-between">
+                    <span className="text-[#686868] text-[13px]">Date added</span>
+                    <span className="text-[#686868] text-[13px]">
+                      {membership.onBoardedOn ? formatDate(membership.onBoardedOn) : 'N/A'}
+                    </span>
+                  </div>
+                  <div className="flex items-center justify-end pt-2">
+                    <button
+                      onClick={() => handleViewMembership(membership.userId)}
+                      className="bg-white border border-[#e8e8e8] rounded-[12px] px-3 py-[10px] hover:bg-[#f1f1f3] transition-colors"
+                    >
+                      <Eye className="w-[14px] h-[14px] text-[#686868]" />
+                      
+                    </button>
+                  </div>
+                </div>
+              </div>
+            ))}
           </div>
         </div>
       )}
 
       {/* Add Membership Drawer */}
-      <AddMembershipDrawer isOpen={isDrawerOpen} onClose={() => setIsDrawerOpen(false)} onSuccess={fetchMemberships} />
+      <AddMembershipDrawer isOpen={isDrawerOpen} onClose={() => setIsDrawerOpen(false)} onSuccess={() => void fetchMemberships()} />
     </div>
   );
 };

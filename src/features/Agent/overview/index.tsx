@@ -68,7 +68,7 @@ const Overview = () => {
       />
 
       {/* Stat Cards */}
-      <div className="flex flex-col lg:flex-row gap-[7.33px] mb-6 justify-center lg:justify-start">
+      <div className="p-4 flex flex-col lg:flex-row gap-[7.33px] mb-6 justify-center lg:justify-start">
         <StatCard
           title="Total Cooperatives"
           value={totalCooperatives}
@@ -104,7 +104,7 @@ const Overview = () => {
       </div>
 
       {/* Operational Overview */}
-      <div className="mb-6">
+      <div className="p-4 mb-6">
         <h2 className="text-[#1e1e1e] text-[13px] font-medium mb-4">Operational Overview</h2>
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
           <FarmMappingChart
