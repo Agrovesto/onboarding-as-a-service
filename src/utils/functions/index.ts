@@ -1,4 +1,5 @@
-import { UserType } from './Enums';
+import {UserType} from './Enums';
+
 import { organizeAgentLinks, organizeFarmerLinks, SidebarSection } from '@/components/Sidebar/SidebarData';
 
 /**
@@ -32,5 +33,5 @@ export const getSidebarTitle = (superRole: UserType | null | undefined, pathname
   const currentLink = allLinks.find((link) => link.path === pathname);
 
   // Return the label of the current link, or "Dashboard" as fallback
-  return currentLink?.label || "Dashboard";
+  return currentLink?.label ?? "Dashboard";
 };

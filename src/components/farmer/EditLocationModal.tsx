@@ -1,10 +1,11 @@
-import { useState, useEffect, useRef, Fragment } from 'react';
 import { Dialog, Transition } from '@headlessui/react';
 import { ChevronDown, Search, X } from 'lucide-react';
+import { useState, useEffect, useRef, Fragment } from 'react';
 import toast from 'react-hot-toast';
-import { sharedApis } from '@/services/shared';
-import { States, StatesResponse, Cities, CitiesResponse, Wards, WardResponse } from '@/services/admin/agents/types';
+
 import { Add_Location_Icon } from '@/assets/images';
+import { States, StatesResponse, Cities, CitiesResponse, Wards, WardResponse } from '@/services/admin/agents/types';
+import { sharedApis } from '@/services/shared';
 
 interface EditLocationModalProps {
   isOpen: boolean;
@@ -80,7 +81,7 @@ const EditLocationModal = ({
           setCities(response.data || []);
           
           // Find matching LGA
-          const lga = response.data?.find((c) => c.name === currentLocation.lga);
+          const lga = response.data.find((c) => c.name === currentLocation.lga);
           if (lga) {
             setSelectedLga(lga);
           }
@@ -106,7 +107,7 @@ const EditLocationModal = ({
           setWards(response.data || []);
           
           // Find matching ward
-          const ward = response.data?.find((w) => w.name === currentLocation.ward);
+          const ward = response.data.find((w) => w.name === currentLocation.ward);
           if (ward) {
             setSelectedWard(ward);
           }

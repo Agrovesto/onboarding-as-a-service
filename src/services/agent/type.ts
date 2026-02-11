@@ -179,3 +179,19 @@ export interface AgentDashboard {
   farmersLinkedToCooperatives: number;
   farmersNotLinkedToCooperatives: number;
 }
+
+export interface CreateMembershipPayload {
+    memberShipTypeId: number;
+    name: string;
+    location: string;
+    state: string;
+    lga: string;
+    ward: string;
+    email: string;
+    phoneNumber: string;
+    membershipLeaderFirstName: string;
+    membershipLeaderMiddleName: string;
+    membershipLeaderLastName: string;
+    membershipLeaderGender: string;
+  
+  }

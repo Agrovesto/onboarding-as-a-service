@@ -1,5 +1,4 @@
-/* eslint-disable react/react-in-jsx-scope */
-import { Activity_Active_Icon, Activity_Inactive_Icon, Coop_Active_Icon, Coop_Inactive_Icon, Dashboard_Active_Icon, Dashboard_Inactive_Icon, Farmer_Active_Icon, Farmer_Inactive_Icon, Profile_Active_Icon, Profile_Inactive_Icon, Report_Active_Icon, Report_Inactive_Icon, Settings_Active_Icon, Settings_Inactive_Icon } from "@/assets/images";
+ 
 import {
   FileQuestion,
   HomeIcon,
@@ -9,6 +8,8 @@ import {
   Wallet2Icon,
   WarehouseIcon,
 } from "lucide-react";
+
+import { Activity_Active_Icon, Activity_Inactive_Icon, Coop_Active_Icon, Coop_Inactive_Icon, Dashboard_Active_Icon, Dashboard_Inactive_Icon, Farmer_Active_Icon, Farmer_Inactive_Icon, Profile_Active_Icon, Profile_Inactive_Icon, Report_Active_Icon, Report_Inactive_Icon, Settings_Active_Icon, Settings_Inactive_Icon } from "@/assets/images";
 
 
 export const agentSidebarLinks = [
@@ -434,14 +435,14 @@ export const organizeAgentLinks = (): SidebarSection[] => {
       links: [
         {
           label: "Activities",
-          path: "/agent/m-and-e",
+          path: "/agent/report-and-insights",
           icon: <img src={Activity_Active_Icon} alt="Activity Active Icon" />,
           iconInActive: <img src={Activity_Inactive_Icon} alt="Activity Inactive Icon" />,
           alt: "Activities",
         },
         {
           label: "Reports",
-          path: "/agent/transaction-management",
+          path: "/agent/reports",
           icon: <img src={Report_Active_Icon} alt="Report Active Icon" />,
           iconInActive: <img src={Report_Inactive_Icon} alt="Report Inactive Icon" />,
           alt: "Reports",
@@ -479,7 +480,7 @@ export const organizeFarmerLinks = (): SidebarSection[] => {
           label: "Dashboard",
           path: "/farmer",
           icon: <img src={Dashboard_Active_Icon} alt="Dashboard Home Icon" />,
-          iconInActive: <img src={Dashboard_Active_Icon} alt="Dashboard Home Icon" />,
+          iconInActive: <img src={Dashboard_Inactive_Icon} alt="Dashboard Inactive Icon" />,
           alt: "Overview",
         },
       ], // Dashboard
@@ -489,14 +490,14 @@ export const organizeFarmerLinks = (): SidebarSection[] => {
       links: [
         {
           label: "Activities",
-          path: "/farmer/farm-visitation",
+          path: "/farmer/report-and-insights",
           icon: <UserIcon className="w-4 h-4" />,
           iconInActive: <UserIcon className="w-4 h-4" />,
           alt: "Activities",
         },
         {
           label: "Reports",
-          path: "/farmer/market-record",
+          path: "/farmer/reports",
           icon: <UserIcon className="w-4 h-4" />,
           iconInActive: <UserIcon className="w-4 h-4" />,
           alt: "Reports",

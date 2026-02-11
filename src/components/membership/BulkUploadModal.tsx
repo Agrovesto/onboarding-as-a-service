@@ -1,0 +1,242 @@
+import { Dialog, Transition } from '@headlessui/react';
+import { X, Upload, Download } from 'lucide-react';
+import { useState, Fragment, useRef } from 'react';
+import toast from 'react-hot-toast';
+
+import { bulkUploadFarmers } from '@/services/agent';
+
+interface BulkUploadModalProps {
+  isOpen: boolean;
+  onClose: () => void;
+  onSuccess?: () => void;
+  businessCode: string;
+  membershipId?: string;
+}
+
+const BulkUploadModal = ({ isOpen, onClose, onSuccess, businessCode }: BulkUploadModalProps) => {
+  const [file, setFile] = useState<File | null>(null);
+  const [isUploading, setIsUploading] = useState(false);
+  const fileInputRef = useRef<HTMLInputElement>(null);
+
+  const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const selectedFile = e.target.files?.[0];
+    if (selectedFile) {
+      // Validate file type
+      const validTypes = ['application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', 'application/vnd.ms-excel', 'application/pdf', 'image/png'];
+      if (!validTypes.includes(selectedFile.type)) {
+        toast.error('Please upload a valid file (Excel, PDF, or PNG)');
+        return;
+      }
+      // Validate file size (2MB)
+      if (selectedFile.size > 2 * 1024 * 1024) {
+        toast.error('File size must be less than 2MB');
+        return;
+      }
+      setFile(selectedFile);
+    }
+  };
+
+  const handleDragOver = (e: React.DragEvent) => {
+    e.preventDefault();
+    e.stopPropagation();
+  };
+
+  const handleDrop = (e: React.DragEvent) => {
+    e.preventDefault();
+    e.stopPropagation();
+    if (e.dataTransfer.files.length === 0) return;
+    const droppedFile = e.dataTransfer.files[0];
+    const validTypes = ['application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', 'application/vnd.ms-excel', 'application/pdf', 'image/png'];
+    if (!validTypes.includes(droppedFile.type)) {
+      toast.error('Please upload a valid file (Excel, PDF, or PNG)');
+      return;
+    }
+    if (droppedFile.size > 2 * 1024 * 1024) {
+      toast.error('File size must be less than 2MB');
+      return;
+    }
+    setFile(droppedFile);
+  };
+
+  const handleDownloadTemplate = () => {
+    // Create a download link for template
+    // This would typically fetch a template file from the server
+    toast('Template download feature coming soon');
+  };
+
+  const handleUpload = async () => {
+    if (!file) {
+      toast.error('Please select a file to upload');
+      return;
+    }
+
+    if (!businessCode) {
+      toast.error('Business code is required');
+      return;
+    }
+
+    setIsUploading(true);
+    try {
+      const formData = new FormData();
+      formData.append('file', file);
+
+      await bulkUploadFarmers(
+        {
+          businessCode,
+          userType: 'Farmer',
+        },
+        formData
+      );
+
+      toast.success('Farmers uploaded successfully');
+      onSuccess?.();
+      onClose();
+      setFile(null);
+    } catch (error: unknown) {
+      console.error('Error uploading farmers:', error);
+      const errorMessage = (error as { response?: { data?: { message?: string } } }).response?.data?.message;
+      toast.error(errorMessage ?? 'Failed to upload farmers');
+    } finally {
+      setIsUploading(false);
+    }
+  };
+
+  const handleClose = () => {
+    setFile(null);
+    onClose();
+  };
+
+  return (
+    <Transition appear show={isOpen} as={Fragment}>
+      <Dialog as="div" className="relative z-50" onClose={handleClose}>
+        <Transition.Child
+          as={Fragment}
+          enter="ease-out duration-300"
+          enterFrom="opacity-0"
+          enterTo="opacity-100"
+          leave="ease-in duration-200"
+          leaveFrom="opacity-100"
+          leaveTo="opacity-0"
+        >
+          <div className="fixed inset-0 bg-black bg-opacity-40" />
+        </Transition.Child>
+
+        <div className="fixed inset-0 overflow-y-auto">
+          <div className="flex min-h-full items-center justify-center p-4">
+            <Transition.Child
+              as={Fragment}
+              enter="ease-out duration-300"
+              enterFrom="opacity-0 scale-95"
+              enterTo="opacity-100 scale-100"
+              leave="ease-in duration-200"
+              leaveFrom="opacity-100 scale-100"
+              leaveTo="opacity-0 scale-95"
+            >
+              <Dialog.Panel className="w-full max-w-md transform overflow-hidden rounded-[16px] bg-white shadow-xl transition-all">
+                {/* Header */}
+                <div className="relative px-6 pt-6 pb-4">
+                  <button
+                    onClick={handleClose}
+                    className="absolute top-4 right-4 text-[#686868] hover:text-[#1e1e1e] transition-colors"
+                  >
+                    <X className="w-5 h-5" />
+                  </button>
+
+                  <div className="flex items-center justify-center mb-4">
+                    <div className="w-16 h-16 rounded-full bg-[#f0fdf4] border-2 border-[#059669] flex items-center justify-center">
+                      <Upload className="w-8 h-8 text-[#059669]" />
+                    </div>
+                  </div>
+
+                  <Dialog.Title className="text-[#1e1e1e] text-[20px] font-bold text-center mb-2">
+                    Bulk Upload Farmers
+                  </Dialog.Title>
+                  <p className="text-[#686868] text-[13px] text-center">
+                    Upload multiple farmers at once using a spreadsheet template.
+                  </p>
+                </div>
+
+                {/* Content */}
+                <div className="px-6 pb-6 space-y-4">
+                  {/* Download Template Section */}
+                  <div className="flex items-center justify-between p-4 bg-[#f9f9f9] rounded-[12px]">
+                    <span className="text-[#686868] text-[14px] font-medium">Get the upload template</span>
+                    <button
+                      onClick={handleDownloadTemplate}
+                      className="flex items-center gap-2 px-4 py-2 bg-white border border-[#e4e4e6] rounded-[8px] text-[#686868] text-[13px] font-medium hover:bg-[#f1f1f3] transition-colors"
+                    >
+                      <Download className="w-4 h-4" />
+                      Download template
+                    </button>
+                  </div>
+
+                  {/* File Upload Area */}
+                  <div
+                    onDragOver={handleDragOver}
+                    onDrop={handleDrop}
+                    className="border-2 border-dashed border-[#e4e4e6] rounded-[12px] p-8 text-center cursor-pointer hover:border-[#059669] transition-colors"
+                    onClick={() => fileInputRef.current?.click()}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter' || e.key === ' ') {
+                        e.preventDefault();
+                        fileInputRef.current?.click();
+                      }
+                    }}
+                    role="button"
+                    tabIndex={0}
+                    aria-label="Upload file"
+                  >
+                    <input
+                      ref={fileInputRef}
+                      type="file"
+                      accept=".xlsx,.xls,.pdf,.png"
+                      onChange={handleFileChange}
+                      className="hidden"
+                    />
+                    {file ? (
+                      <div className="space-y-2">
+                        <Upload className="w-8 h-8 text-[#059669] mx-auto" />
+                        <p className="text-[#059669] text-[14px] font-medium">{file.name}</p>
+                        <p className="text-[#686868] text-[12px]">
+                          {(file.size / 1024).toFixed(2)} KB
+                        </p>
+                      </div>
+                    ) : (
+                      <div className="space-y-2">
+                        <Upload className="w-8 h-8 text-[#059669] mx-auto" />
+                        <p className="text-[#059669] text-[14px] font-medium">Upload Document</p>
+                        <p className="text-[#686868] text-[12px]">pdf, png • up to 2mb</p>
+                      </div>
+                    )}
+                  </div>
+                </div>
+
+                {/* Footer */}
+                <div className="px-6 py-4 border-t border-[#e4e4e6] flex items-center justify-between gap-4">
+                  <button
+                    type="button"
+                    onClick={handleClose}
+                    disabled={isUploading}
+                    className="px-4 py-2 flex-1 border border-[#e4e4e6] rounded-[12px] text-[#686868] text-[14px] font-medium hover:bg-[#f1f1f3] transition-colors disabled:opacity-50"
+                  >
+                    Cancel
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => void handleUpload()}
+                    disabled={isUploading || !file}
+                    className="px-4 py-2 flex-1 bg-[#059669] rounded-[12px] text-white text-[14px] font-medium hover:bg-[#047857] transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+                  >
+                    {isUploading ? 'Uploading...' : 'Upload Farmers'}
+                  </button>
+                </div>
+              </Dialog.Panel>
+            </Transition.Child>
+          </div>
+        </div>
+      </Dialog>
+    </Transition>
+  );
+};
+
+export default BulkUploadModal;

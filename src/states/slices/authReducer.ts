@@ -1,8 +1,9 @@
 
 import { createSlice, PayloadAction } from "@reduxjs/toolkit";
 
-import { UserPayload } from "@/services/auth/types";
 import { RootState } from "../store";
+
+import { UserPayload } from "@/services/auth/types";
 
 export interface OrganizationDto{
   organizationCode: string;
@@ -38,7 +39,7 @@ export const AuthSlice = createSlice({
     setToken: (state, action: PayloadAction<string>) => {
       state.token = action.payload;
     },
-    setRefreshToken: (state, action) => {
+    setRefreshToken: (state, action: PayloadAction<string | undefined>) => {
       state.refreshToken = action.payload;
     },
     setRoles: (state, action: PayloadAction<string[]>) => {
@@ -80,11 +81,11 @@ export const selectToken = (state: RootState) => state.auths.token;
 export const globalLoading = (state: RootState) => state.auths.globalLoading;
 export const selectRefreshToken = (state: RootState) =>
   state.auths.refreshToken;
-export const selectRoles = (state: RootState) => state.auths.roles || [];
+export const selectRoles = (state: RootState) => state.auths.roles ?? [];
 export const isAuthenticated = (state: RootState) =>
   !!state.auths.token && !!state.auths.user;
 export const selectOrganizations = (state: RootState) =>
-  state.auths.organizations || [];
+  state.auths.organizations;
 export const authReducer = AuthSlice.reducer;
 
 
