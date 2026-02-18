@@ -79,6 +79,7 @@ export interface SubscriptionInteresResponse {
 }
 
 export interface Farmers {
+  id: number;
   farmerUserId: string;
   fullName: string;
   state: string;
@@ -88,6 +89,8 @@ export interface Farmers {
   dateAdded: string;
   totalLinkedFarmers: number;
   totalMappedFarms: number;
+  totalFarms: number;
+  totalFarmSizeHectares: number;
 }
 export interface FarmersResponse {
   code: string;
@@ -194,4 +197,83 @@ export interface CreateMembershipPayload {
     membershipLeaderLastName: string;
     membershipLeaderGender: string;
   
+  }
+
+  export const FARM_DOCUMENT_TYPES = ['LandDocument', 'LandOwnerShip', 'LandLease'] as const;
+  export type FarmDocumentType = (typeof FARM_DOCUMENT_TYPES)[number];
+
+  export interface AddFarmPayload {
+    ownershipType: string;
+    farmName: string;
+    farmState: string;
+    farmLga: string;
+    farmSize: number;
+    farmWard: string;
+    farmLocation: string;
+    sizeInHectares: number;
+    documents: File[];
+    documentTypes: string[];
+    // measurementMode: string;
+    sizeInKm: number;
+  }
+
+  /** Farm list item for table rows (getFarmerFarm response) */
+  export interface FarmListItem {
+    id?: string;
+    farmId?: string;
+    landSize?: number;
+    documentStatus?: string ;
+    mappingStatus?: string;
+    dateAdded?: string;
+    [key: string]: unknown;
+  }
+
+  /** Land document for Farm Details */
+  export interface FarmLandDocument {
+    documentType?: string;
+    documentName?: string;
+    documentUrl?: string;
+    documentTitle?: string;
+    uploadedOn?: string;
+    uploadedBy?:string;
+    status?: string;
+  }
+
+  /** Farm details for View Farm Details page */
+  export interface FarmDetailsDto {
+    farmId?: string;
+    dateAdded?: string;
+    addedBy?: string;
+    documents?: FarmLandDocument[];
+    landDocuments?: FarmLandDocument[];
+    latitude?: string;
+    longitude?: string;
+    farmerName?: string;
+    farmerId?: string;
+    farmerState?: string;
+    farmerLga?: string;
+    farmerWard?: string;
+    currentMeasurement?: string;
+    measurementMode?: string;
+    distanceCovered?: string;
+    measurementDate?: string;
+    mappingStatus?: string;
+    coordinates?: {
+      latitude?: string;
+      longitude?: string;
+      order?: number;
+    }[];
+    measurementDetails?: {
+      mappingAccuracy?: null;
+      pinnedLongitude?: number;
+      pinnedLatitude?: number;
+      measuredArea?: number;
+      areaUnit?: number;
+      measurementMode?: string;
+      distanceCovered?: number;
+      measurementDate?: string;
+    };
+    capturedOn?: string;
+    capturedBy?: string;
+    accuracy?: string | null;
   }

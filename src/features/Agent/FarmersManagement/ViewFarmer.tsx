@@ -1,29 +1,39 @@
-import { Trash2 } from 'lucide-react';
+ 
+import { Trash2, MoreHorizontal, Eye } from 'lucide-react';
 import moment from 'moment';
-import { useEffect, useState } from 'react';
+import { useEffect, useState, useRef, useCallback } from 'react';
 import toast from 'react-hot-toast';
 import { useSelector } from 'react-redux';
-import { useParams, Link } from 'react-router-dom';
+import { useParams, Link, useLocation, useSearchParams } from 'react-router-dom';
 
-import { Link_Coop_Icon, Pencil_Icon, User_sharing_Icon } from '@/assets/images';
+import { Link_Coop_Icon, Pencil_Icon, User_sharing_Icon, Plus_Icon } from '@/assets/images';
+import AddFarmDrawer from '@/components/farm/AddFarmDrawer';
 import EditLocationModal from '@/components/farmer/EditLocationModal';
 import EditPersonalInformationModal from '@/components/farmer/EditPersonalInformationModal';
 import LinkMembershipModal from '@/components/farmer/LinkMembershipModal';
 import RemoveMembershipModal from '@/components/farmer/RemoveMembershipModal';
 import UploadLiveImageModal from '@/components/farmer/UploadLiveImageModal';
-import { getFarmerProfile, removeFarmerFromMembership, updateFarmerProfile } from '@/services/agent';
+import { getFarmerProfile, getFarmerFarm, removeFarmerFromMembership, updateFarmerProfile } from '@/services/agent';
+import { FarmListItem } from '@/services/agent/type';
 import { sharedApis } from '@/services/shared';
 import { FarmerProfileDto } from '@/services/shared/type';
 import { selectBusinessCode } from '@/states/slices/businessReducer';
 
+
 const ViewFarmer = () => {
   const { farmerId } = useParams<{ farmerId: string }>();
   const businessCode = useSelector(selectBusinessCode);
+  const location = useLocation();
+  const [searchParams] = useSearchParams();
+  const farmId = searchParams.get('farmId');
+
+  // eslint-disable-next-line no-console
+  console.log('id', farmerId);
   const [farmerData, setFarmerData] = useState<FarmerProfileDto | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [walletData, setWalletData] = useState<{ accountBalance?: number; walletProvider?: string } | null>(null);
   const [isWalletLoading, setIsWalletLoading] = useState(false);
-  const [activeTab, setActiveTab] = useState<'overview' | 'farms' | 'wallet' | 'activity'>('overview');
+  const [activeTab, setActiveTab] = useState<'overview' | 'farms' | 'wallet' | 'activity'>(location.state?.activeTab as 'overview' | 'farms' | 'wallet' | 'activity' || 'overview');
 
 
   // Modal State
@@ -39,6 +49,12 @@ const ViewFarmer = () => {
   const [isRemoving, setIsRemoving] = useState(false);
   const [isUpdatingLocation, setIsUpdatingLocation] = useState(false);
   const [isUpdatingPersonalInfo, setIsUpdatingPersonalInfo] = useState(false);
+
+  const [isAddFarmDrawerOpen, setIsAddFarmDrawerOpen] = useState(false);
+  const [farms, setFarms] = useState<FarmListItem[]>([]);
+  const [farmsLoading, setFarmsLoading] = useState(false);
+  const [farmDropdownIndex, setFarmDropdownIndex] = useState<number | null>(null);
+  const farmDropdownRef = useRef<HTMLDivElement | null>(null);
 
   // Helper functions
   const formatFarmerId = (id: string | number | undefined): string => {
@@ -68,6 +84,45 @@ const ViewFarmer = () => {
     return moment(dateString).format('DD MMM YYYY');
   };
 
+  // format farm date
+  const formatFarmDate = (dateString: string | undefined): string => {
+    if (!dateString) return 'N/A';
+    return moment(dateString).format('DD MMM YYYY');
+  };
+// fetch farms
+  const fetchFarms = useCallback(async () => {
+    if (!farmId || !businessCode) return;
+    setFarmsLoading(true);
+    try {
+      const response = await getFarmerFarm({ businessCode, farmerId: farmId });
+      const {data} = response;
+      const list = Array.isArray(data) ? data : (data as { data?: FarmListItem[] }).data ?? [];
+      setFarms(list);
+    } catch (error) {
+      console.error('Error fetching farms:', error);
+      toast.error('Failed to load farms');
+      setFarms([]);
+    } finally {
+      setFarmsLoading(false);
+    }
+  }, [farmId, businessCode]);
+
+  useEffect(() => {
+    if (activeTab === 'farms' && farmId && businessCode) {
+      void fetchFarms();
+    }
+  }, [activeTab, farmId, businessCode, fetchFarms]);
+
+  useEffect(() => {
+    const onDocClick = (e: MouseEvent) => {
+      if (farmDropdownRef.current && !farmDropdownRef.current.contains(e.target as Node)) {
+        setFarmDropdownIndex(null);
+      }
+    };
+    document.addEventListener('mousedown', onDocClick);
+    return () => document.removeEventListener('mousedown', onDocClick);
+  }, []);
+
   useEffect(() => {
     const fetchFarmerDetail = async () => {
       if (!farmerId) {
@@ -80,9 +135,7 @@ const ViewFarmer = () => {
       try {
         const response = await getFarmerProfile({ userId: farmerId });
         // getFarmerProfile returns FarmerProfileDto directly (response.data.data)
-        if (response) {
-          setFarmerData(response);
-        }
+        setFarmerData(response);
       } catch (error) {
         console.error('Error fetching farmer details:', error);
         toast.error('Failed to load farmer details');
@@ -91,7 +144,7 @@ const ViewFarmer = () => {
       }
     };
 
-    fetchFarmerDetail();
+    void fetchFarmerDetail();
   }, [farmerId]);
 
   useEffect(() => {
@@ -99,13 +152,13 @@ const ViewFarmer = () => {
       if (activeTab === 'wallet' && farmerId && businessCode) {
         setIsWalletLoading(true);
         try {
-          const env = import.meta.env.VITE_ENV || 'production';
+          const env = import.meta.env.VITE_ENV ?? 'production';
           const response = await sharedApis.getUserWallet({
             userId: farmerId,
             businessCode,
             env,
           });
-          setWalletData(response.data.data || null);
+          setWalletData(response.data.data ?? null);
         } catch (error) {
           console.error('Error fetching wallet data:', error);
           toast.error('Failed to load wallet information');
@@ -115,7 +168,7 @@ const ViewFarmer = () => {
       }
     };
 
-    fetchWalletData();
+    void fetchWalletData();
   }, [activeTab, farmerId, businessCode]);
 
   // Refresh farmer data helper
@@ -123,9 +176,7 @@ const ViewFarmer = () => {
     if (!farmerId) return;
     try {
       const response = await getFarmerProfile({ userId: farmerId });
-      if (response) {
-        setFarmerData(response);
-      }
+      setFarmerData(response);
     } catch (error) {
       console.error('Error refreshing farmer data:', error);
     }
@@ -158,9 +209,7 @@ const ViewFarmer = () => {
 
       // Refresh farmer data
       const response = await getFarmerProfile({ userId: farmerId });
-      if (response) {
-        setFarmerData(response);
-      }
+      setFarmerData(response);
     } catch (error: unknown) {
       console.error('Error removing farmer from membership:', error);
       const errorMessage = (error as { response?: { data?: { message?: string } } }).response?.data?.message;
@@ -195,9 +244,7 @@ const ViewFarmer = () => {
 
       // Refresh farmer data
       const response = await getFarmerProfile({ userId: farmerId });
-      if (response) {
-        setFarmerData(response);
-      }
+      setFarmerData(response);
     } catch (error: unknown) {
       console.error('Error updating farmer location:', error);
       const errorMessage = (error as { response?: { data?: { message?: string } } }).response?.data?.message;
@@ -531,7 +578,7 @@ const ViewFarmer = () => {
               </button>
             </div>
 
-            {farmerData.cooperativeInformation && farmerData.cooperativeInformation.length > 0 ? (
+            { farmerData.cooperativeInformation.length > 0 ? (
               <div className="space-y-4">
                 {farmerData.cooperativeInformation.map((membership, index) => (
                   <div
@@ -567,12 +614,9 @@ const ViewFarmer = () => {
                         </div>
                       </div>
 
-
-
-
                     </div>
                     <button
-                      onClick={() => handleRemoveMembershipClick(membership.memberShipTypeId, membership.name)}
+                      onClick={() => handleRemoveMembershipClick(membership.id, membership.name)}
                       className="flex items-center gap-1 text-[#dc2626] text-[13px] font-medium hover:text-[#b91c1c] transition-colors"
                     >
                       <Trash2 className="w-4 h-4" />
@@ -591,9 +635,164 @@ const ViewFarmer = () => {
       )}
 
       {activeTab === 'farms' && (
-        <div className="bg-white border border-[#e4e4e6] rounded-[16px] p-6">
-          <div className="text-center py-12">
-            <p className="text-[#686868] text-[13px]">Farm plot details not available in this view</p>
+        <div className="p-4 lg:mb-0 mb-20">
+          <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 mb-4">
+            <p className="text-[#686868] text-[16px] font-medium">Farms for this farmer</p>
+            <button
+              type="button"
+              onClick={() => setIsAddFarmDrawerOpen(true)}
+              className="flex items-center justify-center gap-2 px-4 py-2 bg-[#059669] text-white rounded-[16px] shadow-[0px_1px_2px_0px_rgba(12,156,111,0.48)] hover:bg-[#047857] transition-colors text-[14px] font-medium"
+            >
+              <img src={Plus_Icon} alt="" className="w-4 h-4" />
+              Add farm
+            </button>
+          </div>
+
+          <div className="bg-white overflow-hidden px-4">
+            <div className="hidden lg:block">
+              <div className="bg-[#fafafa] border-b border-[#e4e4e6] grid grid-cols-7 items-center rounded-[12px]">
+                <div className="px-4 py-[10px] text-left">
+                  <span className="text-[#686868] text-[13px] font-regular">S/n</span>
+                </div>
+                <div className="px-4 py-[10px] text-left">
+                  <span className="text-[#686868] text-[13px] font-regular">Farm ID</span>
+                </div>
+                <div className="px-4 py-[10px] text-left">
+                  <span className="text-[#686868] text-[13px] font-regular">Land Size (ha)</span>
+                </div>
+                <div className="px-4 py-[10px] text-left">
+                  <span className="text-[#686868] text-[13px] font-regular">Documents</span>
+                </div>
+                <div className="px-4 py-[10px] text-left">
+                  <span className="text-[#686868] text-[13px] font-regular">Status</span>
+                </div>
+                <div className="px-4 py-[10px] text-left">
+                  <span className="text-[#686868] text-[13px] font-regular">Date Added</span>
+                </div>
+                <div className="px-4 py-[10px] text-left">
+                  <span className="text-[#686868] text-[13px] font-regular">Action</span>
+                </div>
+              </div>
+              <div className="divide-y divide-[#efeff3]">
+                {farmsLoading && (
+                  <div className="flex items-center justify-center py-12">
+                    <div className="animate-spin rounded-full h-8 w-8 border-t-2 border-b-2 border-[#059669]" />
+                  </div>
+                )}
+                {!farmsLoading && farms.length > 0 && farms.map((farm, index) => {
+                  const isMapped = (farm.mappingStatus ?? '').toLowerCase() === 'Started';
+                  const farmId = farm.farmId ?? farm.id ?? String(index + 1);
+                  return (
+                    <div
+                      key={farmId || index}
+                      className="grid grid-cols-7 items-center hover:bg-[#fafafa] transition-colors"
+                    >
+                      <div className="px-4 py-[14px] text-left">
+                        <span className="text-[#686868] text-[13px]">{index + 1}</span>
+                      </div>
+                      <div className="px-4 py-[14px] text-left">
+                        <span className="text-[#686868] text-[13px]">{farmId}</span>
+                      </div>
+                      <div className="px-4 py-[14px] text-left">
+                        <span className="text-[#686868] text-[13px]">{farm.landSize ?? 'N/A'}</span>
+                      </div>
+                      <div className="px-4 py-[14px] text-left">
+                        <span className="text-[#686868] text-[13px]">{farm.documentStatus ?? 'N/A'}</span>
+                      </div>
+                      <div className="px-4 py-[13px]">
+                        <span className={`text-[13px] px-[12px] py-[2px] rounded-full ${isMapped ? 'text-[#2672DC] bg-[#E9F1FC]' : 'text-[#6A6A6A] bg-[#E9E9E9]'}`}>
+                          {farm.mappingStatus}
+                        </span>
+                      </div>
+                      <div className="px-4 py-[14px] text-left">
+                        <span className="text-[#686868] text-[13px]">{formatFarmDate(farm.dateAdded)}</span>
+                      </div>
+                      <div className="px-4 py-[13px] flex items-center relative" ref={farmDropdownIndex === index ? farmDropdownRef : null}>
+                        <button
+                          type="button"
+                          onClick={() => setFarmDropdownIndex(farmDropdownIndex === index ? null : index)}
+                          className="bg-white border border-[#e8e8e8] rounded-[12px] px-3 py-[10px] hover:bg-[#f1f1f3] transition-colors"
+                          aria-label="Open farm actions"
+                        >
+                          <MoreHorizontal className="w-[14px] h-[14px] text-[#686868]" />
+                        </button>
+                        {farmDropdownIndex === index && (
+                          <div className="absolute right-4 top-12 z-20 bg-white border border-[#e4e4e6] rounded-[12px] shadow-lg overflow-hidden">
+                            <Link
+                              to={`/agent/farmers/view-farmer/${farmerId}/farm/${farm.farmId}`}
+                              className="block w-full text-left px-4 py-2 hover:bg-[#f1f1f3] text-[#686868] text-[13px]"
+                              onClick={() => setFarmDropdownIndex(null)}
+                            >
+                              View Farm
+                            </Link>
+                          </div>
+                        )}
+                      </div>
+                    </div>
+                  );
+                })}
+                {!farmsLoading && farms.length === 0 && (
+                  <div className="p-8 text-center text-[#686868] text-[13px]">
+                    No farms found. Add a farm to get started.
+                  </div>
+                )}
+              </div>
+            </div>
+
+            <div className="lg:hidden p-4 space-y-4">
+              {farmsLoading && (
+                <div className="flex items-center justify-center py-12">
+                  <div className="animate-spin rounded-full h-8 w-8 border-t-2 border-b-2 border-[#059669]" />
+                </div>
+              )}
+              {!farmsLoading && farms.length > 0 && farms.map((farm, index) => {
+                const isMapped = (farm.mappingStatus ?? '').toLowerCase() === 'Started';
+                const farmId = farm.farmId ?? farm.id ?? String(index + 1);
+                return (
+                  <div key={farmId ?? index} className="bg-white border border-[#e4e4e6] rounded-[12px] p-4">
+                    <div className="flex items-center justify-between mb-3">
+                      <span className="text-[#686868] text-[14px] font-medium">#{index + 1}</span>
+                      <Link
+                        to={`/agent/farmers/view-farmer/${farmerId}/farm/${farm.farmId}`}
+                        className="flex items-center gap-2 px-3 py-2 border border-[#e4e4e6] rounded-[8px] text-[#686868] text-[13px] hover:bg-[#f1f1f3]"
+                      >
+                        <Eye className="w-4 h-4" />
+                        View
+                      </Link>
+                    </div>
+                    <div className="space-y-2 border-t border-[#efeff3] pt-3">
+                      <div className="flex justify-between text-[13px]">
+                        <span className="text-[#686868]">Farm ID:</span>
+                        <span className="text-[#1e1e1e] font-medium">{farmId}</span>
+                      </div>
+                      <div className="flex justify-between text-[13px]">
+                        <span className="text-[#686868]">Land Size (ha):</span>
+                        <span className="text-[#1e1e1e] font-medium">{farm.landSize ?? 'N/A'}</span>
+                      </div>
+                      <div className="flex justify-between text-[13px]">
+                        <span className="text-[#686868]">Documents:</span>
+                        <span className="text-[#1e1e1e] font-medium">{farm.documentStatus ?? 'N/A'}</span>
+                      </div>
+                      <div className="flex justify-between text-[13px]">
+                        <span className="text-[#686868]">Status:</span>
+                        <span className={`px-2 py-0.5 rounded-full text-[13px] ${isMapped ? 'text-[#2672DC] bg-[#E9F1FC]' : 'text-[#6A6A6A] bg-[#E9E9E9]'}`}>
+                          {farm.mappingStatus ?? 'N/A'}
+                        </span>
+                      </div>
+                      <div className="flex justify-between text-[13px]">
+                        <span className="text-[#686868]">Date Added:</span>
+                        <span className="text-[#1e1e1e] font-medium">{formatFarmDate(farm.dateAdded)}</span>
+                      </div>
+                    </div>
+                  </div>
+                );
+              })}
+              {!farmsLoading && farms.length === 0 && (
+                <div className="p-8 text-center text-[#686868] text-[13px]">
+                  No farms found. Add a farm to get started.
+                </div>
+              )}
+            </div>
           </div>
         </div>
       )}
@@ -645,7 +844,7 @@ const ViewFarmer = () => {
         onClose={() => setIsLinkModalOpen(false)}
         businessCode={businessCode}
         Id={personalInfo.id}
-        onSuccess={refreshFarmerData}
+        onSuccess={() => void refreshFarmerData()}
       />
 
       {/* Upload Live Image Modal */ }
@@ -653,8 +852,8 @@ const ViewFarmer = () => {
         isOpen={isUploadImageModalOpen}
         onClose={() => setIsUploadImageModalOpen(false)}
         businessCode={businessCode}
-        farmerId={farmerId || ''}
-        onSuccess={refreshFarmerData}
+        farmerId={farmerId ?? ''}
+        onSuccess={() => void refreshFarmerData()}
       />
 
       {/* Remove Membership Confirmation Modal */}
@@ -691,13 +890,23 @@ const ViewFarmer = () => {
           gender: personalInfo.gender || '',
           dateOfBirth: personalInfo.dateOfBirth || '',
           phoneNumber: personalInfo.phoneNumber || '',
-          email: personalInfo.email || null,
-          bvn: personalInfo.bvn || null,
-          nin: personalInfo.nin || null,
+          email: personalInfo.email ?? null,
+          bvn: personalInfo.bvn ?? null,
+          nin: personalInfo.nin ?? null,
         }}
         onSave={handleUpdatePersonalInfo}
         isSaving={isUpdatingPersonalInfo}
       />
+
+      {farmId && businessCode && (
+        <AddFarmDrawer
+          isOpen={isAddFarmDrawerOpen}
+          onClose={() => setIsAddFarmDrawerOpen(false)}
+          farmerId={farmId}
+          businessCode={businessCode}
+          onSuccess={() => void fetchFarms()}
+        />
+      )}
     </div>
   );
 };
