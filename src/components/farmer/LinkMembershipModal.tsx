@@ -1,9 +1,10 @@
-import { useState, useEffect, useRef, Fragment } from 'react';
 import { Dialog, Transition } from '@headlessui/react';
 import { ChevronDown, Search, X } from 'lucide-react';
+import { useState, useEffect, useRef, Fragment } from 'react';
+import toast from 'react-hot-toast';
+
 import { Link_Farmer_To_Coop_Icon } from '@/assets/images';
 import { assignFarmerToMembership, getMemberships } from '@/services/agent';
-import toast from 'react-hot-toast';
 import { Membership } from '@/services/agent/type'; 
 
 
@@ -106,7 +107,7 @@ const LinkMembershipModal = ({
       }
     } catch (error: unknown) {
       console.error('Error linking farmer to membership:', error);
-      const errorMessage = (error as { response?: { data?: { message?: string } } })?.response?.data?.message;
+      const errorMessage = (error as { response?: { data?: { message?: string } } }).response?.data?.message;
       toast.error(errorMessage || 'Failed to link farmer to membership');
     } finally {
       setIsLinking(false);
@@ -235,7 +236,7 @@ const LinkMembershipModal = ({
                     Cancel
                   </button>
                   <button
-                    onClick={handleLinkCooperative}
+                    onClick={() => void handleLinkCooperative()}
                     disabled={!selectedMembershipId || isLinking}
                     className="flex-1 px-4 py-2 bg-[#059669] rounded-[16px] text-white text-[14px] font-medium hover:bg-[#047857] transition-colors disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-2"
                   >

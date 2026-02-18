@@ -56,3 +56,5 @@ export {default as Close_Menu_Icon} from './multiplication-sign.svg';
 export {default as Add_Location_Icon} from './add-farmer-location-icon.svg';
 export {default as Add_Membership_Icon} from './add-membership-icon.svg';
 export {default as People_Icon} from './people-icon.svg';
+export {default as Add_Farm_Icon} from './add-farm-icon.svg';
+export {default as File_Icon} from './pdf-file-icon.svg';
