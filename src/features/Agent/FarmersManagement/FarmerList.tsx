@@ -2,9 +2,10 @@ import { ChevronDown, MoreHorizontal, Filter, Search, Eye } from 'lucide-react';
 import moment from 'moment';
 import { useEffect, useState, useRef, useCallback } from 'react';
 import { useSelector } from 'react-redux';
-import { Link } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 
 import { Plus_Icon, Linked_Icon, Unlink_Icon } from '@/assets/images';
+import AddFarmDrawer from '@/components/farm/AddFarmDrawer';
 import AddFarmerDrawer from '@/components/farmer/AddFarmerDrawer';
 import { agentManagementApis } from '@/services/agent';
 import { Farmers, FarmersResponse } from '@/services/agent/type';
@@ -21,6 +22,7 @@ interface FilterState {
 }
 
 const FarmersList = () => {
+  const navigate = useNavigate();
   const businessCode = useSelector(selectBusinessCode);
   const user = useSelector(selectUser);
   const [farmers, setFarmers] = useState<Farmers[]>([]);
@@ -43,6 +45,7 @@ const FarmersList = () => {
     mappingStatus: '',
   });
 
+  const [isAddFarmDrawerOpen, setIsAddFarmDrawerOpen] = useState(false);
 
   // Fetch farmers with server-side filtering
   const getFarmers = useCallback(async () => {
@@ -287,9 +290,10 @@ const FarmersList = () => {
       {/* Header */}
       <div className="p-4 flex lg:flex-row flex-col items-start lg:items-center gap-4 lg:gap-0 justify-between mb-4">
         <p className="text-[#686868] text-[16px] leading-[21.12px] font-medium text-left">
-          Manage all farmers in your coverage area
+         {activeTab === 'Farmers' ? 'Manage all farmers in your coverage area' : 'Manage all farms in your coverage area'}
         </p>
         <div className="flex  lg:flex-row flex-col items-start lg:items-center gap-4 w-full sm:w-[50%] justify-between lg:mb-0">
+        {activeTab === 'Farmers' && (
         <div className="relative w-full">
           <button className="w-full bg-white border border-[#e4e4e6] rounded-[12px] px-[16px] py-[12px] shadow-[0px_1px_2px_0px_rgba(229,229,229,0.38)] flex items-center gap-[26px]">
             <div className="flex flex-1 items-center gap-2">
@@ -297,10 +301,21 @@ const FarmersList = () => {
               <input type="text" placeholder="Search" className="text-[13px] text-[#b9b9b9] font-regular w-full outline-none" value={search} onChange={handleSearch} />
             </div>
           </button>
-        </div>2
-
+        </div>
+        )}
+        {activeTab === 'Farms' && (
+        <div className="relative w-full">
+          <button className="w-full bg-white border border-[#e4e4e6] rounded-[12px] px-[16px] py-[12px] shadow-[0px_1px_2px_0px_rgba(229,229,229,0.38)] flex items-center gap-[26px]">
+            <div className="flex flex-1 items-center gap-2">
+              <Search className="w-[14px] h-[14px] text-[#b9b9b9]" />
+              <input type="text" placeholder="Search" className="text-[13px] text-[#b9b9b9] font-regular w-full outline-none" value={search} onChange={handleSearch} />
+            </div>
+          </button>
+        </div>
+        )}
           {/* Filter Button */}
           <div className="flex items-center w-full gap-2">
+          {activeTab === 'Farmers' && (
           <div className="relative w-full" ref={filterRef}>
             <button
               onClick={() => setIsFilterOpen(!isFilterOpen)}
@@ -393,7 +408,105 @@ const FarmersList = () => {
               </div>
             )}
           </div>
+          )}
+
+            {activeTab === 'Farms' && (
+          <div className="relative w-full" ref={filterRef}>
+            <button
+              onClick={() => setIsFilterOpen(!isFilterOpen)}
+              className={`bg-white px-[16px] py-[10px] w-full  border justify-center border-[#e5e5e5] rounded-[16px]   flex items-center gap-2 hover:bg-[#f1f1f3] transition-colors ${
+                Object.values(filters).some((v) => v) ? 'border-[#059669]' : ''
+              }`}
+            >
+              <Filter className="w-4 h-4 text-[#686868]" />
+              <span className="text-[#686868] text-[14px] font-medium">Filter</span>
+              <ChevronDown className={`w-4 h-4 text-[#686868] transition-transform ${isFilterOpen ? 'rotate-180' : ''}`} />
+            </button>
+
+            {/* Filter Dropdown */}
+            {isFilterOpen && (
+              <div className="absolute lg:right-0 right-auto mt-2 w-[320px] lg:w-64 bg-white border border-[#e4e4e6] rounded-[12px] shadow-lg p-4 z-50">
+                <div className="space-y-4">
+                  <div className="flex items-center justify-between">
+                    <h3 className="text-[14px] font-medium text-[#686868]">Filters</h3>
+                    <button
+                      onClick={clearFilters}
+                      className="text-[12px] text-[#059669] hover:underline"
+                    >
+                      Clear all
+                    </button>
+                  </div>
+
+                  {/* State Filter */}
+                  <div>
+                    <label className="block text-[12px] text-[#686868] mb-1">State</label>
+                    <select
+                      value={filters.state}
+                      onChange={(e) => handleFilterChange('state', e.target.value)}
+                      className="w-full border border-[#e4e4e6] rounded-[8px] px-3 py-2 text-[13px] focus:outline-none focus:border-[#059669]"
+                    >
+                      <option value="">All States</option>
+                      {allStates.map((state) => (
+                        <option key={state} value={state}>
+                          {state}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+
+                  {/* LGA Filter */}
+                  <div>
+                    <label className="block text-[12px] text-[#686868] mb-1">LGA</label>
+                    <select
+                      value={filters.lga}
+                      onChange={(e) => handleFilterChange('lga', e.target.value)}
+                      disabled={!filters.state}
+                      className="w-full border border-[#e4e4e6] rounded-[8px] px-3 py-2 text-[13px] focus:outline-none focus:border-[#059669] disabled:bg-[#f7f7f7] disabled:cursor-not-allowed"
+                    >
+                      <option value="">All LGAs</option>
+                      {getUniqueLGAs().map((lga) => (
+                        <option key={lga} value={lga}>
+                          {lga}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+
+                  {/* Cooperative Status Filter */}
+                  <div>
+                    <label className="block text-[12px] text-[#686868] mb-1">Cooperative Status</label>
+                    <select
+                      value={filters.cooperativeStatus}
+                      onChange={(e) => handleFilterChange('cooperativeStatus', e.target.value)}
+                      className="w-full border border-[#e4e4e6] rounded-[8px] px-3 py-2 text-[13px] focus:outline-none focus:border-[#059669]"
+                    >
+                      <option value="">All</option>
+                      <option value="Linked">Linked</option>
+                      <option value="Not Linked">Not Linked</option>
+                    </select>
+                  </div>
+
+                  {/* Mapping Status Filter */}
+                  <div>
+                    <label className="block text-[12px] text-[#686868] mb-1">Mapping Status</label>
+                    <select
+                      value={filters.mappingStatus}
+                      onChange={(e) => handleFilterChange('mappingStatus', e.target.value)}
+                      className="w-full border border-[#e4e4e6] rounded-[8px] px-3 py-2 text-[13px] focus:outline-none focus:border-[#059669]"
+                    >
+                      <option value="">All</option>
+                      <option value="Mapped">Mapped</option>
+                      <option value="Unmapped">Unmapped</option>
+                    </select>
+                  </div>
+                </div>
+              </div>
+            )}
+          </div>
+          )}
+
           {/* Add Farmer Button */}
+          {activeTab === 'Farmers' && (
           <button
             onClick={() => setIsDrawerOpen(true)}
             className="bg-[#059669] justify-center px-[16px] py-[10px] w-full  border border-white rounded-[16px] shadow-[0px_1px_2px_0px_rgba(12,156,111,0.48),0px_0px_0px_1px_#10d194] flex items-center gap-2 hover:bg-[#047857] transition-colors"
@@ -401,6 +514,17 @@ const FarmersList = () => {
             <img src={Plus_Icon} alt="Plus Icon" className="w-4 h-4" />
             <span className="text-white text-[14px] font-medium">Add farmer</span>
           </button>
+          )}
+
+          {activeTab === 'Farms' && (
+          <button
+            onClick={() => setIsAddFarmDrawerOpen(true)}
+            className="bg-[#059669] justify-center px-[16px] py-[10px] w-full  border border-white rounded-[16px] shadow-[0px_1px_2px_0px_rgba(12,156,111,0.48),0px_0px_0px_1px_#10d194] flex items-center gap-2 hover:bg-[#047857] transition-colors"
+          >
+            <img src={Plus_Icon} alt="Plus Icon" className="w-4 h-4" />
+            <span className="text-white text-[14px] font-medium">Add farm</span>
+          </button>
+          )}
           </div>
         </div>
       </div>
@@ -528,10 +652,10 @@ const FarmersList = () => {
                             ref={dropdownRef}
                             className="absolute right-4 top-12 z-20 bg-white border border-[#e4e4e6] rounded-[12px] shadow-lg overflow-hidden"
                           >
-                            <button className="w-full text-left px-4 py-2 hover:bg-[#f1f1f3] text-[#686868] text-[13px]">
-                              <Link to={`/agent/farmers/view-farmer/${farmer.farmerUserId}`}>View Farmer</Link>
+                            <button onClick={() => {void navigate(`/agent/farmers/view-farmer/${farmer.farmerUserId}?farmId=${farmer.id}`, {state: {activeTab: 'overview'}}); setDropdownIndex(null);}} className="block w-full text-left px-4 py-2 hover:bg-[#f1f1f3] text-[#686868] text-[13px]" >
+                              View Farmer
                             </button>
-                            <button className="w-full text-left px-4 py-2 hover:bg-[#f1f1f3] text-[#686868] text-[13px]">
+                            <button onClick={() => {void navigate(`/agent/farmers/view-farmer/${farmer.farmerUserId}?farmId=${farmer.id}`, {state: {activeTab: 'farms'}}); setDropdownIndex(null);}} className="block w-full text-left px-4 py-2 hover:bg-[#f1f1f3] text-[#686868] text-[13px]">
                               View Farm
                             </button>
                             {!isLinked && (
@@ -701,15 +825,26 @@ const FarmersList = () => {
         </div>
       )}
 
-      {/* Farms Tab Content*/}
+      {/* Farms Tab Content */}
       {activeTab === 'Farms' && (
-        <div className=" border border-[#e4e4e6] rounded-[16px] p-8 text-center text-[#686868] text-[13px]">
-          Farms content coming soon
+        <div className="border border-[#e4e4e6] rounded-[16px] p-8 text-center text-[#686868] text-[13px] bg-white">
+          <p className="mb-4">Farms list will show here. To add a farm, click &quot;Add farm&quot; and select a farmer.</p>
         </div>
       )}
 
       {/* Add Farmer Drawer */}
       <AddFarmerDrawer isOpen={isDrawerOpen} onClose={handleDrawerClose} />
+
+      {/* Add Farm Drawer (Farms tab: farmer dropdown inside form) */}
+      {businessCode && (
+        <AddFarmDrawer
+          isOpen={isAddFarmDrawerOpen}
+          onClose={() => setIsAddFarmDrawerOpen(false)}
+          businessCode={businessCode}
+          farmers={farmers}
+          onSuccess={() => setIsAddFarmDrawerOpen(false)}
+        />
+      )}
     </div>
   );
 };

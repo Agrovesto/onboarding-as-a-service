@@ -9,6 +9,9 @@ import {
   Membership,
   CreateMembershipPayload,
   FarmersResponse,
+  AddFarmPayload,
+  FarmListItem,
+  FarmDetailsDto,
 } from "./type";
 
 // get memberships
@@ -197,7 +200,62 @@ export const farmersByAgent = async (params: {
   return response.data;
 }
 
+//add farm
+export const addFarm = async (
+  params: {
+    businessCode: string;
+    farmerId: string;
+    farmId?: string;
+  },
+  payloads: AddFarmPayload
+): Promise<ApiResponse<unknown>> => {
+  const query = new URLSearchParams({
+    farmerId: params.farmerId,
+    businessCode: params.businessCode,
+  });
+  if (params.farmId) query.set('farmId', params.farmId);
+  const response = await API.post<ApiResponse<unknown>>(
+    `/api/v2/farms/submit-farm?${query.toString()}`,
+    payloads, 
+    {
+      headers: {
+        "Content-Type": "multipart/form-data",
+      },
+    }
+  );
+  return response.data;
+};
+
+// get farm details (optional farmId if backend supports single-farm fetch)
+export const getFarmDetails = async (params: {
+  businessCode: string;
+  farmId: string;
+}): Promise<ApiResponse<FarmDetailsDto>> => {
+  const searchParams = new URLSearchParams({
+    businessCode: params.businessCode,
+    farmId: params.farmId,
+  });
+  const response = await API.get<ApiResponse<FarmDetailsDto>>(
+    `/api/v2/farms/details?${searchParams.toString()}`
+  );
+  return response.data;
+};
+
+// get farmer farms list
+export const getFarmerFarm = async (params: {
+  businessCode: string;
+  farmerId: string;
+}): Promise<ApiResponse<FarmListItem[]>> => {
+  const response = await API.get<ApiResponse<FarmListItem[]>>(
+    `/api/v2/farms/by-farmer?businessCode=${params.businessCode}&farmerId=${params.farmerId}`
+  );
+  return response.data;
+};
+
 // Export agentManagementApis object for backward compatibility
 export const agentManagementApis = {
   farmersByAgent,
+  addFarm,
+  getFarmDetails,
+  getFarmerFarm,
 };

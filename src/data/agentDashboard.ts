@@ -1,4 +1,5 @@
 import FarmersList from "@/features/Agent/FarmersManagement/FarmerList";
+import ViewFarmDetails from "@/features/Agent/FarmersManagement/ViewFarmDetails";
 import ViewFarmer from "@/features/Agent/FarmersManagement/ViewFarmer";
 import MembershipList from "@/features/Agent/MembershipManagement/MembershipList";
 import ViewMembership from "@/features/Agent/MembershipManagement/ViewMembership";
@@ -24,6 +25,12 @@ export const agentDashboardRoutes = [
     name: "View Farmer",
     path: "agent/farmers/view-farmer/:farmerId",
     element: ViewFarmer,
+  },
+  {
+    id: 8,
+    name: "Farm Details",
+    path: "agent/farmers/view-farmer/:farmerId/farm/:farmId",
+    element: ViewFarmDetails,
   },
   {
     id: 6,
