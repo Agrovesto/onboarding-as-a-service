@@ -183,6 +183,14 @@ export interface AgentDashboard {
   farmersNotLinkedToCooperatives: number;
 }
 
+/** Membership types */
+export interface MembershipType {
+  id: number;
+  description: string;
+  createdBy: string;
+  name: string;
+}
+
 export interface CreateMembershipPayload {
     memberShipTypeId: number;
     name: string;
@@ -217,12 +225,13 @@ export interface CreateMembershipPayload {
     sizeInKm: number;
   }
 
-  /** Farm list item for table rows (getFarmerFarm response) */
+  /** Farm list item for table rows (getFarmerFarm / getAllFarmsByAgent response) */
   export interface FarmListItem {
-    id?: string;
     farmId?: string;
+    farmerId?: string;
+    farmerUserId?: string;
     landSize?: number;
-    documentStatus?: string ;
+    documentStatus?: string;
     mappingStatus?: string;
     dateAdded?: string;
     [key: string]: unknown;

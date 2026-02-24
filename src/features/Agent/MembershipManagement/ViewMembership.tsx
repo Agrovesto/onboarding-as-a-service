@@ -27,10 +27,11 @@ interface MembershipDashboard {
 interface Farmer {
   id: string;
   name: string;
-  farmerId: string;
+  farmerUserId: string;
   level: string;
   farms: number;
   landSize: number;
+  dateAdded: string;
 }
 
 const ViewMembership = () => {
@@ -112,16 +113,19 @@ const ViewMembership = () => {
           level: string;
           totalFarms: number;
           landSize: number;
+          dateAdded: string;
+          id: string;
         }>;
         const farmersData = Array.isArray(responseData)
           ? responseData.map((f) => ({
-              id: f.farmerUserId,
-              name: f.fullName,
-              farmerId: f.farmerUserId,
-              level: f.level,
-              farms: f.totalFarms,
-              landSize: f.landSize,
-            }))
+            id: f.id,
+            name: f.fullName,
+            farmerUserId: f.farmerUserId,
+            level: f.level,
+            farms: f.totalFarms,
+            landSize: f.landSize,
+            dateAdded: f.dateAdded,
+          }))
           : [];
         setFarmers(farmersData);
         // totalPages is at root level in actual response
@@ -165,16 +169,19 @@ const ViewMembership = () => {
         level: string;
         totalFarms: number;
         landSize: number;
+        dateAdded: string;
+        id: string;
       }>;
       const farmersData = Array.isArray(responseData)
         ? responseData.map((f) => ({
-            id: f.farmerUserId,
-            name: f.fullName,
-            farmerId: f.farmerUserId,
-            level: f.level,
-            farms: f.totalFarms,
-            landSize: f.landSize,
-          }))
+          id: f.id,
+          name: f.fullName,
+          farmerUserId: f.farmerUserId,
+          level: f.level,
+          farms: f.totalFarms,
+          landSize: f.landSize,
+          dateAdded: f.dateAdded,
+        }))
         : [];
       setFarmers(farmersData);
     } catch (error) {
@@ -245,8 +252,8 @@ const ViewMembership = () => {
           <button
             onClick={() => setActiveTab('overview')}
             className={`px-4 py-2 text-[16px] leading-[21.12px] font-medium transition-colors ${activeTab === 'overview'
-                ? 'text-[#059669] border-b-2 border-[#059669]'
-                : 'text-[#989898]'
+              ? 'text-[#059669] border-b-2 border-[#059669]'
+              : 'text-[#989898]'
               }`}
           >
             Overview
@@ -254,8 +261,8 @@ const ViewMembership = () => {
           <button
             onClick={() => setActiveTab('farmers')}
             className={`px-4 py-2 text-[16px] leading-[21.12px] font-medium transition-colors ${activeTab === 'farmers'
-                ? 'text-[#059669] border-b-2 border-[#059669]'
-                : 'text-[#989898]'
+              ? 'text-[#059669] border-b-2 border-[#059669]'
+              : 'text-[#989898]'
               }`}
           >
             Farmers
@@ -263,8 +270,8 @@ const ViewMembership = () => {
         </div>
 
 
-{activeTab === 'farmers' && (
-        <div className="flex items-center justify-end gap-3 absolute right-4 -top-2 z-10">
+        {activeTab === 'farmers' && (
+          <div className="flex items-center justify-end gap-3 absolute right-4 -top-2 z-10">
             <button
               onClick={() => setIsBulkUploadOpen(true)}
               className="flex items-center gap-2 px-4 py-2 bg-white border border-[#e4e4e6] rounded-[12px] text-[#686868] text-[14px] font-medium hover:bg-[#f9f9f9] transition-colors"
@@ -404,7 +411,7 @@ const ViewMembership = () => {
       {activeTab === 'farmers' && (
         <div className="space-y-4">
           {/* Action Buttons */}
-        
+
 
           {/* Farmers Table */}
           {isLoadingFarmers && (
@@ -466,7 +473,7 @@ const ViewMembership = () => {
                       {/* Farmer ID */}
                       <div className="px-4 py-[14px] text-left">
                         <span className="text-[#686868] text-[13px] break-words">
-                          {farmer.farmerId || 'N/A'}
+                          {farmer.farmerUserId || 'N/A'}
                         </span>
                       </div>
 
@@ -488,7 +495,7 @@ const ViewMembership = () => {
                       {/* Action */}
                       <div className="px-4 py-[13px] flex items-center justify-left">
                         <button
-                          onClick={() => void navigate(`/agent/farmers/view-farmer/${farmer.id}`)}
+                          onClick={() => void navigate(`/agent/farmers/view-farmer/${farmer.farmerUserId}?Id=${farmer.id}`)}
                           className="bg-white border border-[#e8e8e8] rounded-[12px] px-3 py-[10px] hover:bg-[#f1f1f3] transition-colors flex items-center gap-2"
                         >
                           <Eye className="w-[14px] h-[14px] text-[#686868]" />
@@ -518,7 +525,7 @@ const ViewMembership = () => {
                       </div>
                       <div className="flex items-center justify-between">
                         <span className="text-[#686868] text-[13px]">Farmer ID</span>
-                        <span className="text-[#686868] text-[13px]">{farmer.farmerId || 'N/A'}</span>
+                        <span className="text-[#686868] text-[13px]">{farmer.farmerUserId || 'N/A'}</span>
                       </div>
                       <div className="flex items-center justify-between">
                         <span className="text-[#686868] text-[13px]">Level</span>
@@ -534,11 +541,11 @@ const ViewMembership = () => {
                       </div>
                       <div className="flex items-center justify-end pt-2">
                         <button
-                          onClick={() => void navigate(`/agent/farmers/view-farmer/${farmer.id}`)}
+                          onClick={() => void navigate(`/agent/farmers/view-farmer/${farmer.farmerUserId}?Id=${farmer.id}`)}
                           className="bg-white border border-[#e8e8e8] rounded-[12px] px-3 py-[10px] hover:bg-[#f1f1f3] transition-colors"
                         >
                           <Eye className="w-[14px] h-[14px] text-[#686868]" />
-          
+
                         </button>
                       </div>
                     </div>
@@ -564,8 +571,8 @@ const ViewMembership = () => {
                           key={page}
                           onClick={() => handlePageChange(page)}
                           className={`px-3 py-1 rounded-[8px] text-[14px] font-medium ${pageNumber === page
-                              ? 'bg-[#059669] text-white'
-                              : 'text-[#686868] hover:bg-[#f9f9f9]'
+                            ? 'bg-[#059669] text-white'
+                            : 'text-[#686868] hover:bg-[#f9f9f9]'
                             }`}
                         >
                           {page}

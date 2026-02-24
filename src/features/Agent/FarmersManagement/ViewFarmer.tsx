@@ -1,4 +1,4 @@
- 
+
 import { Trash2, MoreHorizontal, Eye } from 'lucide-react';
 import moment from 'moment';
 import { useEffect, useState, useRef, useCallback } from 'react';
@@ -21,14 +21,13 @@ import { selectBusinessCode } from '@/states/slices/businessReducer';
 
 
 const ViewFarmer = () => {
-  const { farmerId } = useParams<{ farmerId: string }>();
+  const { farmerUserId } = useParams<{ farmerUserId: string }>();
   const businessCode = useSelector(selectBusinessCode);
   const location = useLocation();
   const [searchParams] = useSearchParams();
-  const farmId = searchParams.get('farmId');
+  const getFarmerId = searchParams.get('Id');
 
-  // eslint-disable-next-line no-console
-  console.log('id', farmerId);
+
   const [farmerData, setFarmerData] = useState<FarmerProfileDto | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [walletData, setWalletData] = useState<{ accountBalance?: number; walletProvider?: string } | null>(null);
@@ -89,13 +88,13 @@ const ViewFarmer = () => {
     if (!dateString) return 'N/A';
     return moment(dateString).format('DD MMM YYYY');
   };
-// fetch farms
+  // fetch farms
   const fetchFarms = useCallback(async () => {
-    if (!farmId || !businessCode) return;
+    if (!getFarmerId || !businessCode) return;
     setFarmsLoading(true);
     try {
-      const response = await getFarmerFarm({ businessCode, farmerId: farmId });
-      const {data} = response;
+      const response = await getFarmerFarm({ businessCode, farmerId: getFarmerId });
+      const { data } = response;
       const list = Array.isArray(data) ? data : (data as { data?: FarmListItem[] }).data ?? [];
       setFarms(list);
     } catch (error) {
@@ -105,13 +104,13 @@ const ViewFarmer = () => {
     } finally {
       setFarmsLoading(false);
     }
-  }, [farmId, businessCode]);
+  }, [getFarmerId, businessCode]);
 
   useEffect(() => {
-    if (activeTab === 'farms' && farmId && businessCode) {
+    if (activeTab === 'farms' && getFarmerId && businessCode) {
       void fetchFarms();
     }
-  }, [activeTab, farmId, businessCode, fetchFarms]);
+  }, [activeTab, getFarmerId, businessCode, fetchFarms]);
 
   useEffect(() => {
     const onDocClick = (e: MouseEvent) => {
@@ -125,7 +124,7 @@ const ViewFarmer = () => {
 
   useEffect(() => {
     const fetchFarmerDetail = async () => {
-      if (!farmerId) {
+      if (!farmerUserId) {
         toast.error('Farmer ID is required');
         setIsLoading(false);
         return;
@@ -133,7 +132,7 @@ const ViewFarmer = () => {
 
       setIsLoading(true);
       try {
-        const response = await getFarmerProfile({ userId: farmerId });
+        const response = await getFarmerProfile({ userId: farmerUserId });
         // getFarmerProfile returns FarmerProfileDto directly (response.data.data)
         setFarmerData(response);
       } catch (error) {
@@ -145,16 +144,16 @@ const ViewFarmer = () => {
     };
 
     void fetchFarmerDetail();
-  }, [farmerId]);
+  }, [farmerUserId]);
 
   useEffect(() => {
     const fetchWalletData = async () => {
-      if (activeTab === 'wallet' && farmerId && businessCode) {
+      if (activeTab === 'wallet' && farmerUserId && businessCode) {
         setIsWalletLoading(true);
         try {
           const env = import.meta.env.VITE_ENV ?? 'production';
           const response = await sharedApis.getUserWallet({
-            userId: farmerId,
+            userId: farmerUserId,
             businessCode,
             env,
           });
@@ -169,13 +168,13 @@ const ViewFarmer = () => {
     };
 
     void fetchWalletData();
-  }, [activeTab, farmerId, businessCode]);
+  }, [activeTab, farmerUserId, businessCode]);
 
   // Refresh farmer data helper
   const refreshFarmerData = async () => {
-    if (!farmerId) return;
+    if (!farmerUserId) return;
     try {
-      const response = await getFarmerProfile({ userId: farmerId });
+      const response = await getFarmerProfile({ userId: farmerUserId });
       setFarmerData(response);
     } catch (error) {
       console.error('Error refreshing farmer data:', error);
@@ -190,7 +189,7 @@ const ViewFarmer = () => {
 
   // Confirm removal after modal confirmation
   const handleConfirmRemove = async () => {
-    if (!selectedMembershipForRemoval || !farmerId || !businessCode) {
+    if (!selectedMembershipForRemoval || !farmerUserId || !businessCode) {
       toast.error('Missing required information');
       return;
     }
@@ -200,7 +199,7 @@ const ViewFarmer = () => {
       await removeFarmerFromMembership({
         businessCode,
         cooperativeId: selectedMembershipForRemoval.id,
-        farmerId: farmerId || '',
+        farmerId: farmerUserId || '',
       });
 
       toast.success('Farmer removed from membership successfully');
@@ -208,7 +207,7 @@ const ViewFarmer = () => {
       setSelectedMembershipForRemoval(null);
 
       // Refresh farmer data
-      const response = await getFarmerProfile({ userId: farmerId });
+      const response = await getFarmerProfile({ userId: farmerUserId });
       setFarmerData(response);
     } catch (error: unknown) {
       console.error('Error removing farmer from membership:', error);
@@ -221,7 +220,7 @@ const ViewFarmer = () => {
 
   // Handle update farmer location
   const handleUpdateLocation = async (locationData: { state: string; lga: string; ward: string }) => {
-    if (!farmerId || !businessCode) {
+    if (!farmerUserId || !businessCode) {
       toast.error('Missing required information');
       return;
     }
@@ -230,7 +229,7 @@ const ViewFarmer = () => {
     try {
       await updateFarmerProfile({
         businessCode,
-        farmerId: farmerId || '',
+        farmerId: farmerUserId || '',
         payload: {
           state: locationData.state,
           lga: locationData.lga,
@@ -243,7 +242,7 @@ const ViewFarmer = () => {
       setIsEditLocationModalOpen(false);
 
       // Refresh farmer data
-      const response = await getFarmerProfile({ userId: farmerId });
+      const response = await getFarmerProfile({ userId: farmerUserId });
       setFarmerData(response);
     } catch (error: unknown) {
       console.error('Error updating farmer location:', error);
@@ -264,7 +263,7 @@ const ViewFarmer = () => {
     bvn: string | null;
     nin: string | null;
   }) => {
-    if (!farmerId || !businessCode) {
+    if (!farmerUserId || !businessCode) {
       toast.error('Missing required information');
       return;
     }
@@ -273,7 +272,7 @@ const ViewFarmer = () => {
     try {
       await updateFarmerProfile({
         businessCode,
-        farmerId: farmerId || '',
+        farmerId: farmerUserId || '',
         payload: {
           name: info.name,
           gender: info.gender,
@@ -289,7 +288,7 @@ const ViewFarmer = () => {
       setIsEditPersonalInfoModalOpen(false);
 
       // Refresh farmer data
-      const response = await getFarmerProfile({ userId: farmerId });
+      const response = await getFarmerProfile({ userId: farmerUserId });
       if (response) {
         setFarmerData(response);
       }
@@ -358,8 +357,8 @@ const ViewFarmer = () => {
           <button
             onClick={() => setActiveTab('overview')}
             className={`px-4 py-3 text-[16px] font-medium transition-colors border-b-2 ${activeTab === 'overview'
-                ? 'text-[#059669] border-[#059669]'
-                : 'text-[#989898] border-transparent'
+              ? 'text-[#059669] border-[#059669]'
+              : 'text-[#989898] border-transparent'
               }`}
           >
             Overview
@@ -367,8 +366,8 @@ const ViewFarmer = () => {
           <button
             onClick={() => setActiveTab('farms')}
             className={`px-4 py-3 text-[16px] font-medium transition-colors border-b-2 ${activeTab === 'farms'
-                ? 'text-[#059669] border-[#059669]'
-                : 'text-[#989898] border-transparent'
+              ? 'text-[#059669] border-[#059669]'
+              : 'text-[#989898] border-transparent'
               }`}
           >
             Farms
@@ -376,8 +375,8 @@ const ViewFarmer = () => {
           <button
             onClick={() => setActiveTab('wallet')}
             className={`px-4 py-3 text-[16px] font-medium transition-colors border-b-2 ${activeTab === 'wallet'
-                ? 'text-[#059669] border-[#059669]'
-                : 'text-[#989898] border-transparent'
+              ? 'text-[#059669] border-[#059669]'
+              : 'text-[#989898] border-transparent'
               }`}
           >
             Wallet
@@ -385,8 +384,8 @@ const ViewFarmer = () => {
           <button
             onClick={() => setActiveTab('activity')}
             className={`px-4 py-3 text-[16px] font-medium transition-colors border-b-2 ${activeTab === 'activity'
-                ? 'text-[#059669] border-[#059669]'
-                : 'text-[#989898] border-transparent'
+              ? 'text-[#059669] border-[#059669]'
+              : 'text-[#989898] border-transparent'
               }`}
           >
             Activity Logs
@@ -401,64 +400,64 @@ const ViewFarmer = () => {
           <div className="bg-[#F8F8F8]  border border-[#e4e4e6] rounded-[16px] p-6 relative">
 
             <div className="flex flex-col gap-4 lg:gap-0 lg:flex-row items-center justify-between pb-4">
-          
-            <div className="flex items-center gap-6">
-              {/* Profile Picture */}
-              <div className="flex-shrink-0">
-                {farmerImageUrl ? (
-                  <img
-                    src={farmerImageUrl}
-                    alt={personalInfo.name}
-                    className="w-24 h-24 rounded-full object-cover border-2 border-white"
-                  />
-                ) : (
-                  <div className=" h-24 rounded-full w-24 bg-white flex items-center justify-center border-2 border-white">
-                    <span className="text-[#686868] text-[32px] font-medium">
-                      {getInitials(personalInfo.name)}
-                    </span>
-                  </div>
-                )}
-              </div>
 
-              {/* Profile Info */}
-              <div className="flex-1">
-                <div className="mb-2">
-                  <p className="text-[#686868] text-[13px] mb-1">
-                    {formatFarmerId(personalInfo.userId)}
-                  </p>
-                  <h2 className="text-[#1e1e1e] text-[20px] font-semibold mb-3">{personalInfo.name}</h2>
+              <div className="flex items-center gap-6">
+                {/* Profile Picture */}
+                <div className="flex-shrink-0">
+                  {farmerImageUrl ? (
+                    <img
+                      src={farmerImageUrl}
+                      alt={personalInfo.name}
+                      className="w-24 h-24 rounded-full object-cover border-2 border-white"
+                    />
+                  ) : (
+                    <div className=" h-24 rounded-full w-24 bg-white flex items-center justify-center border-2 border-white">
+                      <span className="text-[#686868] text-[32px] font-medium">
+                        {getInitials(personalInfo.name)}
+                      </span>
+                    </div>
+                  )}
                 </div>
 
+                {/* Profile Info */}
+                <div className="flex-1">
+                  <div className="mb-2">
+                    <p className="text-[#686868] text-[13px] mb-1">
+                      {formatFarmerId(personalInfo.userId)}
+                    </p>
+                    <h2 className="text-[#1e1e1e] text-[20px] font-semibold mb-3">{personalInfo.name}</h2>
+                  </div>
 
+
+                </div>
               </div>
-            </div>
-            <button
-              onClick={() => setIsUploadImageModalOpen(true)}
-              className="flex  lg:w-auto w-full items-center justify-center gap-2 px-4 py-[10px] bg-white border border-[#e4e4e6] rounded-[16px] text-[#686868] text-[13px] font-medium hover:bg-[#f1f1f3] transition-colors"
-            >
-              <img src={User_sharing_Icon} alt="user sharing" className="" />
-              Upload live image
-            </button>
+              <button
+                onClick={() => setIsUploadImageModalOpen(true)}
+                className="flex  lg:w-auto w-full items-center justify-center gap-2 px-4 py-[10px] bg-white border border-[#e4e4e6] rounded-[16px] text-[#686868] text-[13px] font-medium hover:bg-[#f1f1f3] transition-colors"
+              >
+                <img src={User_sharing_Icon} alt="user sharing" className="" />
+                Upload live image
+              </button>
 
             </div>
-           
+
             <div className="flex flex-col lg:flex-row lg:items-center justify-between lg:w-[410.32px] w-full gap-4">
               {/* Status Badge */}
               <div className="flex items-center lg:justify-between  lg:w-[200px] w-full gap-12">
-              <div className="flex items-start gap-[7px] flex-col">
-                <p className="text-[#686868] text-[13px]">Status</p>
-                <div className={`${personalInfo.isActive ? 'bg-[#d1fae5] text-[#059669]' : 'bg-[#fee2e2] text-[#dc2626]'} px-3 py-1 rounded-full text-[13px] font-medium`}>
-                  {personalInfo.isActive ? 'Active' : 'Inactive'}
+                <div className="flex items-start gap-[7px] flex-col">
+                  <p className="text-[#686868] text-[13px]">Status</p>
+                  <div className={`${personalInfo.isActive ? 'bg-[#d1fae5] text-[#059669]' : 'bg-[#fee2e2] text-[#dc2626]'} px-3 py-1 rounded-full text-[13px] font-medium`}>
+                    {personalInfo.isActive ? 'Active' : 'Inactive'}
+                  </div>
+                </div>
+
+                {/* Level */}
+                <div className="flex items-start gap-[7px] flex-col">
+                  <p className="text-[#686868] text-[13px]">Level</p>
+                  <p className="text-[#1e1e1e] text-[13px] font-medium">{personalInfo.farmerLevel || 'N/A'}</p>
                 </div>
               </div>
 
-              {/* Level */}
-              <div className="flex items-start gap-[7px] flex-col">
-                <p className="text-[#686868] text-[13px]">Level</p>
-                <p className="text-[#1e1e1e] text-[13px] font-medium">{personalInfo.farmerLevel || 'N/A'}</p>
-              </div>
-              </div>
-             
 
               {/* Date Registered */}
               <div className="flex items-start gap-[7px] flex-col">
@@ -485,47 +484,47 @@ const ViewFarmer = () => {
 
             <div className="grid grid-cols-1 md:grid-cols-2 gap-6 p-6">
               <div className="flex items-center justify-between gap-4">
-              <div>
-                <p className="text-[#686868] text-[16px] mb-1">Gender</p>
-                <p className="text-[#1e1e1e] text-[14px] font-medium">{personalInfo.gender || 'N/A'}</p>
-              </div>
-              <div>
-                <p className="text-[#686868] text-[16px] mb-1">Date of Birth</p>
-                <p className="text-[#1e1e1e] text-[14px] font-medium">
-                  {formatDate(personalInfo.dateOfBirth)}
-                </p>
-              </div>
-              </div>
-             
-
-              <div className="flex items-center justify-between gap-4">
-              <div>
-                <p className="text-[#686868] text-[16px] mb-1">Phone Number</p>
-                <div className="flex items-center gap-2">
+                <div>
+                  <p className="text-[#686868] text-[16px] mb-1">Gender</p>
+                  <p className="text-[#1e1e1e] text-[14px] font-medium">{personalInfo.gender || 'N/A'}</p>
+                </div>
+                <div>
+                  <p className="text-[#686868] text-[16px] mb-1">Date of Birth</p>
                   <p className="text-[#1e1e1e] text-[14px] font-medium">
-                    {personalInfo.phoneNumber || 'N/A'}
+                    {formatDate(personalInfo.dateOfBirth)}
                   </p>
                 </div>
               </div>
 
 
-              <div>
-                <p className="text-[#686868] text-[16px] mb-1">Email Address</p>
-                <p className="text-[#1e1e1e] text-[14px] font-medium">{personalInfo.email || 'N/A'}</p>
-              </div>
+              <div className="flex items-center justify-between gap-4">
+                <div>
+                  <p className="text-[#686868] text-[16px] mb-1">Phone Number</p>
+                  <div className="flex items-center gap-2">
+                    <p className="text-[#1e1e1e] text-[14px] font-medium">
+                      {personalInfo.phoneNumber || 'N/A'}
+                    </p>
+                  </div>
+                </div>
+
+
+                <div>
+                  <p className="text-[#686868] text-[16px] mb-1">Email Address</p>
+                  <p className="text-[#1e1e1e] text-[14px] font-medium">{personalInfo.email || 'N/A'}</p>
+                </div>
               </div>
 
               <div className="flex items-center justify-between gap-4">
-              <div>
-                <p className="text-[#686868] text-[16px] mb-1">BVN</p>
-                <p className="text-[#1e1e1e] text-[14px] font-medium">
-                  {personalInfo.bvn ? maskBVN(personalInfo.bvn) : 'N/A'}
-                </p>
-              </div>
-              <div>
-                <p className="text-[#686868] text-[16px] mb-1">NIN</p>
-                <p className="text-[#1e1e1e] text-[14px] font-medium">{personalInfo.nin || 'N/A'}</p>
-              </div>
+                <div>
+                  <p className="text-[#686868] text-[16px] mb-1">BVN</p>
+                  <p className="text-[#1e1e1e] text-[14px] font-medium">
+                    {personalInfo.bvn ? maskBVN(personalInfo.bvn) : 'N/A'}
+                  </p>
+                </div>
+                <div>
+                  <p className="text-[#686868] text-[16px] mb-1">NIN</p>
+                  <p className="text-[#1e1e1e] text-[14px] font-medium">{personalInfo.nin || 'N/A'}</p>
+                </div>
               </div>
             </div>
           </div>
@@ -578,7 +577,7 @@ const ViewFarmer = () => {
               </button>
             </div>
 
-            { farmerData.cooperativeInformation.length > 0 ? (
+            {farmerData.cooperativeInformation.length > 0 ? (
               <div className="space-y-4">
                 {farmerData.cooperativeInformation.map((membership, index) => (
                   <div
@@ -613,6 +612,7 @@ const ViewFarmer = () => {
                           <p className="text-[#1E1E1E] text-[13px] font-medium">Active Member</p>
                         </div>
                       </div>
+
 
                     </div>
                     <button
@@ -681,7 +681,7 @@ const ViewFarmer = () => {
                 )}
                 {!farmsLoading && farms.length > 0 && farms.map((farm, index) => {
                   const isMapped = (farm.mappingStatus ?? '').toLowerCase() === 'Started';
-                  const farmId = farm.farmId ?? farm.id ?? String(index + 1);
+                  const farmId = farm.farmId ?? String(index + 1);
                   return (
                     <div
                       key={farmId || index}
@@ -719,7 +719,7 @@ const ViewFarmer = () => {
                         {farmDropdownIndex === index && (
                           <div className="absolute right-4 top-12 z-20 bg-white border border-[#e4e4e6] rounded-[12px] shadow-lg overflow-hidden">
                             <Link
-                              to={`/agent/farmers/view-farmer/${farmerId}/farm/${farm.farmId}`}
+                              to={`/agent/farmers/view-farmer/${farmerUserId}/farm/${farm.farmId}/farmerId/${getFarmerId}`}
                               className="block w-full text-left px-4 py-2 hover:bg-[#f1f1f3] text-[#686868] text-[13px]"
                               onClick={() => setFarmDropdownIndex(null)}
                             >
@@ -747,13 +747,13 @@ const ViewFarmer = () => {
               )}
               {!farmsLoading && farms.length > 0 && farms.map((farm, index) => {
                 const isMapped = (farm.mappingStatus ?? '').toLowerCase() === 'Started';
-                const farmId = farm.farmId ?? farm.id ?? String(index + 1);
+                const farmId = farm.farmId ?? String(index + 1);
                 return (
                   <div key={farmId ?? index} className="bg-white border border-[#e4e4e6] rounded-[12px] p-4">
                     <div className="flex items-center justify-between mb-3">
                       <span className="text-[#686868] text-[14px] font-medium">#{index + 1}</span>
                       <Link
-                        to={`/agent/farmers/view-farmer/${farmerId}/farm/${farm.farmId}`}
+                        to={`/agent/farmers/view-farmer/${farmerUserId}/farm/${farm.farmId}?Id=${farmId}`}
                         className="flex items-center gap-2 px-3 py-2 border border-[#e4e4e6] rounded-[8px] text-[#686868] text-[13px] hover:bg-[#f1f1f3]"
                       >
                         <Eye className="w-4 h-4" />
@@ -813,7 +813,7 @@ const ViewFarmer = () => {
                     ₦{walletData.accountBalance?.toLocaleString() || '0.00'}
                   </p>
                 </div>
-    <div>
+                <div>
                   <p className="text-[#686868] text-[13px] mb-1">Wallet Provider</p>
                   <p className="text-[#1e1e1e] text-[14px] font-medium">
                     {walletData.walletProvider || 'N/A'}
@@ -847,12 +847,12 @@ const ViewFarmer = () => {
         onSuccess={() => void refreshFarmerData()}
       />
 
-      {/* Upload Live Image Modal */ }
+      {/* Upload Live Image Modal */}
       <UploadLiveImageModal
         isOpen={isUploadImageModalOpen}
         onClose={() => setIsUploadImageModalOpen(false)}
         businessCode={businessCode}
-        farmerId={farmerId ?? ''}
+        farmerId={farmerUserId ?? ''}
         onSuccess={() => void refreshFarmerData()}
       />
 
@@ -898,11 +898,11 @@ const ViewFarmer = () => {
         isSaving={isUpdatingPersonalInfo}
       />
 
-      {farmId && businessCode && (
+      {getFarmerId && businessCode && (
         <AddFarmDrawer
           isOpen={isAddFarmDrawerOpen}
           onClose={() => setIsAddFarmDrawerOpen(false)}
-          farmerId={farmId}
+          farmerId={getFarmerId}
           businessCode={businessCode}
           onSuccess={() => void fetchFarms()}
         />
