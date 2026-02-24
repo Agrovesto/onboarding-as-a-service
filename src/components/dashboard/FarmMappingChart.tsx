@@ -1,7 +1,8 @@
-import { Farm_Mapping_Progress_Icon } from '@/assets/images';
+import { ArrowRightIcon } from 'lucide-react';
 import React from 'react';
 import { BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer, Cell } from 'recharts';
-import { ArrowRightIcon } from 'lucide-react';
+
+import { Farm_Mapping_Progress_Icon } from '@/assets/images';
 
 interface FarmMappingChartProps {
   totalFarms: number;
@@ -30,7 +31,7 @@ const FarmMappingChart: React.FC<FarmMappingChartProps> = ({
       {/* Header */}
       <div className="px-4 py-3 flex items-center gap-2 ">
         <div className="w-7 h-7 rounded-full bg-[#f1f1f3] flex items-center justify-center">
-         <img src={Farm_Mapping_Progress_Icon} alt="Farm Mapping Progress" className="" />
+          <img src={Farm_Mapping_Progress_Icon} alt="Farm Mapping Progress" className="" />
         </div>
         <span className="text-[#686868] text-[13px] font-medium">Farm Mapping Progress</span>
       </div>
@@ -39,14 +40,12 @@ const FarmMappingChart: React.FC<FarmMappingChartProps> = ({
       <div className="flex-1 p-4 flex flex-col">
         {/* Stats */}
         <div className="mb-4 flex items-center gap-1">
-          <span className="text-[#333] text-[20px] font-semibold">{totalFarms}</span> 
+          <span className="text-[#333] text-[20px] font-semibold">{totalFarms}</span>
           {percentageChange !== 0 && (
-            <div className={`flex items-center gap-1 px-1.5 py-0.5 rounded-[30px] ${
-              percentageChange > 0 ? 'bg-[rgba(76,175,80,0.2)]' : 'bg-[rgba(244,67,54,0.2)]'
-            }`}>
-              <span className={`text-[13.33px] font-medium ${
-                percentageChange > 0 ? 'text-[#4caf50]' : 'text-[#f44336]'
+            <div className={`flex items-center gap-1 px-1.5 py-0.5 rounded-[30px] ${percentageChange > 0 ? 'bg-[rgba(76,175,80,0.2)]' : 'bg-[rgba(244,67,54,0.2)]'
               }`}>
+              <span className={`text-[13.33px] font-medium ${percentageChange > 0 ? 'text-[#4caf50]' : 'text-[#f44336]'
+                }`}>
                 {percentageChange > 0 ? '+' : ''}{percentageChange}%
               </span>
             </div>
@@ -58,7 +57,7 @@ const FarmMappingChart: React.FC<FarmMappingChartProps> = ({
         <div className="flex-1 flex flex-col items-center gap-2">
           {/* Mapped Bar */}
           <div className="flex-1 gap-6 flex  items-center w-full">
-          <span className="text-[#666] text-[10px] font-medium ">Mapped</span>
+            <span className="text-[#666] text-[10px] font-medium ">Mapped</span>
             <div className="w-full flex gap-6 items-center">
               <div
                 className="bg-[#059669] rounded-tr-[6px] rounded-br-[6px] w-full "
@@ -69,13 +68,13 @@ const FarmMappingChart: React.FC<FarmMappingChartProps> = ({
                 </span>
               </div>
             </div>
-           
+
           </div>
 
           {/* Unmapped Bar */}
-           <div className="flex-1 gap-6 flex  items-start w-full">
+          <div className="flex-1 gap-6 flex  items-start w-full">
             <div className="w-full flex gap-6 items-center">
-            <span className="text-[#666] text-[10px] font-medium ">Unmapped</span>
+              <span className="text-[#666] text-[10px] font-medium ">Unmapped</span>
               <div
                 className="bg-[#b2ded1] rounded-tr-[6px] rounded-br-[6px] w-full mb-1"
                 style={{ height: `${(unmappedFarms / totalFarms) * 100}%`, minHeight: '23px' }}
@@ -85,7 +84,7 @@ const FarmMappingChart: React.FC<FarmMappingChartProps> = ({
                 </span>
               </div>
             </div>
-          
+
           </div>
         </div>
       </div>

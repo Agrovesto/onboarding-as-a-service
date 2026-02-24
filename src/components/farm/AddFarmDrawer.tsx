@@ -1,4 +1,4 @@
-import { ChevronDown, FileText, Plus, Search } from 'lucide-react';
+import { ChevronDown, FileText, Plus, Search, Trash2 } from 'lucide-react';
 import { useCallback, useEffect, useState } from 'react';
 import { useDropzone, type FileRejection } from 'react-dropzone';
 import toast from 'react-hot-toast';
@@ -41,9 +41,8 @@ function DocumentDropzone({
   return (
     <div
       {...getRootProps()}
-      className={`border-2 border-dashed rounded-[12px] p-6 text-center cursor-pointer transition-colors ${
-        isDragActive ? 'border-[#059669] bg-[#f0fdf4]' : 'border-[#e4e4e6] bg-white hover:bg-[#fcfcfc]'
-      }`}
+      className={`border-2 border-dashed rounded-[12px] p-6 text-center cursor-pointer transition-colors ${isDragActive ? 'border-[#059669] bg-[#f0fdf4]' : 'border-[#e4e4e6] bg-white hover:bg-[#fcfcfc]'
+        }`}
     >
       <input {...getInputProps()} aria-label="Upload document" />
       {file ? (
@@ -78,9 +77,9 @@ const AddFarmDrawer = ({ isOpen, onClose, farmerId: farmerIdProp, businessCode, 
   const [farmName, setFarmName] = useState('');
   const [landSize, setLandSize] = useState<string>('');
   const [communityLocation, setCommunityLocation] = useState('');
-  const [pinnedLongitude, setPinnedLongitude] = useState('');
-  const [pinnedLatitude, setPinnedLatitude] = useState('');
-  const [measurementAccuracy, setMeasurementAccuracy] = useState('');
+  // const [pinnedLongitude, setPinnedLongitude] = useState('');
+  // const [pinnedLatitude, setPinnedLatitude] = useState('');
+  // const [measurementAccuracy, setMeasurementAccuracy] = useState('');
   const [distanceCovered, setDistanceCovered] = useState('');
   const [isLoading, setIsLoading] = useState(false);
   const [documentEntries, setDocumentEntries] = useState<Array<{ id: number; documentType: FarmDocumentType | ''; file: File | null }>>([
@@ -107,9 +106,9 @@ const AddFarmDrawer = ({ isOpen, onClose, farmerId: farmerIdProp, businessCode, 
     setFarmName('');
     setLandSize('');
     setCommunityLocation('');
-    setPinnedLongitude('');
-    setPinnedLatitude('');
-    setMeasurementAccuracy('');
+    // setPinnedLongitude('');
+    // setPinnedLatitude('');
+    // setMeasurementAccuracy('');
     setDistanceCovered('');
     setSelectedState(null);
     setDocumentEntries([{ id: 0, documentType: '', file: null }]);
@@ -200,6 +199,14 @@ const AddFarmDrawer = ({ isOpen, onClose, farmerId: farmerIdProp, businessCode, 
   const addDocumentEntry = useCallback(() => {
     setDocumentEntries((prev) => [...prev, { id: Date.now(), documentType: '', file: null }]);
   }, []);
+
+  const removeDocumentEntry = useCallback((index: number) => {
+    setDocumentEntries((prev) => {
+      const next = prev.filter((_, i) => i !== index);
+      return next.length > 0 ? next : [{ id: Date.now(), documentType: '', file: null }];
+    });
+    if (documentTypeDropdownIndex === index) setDocumentTypeDropdownIndex(null);
+  }, [documentTypeDropdownIndex]);
 
   const effectiveFarmerId = farmerIdProp ?? selectedFarmerId;
 
@@ -303,7 +310,7 @@ const AddFarmDrawer = ({ isOpen, onClose, farmerId: farmerIdProp, businessCode, 
               aria-label="Select farmer"
             >
               <span className={`text-[13px] ${selectedFarmerId ? 'text-[#1e1e1e]' : 'text-[#b9b9b9]'}`}>
-                {selectedFarmerId ? (farmers.find((f) => f.farmerUserId === selectedFarmerId)?.fullName ?? selectedFarmerId) : 'Select'}
+                {selectedFarmerId ? (farmers.find((f) => f.id.toString() === selectedFarmerId)?.fullName ?? selectedFarmerId) : 'Select'}
               </span>
               <ChevronDown className="w-4 h-4 text-[#686868]" />
             </div>
@@ -316,7 +323,7 @@ const AddFarmDrawer = ({ isOpen, onClose, farmerId: farmerIdProp, businessCode, 
                     <div
                       key={farmer.farmerUserId}
                       className="px-3 py-2 hover:bg-[#f1f1f3] cursor-pointer text-[13px]"
-                      onClick={() => { setSelectedFarmerId(farmer.farmerUserId); setIsFarmerDropdownOpen(false); }}
+                      onClick={() => { setSelectedFarmerId(farmer.id.toString()); setIsFarmerDropdownOpen(false); }}
                       onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); setSelectedFarmerId(farmer.farmerUserId); setIsFarmerDropdownOpen(false); } }}
                       role="button"
                       tabIndex={0}
@@ -458,7 +465,7 @@ const AddFarmDrawer = ({ isOpen, onClose, farmerId: farmerIdProp, businessCode, 
         <p className="text-[#686868] text-[13px]">Enter coordinates and optionally upload documents (pdf, png • up to 2mb).</p>
       </div>
       <div className="space-y-4">
-        <div className="grid grid-cols-2 gap-4">
+        {/* <div className="grid grid-cols-2 gap-4">
           <div>
             <label className="block text-[13px] text-[#686868] mb-1">Pinned Longitude</label>
             <input type="text" value={pinnedLongitude} onChange={(e) => setPinnedLongitude(e.target.value)} className="w-full px-3 py-2 border border-[#e4e4e6] rounded-[12px] text-[13px] focus:outline-none focus:ring-2 focus:ring-[#059669]" placeholder="e.g. 40.730610" />
@@ -475,7 +482,7 @@ const AddFarmDrawer = ({ isOpen, onClose, farmerId: farmerIdProp, businessCode, 
             <label className="block text-[13px] text-[#686868] mb-1">Distance Covered (km)</label>
             <input type="text" value={distanceCovered} onChange={(e) => setDistanceCovered(e.target.value)} className="w-full px-3 py-2 border border-[#e4e4e6] rounded-[12px] text-[13px] focus:outline-none focus:ring-2 focus:ring-[#059669]" placeholder="e.g. 1.24" />
           </div>
-        </div>
+        </div> */}
         <div className="border-t border-[#e4e4e6] pt-4">
           <div className="flex items-center justify-between mb-3">
             <h3 className="text-[#1e1e1e] text-[14px] font-medium">Documents (optional)</h3>
@@ -492,7 +499,19 @@ const AddFarmDrawer = ({ isOpen, onClose, farmerId: farmerIdProp, businessCode, 
           <div className="space-y-4">
             {documentEntries.map((entry, index) => (
               <div key={entry.id} className="border border-[#e4e4e6] rounded-[12px] p-4 space-y-3">
-                <h4 className="text-[#1e1e1e] text-[13px] font-semibold">Document {index + 1}</h4>
+                <div className="flex items-center justify-between">
+                  <h4 className="text-[#1e1e1e] text-[13px] font-semibold">Document {index + 1}</h4>
+                  {(entry.documentType || entry.file) && (
+                    <button
+                      type="button"
+                      onClick={() => removeDocumentEntry(index)}
+                      className="p-1 rounded-[8px] text-[#686868] hover:text-[#dc2626] hover:bg-[#fef2f2] transition-colors"
+                      aria-label="Remove document"
+                    >
+                      <Trash2 className="w-4 h-4" />
+                    </button>
+                  )}
+                </div>
                 <div className="relative">
                   <label className="block text-[13px] text-[#686868] mb-1">Document type</label>
                   <div

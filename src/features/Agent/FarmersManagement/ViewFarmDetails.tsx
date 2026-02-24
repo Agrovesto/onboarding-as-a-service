@@ -1,23 +1,23 @@
- 
+
 import { saveAs } from 'file-saver';
 import { Download, ChevronRight, MapPin } from 'lucide-react';
 import moment from 'moment';
 import { useCallback, useEffect, useState } from 'react';
 import toast from 'react-hot-toast';
 import { useSelector } from 'react-redux';
-import { Link, useParams } from 'react-router-dom';
+import { Link, useNavigate, useParams } from 'react-router-dom';
 
 import { File_Icon } from '@/assets/images';
 import { API } from '@/config';
-import { getFarmerProfile, getFarmDetails, getFarmerFarm } from '@/services/agent';
+import { getFarmDetails, getFarmerFarm } from '@/services/agent';
 import { FarmDetailsDto, FarmLandDocument, FarmListItem } from '@/services/agent/type';
 import { selectBusinessCode } from '@/states/slices/businessReducer';
 
 const ViewFarmDetails = () => {
-  const { farmerId, farmId } = useParams<{ farmerId: string; farmId: string }>();
+  const navigate = useNavigate();
+  const { farmerId, farmerUserId, farmId } = useParams<{ farmerUserId?: string; farmId: string; farmerId?: string }>();
   const businessCode = useSelector(selectBusinessCode);
   const [farm, setFarm] = useState<FarmDetailsDto | null>(null);
-  const [farmerName, setFarmerName] = useState<string>('');
   const [isLoading, setIsLoading] = useState(true);
   const [isDownloadingAll, setIsDownloadingAll] = useState(false);
   const [downloadingDocId, setDownloadingDocId] = useState<string | null>(null);
@@ -55,7 +55,7 @@ const ViewFarmDetails = () => {
           blob = res.data;
         }
         const filename = getDownloadFilename(doc, url);
-         
+
         saveAs(blob, filename);
       } catch (_err) {
         toast.error('Failed to download document');
@@ -95,32 +95,15 @@ const ViewFarmDetails = () => {
     return moment(dateString).format('DD MMM YYYY');
   }, []);
 
-  const getInitials = (name: string) => {
-    return name
-      .split(' ')
-      .map((n) => n[0])
-      .join('')
-      .toUpperCase()
-      .slice(0, 2) || 'U';
-  };
-
   useEffect(() => {
     const load = async () => {
-      if (!farmerId || !farmId || !businessCode) {
+      if (!farmId || !businessCode) {
         setIsLoading(false);
         return;
       }
       setIsLoading(true);
       try {
-        const [profileRes, detailsRes] = await Promise.all([
-          getFarmerProfile({ userId: farmerId }).catch(() => null),
-          getFarmDetails({ businessCode, farmId }).catch(() => null),
-        ]);
-
-        if (profileRes?.personalInformation.name) {
-          setFarmerName(profileRes.personalInformation.name);
-        }
-
+        const detailsRes = await getFarmDetails({ businessCode, farmId }).catch(() => null);
         const detailsData = detailsRes?.data ?? detailsRes;
         if (detailsData && typeof detailsData === 'object' && (detailsData as FarmDetailsDto).farmId) {
           setFarm(detailsData as FarmDetailsDto);
@@ -128,7 +111,7 @@ const ViewFarmDetails = () => {
           return;
         }
 
-        const listRes = await getFarmerFarm({ businessCode, farmerId });
+        const listRes = await getFarmerFarm({ businessCode, farmerId: farmerId ?? '' });
         const list = Array.isArray(listRes.data) ? listRes.data : (listRes.data as { data?: FarmListItem[] }).data ?? [];
         const found = list.find((f: FarmListItem) => (f.farmId ?? f.id ?? '') === farmId);
         if (found) {
@@ -190,13 +173,22 @@ const ViewFarmDetails = () => {
           <Link to="/agent/farmers" className="text-[#686868] hover:text-[#059669]">
             Farmers
           </Link>
-          <ChevronRight className="w-4 h-4 text-[#686868]" />
-          <Link to={`/agent/farmers/view-farmer/${farmerId}/${farmId}`} className="text-[#686868] hover:text-[#059669]">
-            {farmerName || 'Farmer'}
-          </Link>
-          <ChevronRight className="w-4 h-4 text-[#686868]" />
-          <span className="text-[#686868]">Farms</span>
-          <ChevronRight className="w-4 h-4 text-[#686868]" />
+          {farmerUserId ? (
+            <>
+              <ChevronRight className="w-4 h-4 text-[#686868]" />
+              <button
+                onClick={() => void navigate(`/agent/farmers/view-farmer/${farmerUserId}?Id=${farmerId}`)}
+                className="text-[#686868] hover:text-[#059669]"
+              >
+                Farmer
+              </button>
+              <ChevronRight className="w-4 h-4 text-[#686868]" />
+              <span className="text-[#686868]">Farms</span>
+              <ChevronRight className="w-4 h-4 text-[#686868]" />
+            </>
+          ) : (
+            <ChevronRight className="w-4 h-4 text-[#686868]" />
+          )}
           <span className="text-[#059669] font-medium">Farm ID: {displayFarmId}</span>
         </div>
         <p className="text-[#686868] text-[13px] mt-2">
@@ -205,91 +197,46 @@ const ViewFarmDetails = () => {
       </div>
 
       {/* Farm header card */}
-       <div className="bg-[#FEFEFE]  border border-[#e4e4e6] rounded-[16px] p-6 relative mb-6">
+      <div className="bg-[#FEFEFE]  border border-[#e4e4e6] rounded-[16px] p-6 relative mb-6">
         <div className="flex flex-col  items-start gap-4">
           <div className="flex items-center gap-6">
-              {/* Profile Picture */}
-              <div className="flex items-center gap-2">
-               <div className=" h-[52px] w-[52px] rounded-full bg-[#EFEFF3] flex items-center justify-center border-2 border-white">
-                   <MapPin className="w-6 h-6 text-[#686868]" />
-                   
-                  </div>
-                  
-                  <div className="flex flex-col items-start gap-2">
-                 <h1 className="text-[#989898] text-[13px] font-medium">FM-{displayFarmId}</h1>
-                    <p className="text-[#1E1E1E] text-[16px] font-medium">
-                      {displayFarmId}
-                    </p>
-                
-                  </div>
-              
-                 
-              
-              </div>
-                
-
-
-            
-            </div>
-            <div className="flex flex-col lg:flex-row lg:items-center justify-between lg:w-[410.32px] w-full gap-4">
-             
-              <div className="flex items-start gap-[7px] flex-col">
-                <p className="text-[#686868] text-[13px]">Date Added</p>
-                <p className="text-[#1e1e1e] text-[13px] font-medium">{formatDate(farm.dateAdded)}</p>
-              </div>
-              <div className="flex items-start gap-[7px] flex-col">
-                <p className="text-[#686868] text-[13px]">Added by</p>
-                <p className="text-[#1e1e1e] text-[13px] font-medium">{farm.addedBy ?? 'N/A'}</p>
-              </div>
-              <div className="flex items-start gap-[7px] flex-col">
-                <p className="text-[#686868] text-[13px]">Status</p>
-                <div className={`${farm.mappingStatus === 'Started' ? 'bg-[#d1fae5] text-[#059669]' : 'bg-[#fee2e2] text-[#dc2626]'} px-3 py-1 rounded-full text-[13px] font-medium`}>
-                  {farm.mappingStatus === 'Started' ? 'Started' : 'Not Started'}
-                </div>
-              </div>
-            </div>
-        </div>
-      </div>
-
-      {/* Farmer Information card */}
-      <div className="bg-white border border-[#e4e4e6] rounded-[16px] mb-6">
-        <div className="flex items-center justify-between rounded-t-[16px] bg-[#f8f8f8] px-4 py-3 border-b border-[#e4e4e6]">
-          <h2 className="text-[#989898] text-[13px] font-medium">Farmer Information</h2>
-          <Link
-            to={`/agent/farmers/view-farmer/${farmerId}`}
-            className="px-[16px] py-[10px] bg-white border border-[#e4e4e6] rounded-[16px] text-[#686868] text-[13px] font-medium hover:bg-[#f1f1f3]"
-          >
-            View profile
-          </Link>
-        </div>
-        <div className="p-6">
-          <div className="flex items-start gap-4 flex-col">
+            {/* Profile Picture */}
             <div className="flex items-center gap-2">
-            <div className="w-14 h-14 rounded-full bg-[#E9F1FC] flex items-center justify-center text-[#2672DC] text-[18px] font-medium">
-              {getInitials((farm.farmerName ?? farmerName) || 'U')}
+              <div className=" h-[52px] w-[52px] rounded-full bg-[#EFEFF3] flex items-center justify-center border-2 border-white">
+                <MapPin className="w-6 h-6 text-[#686868]" />
+
+              </div>
+
+              <div className="flex flex-col items-start gap-2">
+                <h1 className="text-[#989898] text-[13px] font-medium">FM-{displayFarmId}</h1>
+                <p className="text-[#1E1E1E] text-[16px] font-medium">
+                  {displayFarmId}
+                </p>
+
+              </div>
+
+
+
             </div>
-            <div>
-                <p className="text-[#686868] text-[16px] mb-1">Farmer ID</p>
-                <p className="text-[#1e1e1e] text-[14px] font-medium">{farm.farmerId ?? farmerId ?? 'N/A'}</p>
-              </div>
+
+
+
+
+          </div>
+          <div className="flex flex-col lg:flex-row lg:items-center justify-between lg:w-[410.32px] w-full gap-4">
+
+            <div className="flex items-start gap-[7px] flex-col">
+              <p className="text-[#686868] text-[13px]">Date Added</p>
+              <p className="text-[#1e1e1e] text-[13px] font-medium">{formatDate(farm.dateAdded)}</p>
             </div>
-            <div className="grid grid-cols-1 md:grid-cols-4 gap-6 flex-1">
-            
-              <div>
-                <p className="text-[#686868] text-[16px] mb-1">Name</p>
-                <p className="text-[#1e1e1e] text-[14px] font-medium">{(farm.farmerName ?? farmerName) || 'N/A'}</p>
-              </div>
-              <div>
-                <p className="text-[#686868] text-[16px] mb-1">State</p>
-                <p className="text-[#1e1e1e] text-[14px] font-medium">{farm.farmerState ?? 'N/A'}</p>
-              </div>
-              <div>
-                <p className="text-[#686868] text-[16px] mb-1">LGA</p>
-                <p className="text-[#1e1e1e] text-[14px] font-medium">{farm.farmerLga ?? 'N/A'}</p>
-              </div>
-              <div>
-                <p className="text-[#686868] text-[16px] mb-1">Ward</p>
-                <p className="text-[#1e1e1e] text-[14px] font-medium">{farm.farmerWard ?? 'N/A'}</p>
+            <div className="flex items-start gap-[7px] flex-col">
+              <p className="text-[#686868] text-[13px]">Added by</p>
+              <p className="text-[#1e1e1e] text-[13px] font-medium">{farm.addedBy ?? 'N/A'}</p>
+            </div>
+            <div className="flex items-start gap-[7px] flex-col">
+              <p className="text-[#686868] text-[13px]">Status</p>
+              <div className={`${farm.mappingStatus === 'Started' ? 'bg-[#d1fae5] text-[#059669]' : 'bg-[#fee2e2] text-[#dc2626]'} px-3 py-1 rounded-full text-[13px] font-medium`}>
+                {farm.mappingStatus === 'Started' ? 'Started' : 'Not Started'}
               </div>
             </div>
           </div>
@@ -307,7 +254,7 @@ const ViewFarmDetails = () => {
             className="flex items-center gap-2 px-[16px] py-[10px] bg-white border border-[#e4e4e6] rounded-[16px] text-[#686868] text-[13px] font-medium hover:bg-[#f1f1f3] disabled:opacity-60 disabled:cursor-not-allowed"
           >
             <Download className="w-4 h-4" />
-            Download
+            Download all Documents
           </button>
         </div>
         <div className="p-6">
@@ -414,28 +361,28 @@ const ViewFarmDetails = () => {
         <div className="p-6">
           <div className="flex flex-col items-start gap-6">
             <div className="flex flex-row gap-2">
-            <div className="border border-[#EFEFF3] rounded-[12px] px-[12px] py-[10px] w-[167.5px]">
-              <p className="text-[#686868] text-[16px] mb-1">Latitude</p>
-              <p className="text-[#1e1e1e] text-[14px] font-medium">{farm.latitude ?? farm.coordinates?.[0]?.latitude ?? 'N/A'}</p>
-            </div>
-            <div className="border border-[#EFEFF3] rounded-[12px] px-[12px] py-[10px] w-[167.5px]">
-              <p className="text-[#686868] text-[16px] mb-1">Longitude</p>
-              <p className="text-[#1e1e1e] text-[14px] font-medium">{farm.longitude ?? farm.coordinates?.[0]?.longitude ?? 'N/A'}</p>
-            </div>
+              <div className="border border-[#EFEFF3] rounded-[12px] px-[12px] py-[10px] w-[167.5px]">
+                <p className="text-[#686868] text-[16px] mb-1">Latitude</p>
+                <p className="text-[#1e1e1e] text-[14px] font-medium">{farm.latitude ?? farm.coordinates?.[0]?.latitude ?? 'N/A'}</p>
+              </div>
+              <div className="border border-[#EFEFF3] rounded-[12px] px-[12px] py-[10px] w-[167.5px]">
+                <p className="text-[#686868] text-[16px] mb-1">Longitude</p>
+                <p className="text-[#1e1e1e] text-[14px] font-medium">{farm.longitude ?? farm.coordinates?.[0]?.longitude ?? 'N/A'}</p>
+              </div>
             </div>
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-6">
-            <div>
-              <p className="text-[#686868] text-[16px] mb-1">Captured on</p>
-              <p className="text-[#1e1e1e] text-[14px] font-medium">{formatDate(farm.capturedOn)}</p>
-            </div>
-            <div>
-              <p className="text-[#686868] text-[16px] mb-1">Captured by</p>
-              <p className="text-[#1e1e1e] text-[14px] font-medium">{farm.capturedBy ?? 'N/A'}</p>
-            </div>
-            <div>
-              <p className="text-[#686868] text-[16px] mb-1">Accuracy</p>
-              <p className="text-[#1e1e1e] text-[14px] font-medium">{farm.accuracy ?? 'N/A'}</p>
-            </div>
+              <div>
+                <p className="text-[#686868] text-[16px] mb-1">Captured on</p>
+                <p className="text-[#1e1e1e] text-[14px] font-medium">{formatDate(farm.capturedOn)}</p>
+              </div>
+              <div>
+                <p className="text-[#686868] text-[16px] mb-1">Captured by</p>
+                <p className="text-[#1e1e1e] text-[14px] font-medium">{farm.capturedBy ?? 'N/A'}</p>
+              </div>
+              <div>
+                <p className="text-[#686868] text-[16px] mb-1">Accuracy</p>
+                <p className="text-[#1e1e1e] text-[14px] font-medium">{farm.accuracy ?? 'N/A'}</p>
+              </div>
             </div>
           </div>
         </div>

@@ -7,6 +7,7 @@ import { FarmerProfileDto, FarmerProfileResponse } from "../shared/type";
 import {
   AgentDashboard,
   Membership,
+  MembershipType,
   CreateMembershipPayload,
   FarmersResponse,
   AddFarmPayload,
@@ -30,9 +31,9 @@ export const createMembership = async (params: {
 }, payloads: CreateMembershipPayload): Promise<ApiResponse<Membership>> => {
   const response = await API.post<ApiResponse<Membership>>(
     `/api/v2/agent/create-membership?businessCode=${params.businessCode}&userType=${params.userType}`
-  , {
-    ...payloads,
-  });
+    , {
+      ...payloads,
+    });
   return response.data;
 }
 
@@ -81,6 +82,16 @@ export const removeFarmerFromMembership = async (params: {
 }): Promise<ApiResponse<unknown>> => {
   const response = await API.post<ApiResponse<unknown>>(
     `/api/v2/profile/remove-farmer-from-cooperative?businessCode=${params.businessCode}&id=${params.cooperativeId}&userId=${params.farmerId}`
+  );
+  return response.data;
+}
+
+// get membership types
+export const getMembershipTypes = async (params: {
+  businessCode: string;
+}): Promise<ApiResponse<MembershipType[]>> => {
+  const response = await API.get<ApiResponse<MembershipType[]>>(
+    `/api/lov/membership-types?businessCode=${params.businessCode}`
   );
   return response.data;
 }
@@ -216,7 +227,7 @@ export const addFarm = async (
   if (params.farmId) query.set('farmId', params.farmId);
   const response = await API.post<ApiResponse<unknown>>(
     `/api/v2/farms/submit-farm?${query.toString()}`,
-    payloads, 
+    payloads,
     {
       headers: {
         "Content-Type": "multipart/form-data",
@@ -252,10 +263,22 @@ export const getFarmerFarm = async (params: {
   return response.data;
 };
 
+// get all farms by agent
+export const getAllFarmsByAgent = async (params: {
+  businessCode: string;
+  userId?: string;
+}): Promise<ApiResponse<FarmListItem[]>> => {
+  const response = await API.get<ApiResponse<FarmListItem[]>>(
+    `/api/v2/farms/by-agent?businessCode=${params.businessCode}&userId=${params.userId ?? ''}`
+  );
+  return response.data;
+};
+
 // Export agentManagementApis object for backward compatibility
 export const agentManagementApis = {
   farmersByAgent,
   addFarm,
   getFarmDetails,
   getFarmerFarm,
+  getAllFarmsByAgent,
 };

@@ -23,13 +23,19 @@ export const agentDashboardRoutes = [
   {
     id: 5,
     name: "View Farmer",
-    path: "agent/farmers/view-farmer/:farmerId",
+    path: "agent/farmers/view-farmer/:farmerUserId",
     element: ViewFarmer,
   },
   {
     id: 8,
     name: "Farm Details",
-    path: "agent/farmers/view-farmer/:farmerId/farm/:farmId",
+    path: "agent/farmers/view-farmer/:farmerUserId/farm/:farmId/farmerId/:farmerId",
+    element: ViewFarmDetails,
+  },
+  {
+    id: 9,
+    name: "Farm Details (from list)",
+    path: "agent/farmers/farm/:farmId",
     element: ViewFarmDetails,
   },
   {
