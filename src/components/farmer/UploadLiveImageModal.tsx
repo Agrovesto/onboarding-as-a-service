@@ -1,9 +1,10 @@
-import { useState, useEffect, useRef, Fragment } from 'react';
 import { Dialog, Transition } from '@headlessui/react';
-import { Camera, X } from 'lucide-react';
-import Webcam from 'react-webcam';
-import { uploadFarmerLiveImage } from '@/services/agent';
+import { Camera, X, RefreshCw } from 'lucide-react';
+import { useState, useEffect, useRef, Fragment, useCallback } from 'react';
 import toast from 'react-hot-toast';
+import Webcam from 'react-webcam';
+
+import { uploadFarmerLiveImage } from '@/services/agent';
 
 interface UploadLiveImageModalProps {
   isOpen: boolean;
@@ -23,6 +24,8 @@ const UploadLiveImageModal = ({
   const [capturedImage, setCapturedImage] = useState<string | null>(null);
   const [isCameraOpen, setIsCameraOpen] = useState(true);
   const [isUploading, setIsUploading] = useState(false);
+  const [facingMode, setFacingMode] = useState<'user' | 'environment'>('user');
+  const [availableCameras, setAvailableCameras] = useState<MediaDeviceInfo[]>([]);
   const webcamRef = useRef<Webcam | null>(null);
 
   // Reset modal state when it closes
@@ -32,6 +35,34 @@ const UploadLiveImageModal = ({
       setIsCameraOpen(true);
     }
   }, [isOpen]);
+
+  // Detect available cameras
+  const detectCameras = useCallback(async () => {
+    try {
+      const devices = await navigator.mediaDevices.enumerateDevices();
+      const videoDevices = devices.filter(device => device.kind === 'videoinput');
+      setAvailableCameras(videoDevices);
+    } catch (error) {
+      console.error('Error detecting cameras:', error);
+    }
+  }, []);
+
+  // Detect cameras when modal opens
+  useEffect(() => {
+    if (isOpen) {
+      void detectCameras();
+    }
+  }, [isOpen, detectCameras]);
+
+  // Switch camera function
+  const switchCamera = useCallback(() => {
+    setFacingMode(prevMode => prevMode === 'user' ? 'environment' : 'user');
+    // Reset captured image when switching cameras
+    if (capturedImage) {
+      setCapturedImage(null);
+      setIsCameraOpen(true);
+    }
+  }, [capturedImage]);
 
   // Capture image from webcam
   const captureImage = () => {
@@ -54,10 +85,10 @@ const UploadLiveImageModal = ({
     setIsUploading(true);
     try {
       // Convert base64 image to Blob
-      const base64Data = capturedImage.includes(',') 
-        ? capturedImage.split(',')[1] 
+      const base64Data = capturedImage.includes(',')
+        ? capturedImage.split(',')[1]
         : capturedImage;
-      
+
       const byteCharacters = atob(base64Data);
       const byteNumbers = new Array(byteCharacters.length);
       for (let i = 0; i < byteCharacters.length; i++) {
@@ -65,7 +96,7 @@ const UploadLiveImageModal = ({
       }
       const byteArray = new Uint8Array(byteNumbers);
       const blob = new Blob([byteArray], { type: 'image/png' });
-      
+
       // Create FormData with the file and userType
       const formData = new FormData();
       formData.append('file', blob, 'farmer-image.png');
@@ -74,7 +105,7 @@ const UploadLiveImageModal = ({
       await uploadFarmerLiveImage(
         {
           businessCode,
-           farmerId,
+          farmerId,
           userType: 'Farmer',
         },
         formData
@@ -87,8 +118,8 @@ const UploadLiveImageModal = ({
       }
     } catch (error: unknown) {
       console.error('Error uploading image:', error);
-      const errorMessage = (error as { response?: { data?: { message?: string } } })?.response?.data?.message;
-      toast.error(errorMessage || 'Failed to upload image');
+      const errorMessage = (error as { response?: { data?: { message?: string } } }).response?.data?.message;
+      toast.error(errorMessage ?? 'Failed to upload image');
     } finally {
       setIsUploading(false);
     }
@@ -163,9 +194,19 @@ const UploadLiveImageModal = ({
                               screenshotFormat="image/png"
                               className="w-full h-full object-cover"
                               videoConstraints={{
-                                facingMode: 'user',
+                                facingMode: facingMode,
                               }}
                             />
+                            {/* Camera Switch Button */}
+                            {availableCameras.length > 1 && (
+                              <button
+                                onClick={switchCamera}
+                                className="absolute top-4 right-4 bg-white bg-opacity-80 hover:bg-opacity-100 rounded-full p-2 transition-all duration-200 shadow-lg"
+                                title="Switch camera"
+                              >
+                                <RefreshCw className="w-5 h-5 text-gray-700" />
+                              </button>
+                            )}
                             {/* Face Silhouette Guide - Black outline of head and shoulders */}
                             <div className="absolute inset-0 flex items-center justify-center pointer-events-none">
                               <svg
@@ -238,7 +279,7 @@ const UploadLiveImageModal = ({
                       </button>
                     ) : (
                       <button
-                        onClick={handleUploadImage}
+                        onClick={() => void handleUploadImage()}
                         disabled={isUploading}
                         className="flex-1 px-4 py-2 bg-[#059669] rounded-[16px] text-white text-[14px] font-medium hover:bg-[#047857] transition-colors disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-2"
                       >

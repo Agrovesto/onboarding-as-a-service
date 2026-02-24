@@ -1,15 +1,16 @@
-import { ChevronDown, Search, Phone } from 'lucide-react';
+import { ChevronDown, Search } from 'lucide-react';
 import { useState, useEffect, useRef } from 'react';
 import toast from 'react-hot-toast';
 import { useSelector } from 'react-redux';
 
-import { Add_Membership_Icon } from '@/assets/images';
+import { Add_Membership_Icon, Email_Icon, Phone_Icon } from '@/assets/images';
 import Drawer from '@/components/ui/Drawer';
 import { Cities, States, Wards, StatesResponse, CitiesResponse, WardResponse } from '@/services/admin/agents/types';
-import { createMembership } from '@/services/agent';
-import { CreateMembershipPayload } from '@/services/agent/type';
+import { createMembership, getMembershipTypes } from '@/services/agent';
+import { CreateMembershipPayload, MembershipType } from '@/services/agent/type';
 import { sharedApis } from '@/services/shared';
 import { selectBusinessCode } from '@/states/slices/businessReducer';
+import { UserType } from '@/utils/functions/Enums';
 
 interface AddMembershipDrawerProps {
   isOpen: boolean;
@@ -17,16 +18,10 @@ interface AddMembershipDrawerProps {
   onSuccess?: () => void;
 }
 
-// Membership types - adjust IDs based on actual API response
-const MEMBERSHIP_TYPES = [
-  { id: 1, name: 'Cooperative' },
-  { id: 2, name: 'Association' },
-  { id: 3, name: 'Group' },
-];
-
 const AddMembershipDrawer = ({ isOpen, onClose, onSuccess }: AddMembershipDrawerProps) => {
   const businessCode = useSelector(selectBusinessCode);
   const [isLoading, setIsLoading] = useState(false);
+  const [membershipTypes, setMembershipTypes] = useState<MembershipType[]>([]);
 
   // Form fields
   const [membershipName, setMembershipName] = useState('');
@@ -34,6 +29,7 @@ const AddMembershipDrawer = ({ isOpen, onClose, onSuccess }: AddMembershipDrawer
   const [firstName, setFirstName] = useState('');
   const [lastName, setLastName] = useState('');
   const [phoneNumber, setPhoneNumber] = useState('');
+  const [email, setEmail] = useState('');
   const [gender, setGender] = useState('');
 
   // Location fields
@@ -64,6 +60,7 @@ const AddMembershipDrawer = ({ isOpen, onClose, onSuccess }: AddMembershipDrawer
       setFirstName('');
       setLastName('');
       setPhoneNumber('');
+      setEmail('');
       setGender('');
       setSelectedState(null);
       setSelectedLga(null);
@@ -90,6 +87,24 @@ const AddMembershipDrawer = ({ isOpen, onClose, onSuccess }: AddMembershipDrawer
       void getStates();
     }
   }, [isOpen]);
+
+  // Fetch membership types when drawer opens
+  useEffect(() => {
+    const fetchMembershipTypes = async () => {
+      if (!businessCode) return;
+      try {
+        const response = await getMembershipTypes({ businessCode });
+        const { data } = response;
+        setMembershipTypes(Array.isArray(data) ? data : []);
+      } catch (error) {
+        console.error('Error fetching membership types:', error);
+        setMembershipTypes([]);
+      }
+    };
+    if (isOpen && businessCode) {
+      void fetchMembershipTypes();
+    }
+  }, [isOpen, businessCode]);
 
   // Fetch cities when state is selected
   useEffect(() => {
@@ -167,7 +182,7 @@ const AddMembershipDrawer = ({ isOpen, onClose, onSuccess }: AddMembershipDrawer
     ward.name.toLowerCase().includes(wardSearchTerm.toLowerCase())
   );
 
-  const selectedMembershipType = MEMBERSHIP_TYPES.find((type) => type.id === membershipTypeId);
+  const selectedMembershipType = membershipTypes.find((type) => type.id === membershipTypeId);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -192,8 +207,14 @@ const AddMembershipDrawer = ({ isOpen, onClose, onSuccess }: AddMembershipDrawer
       return;
     }
 
-    if (!phoneNumber.trim()) {
-      toast.error('Please enter phone number');
+    const phoneDigits = phoneNumber.replace(/\D/g, '');
+    if (phoneDigits.length !== 11) {
+      toast.error('Phone number must be exactly 11 digits and numeric only.');
+      return;
+    }
+
+    if (!email.trim()) {
+      toast.error('Please enter email');
       return;
     }
 
@@ -216,10 +237,10 @@ const AddMembershipDrawer = ({ isOpen, onClose, onSuccess }: AddMembershipDrawer
         state: selectedState.state,
         lga: selectedLga.name,
         ward: selectedWard.name,
-        email: '', // Add email field if needed
-        phoneNumber: phoneNumber.trim(),
+        email: email.trim(),
+        phoneNumber: phoneNumber.replace(/\D/g, ''),
         membershipLeaderFirstName: firstName.trim(),
-        membershipLeaderMiddleName: '', // Add if needed
+        membershipLeaderMiddleName: '',
         membershipLeaderLastName: lastName.trim(),
         membershipLeaderGender: gender,
       };
@@ -227,7 +248,7 @@ const AddMembershipDrawer = ({ isOpen, onClose, onSuccess }: AddMembershipDrawer
       await createMembership(
         {
           businessCode,
-          userType: 'Cooperative', // Adjust based on API requirements
+          userType: UserType.MEMBERSHIP,
         },
         payload
       );
@@ -305,7 +326,7 @@ const AddMembershipDrawer = ({ isOpen, onClose, onSuccess }: AddMembershipDrawer
 
                 {isTypeDropdownOpen && (
                   <div className="absolute z-10 w-full mt-1 bg-white border border-[#e4e4e6] rounded-[12px] shadow-lg max-h-48 overflow-y-auto">
-                    {MEMBERSHIP_TYPES.map((type) => (
+                    {membershipTypes.map((type) => (
                       <div
                         key={type.id}
                         className="px-4 py-2 hover:bg-[#f9f9f9] cursor-pointer text-[14px] text-[#1e1e1e]"
@@ -369,22 +390,51 @@ const AddMembershipDrawer = ({ isOpen, onClose, onSuccess }: AddMembershipDrawer
                   </div>
                 </div>
 
+              
+              <div className="grid grid-cols-2 gap-4">
+                {/* Email */}
+                <div>
+                  <label className="block text-[#686868] text-[14px] font-medium mb-2">
+                    Email
+                  </label>
+                  <div className="relative">
+                    <img src={Email_Icon} alt="Email" className="absolute left-3 top-1/2 transform -translate-y-1/2 w-5 h-5 text-[#b9b9b9]" />
+                    <input
+                      type="email"
+                      value={email}
+                      onChange={(e) => setEmail(e.target.value)}
+                      placeholder="Enter email"
+                      className="w-full pl-10 pr-4 py-2 border border-[#e4e4e6] rounded-[12px] text-[#1e1e1e] text-[14px] focus:outline-none focus:ring-2 focus:ring-[#059669] focus:border-transparent"
+                      required
+                    />
+                  </div>
+                </div>
+
+
+
                 {/* Phone number */}
                 <div>
                   <label className="block text-[#686868] text-[14px] font-medium mb-2">
                     Phone number
                   </label>
                   <div className="relative">
-                    <Phone className="absolute left-3 top-1/2 transform -translate-y-1/2 w-4 h-4 text-[#b9b9b9]" />
+                    <img src={Phone_Icon} alt="Phone" className="absolute left-3 top-1/2 transform -translate-y-1/2 w-5 h-5 text-[#b9b9b9]" />
                     <input
                       type="tel"
+                      inputMode="numeric"
+                      pattern="[0-9]*"
+                      maxLength={11}
                       value={phoneNumber}
-                      onChange={(e) => setPhoneNumber(e.target.value)}
-                      placeholder="Enter phone number"
+                      onChange={(e) => setPhoneNumber(e.target.value.replace(/\D/g, '').slice(0, 11))}
+                      placeholder="Enter 11-digit phone number"
                       className="w-full pl-10 pr-4 py-2 border border-[#e4e4e6] rounded-[12px] text-[#1e1e1e] text-[14px] focus:outline-none focus:ring-2 focus:ring-[#059669] focus:border-transparent"
                       required
                     />
                   </div>
+                  {phoneNumber.length > 0 && phoneNumber.replace(/\D/g, '').length !== 11 && (
+                    <p className="mt-1 text-[13px] text-[#dc2626]">Phone number must be exactly 11 digits.</p>
+                  )}
+                </div>
                 </div>
 
                 {/* Gender */}
