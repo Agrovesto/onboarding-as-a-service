@@ -105,8 +105,8 @@ const MembershipList = () => {
     return moment(dateString).format('DD MMM YYYY');
   };
 
-  const handleViewMembership = (membershipId: string) => {
-    void navigate(`/agent/membership/${membershipId}`);
+  const handleViewMembership = (membershipId: string, id: number) => {
+    void navigate(`/agent/membership/${membershipId}?Id=${id}`);
   };
 
   // Get unique membership types for filter
@@ -125,93 +125,92 @@ const MembershipList = () => {
 
       {/* Action Bar */}
       <div className="p-4 flex lg:flex-row flex-col items-start lg:items-center gap-4 lg:gap-0 justify-between mb-4">
-      <p className="text-[#686868] text-[16px] leading-[21.12px] font-medium text-left">
+        <p className="text-[#686868] text-[16px] leading-[21.12px] font-medium text-left">
           Manage and monitor all registered memberships and their farmers.
         </p>
         <div className="flex  lg:flex-row flex-col items-start lg:items-center gap-4 w-full sm:w-[50%] justify-between lg:mb-0">
-        <div className="relative w-full">
-        <button className="w-full bg-white border border-[#e4e4e6] rounded-[12px] px-[16px] py-[12px] shadow-[0px_1px_2px_0px_rgba(229,229,229,0.38)] flex items-center gap-[26px]">
-            <div className="flex flex-1 items-center gap-2">
-              <Search className="w-[14px] h-[14px] text-[#b9b9b9]" />
-              <input type="text" placeholder="Search" className="text-[13px] text-[#b9b9b9] font-regular w-full outline-none" value={search} onChange={(e) => setSearch(e.target.value)} />
-            </div>
-          </button>
-   
-        </div>
-
-        <div className="flex items-center w-full gap-2">
-          {/* Filter Button */}
-          <div className="relative" ref={filterRef}>
-            <button
-              onClick={() => setIsFilterOpen(!isFilterOpen)}
-              className={`bg-white px-[16px] py-[10px] w-full  border justify-center border-[#e5e5e5] rounded-[16px]   flex items-center gap-2 hover:bg-[#f1f1f3] transition-colors ${
-                Object.values(filters).some((v) => v) ? 'border-[#059669]' : ''
-              }`}
-            >
-              <Filter className="w-4 h-4 text-[#686868]" />
-              <span className="text-[#686868] text-[14px] font-medium">Filter</span>
-              <ChevronDown className={`w-4 h-4 transition-transform ${isFilterOpen ? 'rotate-180' : ''}`} />
+          <div className="relative w-full">
+            <button className="w-full bg-white border border-[#e4e4e6] rounded-[12px] px-[16px] py-[12px] shadow-[0px_1px_2px_0px_rgba(229,229,229,0.38)] flex items-center gap-[26px]">
+              <div className="flex flex-1 items-center gap-2">
+                <Search className="w-[14px] h-[14px] text-[#b9b9b9]" />
+                <input type="text" placeholder="Search" className="text-[13px] text-[#b9b9b9] font-regular w-full outline-none" value={search} onChange={(e) => setSearch(e.target.value)} />
+              </div>
             </button>
 
-            {/* Filter Dropdown */}
-            {isFilterOpen && (
-              <div className="absolute right-0 mt-2 w-64 bg-white border border-[#e4e4e6] rounded-[12px] shadow-lg z-10 p-4">
-                <div className="space-y-4">
-                  {/* Type Filter */}
-                  <div>
-                    <label className="block text-[#686868] text-[13px] font-medium mb-2">Type</label>
-                    <select
-                      value={filters.type}
-                      onChange={(e) => handleFilterChange('type', e.target.value)}
-                      className="w-full px-3 py-2 border border-[#e4e4e6] rounded-[8px] text-[13px] text-[#1e1e1e] focus:outline-none focus:ring-2 focus:ring-[#059669]"
-                    >
-                      <option value="">All Types</option>
-                      {getUniqueTypes().map((type) => (
-                        <option key={type} value={type}>
-                          {type}
-                        </option>
-                      ))}
-                    </select>
-                  </div>
-
-                  {/* Status Filter */}
-                  <div>
-                    <label className="block text-[#686868] text-[13px] font-medium mb-2">Status</label>
-                    <select
-                      value={filters.status}
-                      onChange={(e) => handleFilterChange('status', e.target.value)}
-                      className="w-full px-3 py-2 border border-[#e4e4e6] rounded-[8px] text-[13px] text-[#1e1e1e] focus:outline-none focus:ring-2 focus:ring-[#059669]"
-                    >
-                      <option value="">All Status</option>
-                      <option value="Active">Active</option>
-                      <option value="Inactive">Inactive</option>
-                    </select>
-                  </div>
-
-                  {/* Clear Filters */}
-                  {(filters.type || filters.status) && (
-                    <button
-                      onClick={clearFilters}
-                      className="w-full px-3 py-2 text-[#059669] text-[13px] font-medium hover:bg-[#f0fdf4] rounded-[8px] transition-colors"
-                    >
-                      Clear Filters
-                    </button>
-                  )}
-                </div>
-              </div>
-            )}
           </div>
 
-          {/* Add Membership Button */}
-          <button
-            onClick={() => setIsDrawerOpen(true)}
-           className="bg-[#059669] justify-center px-[16px] py-[10px] w-full  border border-white rounded-[16px] shadow-[0px_1px_2px_0px_rgba(12,156,111,0.48),0px_0px_0px_1px_#10d194] flex items-center gap-2 hover:bg-[#047857] transition-colors"
-          >
-          <img src={Plus_Icon} alt="Plus Icon" className="w-4 h-4" />
-            <span className="text-white text-[14px] font-medium">Add Membership</span>
-          </button>
+          <div className="flex items-center w-full gap-2">
+            {/* Filter Button */}
+            <div className="relative" ref={filterRef}>
+              <button
+                onClick={() => setIsFilterOpen(!isFilterOpen)}
+                className={`bg-white px-[16px] py-[10px] w-full  border justify-center border-[#e5e5e5] rounded-[16px]   flex items-center gap-2 hover:bg-[#f1f1f3] transition-colors ${Object.values(filters).some((v) => v) ? 'border-[#059669]' : ''
+                  }`}
+              >
+                <Filter className="w-4 h-4 text-[#686868]" />
+                <span className="text-[#686868] text-[14px] font-medium">Filter</span>
+                <ChevronDown className={`w-4 h-4 transition-transform ${isFilterOpen ? 'rotate-180' : ''}`} />
+              </button>
+
+              {/* Filter Dropdown */}
+              {isFilterOpen && (
+                <div className="absolute right-0 mt-2 w-64 bg-white border border-[#e4e4e6] rounded-[12px] shadow-lg z-10 p-4">
+                  <div className="space-y-4">
+                    {/* Type Filter */}
+                    <div>
+                      <label className="block text-[#686868] text-[13px] font-medium mb-2">Type</label>
+                      <select
+                        value={filters.type}
+                        onChange={(e) => handleFilterChange('type', e.target.value)}
+                        className="w-full px-3 py-2 border border-[#e4e4e6] rounded-[8px] text-[13px] text-[#1e1e1e] focus:outline-none focus:ring-2 focus:ring-[#059669]"
+                      >
+                        <option value="">All Types</option>
+                        {getUniqueTypes().map((type) => (
+                          <option key={type} value={type}>
+                            {type}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+
+                    {/* Status Filter */}
+                    <div>
+                      <label className="block text-[#686868] text-[13px] font-medium mb-2">Status</label>
+                      <select
+                        value={filters.status}
+                        onChange={(e) => handleFilterChange('status', e.target.value)}
+                        className="w-full px-3 py-2 border border-[#e4e4e6] rounded-[8px] text-[13px] text-[#1e1e1e] focus:outline-none focus:ring-2 focus:ring-[#059669]"
+                      >
+                        <option value="">All Status</option>
+                        <option value="Active">Active</option>
+                        <option value="Inactive">Inactive</option>
+                      </select>
+                    </div>
+
+                    {/* Clear Filters */}
+                    {(filters.type || filters.status) && (
+                      <button
+                        onClick={clearFilters}
+                        className="w-full px-3 py-2 text-[#059669] text-[13px] font-medium hover:bg-[#f0fdf4] rounded-[8px] transition-colors"
+                      >
+                        Clear Filters
+                      </button>
+                    )}
+                  </div>
+                </div>
+              )}
+            </div>
+
+            {/* Add Membership Button */}
+            <button
+              onClick={() => setIsDrawerOpen(true)}
+              className="bg-[#059669] justify-center px-[16px] py-[10px] w-full  border border-white rounded-[16px] shadow-[0px_1px_2px_0px_rgba(12,156,111,0.48),0px_0px_0px_1px_#10d194] flex items-center gap-2 hover:bg-[#047857] transition-colors"
+            >
+              <img src={Plus_Icon} alt="Plus Icon" className="w-4 h-4" />
+              <span className="text-white text-[14px] font-medium">Add Membership</span>
+            </button>
+          </div>
         </div>
-      </div>
       </div>
 
       {/* Table */}
@@ -307,7 +306,7 @@ const MembershipList = () => {
                   {/* Action */}
                   <div className="px-4 py-[13px] flex items-center justify-left">
                     <button
-                      onClick={() => handleViewMembership(membership.userId)}
+                      onClick={() => handleViewMembership(membership.userId, membership.id)}
                       className="bg-white border border-[#e8e8e8] rounded-[12px] px-3 py-[10px] hover:bg-[#f1f1f3] transition-colors flex items-center gap-2"
                     >
                       <Eye className="w-[14px] h-[14px] text-[#686868]" />
@@ -363,11 +362,11 @@ const MembershipList = () => {
                   </div>
                   <div className="flex items-center justify-end pt-2">
                     <button
-                      onClick={() => handleViewMembership(membership.userId)}
+                      onClick={() => handleViewMembership(membership.userId, membership.id)}
                       className="bg-white border border-[#e8e8e8] rounded-[12px] px-3 py-[10px] hover:bg-[#f1f1f3] transition-colors"
                     >
                       <Eye className="w-[14px] h-[14px] text-[#686868]" />
-                      
+
                     </button>
                   </div>
                 </div>

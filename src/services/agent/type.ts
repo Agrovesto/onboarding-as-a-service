@@ -171,7 +171,7 @@ export interface Membership {
   onboardedById: string | null;
   tier: string;
 }
-         
+
 export interface AgentDashboard {
   totalCooperatives: number;
   totalFarmers: number;
@@ -181,6 +181,37 @@ export interface AgentDashboard {
   unmappedFarms: number;
   farmersLinkedToCooperatives: number;
   farmersNotLinkedToCooperatives: number;
+}
+         
+/** Inner payload of the membership dashboard API (data property) */
+export interface MembershipDashboardData {
+  membership: {
+    membershipId: number;
+    name: string;
+    membershipType: string;
+    status: string;
+    dateCreated: string;
+    location: string;
+  };
+  summary: {
+    totalFarmers: number;
+    totalFarms: number;
+    farmsMapped: number;
+    mappingProgressPercentage: number;
+  };
+  mappingProgress: {
+    totalFarms: number;
+    completed: number;
+    inProgress: number;
+    notStarted: number;
+  };
+}
+
+export interface MembershipDashboard {
+  code: string;
+  succeeded: boolean;
+  message: string;
+  data: MembershipDashboardData;
 }
 
 /** Membership types */

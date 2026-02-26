@@ -1,0 +1,25 @@
+<svg width="71" height="71" viewBox="0 0 71 71" fill="none" xmlns="http://www.w3.org/2000/svg">
+<g filter="url(#filter0_dd_1070_28785)">
+<rect x="7.53125" y="7.5332" width="55" height="55" rx="16" fill="white"/>
+<rect x="8.03125" y="8.0332" width="54" height="54" rx="15.5" stroke="#008F62"/>
+<path d="M33.862 43.7005H36.1953V38.8297L38.062 40.6964L39.6953 39.0339L35.0286 34.3672L30.362 39.0339L32.0245 40.6672L33.862 38.8297V43.7005ZM28.0286 47.2005C27.387 47.2005 26.8377 46.972 26.3807 46.5151C25.9238 46.0582 25.6953 45.5089 25.6953 44.8672V26.2005C25.6953 25.5589 25.9238 25.0095 26.3807 24.5526C26.8377 24.0957 27.387 23.8672 28.0286 23.8672H37.362L44.362 30.8672V44.8672C44.362 45.5089 44.1335 46.0582 43.6766 46.5151C43.2196 46.972 42.6703 47.2005 42.0286 47.2005H28.0286ZM36.1953 32.0339H42.0286L36.1953 26.2005V32.0339Z" fill="#059669"/>
+</g>
+<defs>
+<filter id="filter0_dd_1070_28785" x="-0.00108528" y="0.000867844" width="70.0647" height="70.0647" filterUnits="userSpaceOnUse" color-interpolation-filters="sRGB">
+<feFlood flood-opacity="0" result="BackgroundImageFix"/>
+<feColorMatrix in="SourceAlpha" type="matrix" values="0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 127 0" result="hardAlpha"/>
+<feMorphology radius="7.53234" operator="dilate" in="SourceAlpha" result="effect1_dropShadow_1070_28785"/>
+<feOffset/>
+<feComposite in2="hardAlpha" operator="out"/>
+<feColorMatrix type="matrix" values="0 0 0 0 0.133333 0 0 0 0 1 0 0 0 0 0.725556 0 0 0 0.05 0"/>
+<feBlend mode="normal" in2="BackgroundImageFix" result="effect1_dropShadow_1070_28785"/>
+<feColorMatrix in="SourceAlpha" type="matrix" values="0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 127 0" result="hardAlpha"/>
+<feOffset/>
+<feGaussianBlur stdDeviation="2"/>
+<feComposite in2="hardAlpha" operator="out"/>
+<feColorMatrix type="matrix" values="0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0.1 0"/>
+<feBlend mode="normal" in2="effect1_dropShadow_1070_28785" result="effect2_dropShadow_1070_28785"/>
+<feBlend mode="normal" in="SourceGraphic" in2="effect2_dropShadow_1070_28785" result="shape"/>
+</filter>
+</defs>
+</svg>

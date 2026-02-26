@@ -5,7 +5,6 @@ import {
 import { FarmerProfileDto, FarmerProfileResponse } from "../shared/type";
 
 import {
-  AgentDashboard,
   Membership,
   MembershipType,
   CreateMembershipPayload,
@@ -13,6 +12,8 @@ import {
   AddFarmPayload,
   FarmListItem,
   FarmDetailsDto,
+  MembershipDashboardData,
+  AgentDashboard,
 } from "./type";
 
 // get memberships
@@ -41,8 +42,8 @@ export const createMembership = async (params: {
 export const getMembershipDashboard = async (params: {
   businessCode: string;
   userId: string;
-}): Promise<ApiResponse<AgentDashboard & { name: string; membershipType: string; location: string; state: string; onBoardedOn: string; totalFarmers: number; tier: string; id: number }>> => {
-  const response = await API.get<ApiResponse<AgentDashboard & { name: string; membershipType: string; location: string; state: string; onBoardedOn: string; totalFarmers: number; tier: string; id: number }>>(
+}): Promise<ApiResponse<MembershipDashboardData>> => {
+  const response = await API.get<ApiResponse<MembershipDashboardData>>(
     `/api/v2/memberships/dashboard?businessCode=${params.businessCode}&userId=${params.userId}`
   );
   return response.data;
@@ -168,9 +169,11 @@ export const getAgentDashboard = async (params: {
 export const bulkUploadFarmers = async (params: {
   businessCode: string;
   userType: string;
+  cooperativeIds: (string | number)[];
 }, payload: FormData): Promise<ApiResponse<unknown>> => {
+  const idsParam = params.cooperativeIds.map((id) => String(id)).filter(Boolean).join(',');
   const response = await API.post<ApiResponse<unknown>>(
-    `/api/v2/account/bulk-onboard?businessCode=${params.businessCode}&userType=${params.userType}`,
+    `/api/v2/account/bulk-onboard?businessCode=${params.businessCode}&userType=${params.userType}&cooperativeIds=${idsParam}`,
     payload,
     {
       headers: {
