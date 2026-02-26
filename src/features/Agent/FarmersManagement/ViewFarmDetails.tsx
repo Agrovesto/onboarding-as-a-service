@@ -214,9 +214,6 @@ const ViewFarmDetails = () => {
                 </p>
 
               </div>
-
-
-
             </div>
 
 
@@ -353,6 +350,7 @@ const ViewFarmDetails = () => {
           <h2 className="text-[#989898] text-[13px] font-medium">Geo Coordinates</h2>
           <button
             type="button"
+            onClick={() => { void navigate(`/agent/farmers/farm/${farmId}/land-measurement`, { state: { farmerUserId: farmerUserId ?? undefined, farmerId: farmerId ?? undefined } }); }}
             className="px-[16px] py-[10px] bg-white border border-[#e4e4e6] rounded-[16px] text-[#686868] text-[13px] font-medium hover:bg-[#f1f1f3]"
           >
             View
@@ -394,6 +392,7 @@ const ViewFarmDetails = () => {
           <h2 className="text-[#989898] text-[13px] font-medium">Land Measurement</h2>
           <button
             type="button"
+            onClick={() => { void navigate(`/agent/farmers/farm/${farmId}/land-measurement`, { state: { farmerUserId: farmerUserId ?? undefined, farmerId: farmerId ?? undefined } }); }}
             className="px-[16px] py-[10px] bg-white border border-[#e4e4e6] rounded-[16px] text-[#686868] text-[13px] font-medium hover:bg-[#f1f1f3]"
           >
             View

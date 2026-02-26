@@ -58,3 +58,5 @@ export {default as Add_Membership_Icon} from './add-membership-icon.svg';
 export {default as People_Icon} from './people-icon.svg';
 export {default as Add_Farm_Icon} from './add-farm-icon.svg';
 export {default as File_Icon} from './pdf-file-icon.svg';
+export {default as Bulk_Upload_Icon} from './bulk-upload-icon.svg';
+export {default as Upload_document_icon} from './document-attachment.svg';

@@ -3,7 +3,7 @@ import moment from 'moment';
 import { useEffect, useState, useCallback } from 'react';
 import toast from 'react-hot-toast';
 import { useSelector } from 'react-redux';
-import { useParams, useNavigate, Link } from 'react-router-dom';
+import { useParams, useNavigate, Link, useSearchParams } from 'react-router-dom';
 import { PieChart, Pie, Cell, ResponsiveContainer } from 'recharts';
 
 import { Farm_Mapping_Progress_Icon, People_Icon, Total_Farmers_Icon, Farms_Icon } from '@/assets/images';
@@ -11,18 +11,10 @@ import StatCard from '@/components/dashboard/StatCard';
 import AddFarmerDrawer from '@/components/farmer/AddFarmerDrawer';
 import BulkUploadModal from '@/components/membership/BulkUploadModal';
 import { getMemberships, getMembershipDashboard, getFarmersByMembership } from '@/services/agent';
-import { Membership } from '@/services/agent/type';
+import { Membership, MembershipDashboardData } from '@/services/agent/type';
 import { selectBusinessCode } from '@/states/slices/businessReducer';
 
-interface MembershipDashboard {
-  totalFarmers?: number;
-  totalFarms?: number;
-  mappedFarms?: number;
-  unmappedFarms?: number;
-  inProgressFarms?: number;
-  notStartedFarms?: number;
-  completedFarms?: number;
-}
+
 
 interface Farmer {
   id: string;
@@ -36,10 +28,14 @@ interface Farmer {
 
 const ViewMembership = () => {
   const { membershipId } = useParams<{ membershipId: string }>();
+  const [searchParams] = useSearchParams();
+  const id = searchParams.get('Id') || '';
+  console.log("this is the membership id", membershipId);
+  console.log("this is the id", id);
   const navigate = useNavigate();
   const businessCode = useSelector(selectBusinessCode);
   const [membership, setMembership] = useState<Membership | null>(null);
-  const [dashboardData, setDashboardData] = useState<MembershipDashboard | null>(null);
+  const [dashboardData, setDashboardData] = useState<MembershipDashboardData | null>(null);
   const [farmers, setFarmers] = useState<Farmer[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [isLoadingFarmers, setIsLoadingFarmers] = useState(false);
@@ -217,12 +213,14 @@ const ViewMembership = () => {
     );
   }
 
-  const totalFarms = dashboardData?.totalFarms ?? 0;
-  const mappedFarms = dashboardData?.mappedFarms ?? 0;
-  const inProgressFarms = dashboardData?.inProgressFarms ?? 0;
-  const notStartedFarms = dashboardData?.notStartedFarms ?? 0;
-  const completedFarms = dashboardData?.completedFarms ?? mappedFarms;
-  const mappingProgress = totalFarms > 0 ? Math.round((completedFarms / totalFarms) * 100) : 0;
+  const summary = dashboardData?.summary;
+  const mappingProgress = dashboardData?.mappingProgress;
+  const totalFarmers = summary?.totalFarmers ?? 0;
+  const totalFarms = summary?.totalFarms ?? 0;
+  const inProgressFarms = mappingProgress?.inProgress ?? 0;
+  const notStartedFarms = mappingProgress?.notStarted ?? 0;
+  const completedFarms = mappingProgress?.completed ?? summary?.farmsMapped ?? 0;
+  const mappingProgressPercentage = summary?.mappingProgressPercentage ?? 0;
 
   // Chart data for donut chart
   const chartData = [
@@ -232,6 +230,15 @@ const ViewMembership = () => {
   ];
 
   const totalChartValue = inProgressFarms + notStartedFarms + completedFarms;
+
+  // Use dashboard membership when available, else fall back to list membership
+  const displayMembership = {
+    name: dashboardData?.membership.name ?? membership.name,
+    status: dashboardData?.membership.status ?? 'Active',
+    membershipType: dashboardData?.membership.membershipType ?? membership.membershipType,
+    dateCreated: dashboardData?.membership.dateCreated ?? membership.onBoardedOn,
+    location: dashboardData?.membership.location ?? membership.state,
+  };
 
   return (
     <div className="w-full">
@@ -293,25 +300,27 @@ const ViewMembership = () => {
       {/* Overview Tab */}
       {activeTab === 'overview' && (
         <div className="space-y-6 lg:mb-0 mb-20">
-          {/* Membership Information Card */}
+          {/* Membership Information Card - use dashboard data when available */}
           <div className="bg-white border border-[#e4e4e6] rounded-[16px] p-6 m-4">
             <div className="flex items-start gap-[24px] flex-col">
               <div className="flex items-start gap-2 flex-col">
                 <img src={People_Icon} alt="Membership" className="" />
                 <div className="flex items-start gap-2 ">
-                  <h2 className="text-[#1e1e1e] text-[16px] font-medium">{membership.name}</h2>
+                  <h2 className="text-[#1e1e1e] text-[16px] font-medium">
+                    {displayMembership.name}
+                  </h2>
                   <span className="inline-flex items-center gap-1 px-[12px] py-[2px] rounded-full border border-[#EFEFF3] text-[#6A6A6A] text-[12px] font-medium">
                     <span className="w-1 h-1 rounded-full bg-[#16A34A]"></span>
-                    Active
+                    {displayMembership.status}
                   </span>
                 </div>
               </div>
 
               <div className=" flex items-start gap-2 flex-col">
                 <div className=" flex  items-start gap-2 text-[#686868] text-[14px]">
-                  <div className="flex flex-col items-start gap-2"><span className="text-[#989898] text-[14px] font-medium">Membership type</span> <span className="text-[#1e1e1e] text-[14px] font-medium">{membership.membershipType || 'N/A'}</span></div>
-                  <div className="flex flex-col items-start gap-2"><span className="text-[#989898] text-[14px] font-medium">Date created</span> <span className="text-[#1e1e1e] text-[14px] font-medium">{formatDate(membership.onBoardedOn)}</span></div>
-                  <div className="flex flex-col items-start gap-2"><span className="text-[#989898] text-[14px] font-medium">Location</span> <span className="text-[#1e1e1e] text-[14px] font-medium">{membership.state || 'N/A'}</span></div>
+                  <div className="flex flex-col items-start gap-2"><span className="text-[#989898] text-[14px] font-medium">Membership type</span> <span className="text-[#1e1e1e] text-[14px] font-medium">{displayMembership.membershipType || 'N/A'}</span></div>
+                  <div className="flex flex-col items-start gap-2"><span className="text-[#989898] text-[14px] font-medium">Date created</span> <span className="text-[#1e1e1e] text-[14px] font-medium">{formatDate(displayMembership.dateCreated)}</span></div>
+                  <div className="flex flex-col items-start gap-2"><span className="text-[#989898] text-[14px] font-medium">Location</span> <span className="text-[#1e1e1e] text-[14px] font-medium">{displayMembership.location || 'N/A'}</span></div>
                 </div>
               </div>
             </div>
@@ -329,7 +338,7 @@ const ViewMembership = () => {
               <div className="grid grid-cols-2 gap-4 flex-1">
                 <StatCard
                   title="Total Farmers"
-                  value={dashboardData?.totalFarmers ?? 0}
+                  value={totalFarmers}
                   icon={<img src={Total_Farmers_Icon} alt="Total Farmers" className="" />}
                 />
                 <StatCard
@@ -344,7 +353,7 @@ const ViewMembership = () => {
                 />
                 <StatCard
                   title="Mapping Progress"
-                  value={`${mappingProgress}%`}
+                  value={mappingProgressPercentage}
                   icon={<img src={Farm_Mapping_Progress_Icon} alt="Mapping Progress" className="" />}
                 />
               </div>
@@ -604,7 +613,7 @@ const ViewMembership = () => {
           onClose={() => setIsBulkUploadOpen(false)}
           onSuccess={handleDrawerClose}
           businessCode={businessCode}
-          membershipId={membershipId}
+          membershipIds={id ? [id] : []}
         />
       )}
     </div>

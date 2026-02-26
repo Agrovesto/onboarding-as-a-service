@@ -1,21 +1,10 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
-import React, { useEffect, useState } from "react";
-import { useNavigate, useSearchParams } from "react-router-dom";
+import { motion } from "framer-motion";
 import { Loader2, CheckCircle2, Search, ChevronDown } from "lucide-react";
+import React, { useEffect, useState } from "react";
 import toast from "react-hot-toast";
-import { setBusinessCode } from "@/states/slices/businessReducer";
-import { useAppDispatch } from "@/hooks";
-import { sharedApis } from "@/services/shared";
-import authApis from "@/services/auth/authApis";
-import {
-  Cities,
-  CitiesResponse,
-  States,
-  StatesResponse,
-  WardResponse,
-  Wards,
-} from "@/services/admin/agents/types";
-import { AuthWrapper } from "@/components/auth";
+import { useNavigate, useSearchParams } from "react-router-dom";
+
 import {
   Email_Icon,
   Phone_Icon,
@@ -26,12 +15,24 @@ import {
   //Verify_User_Icon,
   Edit_Icon,
 } from "@/assets/images";
-import { motion } from "framer-motion";
+import { AuthWrapper } from "@/components/auth";
+import { emailRegex, phoneNumberRegex } from "@/helperFunction/utils";
+import { useAppDispatch } from "@/hooks";
+import {
+  Cities,
+  CitiesResponse,
+  States,
+  StatesResponse,
+  WardResponse,
+  Wards,
+} from "@/services/admin/agents/types";
+import authApis from "@/services/auth/authApis";
 import {
   CreateAccountPayloadTypes,
   CreateProfilePayloadTypes,
 } from "@/services/auth/types";
-import { emailRegex, phoneNumberRegex } from "@/helperFunction/utils";
+import { sharedApis } from "@/services/shared";
+import { setBusinessCode } from "@/states/slices/businessReducer";
 
 interface OnboardingProcessProps {
   onGoBack?: () => void;
@@ -117,7 +118,7 @@ const OnboardingProcess = ({ onGoBack, selectedRole }: OnboardingProcessProps) =
       bvn: "",
       nin: "",
       farmerCategory: "",
-    yearsInAgric: 0,
+      yearsInAgric: 0,
       highestLevelOfEducation: "",
       valueChainDto: [
         {
@@ -131,7 +132,7 @@ const OnboardingProcess = ({ onGoBack, selectedRole }: OnboardingProcessProps) =
       ],
       onboardedByUserId: "",
       id: "",
-  });
+    });
 
   // Validation computed values (only for button disable, not for showing errors)
   const isEmailValid = emailRegex.test(formData.email || "");
@@ -149,22 +150,22 @@ const OnboardingProcess = ({ onGoBack, selectedRole }: OnboardingProcessProps) =
     getStates();
   }, []);
 
-  const filteredStates = states?.length
+  const filteredStates = states.length
     ? states.filter((state: States) =>
-        state.state.toLowerCase().includes(stateSearchTerm.toLowerCase())
-      )
+      state.state.toLowerCase().includes(stateSearchTerm.toLowerCase())
+    )
     : [];
 
-  const filteredLgas = cities?.length
+  const filteredLgas = cities.length
     ? cities.filter((lga: Cities) =>
-        lga.name.toLowerCase().includes(lgaSearchTerm.toLowerCase())
-      )
+      lga.name.toLowerCase().includes(lgaSearchTerm.toLowerCase())
+    )
     : [];
 
-  const filteredWards = wards?.length
+  const filteredWards = wards.length
     ? wards.filter((ward: Wards) =>
-        ward.name.toLowerCase().includes(wardSearchTerm.toLowerCase())
-      )
+      ward.name.toLowerCase().includes(wardSearchTerm.toLowerCase())
+    )
     : [];
 
   const getWards = async () => {
@@ -235,7 +236,7 @@ const OnboardingProcess = ({ onGoBack, selectedRole }: OnboardingProcessProps) =
 
   // Handle PIN input (for phone registration)
   const handlePinChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const value = e.target.value;
+    const { value } = e.target;
     // Only allow digits and limit to 6 digits
     if (/^\d{0,6}$/.test(value)) {
       setFormData({ ...formData, pin: value });
@@ -244,7 +245,7 @@ const OnboardingProcess = ({ onGoBack, selectedRole }: OnboardingProcessProps) =
 
   // Handle confirm PIN input (for phone registration)
   const handleConfirmPinChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const value = e.target.value;
+    const { value } = e.target;
     // test to Only allow digits and limit to 6 digits
     if (/^\d{0,6}$/.test(value)) {
       setConfirmPin(value);
@@ -253,7 +254,7 @@ const OnboardingProcess = ({ onGoBack, selectedRole }: OnboardingProcessProps) =
 
   // Handle Password input (for email registration)
   const handlePasswordChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const value = e.target.value;
+    const { value } = e.target;
     setFormData({ ...formData, password: value });
   };
 
@@ -261,7 +262,7 @@ const OnboardingProcess = ({ onGoBack, selectedRole }: OnboardingProcessProps) =
   const handleConfirmPasswordChange = (
     e: React.ChangeEvent<HTMLInputElement>
   ) => {
-    const value = e.target.value;
+    const { value } = e.target;
     setConfirmPassword(value);
   };
 
@@ -328,13 +329,13 @@ const OnboardingProcess = ({ onGoBack, selectedRole }: OnboardingProcessProps) =
 
     if (!createdUserId) {
       toast.error("User ID not found. Please start over.");
-        return;
+      return;
     }
 
     try {
       setIsLoading(true);
       const params = {
-        userType: "Agent",
+        userType: selectedRole,
         userId: createdUserId,
         businessCode: bsCd,
       };
@@ -375,7 +376,7 @@ const OnboardingProcess = ({ onGoBack, selectedRole }: OnboardingProcessProps) =
       };
 
       const response = await authApis.CreateProfile(params, payload);
-      toast.success(response?.message || "Profile created successfully");
+      toast.success(response.message || "Profile created successfully");
       setIsSuccess(true);
     } catch (error: any) {
       toast.error(error.response?.data?.message || "Profile creation failed");
@@ -455,7 +456,7 @@ const OnboardingProcess = ({ onGoBack, selectedRole }: OnboardingProcessProps) =
 
       const response = await authApis.CreateAccount(params, payload);
 
-      const userId = response?.data?.id;
+      const userId = response.data.id;
       setCreatedUserId(userId || "");
       //setIsRegistered(true);
       setStep(2); // move to step 2 - Tell us about yourself
@@ -601,7 +602,7 @@ const OnboardingProcess = ({ onGoBack, selectedRole }: OnboardingProcessProps) =
 
   // Success page
   if (isSuccess) {
-  return (
+    return (
       <AuthWrapper
       // businessLogo={businessData?.data?.businessLogo}
       // businessName={businessData?.data?.businessName}
@@ -609,7 +610,7 @@ const OnboardingProcess = ({ onGoBack, selectedRole }: OnboardingProcessProps) =
         <div className="w-full max-w-md flex flex-col gap-[32px] items-center text-center">
           <div className="w-16 h-16 bg-[#059669] rounded-[16px] flex items-center justify-center">
             <CheckCircle2 className="w-8 h-8 text-white" />
-      </div>
+          </div>
           <div className="flex flex-col gap-[8px]">
             <h1 className="text-[32px] font-medium text-[#1E1E1E]">
               Welcome to NomaOS
@@ -644,12 +645,12 @@ const OnboardingProcess = ({ onGoBack, selectedRole }: OnboardingProcessProps) =
             <span className="text-[15px] font-normal text-[#686868]">
               Step {step} of 4
             </span>
-                </div>
           </div>
+        </div>
 
-          {/* FORM STEPS */}
+        {/* FORM STEPS */}
         <form onSubmit={handleSubmit} className="flex flex-col gap-[24px]">
-            {step === 1 && (
+          {step === 1 && (
             // <>
             // {isRegistered ? (
             //   <>
@@ -999,32 +1000,30 @@ const OnboardingProcess = ({ onGoBack, selectedRole }: OnboardingProcessProps) =
               </div>
 
               <div className="flex bg-[#f7f7f7] border border-[#E9E9E9] rounded-[12px] p-[4px]">
-                    <button
-                      type="button"
+                <button
+                  type="button"
                   onClick={() => handleTabSwitch("phone")}
-                  className={`flex-1 py-2 text-center rounded-[10px] transition ${
-                    selectedTab === "phone"
-                      ? "bg-white border border-[#ECECF0] text-[#1E1E1E] text-[16px] leading-[21.12px] font-regular"
-                      : "text-[#686868] text-[16px] leading-[21.12px] font-regular"
-                  }`}
+                  className={`flex-1 py-2 text-center rounded-[10px] transition ${selectedTab === "phone"
+                    ? "bg-white border border-[#ECECF0] text-[#1E1E1E] text-[16px] leading-[21.12px] font-regular"
+                    : "text-[#686868] text-[16px] leading-[21.12px] font-regular"
+                    }`}
                 >
                   Phone Number
-                    </button>
+                </button>
                 <button
                   type="button"
                   onClick={() => handleTabSwitch("email")}
-                  className={`flex-1 py-2 text-center rounded-[10px] transition ${
-                    selectedTab === "email"
-                      ? "bg-white border border-[#ECECF0] text-[#1E1E1E] text-[16px] leading-[21.12px] font-regular"
-                      : "text-[#686868] text-[16px] leading-[21.12px] font-regular"
-                  }`}
+                  className={`flex-1 py-2 text-center rounded-[10px] transition ${selectedTab === "email"
+                    ? "bg-white border border-[#ECECF0] text-[#1E1E1E] text-[16px] leading-[21.12px] font-regular"
+                    : "text-[#686868] text-[16px] leading-[21.12px] font-regular"
+                    }`}
                 >
                   Email Address
                 </button>
-                </div>
+              </div>
 
-                {selectedTab === "email" ? (
-                  <>
+              {selectedTab === "email" ? (
+                <>
                   <div className="relative flex flex-col gap-[8px]">
                     <label
                       htmlFor="email"
@@ -1039,24 +1038,23 @@ const OnboardingProcess = ({ onGoBack, selectedRole }: OnboardingProcessProps) =
                         className="absolute top-[18px] left-3 w-5 h-5"
                       />
                       <input
-                      type="email"
+                        type="email"
                         name="email"
                         placeholder="Enter email address"
                         value={formData.email || ""}
-                      onChange={handleChange}
+                        onChange={handleChange}
                         onBlur={handleEmailBlur}
-                        className={`w-full border rounded-[12px] p-[16px] pl-10 focus:outline-none shadow-[0px_1px_2px_0px_rgba(16,24,40,0.05)] focus:ring-0 ${
-                          emailTouched && emailError
-                            ? "border-red-500 focus:border-red-500"
-                            : "border-[#E4E4E6] focus:border-green-500"
-                        }`}
-     
-                    />
-                    {emailTouched && emailError && (
-                      <p className="text-[14px] text-red-600 mt-1">
-                        Please enter a valid email address
-                      </p>
-                    )}
+                        className={`w-full border rounded-[12px] p-[16px] pl-10 focus:outline-none shadow-[0px_1px_2px_0px_rgba(16,24,40,0.05)] focus:ring-0 ${emailTouched && emailError
+                          ? "border-red-500 focus:border-red-500"
+                          : "border-[#E4E4E6] focus:border-green-500"
+                          }`}
+
+                      />
+                      {emailTouched && emailError && (
+                        <p className="text-[14px] text-red-600 mt-1">
+                          Please enter a valid email address
+                        </p>
+                      )}
                     </div>
                   </div>
                   <div className="relative flex flex-col gap-[8px]">
@@ -1074,7 +1072,7 @@ const OnboardingProcess = ({ onGoBack, selectedRole }: OnboardingProcessProps) =
                       />
                       <input
                         type={showEmailPin ? "text" : "password"}
-                      name="password"
+                        name="password"
                         placeholder="Enter password"
                         value={formData.password || ""}
                         onChange={handlePasswordChange}
@@ -1116,7 +1114,7 @@ const OnboardingProcess = ({ onGoBack, selectedRole }: OnboardingProcessProps) =
                       />
                       <input
                         type={showConfirmEmailPin ? "text" : "password"}
-                      name="confirmPassword"
+                        name="confirmPassword"
                         placeholder="Confirm password"
                         value={confirmPassword}
                         onChange={handleConfirmPasswordChange}
@@ -1145,9 +1143,9 @@ const OnboardingProcess = ({ onGoBack, selectedRole }: OnboardingProcessProps) =
                       </button>
                     </div>
                   </div>
-                  </>
-                ) : (
-                  <>
+                </>
+              ) : (
+                <>
                   <div className="relative flex flex-col gap-[8px]">
                     <label
                       htmlFor="phoneNumber"
@@ -1162,24 +1160,23 @@ const OnboardingProcess = ({ onGoBack, selectedRole }: OnboardingProcessProps) =
                         className="absolute top-[18px] left-3 w-5 h-5"
                       />
                       <input
-                      type="tel"
+                        type="tel"
                         name="phoneNumber"
                         placeholder="Enter phone number (e.g. 08012345678)"
                         value={formData.phoneNumber || ""}
-                      onChange={handleChange}
+                        onChange={handleChange}
                         onBlur={handlePhoneNumberBlur}
-                        className={`w-full border rounded-[12px] p-[16px] pl-10 focus:outline-none shadow-[0px_1px_2px_0px_rgba(16,24,40,0.05)] focus:ring-0 ${
-                          phoneNumberTouched && phoneNumberError
-                            ? "border-red-500 focus:border-red-500"
-                            : "border-[#E4E4E6] focus:border-green-500"
-                        }`}
-                    
-                    />
-                    {phoneNumberTouched && phoneNumberError && (
-                      <p className="text-[14px] text-red-600 mt-1">
-                        Please enter a valid phone number (11 digits)
-                      </p>
-                    )}
+                        className={`w-full border rounded-[12px] p-[16px] pl-10 focus:outline-none shadow-[0px_1px_2px_0px_rgba(16,24,40,0.05)] focus:ring-0 ${phoneNumberTouched && phoneNumberError
+                          ? "border-red-500 focus:border-red-500"
+                          : "border-[#E4E4E6] focus:border-green-500"
+                          }`}
+
+                      />
+                      {phoneNumberTouched && phoneNumberError && (
+                        <p className="text-[14px] text-red-600 mt-1">
+                          Please enter a valid phone number (11 digits)
+                        </p>
+                      )}
                     </div>
                   </div>
                   <div className="relative flex flex-col gap-[8px]">
@@ -1199,7 +1196,7 @@ const OnboardingProcess = ({ onGoBack, selectedRole }: OnboardingProcessProps) =
                         type={showPhonePin ? "number" : "password"}
                         name="pin"
                         placeholder="Enter pin"
-                      value={formData.pin || ""}
+                        value={formData.pin || ""}
                         onChange={handlePinChange}
                         className="w-full border rounded-[12px] border-[#E4E4E6] p-[16px] pl-10 pr-10 focus:outline-none shadow-[0px_1px_2px_0px_rgba(16,24,40,0.05)] focus:ring-0 focus:border-green-500"
                       />
@@ -1268,13 +1265,13 @@ const OnboardingProcess = ({ onGoBack, selectedRole }: OnboardingProcessProps) =
                       </button>
                     </div>
                   </div>
-                  </>
-                )}
+                </>
+              )}
 
               <motion.button
                 whileHover={{ scale: 1.05 }}
-                  type="button"
-                  onClick={nextStep}
+                type="button"
+                onClick={nextStep}
                 disabled={isCreatingAccount || (selectedTab === "email" && !isEmailValid) || (selectedTab === "phone" && !isPhoneNumberValid)}
                 className="text-[14px] font-medium w-full h-[50px] bg-[#059669] text-white rounded-[16px] shadow-[0px_1px_2px_0px_rgba(12,156,111,0.06)] flex items-center justify-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed"
               >
@@ -1290,14 +1287,14 @@ const OnboardingProcess = ({ onGoBack, selectedRole }: OnboardingProcessProps) =
                     />
                   </>
                 )}
-                
-              </motion.button>
-             
-              </>
-            )}
 
-            {step === 2 && (
-              <>
+              </motion.button>
+
+            </>
+          )}
+
+          {step === 2 && (
+            <>
               <div className="flex flex-col gap-[8px] items-start">
                 <h1 className="text-[32px] font-medium text-left w-full text-[#1E1E1E]">
                   Tell us about yourself
@@ -1309,15 +1306,15 @@ const OnboardingProcess = ({ onGoBack, selectedRole }: OnboardingProcessProps) =
               </div>
 
               <div className="flex flex-col gap-4 w-full">
-                  {(userId || orgCode) && (
-                    <InputField
-                      label="Organization Code"
-                      name="organizationCode"
-                      value={orgCode || ""}
-                      readOnly
-                      disabled
-                    />
-                  )}
+                {(userId || orgCode) && (
+                  <InputField
+                    label="Organization Code"
+                    name="organizationCode"
+                    value={orgCode || ""}
+                    readOnly
+                    disabled
+                  />
+                )}
                 {/* <SelectField
                     label="Alias"
                     name="alias"
@@ -1344,24 +1341,24 @@ const OnboardingProcess = ({ onGoBack, selectedRole }: OnboardingProcessProps) =
                   />
                 </div>
 
-                  <InputField
+                <InputField
                   label="Middle Name"
                   name="middleName"
                   placeholder="Enter middle name"
-                    onChange={handleUpdateProfileChange}
-                    value={UpdateProfileFormData.middleName || ""}
-                  />
+                  onChange={handleUpdateProfileChange}
+                  value={UpdateProfileFormData.middleName || ""}
+                />
 
-                  <InputField
-                    label="Phone Number"
-                    name="phoneNumber"
-                    type="tel"
+                <InputField
+                  label="Phone Number"
+                  name="phoneNumber"
+                  type="tel"
                   placeholder="Enter phone number"
-  
-                    onChange={handleUpdateProfileChange}
-             
-                    value={UpdateProfileFormData.phoneNumber || ""}
-                  />
+
+                  onChange={handleUpdateProfileChange}
+
+                  value={UpdateProfileFormData.phoneNumber || ""}
+                />
 
                 <div className="flex w-full gap-2">
                   <SelectField
@@ -1410,75 +1407,74 @@ const OnboardingProcess = ({ onGoBack, selectedRole }: OnboardingProcessProps) =
                   Tell us where you operate as an agent. This helps NomaOS
                   connect you with farmers and cooperatives in your region.
                 </p>
-                </div>
+              </div>
 
-                <div className="relative">
-                  <label
-                    htmlFor="state"
+              <div className="relative">
+                <label
+                  htmlFor="state"
                   className="text-[16px] leading-[21.12px] font-regular text-[#686868] mb-2 block"
-                  >
+                >
                   State
-                  </label>
-                  <div
+                </label>
+                <div
                   className="flex items-center justify-between border border-[#E4E4E6] bg-[#ffffff] rounded-[12px] p-[16px] cursor-pointer"
-                    onClick={() => setIsStateDropdownOpen(!isStateDropdownOpen)}
-                  >
-                    <input
-                      type="text"
-                      id="state"
-                      name="state"
-                      value={selectedState?.state ? selectedState?.state : ""}
-                    className={`w-full bg-transparent focus:outline-none ${
-                      selectedState?.state ? "text-[#1E1E1E]" : "text-[#686868]"
+                  onClick={() => setIsStateDropdownOpen(!isStateDropdownOpen)}
+                >
+                  <input
+                    type="text"
+                    id="state"
+                    name="state"
+                    value={selectedState?.state ? selectedState.state : ""}
+                    className={`w-full bg-transparent focus:outline-none ${selectedState?.state ? "text-[#1E1E1E]" : "text-[#686868]"
                       }`}
                     placeholder="Select"
-                      readOnly
-                    />
+                    readOnly
+                  />
                   <ChevronDown className="text-[#686868]" size={20} />
-                  </div>
+                </div>
 
-                  {isStateDropdownOpen && (
+                {isStateDropdownOpen && (
                   <div className="absolute z-10 w-full mt-1 bg-white border border-[#E4E4E6] rounded-[12px] shadow-lg max-h-60 overflow-auto">
                     <div className="sticky top-0 bg-white p-2 border-b border-[#E4E4E6]">
-                        <div className="relative">
-                          <input
-                            type="text"
-                            value={stateSearchTerm}
-                            onChange={(e) => setStateSearchTerm(e.target.value)}
+                      <div className="relative">
+                        <input
+                          type="text"
+                          value={stateSearchTerm}
+                          onChange={(e) => setStateSearchTerm(e.target.value)}
                           className="w-full py-2 pl-8 pr-4 text-sm border border-[#E4E4E6] bg-transparent rounded-[12px] focus:outline-none focus:ring-2 focus:ring-green-500"
-                            placeholder="Search states..."
-                          />
+                          placeholder="Search states..."
+                        />
                         <Search
                           className="absolute left-2 top-1/2 transform -translate-y-1/2 text-[#686868]"
                           size={16}
                         />
-                        </div>
                       </div>
-                      {filteredStates.map((st) => (
-                        <div
-                          key={st.state}
-                        className="px-4 py-2 hover:bg-[#f7f7f7] cursor-pointer"
-                          onClick={() => {
-                            setSelectedState(st);
-                            setUpdateProfileFormData((prev) => ({
-                              ...prev,
-                              state: st.state,
-                            }));
-                            setIsStateDropdownOpen(false);
-                            setStateSearchTerm("");
-                          }}
-                        >
-                          {st.state}
-                        </div>
-                      ))}
-                      {filteredStates.length === 0 && (
-                      <div className="px-4 py-2 text-[#686868]">
-                          No state found
-                        </div>
-                      )}
                     </div>
-                  )}
-                </div>
+                    {filteredStates.map((st) => (
+                      <div
+                        key={st.state}
+                        className="px-4 py-2 hover:bg-[#f7f7f7] cursor-pointer"
+                        onClick={() => {
+                          setSelectedState(st);
+                          setUpdateProfileFormData((prev) => ({
+                            ...prev,
+                            state: st.state,
+                          }));
+                          setIsStateDropdownOpen(false);
+                          setStateSearchTerm("");
+                        }}
+                      >
+                        {st.state}
+                      </div>
+                    ))}
+                    {filteredStates.length === 0 && (
+                      <div className="px-4 py-2 text-[#686868]">
+                        No state found
+                      </div>
+                    )}
+                  </div>
+                )}
+              </div>
 
               <div className="flex items-center gap-2">
                 <div className="relative">
@@ -1497,9 +1493,8 @@ const OnboardingProcess = ({ onGoBack, selectedRole }: OnboardingProcessProps) =
                       id="lga"
                       name="lga"
                       value={selectedLga?.name ? selectedLga.name : ""}
-                      className={`w-full bg-transparent focus:outline-none ${
-                        selectedLga?.name ? "text-[#1E1E1E]" : "text-[#686868]"
-                      }`}
+                      className={`w-full bg-transparent focus:outline-none ${selectedLga?.name ? "text-[#1E1E1E]" : "text-[#686868]"
+                        }`}
                       placeholder="Select"
                       readOnly
                     />
@@ -1564,9 +1559,8 @@ const OnboardingProcess = ({ onGoBack, selectedRole }: OnboardingProcessProps) =
                       id="ward"
                       name="ward"
                       value={selectedWard?.name ? selectedWard.name : ""}
-                      className={`w-full bg-transparent focus:outline-none ${
-                        selectedWard?.name ? "text-[#1E1E1E]" : "text-[#686868]"
-                      }`}
+                      className={`w-full bg-transparent focus:outline-none ${selectedWard?.name ? "text-[#1E1E1E]" : "text-[#686868]"
+                        }`}
                       placeholder="Select"
                       readOnly
                     />
@@ -1612,21 +1606,21 @@ const OnboardingProcess = ({ onGoBack, selectedRole }: OnboardingProcessProps) =
                     </div>
                   )}
                 </div>
-                </div>
+              </div>
 
               <InputField
                 label="Location"
-                    name="location"
+                name="location"
                 placeholder="Enter address"
                 value={UpdateProfileFormData.location || ""}
-                    onChange={handleUpdateProfileChange}
-                  />
+                onChange={handleUpdateProfileChange}
+              />
 
               <div className="flex w-full">
                 <motion.button
                   whileHover={{ scale: 1.05 }}
-                    onClick={nextStep}
-                    type="button"
+                  onClick={nextStep}
+                  type="button"
                   className="text-[14px] w-full font-medium px-6 h-[50px] bg-[#059669] text-white rounded-[16px] shadow-[0px_1px_2px_0px_rgba(12,156,111,0.06)] flex items-center justify-center gap-2"
                 >
                   Continue{" "}
@@ -1636,9 +1630,9 @@ const OnboardingProcess = ({ onGoBack, selectedRole }: OnboardingProcessProps) =
                     className="w-4 h-4"
                   />
                 </motion.button>
-                </div>
-              </>
-            )}
+              </div>
+            </>
+          )}
 
           {step === 4 && (
             <>
@@ -1672,8 +1666,8 @@ const OnboardingProcess = ({ onGoBack, selectedRole }: OnboardingProcessProps) =
                   <h3 className="text-[14px] font-medium text-[#686868]">
                     Personal Information
                   </h3>
-                  <button 
-                    type="button" 
+                  <button
+                    type="button"
                     onClick={handleEditPersonalInfo}
                     className="text-[#059669] text-sm hover:opacity-80 transition-opacity"
                   >
@@ -1685,9 +1679,8 @@ const OnboardingProcess = ({ onGoBack, selectedRole }: OnboardingProcessProps) =
                     Full name:
                   </span>
                   <p className="text-[#686868]">
-                    {`${UpdateProfileFormData.firstName || ""} ${
-                      UpdateProfileFormData.middleName || ""
-                    } ${UpdateProfileFormData.lastName || ""}`.trim() || "NA"}
+                    {`${UpdateProfileFormData.firstName || ""} ${UpdateProfileFormData.middleName || ""
+                      } ${UpdateProfileFormData.lastName || ""}`.trim() || "NA"}
                   </p>
                 </div>
                 <div className="text-[14px] flex items-center justify-between gap-2 font-normal text-[#686868]">
@@ -1717,8 +1710,8 @@ const OnboardingProcess = ({ onGoBack, selectedRole }: OnboardingProcessProps) =
                   <h3 className="text-[14px] font-medium text-[#686868]">
                     Agent Coverage Area
                   </h3>
-                  <button 
-                    type="button" 
+                  <button
+                    type="button"
                     onClick={handleEditCoverageArea}
                     className="text-[#059669] text-sm hover:opacity-80 transition-opacity"
                   >
@@ -1743,37 +1736,37 @@ const OnboardingProcess = ({ onGoBack, selectedRole }: OnboardingProcessProps) =
                 </div>
                 <div className="text-[14px] flex items-center justify-between gap-2 font-normal text-[#686868]">
                   <span className="font-regular text-[#686868]">Location:</span>
-                  <p className="text-[#686868]">{UpdateProfileFormData?.location || "NA"}</p>
+                  <p className="text-[#686868]">{UpdateProfileFormData.location || "NA"}</p>
                 </div>
               </div>
 
               <div className="flex w-full">
                 <motion.button
                   whileHover={{ scale: 1.05 }}
-                    type="submit"
-                    disabled={isLoading}
+                  type="submit"
+                  disabled={isLoading}
                   className="text-[14px] w-full font-medium px-6 h-[50px] bg-[#059669] text-white rounded-[16px] shadow-[0px_1px_2px_0px_rgba(12,156,111,0.06)] disabled:opacity-50 flex items-center justify-center gap-2"
-                  >
-                    {isLoading ? (
+                >
+                  {isLoading ? (
                     <Loader2 className="animate-spin w-5 h-5" />
-                    ) : (
+                  ) : (
                     <>Create account </>
-                    )}
+                  )}
                 </motion.button>
-                </div>
-              </>
-            )}
-          </form>
+              </div>
+            </>
+          )}
+        </form>
 
-            <button
+        <button
           onClick={() => {
             prevStep();
           }}
           className="text-center text-[14px] font-normal text-[#686868]"
         >
           Go back
-            </button>
-        </div>
+        </button>
+      </div>
     </AuthWrapper>
   );
 };

@@ -1,4 +1,5 @@
 import FarmersList from "@/features/Agent/FarmersManagement/FarmerList";
+import FarmLandMeasurementView from "@/features/Agent/FarmersManagement/FarmLandMeasurementView";
 import ViewFarmDetails from "@/features/Agent/FarmersManagement/ViewFarmDetails";
 import ViewFarmer from "@/features/Agent/FarmersManagement/ViewFarmer";
 import MembershipList from "@/features/Agent/MembershipManagement/MembershipList";
@@ -37,6 +38,12 @@ export const agentDashboardRoutes = [
     name: "Farm Details (from list)",
     path: "agent/farmers/farm/:farmId",
     element: ViewFarmDetails,
+  },
+  {
+    id: 10,
+    name: "Land Measurement",
+    path: "agent/farmers/farm/:farmId/land-measurement",
+    element: FarmLandMeasurementView,
   },
   {
     id: 6,

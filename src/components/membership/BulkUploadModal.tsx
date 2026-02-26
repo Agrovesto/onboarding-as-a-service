@@ -1,19 +1,21 @@
 import { Dialog, Transition } from '@headlessui/react';
-import { X, Upload, Download } from 'lucide-react';
+import { X, Download } from 'lucide-react';
 import { useState, Fragment, useRef } from 'react';
 import toast from 'react-hot-toast';
 
+import { Bulk_Upload_Icon, Upload_document_icon } from '@/assets/images';
 import { bulkUploadFarmers } from '@/services/agent';
+import { UserType } from '@/utils/functions/Enums';
 
 interface BulkUploadModalProps {
   isOpen: boolean;
   onClose: () => void;
   onSuccess?: () => void;
   businessCode: string;
-  membershipId?: string;
+  membershipIds?: string[];
 }
 
-const BulkUploadModal = ({ isOpen, onClose, onSuccess, businessCode }: BulkUploadModalProps) => {
+const BulkUploadModal = ({ isOpen, onClose, onSuccess, businessCode, membershipIds = [] }: BulkUploadModalProps) => {
   const [file, setFile] = useState<File | null>(null);
   const [isUploading, setIsUploading] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
@@ -75,6 +77,17 @@ const BulkUploadModal = ({ isOpen, onClose, onSuccess, businessCode }: BulkUploa
       return;
     }
 
+    if (!membershipIds.length) {
+      toast.error('At least one membership is required');
+      return;
+    }
+
+    const cooperativeIds = membershipIds.filter(Boolean);
+    if (cooperativeIds.length === 0) {
+      toast.error('Valid membership IDs are required');
+      return;
+    }
+
     setIsUploading(true);
     try {
       const formData = new FormData();
@@ -83,7 +96,8 @@ const BulkUploadModal = ({ isOpen, onClose, onSuccess, businessCode }: BulkUploa
       await bulkUploadFarmers(
         {
           businessCode,
-          userType: 'Farmer',
+          userType: UserType.FARMER,
+          cooperativeIds,
         },
         formData
       );
@@ -143,30 +157,29 @@ const BulkUploadModal = ({ isOpen, onClose, onSuccess, businessCode }: BulkUploa
                   </button>
 
                   <div className="flex items-center justify-center mb-4">
-                    <div className="w-16 h-16 rounded-full bg-[#f0fdf4] border-2 border-[#059669] flex items-center justify-center">
-                      <Upload className="w-8 h-8 text-[#059669]" />
-                    </div>
+                    <img src={Bulk_Upload_Icon} alt="bulk upload" className="w-16 h-16" />
                   </div>
 
                   <Dialog.Title className="text-[#1e1e1e] text-[20px] font-bold text-center mb-2">
                     Bulk Upload Farmers
                   </Dialog.Title>
-                  <p className="text-[#686868] text-[13px] text-center">
+                  <p className="text-[#1E1E1E] text-[13px] text-center">
                     Upload multiple farmers at once using a spreadsheet template.
                   </p>
                 </div>
 
                 {/* Content */}
-                <div className="px-6 pb-6 space-y-4">
+                <div className="px-6 pb-6 space-y-4 border-t border-[#e4e4e6] bg-[#FCFCFC]">
                   {/* Download Template Section */}
-                  <div className="flex items-center justify-between p-4 bg-[#f9f9f9] rounded-[12px]">
+                  <div className="flex items-center justify-between py-4  rounded-[12px]">
                     <span className="text-[#686868] text-[14px] font-medium">Get the upload template</span>
                     <button
                       onClick={handleDownloadTemplate}
-                      className="flex items-center gap-2 px-4 py-2 bg-white border border-[#e4e4e6] rounded-[8px] text-[#686868] text-[13px] font-medium hover:bg-[#f1f1f3] transition-colors"
+                      className="flex items-center gap-2 px-4 py-2 bg-white border border-[#e4e4e6] rounded-[16px] text-[#686868] text-[13px] font-medium hover:bg-[#f1f1f3] transition-colors"
                     >
-                      <Download className="w-4 h-4" />
                       Download template
+                      <Download className="w-4 h-4" />
+
                     </button>
                   </div>
 
@@ -195,7 +208,7 @@ const BulkUploadModal = ({ isOpen, onClose, onSuccess, businessCode }: BulkUploa
                     />
                     {file ? (
                       <div className="space-y-2">
-                        <Upload className="w-8 h-8 text-[#059669] mx-auto" />
+                        <img src={Upload_document_icon} alt="upload document" className="w-8 h-8 mx-auto" />
                         <p className="text-[#059669] text-[14px] font-medium">{file.name}</p>
                         <p className="text-[#686868] text-[12px]">
                           {(file.size / 1024).toFixed(2)} KB
@@ -203,7 +216,7 @@ const BulkUploadModal = ({ isOpen, onClose, onSuccess, businessCode }: BulkUploa
                       </div>
                     ) : (
                       <div className="space-y-2">
-                        <Upload className="w-8 h-8 text-[#059669] mx-auto" />
+                        <img src={Upload_document_icon} alt="upload document" className="w-8 h-8 mx-auto" />
                         <p className="text-[#059669] text-[14px] font-medium">Upload Document</p>
                         <p className="text-[#686868] text-[12px]">pdf, png • up to 2mb</p>
                       </div>
