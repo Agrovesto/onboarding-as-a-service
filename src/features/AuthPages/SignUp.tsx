@@ -1,8 +1,18 @@
+import { motion } from 'framer-motion';
 import { useCallback, useEffect, useState } from 'react';
+import { toast } from 'react-hot-toast';
 import { Link, useSearchParams } from 'react-router-dom';
+
+import AgentOnboardingProcess from './AgentOnboardingProcess';
+import CooperativeOnboardingProcess from './CooperativeOnboardingProcess';
+import FarmerOnboardingProcess from './FarmerOnboardingProcess';
+
+import { OrganizationOnboardingProcess } from '.';
+
+import { Arrow_Right_Icon, Signup_User_Icon } from '@/assets/images';
+import { AuthWrapper } from '@/components/auth';
 import { useAppDispatch } from '@/hooks';
 import authApis from '@/services/auth/authApis';
-import { toast } from 'react-hot-toast';
 import {
   setBusinessCode,
   setBusinessLogo,
@@ -10,10 +20,7 @@ import {
   setBusinessWebsite,
   setSignage,
 } from '@/states/slices/businessReducer';
-import { AuthWrapper } from '@/components/auth';
-import { Arrow_Right_Icon, Signup_User_Icon } from '@/assets/images';
-import { motion } from 'framer-motion';
-import OnboardingProcess from './OnboardingProcess';
+
 
 const SignUp = () => {
   const dispatch = useAppDispatch();
@@ -42,11 +49,11 @@ const SignUp = () => {
         signage,
       });
       setBusinessData(response);
-      const data = response?.data;
-      dispatch(setBusinessName(data?.businessName));
-      dispatch(setBusinessCode(data?.businessCode));
-      dispatch(setBusinessLogo(data?.businessLogo));
-      dispatch(setBusinessWebsite(data?.website));
+      const { data } = response;
+      dispatch(setBusinessName(data.businessName));
+      dispatch(setBusinessCode(data.businessCode));
+      dispatch(setBusinessLogo(data.businessLogo));
+      dispatch(setBusinessWebsite(data.website));
     } catch {
       toast.error('Failed to fetch business data');
     }
@@ -86,9 +93,17 @@ const SignUp = () => {
     setSelectedRole('');
   };
 
-  // If selectedRole is Agent, Cooperative, Organization, or Farmer and showForm is true, render the Agent component
-  if ((selectedRole === 'Agent' || selectedRole === 'Cooperative' || selectedRole === 'Organization' || selectedRole === 'Farmer') && showForm) {
-    return <OnboardingProcess onGoBack={handleGoBack} selectedRole={selectedRole} />;
+  if (showForm && selectedRole === 'Agent') {
+    return <AgentOnboardingProcess onGoBack={handleGoBack} />;
+  }
+  if (showForm && selectedRole === 'Farmer') {
+    return <FarmerOnboardingProcess onGoBack={handleGoBack} />;
+  }
+  if (showForm && selectedRole === 'Organization') {
+    return <OrganizationOnboardingProcess onGoBack={handleGoBack} />;
+  }
+  if (showForm && selectedRole === 'Cooperative') {
+    return <CooperativeOnboardingProcess onGoBack={handleGoBack} />;
   }
 
   return (
@@ -127,8 +142,8 @@ const SignUp = () => {
               type="button"
               onClick={() => handleRoleSelect(role.value)}
               className={`p-4 text-[14px] leading-[21.12px] font-medium border rounded-[12px] text-center transition ${selectedRole === role.value
-                  ? 'border-[#B2DED1] bg-[#E6F5F0] text-[#059669]'
-                  : 'border-[#EFEFF3] bg-white text-[#686868] hover:border-[#059669]'
+                ? 'border-[#B2DED1] bg-[#E6F5F0] text-[#059669]'
+                : 'border-[#EFEFF3] bg-white text-[#686868] hover:border-[#059669]'
                 }`}
             >
               <span className="text-[16px] font-medium">{role.label}</span>
