@@ -177,3 +177,28 @@ code: string;
     userId: string;
     purpose: number;
   }
+
+  export type OrganizationType = 'Business' | 'Limited Liability' | 'Public Limited Liability' | 'NGO';
+  export type ManagerRole = 'CEO' | 'COO' | 'Operations Manager' | 'Operations Officer' | 'Other';
+
+  export interface OrganizationOnboardingPayload {
+    contactPhone?: string;
+    contactEmail?: string;
+    companyName: string;
+    organizationType: OrganizationType;
+    cacNumber: string;
+    state: string;
+    lga: string;
+    address: string;
+    managerFirstName: string;
+    managerLastName: string;
+    managerEmail: string;
+    managerPhone: string;
+    managerRole: ManagerRole;
+    managerRoleOther?: string;
+  }
+
+  export interface CompleteOrganizationOnboardingParams {
+    userId: string;
+    businessCode: string;
+  }
