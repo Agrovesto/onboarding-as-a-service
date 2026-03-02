@@ -34,12 +34,11 @@ import {
 import { sharedApis } from "@/services/shared";
 import { setBusinessCode } from "@/states/slices/businessReducer";
 
-interface OnboardingProcessProps {
+interface AgentOnboardingProcessProps {
   onGoBack?: () => void;
-  selectedRole?: string;
 }
 
-const OnboardingProcess = ({ onGoBack, selectedRole }: OnboardingProcessProps) => {
+const AgentOnboardingProcess = ({ onGoBack }: AgentOnboardingProcessProps) => {
   const navigate = useNavigate();
   const dispatch = useAppDispatch();
   const [searchParams] = useSearchParams();
@@ -335,7 +334,7 @@ const OnboardingProcess = ({ onGoBack, selectedRole }: OnboardingProcessProps) =
     try {
       setIsLoading(true);
       const params = {
-        userType: selectedRole,
+        userType: 'Agent',
         userId: createdUserId,
         businessCode: bsCd,
       };
@@ -440,7 +439,7 @@ const OnboardingProcess = ({ onGoBack, selectedRole }: OnboardingProcessProps) =
     try {
       setIsCreatingAccount(true);
       const params = {
-        userType: selectedRole,
+        userType: 'Agent',
         businessCode: bsCd,
       };
 
@@ -1813,4 +1812,4 @@ const SelectField = ({
   </div>
 );
 
-export default OnboardingProcess;
+export default AgentOnboardingProcess;

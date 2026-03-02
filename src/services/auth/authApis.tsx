@@ -1,6 +1,7 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import { API } from "../../config";
 import { ApiResponse } from "../admin/warehouses/types";
+
 import {
   LoginResponsePayload,
   UserPayload,
@@ -14,6 +15,8 @@ import {
   VerifyOtpPayloadTypes,
   ResendOtpPayloadTypes,
   CreateAccountResponse,
+  OrganizationOnboardingPayload,
+  CompleteOrganizationOnboardingParams,
 } from "./types";
 //import { getLoginJsonHeaders } from "@/helperFunction";
 export const authApis = {
@@ -54,10 +57,22 @@ export const authApis = {
     return response.data;
   },
 
-  // create profile 
+  // create profile
   CreateProfile: async (params: any, payload: CreateProfilePayloadTypes) => {
     const response = await API.post<ApiResponse<string>>(
       `/api/v2/account/create-profile?userType=${params.userType}&UserId=${params.userId}&businessCode=${params.businessCode}`,
+      { ...payload }
+    );
+    return response.data;
+  },
+
+  // complete organization onboarding (backend contract: POST /api/v2/account/complete-organization-profile)
+  CompleteOrganizationOnboarding: async (
+    params: CompleteOrganizationOnboardingParams,
+    payload: OrganizationOnboardingPayload
+  ) => {
+    const response = await API.post<ApiResponse<string>>(
+      `/api/v2/account/complete-organization-profile?UserId=${params.userId}&businessCode=${params.businessCode}`,
       { ...payload }
     );
     return response.data;
