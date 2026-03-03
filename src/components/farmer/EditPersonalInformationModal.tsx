@@ -1,9 +1,10 @@
-import { useState, useEffect, useRef, Fragment } from 'react';
 import { Dialog, Transition } from '@headlessui/react';
 import { ChevronDown, X } from 'lucide-react';
+import { useState, useEffect, useRef, Fragment } from 'react';
 import toast from 'react-hot-toast';
-import { validatePhoneNumber, validateEmail } from '@/helperFunction/utils';
+
 import { Link_Farmer_To_Coop_Icon } from '@/assets/images';
+import { validatePhoneNumber, validateEmail } from '@/helperFunction/utils';
 
 interface EditPersonalInformationModalProps {
   isOpen: boolean;
@@ -39,7 +40,7 @@ const EditPersonalInformationModal = ({
   const [name, setName] = useState(currentInfo.name || '');
   const [gender, setGender] = useState(currentInfo.gender || '');
   const [dateOfBirth, setDateOfBirth] = useState(
-    currentInfo.dateOfBirth ? new Date(currentInfo.dateOfBirth).toISOString().split('T')[0] : ''
+    currentInfo.dateOfBirth || ''
   );
   const [phoneNumber, setPhoneNumber] = useState(currentInfo.phoneNumber || '');
   const [email, setEmail] = useState(currentInfo.email || '');
@@ -62,7 +63,7 @@ const EditPersonalInformationModal = ({
       setName(currentInfo.name || '');
       setGender(currentInfo.gender || '');
       setDateOfBirth(
-        currentInfo.dateOfBirth ? new Date(currentInfo.dateOfBirth).toISOString().split('T')[0] : ''
+        currentInfo.dateOfBirth || ''
       );
       setPhoneNumber(currentInfo.phoneNumber || '');
       setEmail(currentInfo.email || '');

@@ -79,6 +79,7 @@ export interface SubscriptionInteresResponse {
 }
 
 export interface Farmers {
+  id: number;
   farmerUserId: string;
   fullName: string;
   state: string;
@@ -88,6 +89,8 @@ export interface Farmers {
   dateAdded: string;
   totalLinkedFarmers: number;
   totalMappedFarms: number;
+  totalFarms: number;
+  totalFarmSizeHectares: number;
 }
 export interface FarmersResponse {
   code: string;
@@ -168,7 +171,7 @@ export interface Membership {
   onboardedById: string | null;
   tier: string;
 }
-         
+
 export interface AgentDashboard {
   totalCooperatives: number;
   totalFarmers: number;
@@ -179,3 +182,138 @@ export interface AgentDashboard {
   farmersLinkedToCooperatives: number;
   farmersNotLinkedToCooperatives: number;
 }
+         
+/** Inner payload of the membership dashboard API (data property) */
+export interface MembershipDashboardData {
+  membership: {
+    membershipId: number;
+    name: string;
+    membershipType: string;
+    status: string;
+    dateCreated: string;
+    location: string;
+  };
+  summary: {
+    totalFarmers: number;
+    totalFarms: number;
+    farmsMapped: number;
+    mappingProgressPercentage: number;
+  };
+  mappingProgress: {
+    totalFarms: number;
+    completed: number;
+    inProgress: number;
+    notStarted: number;
+  };
+}
+
+export interface MembershipDashboard {
+  code: string;
+  succeeded: boolean;
+  message: string;
+  data: MembershipDashboardData;
+}
+
+/** Membership types */
+export interface MembershipType {
+  id: number;
+  description: string;
+  createdBy: string;
+  name: string;
+}
+
+export interface CreateMembershipPayload {
+    memberShipTypeId: number;
+    name: string;
+    location: string;
+    state: string;
+    lga: string;
+    ward: string;
+    email: string;
+    phoneNumber: string;
+    membershipLeaderFirstName: string;
+    membershipLeaderMiddleName: string;
+    membershipLeaderLastName: string;
+    membershipLeaderGender: string;
+  
+  }
+
+  export const FARM_DOCUMENT_TYPES = ['LandDocument', 'LandOwnerShip', 'LandLease'] as const;
+  export type FarmDocumentType = (typeof FARM_DOCUMENT_TYPES)[number];
+
+  export interface AddFarmPayload {
+    ownershipType: string;
+    farmName: string;
+    farmState: string;
+    farmLga: string;
+    farmSize: number;
+    farmWard: string;
+    farmLocation: string;
+    sizeInHectares: number;
+    documents: File[];
+    documentTypes: string[];
+    // measurementMode: string;
+    sizeInKm: number;
+  }
+
+  /** Farm list item for table rows (getFarmerFarm / getAllFarmsByAgent response) */
+  export interface FarmListItem {
+    farmId?: string;
+    farmerId?: string;
+    farmerUserId?: string;
+    landSize?: number;
+    documentStatus?: string;
+    mappingStatus?: string;
+    dateAdded?: string;
+    [key: string]: unknown;
+  }
+
+  /** Land document for Farm Details */
+  export interface FarmLandDocument {
+    documentType?: string;
+    documentName?: string;
+    documentUrl?: string;
+    documentTitle?: string;
+    uploadedOn?: string;
+    uploadedBy?:string;
+    status?: string;
+  }
+
+  /** Farm details for View Farm Details page */
+  export interface FarmDetailsDto {
+    farmId?: string;
+    dateAdded?: string;
+    addedBy?: string;
+    documents?: FarmLandDocument[];
+    landDocuments?: FarmLandDocument[];
+    latitude?: string;
+    longitude?: string;
+    farmerName?: string;
+    farmerId?: string;
+    farmerState?: string;
+    farmerLga?: string;
+    farmerWard?: string;
+    currentMeasurement?: string;
+    measurementMode?: string;
+    distanceCovered?: string;
+    measurementDate?: string;
+    mappingStatus?: string;
+    coordinates?: {
+      latitude?: string;
+      longitude?: string;
+      order?: number;
+    }[];
+    measurementDetails?: {
+      mappingAccuracy?: null;
+      pinnedLongitude?: number;
+      pinnedLatitude?: number;
+      measuredArea?: number;
+      areaUnit?: number;
+      measurementMode?: string;
+      distanceCovered?: number;
+      measurementDate?: string;
+    };
+    capturedOn?: string;
+    capturedBy?: string;
+    accuracy?: string | null;
+  }

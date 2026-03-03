@@ -3,6 +3,7 @@ export enum UserType {
   ORGANIZATION = "Organization",
   AGENT = "Agent",
   COOPERATIVE = "Cooperative",
+  MEMBERSHIP = "MemberShip",
   FARMER = "Farmer",
   WAREHOUSE = "Warehouse",
   OPERATION = "Operations",
@@ -12,12 +13,14 @@ export enum UserType {
   ADMIN = "Admin",
   SUPERVISOR = "Supervisor"
 }
+
   export const rolePriority: Record<UserType, number> = {
     [UserType.ADMIN]: 110,
     [UserType.BUSINESS]: 100,
     [UserType.ORGANIZATION]: 90,
     [UserType.AGENT]: 80,
     [UserType.COOPERATIVE]: 70,
+    [UserType.MEMBERSHIP]: 65,
     [UserType.FARMER]: 60,
     [UserType.WAREHOUSE]: 50,
     [UserType.OPERATION]: 40,
@@ -40,6 +43,7 @@ export enum UserType {
     [UserType.ORGANIZATION]: "/",
     [UserType.AGENT]: "/agent",
     [UserType.COOPERATIVE]: "/",
+    [UserType.MEMBERSHIP]: "/",
     [UserType.FARMER]: "/farmer",
     [UserType.ADMIN]: "/",
     [UserType.WAREHOUSE]: "/",

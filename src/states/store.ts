@@ -1,8 +1,8 @@
-import { combineReducers, configureStore, Reducer } from "@reduxjs/toolkit";
+import { combineReducers, configureStore } from "@reduxjs/toolkit";
 import { setupListeners } from "@reduxjs/toolkit/query";
-
 import { persistReducer, persistStore } from "redux-persist";
 import storage from "redux-persist/lib/storage";
+
 import { authReducer } from "./slices/authReducer";
 import { businessReducer } from "./slices/businessReducer";
 
@@ -20,14 +20,14 @@ const appReducer = combineReducers({
 });
 
 const persistedAuthReducer = persistReducer(persistConfig, appReducer);
+type RootStateWithPersist = ReturnType<typeof persistedAuthReducer>;
 
-const rootReducer: Reducer = (state, action) => {
-  if (action.type === "auths/reset") {
-    storage.removeItem("persist:root");
-
-    state = {};
+const rootReducer = (state: RootStateWithPersist | undefined, action: unknown) => {
+  if (typeof action === "object" && action !== null && "type" in action && (action as { type: string }).type === "auths/reset") {
+    void storage.removeItem("persist:root");
+    return persistedAuthReducer(undefined, action as never);
   }
-  return persistedAuthReducer(state, action);
+  return persistedAuthReducer(state, action as never);
 };
 
 export const Store = configureStore({
