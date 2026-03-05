@@ -5,7 +5,7 @@ import moment from 'moment';
 import { useCallback, useEffect, useState } from 'react';
 import toast from 'react-hot-toast';
 import { useSelector } from 'react-redux';
-import { Link, useNavigate, useParams } from 'react-router-dom';
+import { Link, useLocation, useNavigate, useParams } from 'react-router-dom';
 
 import { File_Icon } from '@/assets/images';
 import { API } from '@/config';
@@ -15,6 +15,8 @@ import { selectBusinessCode } from '@/states/slices/businessReducer';
 
 const ViewFarmDetails = () => {
   const navigate = useNavigate();
+  const location = useLocation();
+  const basePath = location.pathname.startsWith('/membership') ? '/membership' : '/agent';
   const { farmerId, farmerUserId, farmId } = useParams<{ farmerUserId?: string; farmId: string; farmerId?: string }>();
   const businessCode = useSelector(selectBusinessCode);
   const [farm, setFarm] = useState<FarmDetailsDto | null>(null);
@@ -154,7 +156,7 @@ const ViewFarmDetails = () => {
         <div className="bg-white border border-[#e4e4e6] rounded-[16px] p-6">
           <div className="text-center py-12 text-[#686868] text-[13px]">Farm not found</div>
           <div className="flex justify-center">
-            <Link to="/agent/farmers" className="text-[#059669] text-[14px] font-medium hover:underline">
+            <Link to={`${basePath}/farmers`} className="text-[#059669] text-[14px] font-medium hover:underline">
               Back to Farmers
             </Link>
           </div>
@@ -170,14 +172,14 @@ const ViewFarmDetails = () => {
       {/* Breadcrumb */}
       <div className="mb-6 border-b border-[#e4e4e6] pb-4">
         <div className="flex items-center gap-2 text-[16px] flex-wrap">
-          <Link to="/agent/farmers" className="text-[#686868] hover:text-[#059669]">
+          <Link to={`${basePath}/farmers`} className="text-[#686868] hover:text-[#059669]">
             Farmers
           </Link>
           {farmerUserId ? (
             <>
               <ChevronRight className="w-4 h-4 text-[#686868]" />
               <button
-                onClick={() => void navigate(`/agent/farmers/view-farmer/${farmerUserId}?Id=${farmerId}`)}
+                onClick={() => void navigate(`${basePath}/farmers/view-farmer/${farmerUserId}?Id=${farmerId}`)}
                 className="text-[#686868] hover:text-[#059669]"
               >
                 Farmer
@@ -350,7 +352,7 @@ const ViewFarmDetails = () => {
           <h2 className="text-[#989898] text-[13px] font-medium">Geo Coordinates</h2>
           <button
             type="button"
-            onClick={() => { void navigate(`/agent/farmers/farm/${farmId}/land-measurement`, { state: { farmerUserId: farmerUserId ?? undefined, farmerId: farmerId ?? undefined } }); }}
+            onClick={() => { void navigate(`${basePath}/farmers/farm/${farmId}/land-measurement`, { state: { farmerUserId: farmerUserId ?? undefined, farmerId: farmerId ?? undefined } }); }}
             className="px-[16px] py-[10px] bg-white border border-[#e4e4e6] rounded-[16px] text-[#686868] text-[13px] font-medium hover:bg-[#f1f1f3]"
           >
             View
@@ -392,7 +394,7 @@ const ViewFarmDetails = () => {
           <h2 className="text-[#989898] text-[13px] font-medium">Land Measurement</h2>
           <button
             type="button"
-            onClick={() => { void navigate(`/agent/farmers/farm/${farmId}/land-measurement`, { state: { farmerUserId: farmerUserId ?? undefined, farmerId: farmerId ?? undefined } }); }}
+            onClick={() => { void navigate(`${basePath}/farmers/farm/${farmId}/land-measurement`, { state: { farmerUserId: farmerUserId ?? undefined, farmerId: farmerId ?? undefined } }); }}
             className="px-[16px] py-[10px] bg-white border border-[#e4e4e6] rounded-[16px] text-[#686868] text-[13px] font-medium hover:bg-[#f1f1f3]"
           >
             View

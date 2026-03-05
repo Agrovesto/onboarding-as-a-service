@@ -4,10 +4,9 @@ import { toast } from 'react-hot-toast';
 import { Link, useSearchParams } from 'react-router-dom';
 
 import AgentOnboardingProcess from './AgentOnboardingProcess';
-import CooperativeOnboardingProcess from './CooperativeOnboardingProcess';
 import FarmerOnboardingProcess from './FarmerOnboardingProcess';
-
-import { OrganizationOnboardingProcess } from '.';
+import MembershipOnboardingProcess from './MembershipOnboardingProcess';
+import OrganizationOnboardingProcess from './OrganizationOnboardingProcess';
 
 import { Arrow_Right_Icon, Signup_User_Icon } from '@/assets/images';
 import { AuthWrapper } from '@/components/auth';
@@ -20,6 +19,7 @@ import {
   setBusinessWebsite,
   setSignage,
 } from '@/states/slices/businessReducer';
+
 
 
 const SignUp = () => {
@@ -75,9 +75,9 @@ const SignUp = () => {
       // Show Agent form inline
       setShowForm(true);
       setSelectedRole('Agent');
-    } else if (selectedRole === 'Cooperative') {
+    } else if (selectedRole === 'Membership') {
       setShowForm(true);
-      setSelectedRole('Cooperative');
+      setSelectedRole('Membership');
     } else if (selectedRole === 'Organization') {
       setShowForm(true);
       setSelectedRole('Organization');
@@ -102,8 +102,8 @@ const SignUp = () => {
   if (showForm && selectedRole === 'Organization') {
     return <OrganizationOnboardingProcess onGoBack={handleGoBack} />;
   }
-  if (showForm && selectedRole === 'Cooperative') {
-    return <CooperativeOnboardingProcess onGoBack={handleGoBack} />;
+  if (showForm && selectedRole === 'Membership') {
+    return <MembershipOnboardingProcess onGoBack={handleGoBack} />;
   }
 
   return (
@@ -132,7 +132,7 @@ const SignUp = () => {
           {[
             { label: 'Agent', value: 'Agent' },
             { label: 'Farmer', value: 'Farmer' },
-            { label: 'Cooperative', value: 'Cooperative' },
+            { label: 'Membership', value: 'Membership' },
             { label: 'Organization', value: 'Organization' },
           ].map((role) => (
             <motion.button

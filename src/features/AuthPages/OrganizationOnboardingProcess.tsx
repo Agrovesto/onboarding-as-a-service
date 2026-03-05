@@ -324,7 +324,7 @@ const OrganizationOnboardingProcess = ({ onGoBack }: OrganizationOnboardingProce
 
   const nextStep = () => {
     if (step === 1) {
-      handleCreateAccount();
+      void handleCreateAccount();
     } else if (step === 2) {
       if (!companyName.trim()) {
         toast.error('Please enter company name');
@@ -368,7 +368,7 @@ const OrganizationOnboardingProcess = ({ onGoBack }: OrganizationOnboardingProce
       }
       setStep(5);
     } else if (step === 5) {
-      handleOrganizationSubmit();
+      void handleOrganizationSubmit();
     }
   };
 

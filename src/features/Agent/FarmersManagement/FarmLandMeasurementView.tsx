@@ -21,6 +21,7 @@ interface LocationState {
 const FarmLandMeasurementView = () => {
   const { farmId } = useParams<{ farmId: string }>();
   const location = useLocation();
+  const basePath = location.pathname.startsWith('/membership') ? '/membership' : '/agent';
   const state = location.state as LocationState | null;
   const businessCode = useSelector(selectBusinessCode);
   const [farm, setFarm] = useState<FarmDetailsDto | null>(null);
@@ -100,10 +101,10 @@ const FarmLandMeasurementView = () => {
 
   const farmDetailsLink = useMemo(() => {
     if (state?.farmerUserId && state.farmerId) {
-      return `/agent/farmers/view-farmer/${state.farmerUserId}/farm/${farmId}/farmerId/${state.farmerId}`;
+      return `${basePath}/farmers/view-farmer/${state.farmerUserId}/farm/${farmId}/farmerId/${state.farmerId}`;
     }
-    return `/agent/farmers/farm/${farmId}`;
-  }, [state?.farmerUserId, state?.farmerId, farmId]);
+    return `${basePath}/farmers/farm/${farmId}`;
+  }, [basePath, state?.farmerUserId, state?.farmerId, farmId]);
 
   const googleMapsUrl = useMemo(() => {
     if (lat != null && lng != null) return `https://www.google.com/maps?q=${lat},${lng}`;
@@ -124,7 +125,7 @@ const FarmLandMeasurementView = () => {
         <div className="bg-white border border-[#e4e4e6] rounded-[16px] p-6">
           <p className="text-center text-[#686868] text-[13px]">Farm not found</p>
           <div className="flex justify-center mt-4">
-            <Link to="/agent/farmers" className="text-[#059669] text-[14px] font-medium hover:underline">
+            <Link to={`${basePath}/farmers`} className="text-[#059669] text-[14px] font-medium hover:underline">
               Back to Farmers
             </Link>
           </div>
@@ -141,7 +142,7 @@ const FarmLandMeasurementView = () => {
       {/* Breadcrumb */}
       <div className="mb-4 border-b border-[#e4e4e6] pb-4">
         <div className="flex items-center gap-2 text-[16px] flex-wrap">
-          <Link to="/agent/farmers" className="text-[#686868] hover:text-[#059669]">
+          <Link to={`${basePath}/farmers`} className="text-[#686868] hover:text-[#059669]">
             Farmers
           </Link>
           <ChevronRight className="w-4 h-4 text-[#686868]" />

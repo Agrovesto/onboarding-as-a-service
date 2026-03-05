@@ -8,11 +8,15 @@ import {
   Membership,
   MembershipType,
   CreateMembershipPayload,
+  CreateMembershipFarmerPayload,
   FarmersResponse,
   AddFarmPayload,
   FarmListItem,
   FarmDetailsDto,
   MembershipDashboardData,
+  MembershipFarmerListItem,
+  MembershipFarmerDetailsResponse,
+  MembershipBulkOnboardResponse,
   AgentDashboard,
 } from "./type";
 
@@ -49,7 +53,7 @@ export const getMembershipDashboard = async (params: {
   return response.data;
 }
 
-// get farmers by membership
+// get farmers by membership (agent viewing a membership's farmers - uses userId)
 export const getFarmersByMembership = async (params: {
   businessCode: string;
   userId: string;
@@ -60,7 +64,60 @@ export const getFarmersByMembership = async (params: {
     `/api/v2/memberships/farmers?businessCode=${params.businessCode}&userId=${params.userId}&pageNumber=${params.pageNumber}&pageSize=${params.pageSize}`
   );
   return response.data;
-}
+};
+
+// Membership POV: get all farmers (backend infers membership from auth)
+export const getMembershipFarmers = async (params: {
+  businessCode: string;
+  pageNumber?: number;
+  pageSize?: number;
+}): Promise<ApiResponse<MembershipFarmerListItem[]> & { count?: number; totalPages?: number }> => {
+  const searchParams = new URLSearchParams({ businessCode: params.businessCode });
+  if (params.pageNumber != null) searchParams.set('pageNumber', String(params.pageNumber));
+  if (params.pageSize != null) searchParams.set('pageSize', String(params.pageSize));
+  const response = await API.get<ApiResponse<MembershipFarmerListItem[]> & { count?: number; pageSize?: number; pageNumber?: number; totalPages?: number }>(
+    `/api/v2/memberships/farmers?${searchParams.toString()}`
+  );
+  return response.data;
+};
+
+// Membership POV: get farmer details
+export const getMembershipFarmerDetails = async (params: {
+  userId: string;
+}): Promise<MembershipFarmerDetailsResponse> => {
+  const response = await API.get<ApiResponse<MembershipFarmerDetailsResponse>>(
+    `/api/v2/memberships/farmer-details?userId=${params.userId}`
+  );
+  const data = (response.data as { data?: MembershipFarmerDetailsResponse }).data ?? response.data;
+  return typeof data === 'object' && data !== null && 'personalInformation' in data
+    ? (data)
+    : (response.data as unknown as MembershipFarmerDetailsResponse);
+};
+
+// Membership POV: create farmer (single call; backend links to current membership)
+export const createMembershipFarmer = async (
+  params: { businessCode: string; userType: string },
+  payload: CreateMembershipFarmerPayload
+): Promise<ApiResponse<unknown>> => {
+  const response = await API.post<ApiResponse<unknown>>(
+    `/api/v2/memberships/create-farmer?businessCode=${params.businessCode}&userType=${params.userType}`,
+    payload
+  );
+  return response.data;
+};
+
+// Membership POV: bulk onboard (file only; backend infers membership from auth)
+export const bulkOnboardMembership = async (
+  params: { businessCode: string; userType: string },
+  formData: FormData
+): Promise<MembershipBulkOnboardResponse> => {
+  const response = await API.post<MembershipBulkOnboardResponse>(
+    `/api/v2/memberships/bulk-onboard?userType=${params.userType}&businessCode=${params.businessCode}`,
+    formData,
+    { headers: { 'Content-Type': 'multipart/form-data' } }
+  );
+  return response.data;
+};
 
 // assign farmer to membership
 export const assignFarmerToMembership = async (params: {

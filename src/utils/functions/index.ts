@@ -1,6 +1,6 @@
 import {UserType} from './Enums';
 
-import { organizeAgentLinks, organizeFarmerLinks, SidebarSection } from '@/components/Sidebar/SidebarData';
+import { organizeAgentLinks, organizeFarmerLinks, organizeMembershipLinks, SidebarSection } from '@/components/Sidebar/SidebarData';
 
 /**
  * Gets the sidebar title based on the user's role and current pathname
@@ -22,6 +22,9 @@ export const getSidebarTitle = (superRole: UserType | null | undefined, pathname
     case UserType.FARMER:
       sections = organizeFarmerLinks();
       break;
+    case UserType.MEMBERSHIP:
+      sections = organizeMembershipLinks();
+      break;
     default:
       return "Dashboard";
   }
@@ -29,9 +32,11 @@ export const getSidebarTitle = (superRole: UserType | null | undefined, pathname
   // Flatten all links from all sections
   const allLinks = sections.flatMap((section) => section.links);
 
-  // Find the link that matches the current pathname
-  const currentLink = allLinks.find((link) => link.path === pathname);
+  // Find exact path match first
+  const exactMatch = allLinks.find((link) => link.path === pathname);
+  if (exactMatch) return exactMatch.label;
 
-  // Return the label of the current link, or "Dashboard" as fallback
-  return currentLink?.label ?? "Dashboard";
+  // For nested routes, use longest matching path (e.g. /membership/farmers/view-farmer/1 -> "Farmers")
+  const sortedByPathLength = [...allLinks].filter((link) => pathname.startsWith(link.path)).sort((a, b) => b.path.length - a.path.length);
+  return sortedByPathLength[0]?.label ?? "Dashboard";
 };
