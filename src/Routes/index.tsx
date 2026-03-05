@@ -1,13 +1,15 @@
-/* eslint-disable no-fallthrough */
-/* eslint-disable react/react-in-jsx-scope */
+ 
+ 
 import { Route, Routes } from "react-router-dom";
 
-import { agentDashboardRoutes } from "@/data/agentDashboard";
-import DashboardLayout from "@/layouts/Dashboard";
-import { selectRoles } from "@/states/slices/authReducer";
-import { useAppSelector } from "@/hooks/useRedux";
-import { getSuperRole, UserType } from "@/utils/functions/Enums";
-import { farmerDashboardRoutes } from "@/data/farmerDashboard";
+import { agentDashboardRoutes } from '@/data/agentDashboard';
+import { farmerDashboardRoutes } from '@/data/farmerDashboard';
+import { membershipDashboardRoutes } from '@/data/membershipDashboard';
+import { organizationDashboardRoutes } from '@/data/organizationDashboard';
+import { useAppSelector } from '@/hooks/useRedux';
+import DashboardLayout from '@/layouts/Dashboard';
+import { selectRoles } from '@/states/slices/authReducer';
+import { getSuperRole, UserType } from '@/utils/functions/Enums';
 
 const MainRoutes = () => {
   const roles = useAppSelector(selectRoles);
@@ -28,6 +30,16 @@ const MainRoutes = () => {
               
               case UserType.FARMER:
                 return farmerDashboardRoutes.map((route, index) => (
+                  <Route key={index} path={route.path} element={<route.element />} />
+                ));
+
+              case UserType.MEMBERSHIP:
+                return membershipDashboardRoutes.map((route, index) => (
+                  <Route key={index} path={route.path} element={<route.element />} />
+                ));
+
+              case UserType.ORGANIZATION:
+                return organizationDashboardRoutes.map((route, index) => (
                   <Route key={index} path={route.path} element={<route.element />} />
                 ));
 

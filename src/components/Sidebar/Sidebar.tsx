@@ -1,24 +1,30 @@
-/* eslint-disable react/react-in-jsx-scope */
-/* eslint-disable @typescript-eslint/no-explicit-any */
+ 
+ 
+import { Dialog, Transition } from "@headlessui/react";
+import { Fragment } from "react";
+import { useDispatch, useSelector } from "react-redux";
 import { Link, useNavigate } from "react-router-dom";
+
 import {
   SidebarLinkTypes,
   SidebarSection,
   organizeAgentLinks,
   organizeFarmerLinks,
+  organizeMembershipLinks,
 } from "./SidebarData";
+
+import { Close_Menu_Icon, Dashboard_Logo_Icon, Logout_Icon, Right_Sidebar_Icon } from "@/assets/images";
 import { useMediaQuery } from "@/hooks/useMediaQuery";
 import { logout, selectRoles } from "@/states/slices/authReducer";
-import { useDispatch, useSelector } from "react-redux";
-import { getSuperRole, UserType } from "@/utils/functions/Enums";
-import { Dialog, Transition } from "@headlessui/react";
-
 import {
   selectBusinessName,
   //selectBusinessWebsite,
 } from "@/states/slices/businessReducer";
-import { Fragment } from "react";
-import { Close_Menu_Icon, Dashboard_Logo_Icon, Logout_Icon, Right_Sidebar_Icon } from "@/assets/images";
+import { getSuperRole, UserType } from "@/utils/functions/Enums";
+
+
+
+
 interface SidebarProps {
   open: boolean;
   onClose: () => void;
@@ -31,9 +37,9 @@ export const Sidebar = (props: SidebarProps) => {
   const navigate = useNavigate();
   const roles = useSelector(selectRoles);
   //const businessLogo = useSelector(selectBusinessLogo);
-  
+
   const businessName = useSelector(selectBusinessName);
- // const businessWebsite = useSelector(selectBusinessWebsite);
+  // const businessWebsite = useSelector(selectBusinessWebsite);
 
   const getSidebarSections = (): SidebarSection[] => {
     const superRole = getSuperRole(roles);
@@ -45,6 +51,8 @@ export const Sidebar = (props: SidebarProps) => {
         return organizeAgentLinks();
       case UserType.FARMER:
         return organizeFarmerLinks();
+      case UserType.MEMBERSHIP:
+        return organizeMembershipLinks();
       default:
         // Return empty sections for other roles
         return [];
@@ -58,21 +66,21 @@ export const Sidebar = (props: SidebarProps) => {
       {/* Logo/Brand Section */}
       <div className="px-3 py-6 flex items-center justify-between mt-6">
         <div className="flex items-center gap-2">
-        <img src={Dashboard_Logo_Icon} alt="Right Sidebar Icon" className="" />
-        <h1 className="text-[#1e1e1e] font-medium text-[13px] leading-tight tracking-wide">
-          {businessName || "NomaOS"}
-        </h1>
+          <img src={Dashboard_Logo_Icon} alt="Right Sidebar Icon" className="" />
+          <h1 className="text-[#1e1e1e] font-medium text-[13px] leading-tight tracking-wide">
+            {businessName || "NomaOS"}
+          </h1>
         </div>
 
         <button className="lg:flex items-center gap-2 hidden " onClick={props.onClose}>
-        <img src={Right_Sidebar_Icon} alt="Right Sidebar Icon" className="" />
+          <img src={Right_Sidebar_Icon} alt="Right Sidebar Icon" className="" />
         </button>
 
         <button className="lg:hidden flex items-center gap-2" onClick={props.onClose}>
-        <img src={Close_Menu_Icon} alt="Close Menu Icon" className="" />
+          <img src={Close_Menu_Icon} alt="Close Menu Icon" className="" />
         </button>
-        
-        
+
+
       </div>
 
       {/* Navigation Sections */}
@@ -141,7 +149,7 @@ export const Sidebar = (props: SidebarProps) => {
             >
               <Dialog.Panel className="relative w-64 bg-[#F1F1F3] h-full shadow-xl">
                 {/* Close button */}
-              
+
                 {sidebarContent}
               </Dialog.Panel>
             </Transition.Child>
@@ -172,17 +180,16 @@ const SidebarLink = ({ link, isActive, onClose }: SidebarLinkProps) => {
       className="block"
     >
       <button
-        className={`w-full flex items-center gap-2 px-3 py-2 rounded-lg transition-colors ${
-          isActive
+        className={`w-full flex items-center gap-2 px-3 py-2 rounded-lg transition-colors ${isActive
             ? "bg-white text-[#059669] shadow-[0px_1px_2px_0px_rgba(0,0,0,0.13)]"
             : "text-[#686868] hover:bg-[#f1f1f3]"
-        }`}
+          }`}
       >
         <div className={isActive ? "text-[#059669]" : "text-[#686868]"}>
           {isActive ? link.icon : link.iconInActive}
         </div>
         <span className={`text-[14px] font-medium ${isActive ? "text-[#059669]" : "text-[#686868]"}`}>
-          {link.label}
+          {link.label.length > 15 ? `${link.label.slice(0, 15)  }...` : link.label}
         </span>
       </button>
     </Link>

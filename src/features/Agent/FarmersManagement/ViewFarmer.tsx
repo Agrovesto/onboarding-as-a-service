@@ -13,10 +13,10 @@ import EditPersonalInformationModal from '@/components/farmer/EditPersonalInform
 import LinkMembershipModal from '@/components/farmer/LinkMembershipModal';
 import RemoveMembershipModal from '@/components/farmer/RemoveMembershipModal';
 import UploadLiveImageModal from '@/components/farmer/UploadLiveImageModal';
-import { getFarmerProfile, getFarmerFarm, removeFarmerFromMembership, updateFarmerProfile } from '@/services/agent';
+import { getFarmerProfile, getFarmerFarm, getMembershipFarmerDetails, removeFarmerFromMembership, updateFarmerProfile } from '@/services/agent';
 import { FarmListItem } from '@/services/agent/type';
 import { sharedApis } from '@/services/shared';
-import { FarmerProfileDto } from '@/services/shared/type';
+import { CooperativeInformation, FarmerProfileDto } from '@/services/shared/type';
 import { selectBusinessCode } from '@/states/slices/businessReducer';
 
 
@@ -24,6 +24,7 @@ const ViewFarmer = () => {
   const { farmerUserId } = useParams<{ farmerUserId: string }>();
   const businessCode = useSelector(selectBusinessCode);
   const location = useLocation();
+  const basePath = location.pathname.startsWith('/membership') ? '/membership' : '/agent';
   const [searchParams] = useSearchParams();
   const getFarmerId = searchParams.get('Id');
 
@@ -88,8 +89,9 @@ const ViewFarmer = () => {
     if (!dateString) return 'N/A';
     return moment(dateString).format('DD MMM YYYY');
   };
-  // fetch farms
+  // fetch farms (agent only; membership farms come from getMembershipFarmerDetails)
   const fetchFarms = useCallback(async () => {
+    if (basePath === '/membership') return;
     if (!getFarmerId || !businessCode) return;
     setFarmsLoading(true);
     try {
@@ -104,13 +106,13 @@ const ViewFarmer = () => {
     } finally {
       setFarmsLoading(false);
     }
-  }, [getFarmerId, businessCode]);
+  }, [basePath, getFarmerId, businessCode]);
 
   useEffect(() => {
-    if (activeTab === 'farms' && getFarmerId && businessCode) {
+    if (activeTab === 'farms' && basePath === '/agent' && getFarmerId && businessCode) {
       void fetchFarms();
     }
-  }, [activeTab, getFarmerId, businessCode, fetchFarms]);
+  }, [activeTab, basePath, getFarmerId, businessCode, fetchFarms]);
 
   useEffect(() => {
     const onDocClick = (e: MouseEvent) => {
@@ -132,9 +134,24 @@ const ViewFarmer = () => {
 
       setIsLoading(true);
       try {
-        const response = await getFarmerProfile({ userId: farmerUserId });
-        // getFarmerProfile returns FarmerProfileDto directly (response.data.data)
-        setFarmerData(response);
+        if (basePath === '/membership') {
+          const response = await getMembershipFarmerDetails({ userId: farmerUserId });
+          setFarmerData({
+            location: response.location,
+            personalInformation: response.personalInformation,
+            cooperativeInformation: (response.cooperativeInformation ?? []) as CooperativeInformation[],
+          });
+          const farmList: FarmListItem[] = (response.farms ?? []).map((f) => ({
+            farmId: f.farmId ?? undefined,
+            landSize: f.landSize,
+            mappingStatus: f.mappingStatus,
+            dateAdded: f.dateAdded,
+          }));
+          setFarms(farmList);
+        } else {
+          const response = await getFarmerProfile({ userId: farmerUserId });
+          setFarmerData(response);
+        }
       } catch (error) {
         console.error('Error fetching farmer details:', error);
         toast.error('Failed to load farmer details');
@@ -144,7 +161,7 @@ const ViewFarmer = () => {
     };
 
     void fetchFarmerDetail();
-  }, [farmerUserId]);
+  }, [farmerUserId, basePath]);
 
   useEffect(() => {
     const fetchWalletData = async () => {
@@ -174,8 +191,24 @@ const ViewFarmer = () => {
   const refreshFarmerData = async () => {
     if (!farmerUserId) return;
     try {
-      const response = await getFarmerProfile({ userId: farmerUserId });
-      setFarmerData(response);
+      if (basePath === '/membership') {
+        const response = await getMembershipFarmerDetails({ userId: farmerUserId });
+        setFarmerData({
+          location: response.location,
+          personalInformation: response.personalInformation,
+          cooperativeInformation: (response.cooperativeInformation ?? []) as CooperativeInformation[],
+        });
+        const farmList: FarmListItem[] = (response.farms ?? []).map((f) => ({
+          farmId: f.farmId ?? undefined,
+          landSize: f.landSize,
+          mappingStatus: f.mappingStatus,
+          dateAdded: f.dateAdded,
+        }));
+        setFarms(farmList);
+      } else {
+        const response = await getFarmerProfile({ userId: farmerUserId });
+        setFarmerData(response);
+      }
     } catch (error) {
       console.error('Error refreshing farmer data:', error);
     }
@@ -207,8 +240,24 @@ const ViewFarmer = () => {
       setSelectedMembershipForRemoval(null);
 
       // Refresh farmer data
-      const response = await getFarmerProfile({ userId: farmerUserId });
-      setFarmerData(response);
+      if (basePath === '/membership') {
+        const response = await getMembershipFarmerDetails({ userId: farmerUserId });
+        setFarmerData({
+          location: response.location,
+          personalInformation: response.personalInformation,
+          cooperativeInformation: (response.cooperativeInformation ?? []) as CooperativeInformation[],
+        });
+        const farmList: FarmListItem[] = (response.farms ?? []).map((f) => ({
+          farmId: f.farmId ?? undefined,
+          landSize: f.landSize,
+          mappingStatus: f.mappingStatus,
+          dateAdded: f.dateAdded,
+        }));
+        setFarms(farmList);
+      } else {
+        const response = await getFarmerProfile({ userId: farmerUserId });
+        setFarmerData(response);
+      }
     } catch (error: unknown) {
       console.error('Error removing farmer from membership:', error);
       const errorMessage = (error as { response?: { data?: { message?: string } } }).response?.data?.message;
@@ -242,8 +291,17 @@ const ViewFarmer = () => {
       setIsEditLocationModalOpen(false);
 
       // Refresh farmer data
-      const response = await getFarmerProfile({ userId: farmerUserId });
-      setFarmerData(response);
+      if (basePath === '/membership') {
+        const response = await getMembershipFarmerDetails({ userId: farmerUserId });
+        setFarmerData({
+          location: response.location,
+          personalInformation: response.personalInformation,
+          cooperativeInformation: (response.cooperativeInformation ?? []) as CooperativeInformation[],
+        });
+      } else {
+        const response = await getFarmerProfile({ userId: farmerUserId });
+        setFarmerData(response);
+      }
     } catch (error: unknown) {
       console.error('Error updating farmer location:', error);
       const errorMessage = (error as { response?: { data?: { message?: string } } }).response?.data?.message;
@@ -288,9 +346,16 @@ const ViewFarmer = () => {
       setIsEditPersonalInfoModalOpen(false);
 
       // Refresh farmer data
-      const response = await getFarmerProfile({ userId: farmerUserId });
-      if (response) {
-        setFarmerData(response);
+      if (basePath === '/membership') {
+        const response = await getMembershipFarmerDetails({ userId: farmerUserId });
+        setFarmerData({
+          location: response.location,
+          personalInformation: response.personalInformation,
+          cooperativeInformation: (response.cooperativeInformation ?? []) as CooperativeInformation[],
+        });
+      } else {
+        const response = await getFarmerProfile({ userId: farmerUserId });
+        if (response) setFarmerData(response);
       }
     } catch (error: unknown) {
       console.error('Error updating personal information:', error);
@@ -343,7 +408,7 @@ const ViewFarmer = () => {
       {/* Breadcrumb Navigation */}
       <div className="mb-4 border-b border-[#e4e4e6] p-4">
         <div className="flex items-center gap-2 text-[16px]">
-          <Link to="/agent/farmers" className="text-[#686868] hover:text-[#059669]">
+          <Link to={`${basePath}/farmers`} className="text-[#686868] hover:text-[#059669]">
             Farmers
           </Link>
           <span className="text-[#686868] font-medium">&gt;</span>
@@ -719,7 +784,7 @@ const ViewFarmer = () => {
                         {farmDropdownIndex === index && (
                           <div className="absolute right-4 top-12 z-20 bg-white border border-[#e4e4e6] rounded-[12px] shadow-lg overflow-hidden">
                             <Link
-                              to={`/agent/farmers/view-farmer/${farmerUserId}/farm/${farm.farmId}/farmerId/${getFarmerId}`}
+                              to={`${basePath}/farmers/view-farmer/${farmerUserId}/farm/${farm.farmId}/farmerId/${getFarmerId}`}
                               className="block w-full text-left px-4 py-2 hover:bg-[#f1f1f3] text-[#686868] text-[13px]"
                               onClick={() => setFarmDropdownIndex(null)}
                             >
@@ -753,7 +818,7 @@ const ViewFarmer = () => {
                     <div className="flex items-center justify-between mb-3">
                       <span className="text-[#686868] text-[14px] font-medium">#{index + 1}</span>
                       <Link
-                        to={`/agent/farmers/view-farmer/${farmerUserId}/farm/${farm.farmId}?Id=${farmId}`}
+                        to={`${basePath}/farmers/view-farmer/${farmerUserId}/farm/${farm.farmId}?Id=${farmId}`}
                         className="flex items-center gap-2 px-3 py-2 border border-[#e4e4e6] rounded-[8px] text-[#686868] text-[13px] hover:bg-[#f1f1f3]"
                       >
                         <Eye className="w-4 h-4" />

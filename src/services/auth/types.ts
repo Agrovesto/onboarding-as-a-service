@@ -107,10 +107,10 @@ export interface OrganizationSignupResponsePayload {
   }
 
   export interface CreateAccountPayloadTypes {
-    phoneNumber?: string;
-    pin?: string;
-    password?: string;
-    email?: string;
+    phoneNumber?: string | null;
+    pin?: string | null;
+    password?: string | null;
+    email?: string | null;
   }
   export interface CreateAccountResponse{
       code: string;
@@ -198,7 +198,3 @@ code: string;
     managerRoleOther?: string;
   }
 
-  export interface CompleteOrganizationOnboardingParams {
-    userId: string;
-    businessCode: string;
-  }

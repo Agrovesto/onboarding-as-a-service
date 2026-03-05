@@ -1,4 +1,4 @@
- 
+
 import {
   FileQuestion,
   HomeIcon,
@@ -7,9 +7,29 @@ import {
   UserIcon,
   Wallet2Icon,
   WarehouseIcon,
-} from "lucide-react";
+} from 'lucide-react';
 
-import { Activity_Active_Icon, Activity_Inactive_Icon, Coop_Active_Icon, Coop_Inactive_Icon, Dashboard_Active_Icon, Dashboard_Inactive_Icon, Farmer_Active_Icon, Farmer_Inactive_Icon, Profile_Active_Icon, Profile_Inactive_Icon, Report_Active_Icon, Report_Inactive_Icon, Settings_Active_Icon, Settings_Inactive_Icon } from "@/assets/images";
+import {
+  Activity_Active_Icon,
+  Activity_Inactive_Icon,
+  Coop_Active_Icon,
+  Coop_Inactive_Icon,
+  Dashboard_Active_Icon,
+  Dashboard_Inactive_Icon,
+  Farmer_Active_Icon,
+  Farmer_Inactive_Icon,
+  Profile_Active_Icon,
+  Profile_Inactive_Icon,
+  Report_Active_Icon,
+  Report_Inactive_Icon,
+  Settings_Active_Icon,
+  Settings_Inactive_Icon,
+  User_Group_Active_Icon,
+  Farms_Icon,
+  User_Group_Inactive_Icon,
+  Warehouse_Active_Icon,
+  Warehouse_Inactive_Icon,
+} from '@/assets/images';
 
 
 export const agentSidebarLinks = [
@@ -104,7 +124,7 @@ export const farmerSidebarLinks = [
   {
     label: "Dashboard",
     path: "/farmer",
-      icon: <img src={Dashboard_Active_Icon} alt="Dashboard Home Icon" />,
+    icon: <img src={Dashboard_Active_Icon} alt="Dashboard Home Icon" />,
     iconInActive: <img src={Dashboard_Active_Icon} alt="Dashboard Home Icon" />,
     alt: "Overview",
   },
@@ -462,6 +482,82 @@ export const organizeAgentLinks = (): SidebarSection[] => {
         {
           label: "Settings",
           path: "/agent/settings",
+          icon: <img src={Settings_Active_Icon} alt="Settings Active Icon" />,
+          iconInActive: <img src={Settings_Inactive_Icon} alt="Settings Inactive Icon" />,
+          alt: "Settings",
+        },
+      ],
+    },
+  ];
+};
+
+export const organizeMembershipLinks = (): SidebarSection[] => {
+  return [
+    {
+      title: 'MAIN',
+      links: [
+        {
+          label: 'Dashboard',
+          path: '/membership',
+          icon: <img src={Dashboard_Active_Icon} alt="Dashboard Home Icon" />,
+          iconInActive: <img src={Dashboard_Inactive_Icon} alt="Dashboard Inactive Icon" />,
+          alt: 'Overview',
+        },
+        {
+          label: 'Farmers',
+          path: '/membership/farmers',
+          icon: <img src={Farmer_Active_Icon} alt="Farmer Active Icon" />,
+          iconInActive: <img src={Farmer_Inactive_Icon} alt="Farmer Inactive Icon" />,
+          alt: 'Farmers',
+        },
+        {
+          label: 'Agents',
+          path: '/membership/agents',
+          icon: <img src={User_Group_Active_Icon} alt="Agents Icon" />,
+          iconInActive: <img src={User_Group_Inactive_Icon} alt="Agents Icon" />,
+          alt: 'Agents',
+        },
+        {
+          label: 'Warehouse Management',
+          path: '/membership/warehouse-management',
+          icon: <img src={Warehouse_Active_Icon} alt="Warehouse Management Icon" />,
+          iconInActive: <img src={Warehouse_Inactive_Icon} alt="Warehouse Management Icon" />,
+          alt: 'Warehouse Management',
+        },
+      ],
+    },
+    {
+      title: "REPORTING & INSIGHTS",
+      links: [
+        {
+          label: "Activities",
+          path: "/membership/activities",
+          icon: <img src={Activity_Active_Icon} alt="Activity Active Icon" />,
+          iconInActive: <img src={Activity_Inactive_Icon} alt="Activity Inactive Icon" />,
+          alt: "Activities",
+        },
+        {
+          label: "Reports",
+          path: "/membership/reports",
+          icon: <img src={Report_Active_Icon} alt="Report Active Icon" />,
+          iconInActive: <img src={Report_Inactive_Icon} alt="Report Inactive Icon" />,
+          alt: "Reports",
+        },
+      ],
+    },
+    {
+      title: "ACCOUNT & PREFERENCES",
+      links: [
+        {
+          label: "Profile",
+          path: "/membership/profile",
+          icon: <img src={Profile_Active_Icon} alt="Profile Active Icon" />,
+          iconInActive: <img src={Profile_Inactive_Icon} alt="Profile Inactive Icon" />,
+          alt: "Profile",
+        },
+        {
+          label: "Settings",
+          path: "/membership/settings",
           icon: <img src={Settings_Active_Icon} alt="Settings Active Icon" />,
           iconInActive: <img src={Settings_Inactive_Icon} alt="Settings Inactive Icon" />,
           alt: "Settings",

@@ -186,6 +186,7 @@ export interface AgentDashboard {
 /** Inner payload of the membership dashboard API (data property) */
 export interface MembershipDashboardData {
   membership: {
+    userId: string;
     membershipId: number;
     name: string;
     membershipType: string;
@@ -195,6 +196,8 @@ export interface MembershipDashboardData {
   };
   summary: {
     totalFarmers: number;
+    totalAgents: number;
+    totalFarmSize: number;
     totalFarms: number;
     farmsMapped: number;
     mappingProgressPercentage: number;
@@ -205,6 +208,9 @@ export interface MembershipDashboardData {
     inProgress: number;
     notStarted: number;
   };
+  farmerLinkHistogram?: Array<{ period?: string; count?: number }>;
+  recentActivities?: Array<{ id?: string; message?: string; createdAt?: string }>;
+  canAddFarmer?: boolean;
 }
 
 export interface MembershipDashboard {
@@ -235,8 +241,86 @@ export interface CreateMembershipPayload {
     membershipLeaderMiddleName: string;
     membershipLeaderLastName: string;
     membershipLeaderGender: string;
-  
   }
+
+/** Membership POV: list item from GET /api/v2/memberships/farmers */
+export interface MembershipFarmerListItem {
+  id: number;
+  farmerUserId: string;
+  fullName: string;
+  state: string | null;
+  lga: string | null;
+  mappingStatus: string;
+  level: string;
+  dateAdded: string;
+  totalFarms: number;
+  landSize: number;
+}
+
+/** Membership POV: farmer details from GET /api/v2/memberships/farmer-details */
+export interface MembershipFarmerDetailsResponse {
+  location: {
+    state: string;
+    lga: string;
+    ward: string;
+    location: string;
+  };
+  personalInformation: {
+    id: number;
+    userId: string;
+    name: string;
+    gender: string;
+    dateOfBirth: string;
+    phoneNumber: string;
+    email: string;
+    bvn: string;
+    nin: string;
+    farmerImage: string | null;
+    farmerLevel: string;
+    isActive: boolean;
+    dateRegistered: string;
+  };
+  farms: Array<{
+    farmId?: string;
+    landSize?: number;
+    mappingStatus?: string;
+    dateAdded?: string;
+    [key: string]: unknown;
+  }>;
+  wallet?: unknown;
+  activityLogs?: unknown[];
+  cooperativeInformation: unknown[];
+}
+
+/** Membership POV: payload for POST /api/v2/memberships/create-farmer */
+export interface CreateMembershipFarmerPayload {
+  bvn: string;
+  nin: string;
+  phoneNumber: string;
+  firstName: string;
+  middleName: string;
+  lastName: string;
+  gender: string;
+  dateOfBirth: string;
+  location: string;
+  state: string;
+  lga: string;
+  ward: string;
+  farmerCategory: string;
+  highestLevelOfEducation: string;
+  yearsInAgric: number;
+  valueChainDto: Array<{ valueChainType: string; items: string[] }>;
+}
+
+/** Membership POV: response from POST /api/v2/memberships/bulk-onboard */
+export interface MembershipBulkOnboardResponse {
+  data: {
+    total: number;
+    successful: number;
+    failed: number;
+    errors: string[];
+  };
+}
 
   export const FARM_DOCUMENT_TYPES = ['LandDocument', 'LandOwnerShip', 'LandLease'] as const;
   export type FarmDocumentType = (typeof FARM_DOCUMENT_TYPES)[number];
