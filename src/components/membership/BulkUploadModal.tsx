@@ -4,7 +4,7 @@ import { useState, Fragment, useRef } from 'react';
 import toast from 'react-hot-toast';
 
 import { Bulk_Upload_Icon, Upload_document_icon } from '@/assets/images';
-import { bulkUploadFarmers } from '@/services/agent';
+import { bulkUploadFarmers, bulkOnboardMembership } from '@/services/agent';
 import { UserType } from '@/utils/functions/Enums';
 
 interface BulkUploadModalProps {
@@ -12,10 +12,13 @@ interface BulkUploadModalProps {
   onClose: () => void;
   onSuccess?: () => void;
   businessCode: string;
+  /** Agent context: IDs to assign farmers to. Ignored when useMembershipEndpoint is true. */
   membershipIds?: string[];
+  /** When true, use membership POV endpoint (backend infers membership from auth). No cooperativeIds sent. */
+  useMembershipEndpoint?: boolean;
 }
 
-const BulkUploadModal = ({ isOpen, onClose, onSuccess, businessCode, membershipIds = [] }: BulkUploadModalProps) => {
+const BulkUploadModal = ({ isOpen, onClose, onSuccess, businessCode, membershipIds = [], useMembershipEndpoint = false }: BulkUploadModalProps) => {
   const [file, setFile] = useState<File | null>(null);
   const [isUploading, setIsUploading] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
@@ -77,15 +80,12 @@ const BulkUploadModal = ({ isOpen, onClose, onSuccess, businessCode, membershipI
       return;
     }
 
-    if (!membershipIds.length) {
-      toast.error('At least one membership is required');
-      return;
-    }
-
-    const cooperativeIds = membershipIds.filter(Boolean);
-    if (cooperativeIds.length === 0) {
-      toast.error('Valid membership IDs are required');
-      return;
+    if (!useMembershipEndpoint) {
+      const cooperativeIds = membershipIds.filter(Boolean);
+      if (cooperativeIds.length === 0) {
+        toast.error('Valid membership IDs are required');
+        return;
+      }
     }
 
     setIsUploading(true);
@@ -93,16 +93,26 @@ const BulkUploadModal = ({ isOpen, onClose, onSuccess, businessCode, membershipI
       const formData = new FormData();
       formData.append('file', file);
 
-      await bulkUploadFarmers(
-        {
-          businessCode,
-          userType: UserType.FARMER,
-          cooperativeIds,
-        },
-        formData
-      );
-
-      toast.success('Farmers uploaded successfully');
+      if (useMembershipEndpoint) {
+        const response = await bulkOnboardMembership(
+          { businessCode, userType: UserType.FARMER },
+          formData
+        );
+        const { total, successful, failed, errors } = response.data ?? {};
+        if (failed !== undefined && failed > 0 && errors.length) {
+          toast.success(`${successful ?? 0} farmers uploaded. ${failed} failed.`);
+          errors.slice(0, 3).forEach((msg) => toast.error(msg));
+        } else {
+          toast.success(`${successful ?? total ?? 0} farmers uploaded successfully`);
+        }
+      } else {
+        const cooperativeIds = membershipIds.filter(Boolean);
+        await bulkUploadFarmers(
+          { businessCode, userType: UserType.FARMER, cooperativeIds },
+          formData
+        );
+        toast.success('Farmers uploaded successfully');
+      }
       onSuccess?.();
       onClose();
       setFile(null);

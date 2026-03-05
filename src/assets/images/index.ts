@@ -60,3 +60,7 @@ export {default as Add_Farm_Icon} from './add-farm-icon.svg';
 export {default as File_Icon} from './pdf-file-icon.svg';
 export {default as Bulk_Upload_Icon} from './bulk-upload-icon.svg';
 export {default as Upload_document_icon} from './document-attachment.svg';
+export {default as User_Group_Inactive_Icon} from './user-group.svg';
+export {default as User_Group_Active_Icon} from './user-group-active.svg';
+export {default as Warehouse_Inactive_Icon} from './warehouse-inactive.svg';
+export {default as Warehouse_Active_Icon} from './warehouse-active.svg';

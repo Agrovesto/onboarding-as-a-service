@@ -39,18 +39,18 @@ export enum UserType {
 
 
   export const userTypeRoutes: Record<UserType, string> = {
-    [UserType.BUSINESS]: "/",
-    [UserType.ORGANIZATION]: "/",
-    [UserType.AGENT]: "/agent",
-    [UserType.COOPERATIVE]: "/",
-    [UserType.MEMBERSHIP]: "/",
-    [UserType.FARMER]: "/farmer",
-    [UserType.ADMIN]: "/",
-    [UserType.WAREHOUSE]: "/",
-    [UserType.OPERATION]: "/",
-    [UserType.SUPERVISOR]: "/",
-    [UserType.FIELD]: "/",
-    [UserType.SALES]: "/",
-    [UserType.FINANCE]: "/"
+    [UserType.BUSINESS]: '/',
+    [UserType.ORGANIZATION]: '/organization',
+    [UserType.AGENT]: '/agent',
+    [UserType.COOPERATIVE]: '/',
+    [UserType.MEMBERSHIP]: '/membership',
+    [UserType.FARMER]: '/farmer',
+    [UserType.ADMIN]: '/',
+    [UserType.WAREHOUSE]: '/',
+    [UserType.OPERATION]: '/',
+    [UserType.SUPERVISOR]: '/',
+    [UserType.FIELD]: '/',
+    [UserType.SALES]: '/',
+    [UserType.FINANCE]: '/',
   };
   

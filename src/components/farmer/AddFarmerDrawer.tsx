@@ -8,6 +8,8 @@ import Drawer from '@/components/ui/Drawer';
 import { Cities, States, Wards } from '@/services/admin/agents/types';
 import cooperativeApis from '@/services/admin/cooperatives/cooperativeApis';
 import { Cooperatives, CooperativesResponse } from '@/services/admin/cooperatives/types';
+import { assignFarmerToMembership, createMembershipFarmer } from '@/services/agent';
+import { CreateMembershipFarmerPayload } from '@/services/agent/type';
 import { authApis } from '@/services/auth/authApis';
 import { sharedApis } from '@/services/shared';
 import { valueChainData } from '@/services/shared/type';
@@ -17,9 +19,11 @@ import { selectBusinessCode } from '@/states/slices/businessReducer';
 interface AddFarmerDrawerProps {
   isOpen: boolean;
   onClose: () => void;
+  /** When set (e.g. from membership dashboard), farmer is assigned to this membership and cooperative step is skipped */
+  membershipId?: string;
 }
 
-const AddFarmerDrawer = ({ isOpen, onClose }: AddFarmerDrawerProps) => {
+const AddFarmerDrawer = ({ isOpen, onClose, membershipId }: AddFarmerDrawerProps) => {
   const businessCode = useSelector(selectBusinessCode);
   const currentUser = useSelector(selectUser);
   const [step, setStep] = useState(1);
@@ -32,6 +36,7 @@ const AddFarmerDrawer = ({ isOpen, onClose }: AddFarmerDrawerProps) => {
   const [bvn, setBvn] = useState('');
   const [firstName, setFirstName] = useState('');
   const [lastName, setLastName] = useState('');
+  const [middleName, setMiddleName] = useState('');
   const [createdUserId, setCreatedUserId] = useState<string>('');
 
   // Step 2: Location and farming details
@@ -65,6 +70,7 @@ const AddFarmerDrawer = ({ isOpen, onClose }: AddFarmerDrawerProps) => {
       setBvn('');
       setFirstName('');
       setLastName('');
+      setMiddleName('');
       setCreatedUserId('');
       setSelectedState(null);
       setSelectedLga(null);
@@ -121,8 +127,9 @@ const AddFarmerDrawer = ({ isOpen, onClose }: AddFarmerDrawerProps) => {
     void getWards();
   }, [selectedLga]);
 
-  // Fetch cooperatives
+  // Fetch cooperatives (skip when membershipId is set - we assign to that membership instead)
   useEffect(() => {
+    if (membershipId) return;
     const fetchCooperatives = async () => {
       try {
         const response = await cooperativeApis.getCooperatives({ businessCode: businessCode ?? '' }) as CooperativesResponse;
@@ -136,7 +143,7 @@ const AddFarmerDrawer = ({ isOpen, onClose }: AddFarmerDrawerProps) => {
     if (isOpen && step >= 3) {
       void fetchCooperatives();
     }
-  }, [isOpen, step, businessCode]);
+  }, [isOpen, step, businessCode, membershipId]);
 
   // Filter functions
   const filteredStates = states.filter((state) =>
@@ -154,6 +161,11 @@ const AddFarmerDrawer = ({ isOpen, onClose }: AddFarmerDrawerProps) => {
 
   // Step 1: Create Account
   const handleCreateAccount = async () => {
+    if (!businessCode) {
+      toast.error('Business code not found');
+      return;
+    }
+
     if (!email && !phoneNumber) {
       toast.error('Please provide either email or phone number');
       return;
@@ -193,6 +205,11 @@ const AddFarmerDrawer = ({ isOpen, onClose }: AddFarmerDrawerProps) => {
 
   // Step 4: Create Profile
   const handleCreateProfile = async () => {
+    if (!businessCode) {
+      toast.error('Business code not found');
+      return;
+    }
+
     if (!createdUserId) {
       toast.error('User ID not found. Please start over.');
       return;
@@ -258,8 +275,25 @@ const AddFarmerDrawer = ({ isOpen, onClose }: AddFarmerDrawerProps) => {
         ],
       };
 
-      const response = await authApis.CreateProfile(params, payload);
-      toast.success(response.message || 'Farmer added successfully');
+      await authApis.CreateProfile(params, payload);
+
+      if (membershipId && businessCode && createdUserId) {
+        try {
+          const numericId = Number(createdUserId);
+          if (!Number.isNaN(numericId)) {
+            await assignFarmerToMembership({
+              businessCode,
+              cooperativeIds: [membershipId],
+              Id: numericId,
+            });
+          }
+        } catch (assignErr) {
+          console.error('Error assigning farmer to membership:', assignErr);
+          toast.error('Farmer created but could not link to membership. You can link them from the farmer list.');
+        }
+      }
+
+      toast.success('Farmer added successfully');
       onClose();
     } catch (error: unknown) {
       const errorMessage = (error as { response?: { data?: { message?: string } } }).response?.data?.message;
@@ -269,25 +303,89 @@ const AddFarmerDrawer = ({ isOpen, onClose }: AddFarmerDrawerProps) => {
     }
   };
 
+  // Membership POV: create farmer via membership endpoint (no CreateAccount)
+  const handleCreateMembershipFarmer = async () => {
+    if (!businessCode || !selectedState || !selectedLga || !selectedWard) {
+      toast.error('Please complete location details');
+      return;
+    }
+    if (!firstName.trim() || !lastName.trim()) {
+      toast.error('Please provide first name and last name');
+      return;
+    }
+    const payload: CreateMembershipFarmerPayload = {
+      bvn: bvn || '',
+      nin: nin || '',
+      phoneNumber: phoneNumber || '',
+      firstName: firstName.trim(),
+      middleName: middleName.trim(),
+      lastName: lastName.trim(),
+      gender: '',
+      dateOfBirth: '',
+      location: selectedWard.name || '',
+      state: selectedState.state || '',
+      lga: selectedLga.name || '',
+      ward: selectedWard.name || '',
+      farmerCategory: farmerCategory || '',
+      highestLevelOfEducation: '',
+      yearsInAgric: 0,
+      valueChainDto: [],
+    };
+    try {
+      setIsLoading(true);
+      await createMembershipFarmer(
+        { businessCode, userType: 'Farmer' },
+        payload
+      );
+      toast.success('Farmer added successfully');
+      onClose();
+    } catch (error: unknown) {
+      const err = error as { response?: { data?: { message?: string } } };
+      toast.error(err.response?.data?.message ?? 'Failed to add farmer');
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
   const handleNext = () => {
     if (step === 1) {
-      void handleCreateAccount();
+      if (membershipId) {
+        if (!phoneNumber.trim()) {
+          toast.error('Please provide phone number');
+          return;
+        }
+        if (!firstName.trim() || !lastName.trim()) {
+          toast.error('Please provide first name and last name');
+          return;
+        }
+        setStep(2);
+      } else {
+        void handleCreateAccount();
+      }
     } else if (step === 2) {
       if (!selectedState || !selectedLga || !selectedWard) {
         toast.error('Please complete all location fields');
         return;
       }
-      setStep(3);
+      setStep(membershipId ? 4 : 3);
     } else if (step === 3) {
       setStep(4);
     } else if (step === 4) {
-      void handleCreateProfile();
+      if (membershipId) {
+        void handleCreateMembershipFarmer();
+      } else {
+        void handleCreateProfile();
+      }
     }
   };
 
   const handleBack = () => {
     if (step > 1) {
-      setStep(step - 1);
+      if (step === 4 && membershipId) {
+        setStep(2);
+      } else {
+        setStep(step - 1);
+      }
     }
   };
 
@@ -834,8 +932,13 @@ const AddFarmerDrawer = ({ isOpen, onClose }: AddFarmerDrawerProps) => {
             </div>
           </div>
 
-          {/* Cooperative (if selected) */}
-          {selectedCooperative && (
+          {/* Cooperative (if selected) or membership link */}
+          {membershipId ? (
+            <div className="border border-[#e4e4e6] rounded-[12px] p-4">
+              <h3 className="text-[#1e1e1e] text-[14px] font-semibold mb-2">Membership</h3>
+              <p className="text-[#686868] text-[13px]">This farmer will be linked to your membership.</p>
+            </div>
+          ) : selectedCooperative ? (
             <div className="border border-[#e4e4e6] rounded-[12px] p-4">
               <div className="flex items-center justify-between mb-3">
                 <h3 className="text-[#1e1e1e] text-[14px] font-semibold">Cooperative</h3>
@@ -851,7 +954,7 @@ const AddFarmerDrawer = ({ isOpen, onClose }: AddFarmerDrawerProps) => {
                 <span className="text-[#1e1e1e] text-[13px] font-medium">{selectedCooperative.name}</span>
               </div>
             </div>
-          )}
+          ) : null}
         </div>
       </div>
     );
