@@ -1,11 +1,12 @@
-import OrganizationActivities from '@/features/Organization/Activities/OrganizationActivities';
-import OrganizationAgentsManagement from '@/features/Organization/AgentsManagement/OrganizationAgentsManagement';
-import OrganizationFarmerManagement from '@/features/Organization/FarmersManagement/OrganizationFarmerManagement';
-import OrganizationInputFinancing from '@/features/Organization/Financing/OrganizationInputFinancing';
-import OrganizationMembershipManagement from '@/features/Organization/MembershipManagement/OrganizationMembershipManagement';
-import OrganizationDashboard from '@/features/Organization/overview/OrganizationDashboard';
-import OrganizationReports from '@/features/Organization/Reports/OrganizationReports';
-import OrganizationWarehouseManagement from '@/features/Organization/WarehouseManagement/OrganizationWarehouseManagement';
+import OrganizationActivities from "@/features/Organization/Activities/OrganizationActivities";
+import OrganizationAgentsManagement from "@/features/Organization/AgentsManagement/OrganizationAgentsManagement";
+import OrganizationFarmerManagement from "@/features/Organization/FarmersManagement/OrganizationFarmerManagement";
+import OrganizationInputFinancing from "@/features/Organization/Financing/OrganizationInputFinancing";
+import OrganizationMembershipManagement from "@/features/Organization/MembershipManagement/OrganizationMembershipManagement";
+import OrganizationDashboard from "@/features/Organization/overview/OrganizationDashboard";
+import OrganizationReports from "@/features/Organization/Reports/OrganizationReports";
+import OrganizationWarehouseManagement from "@/features/Organization/WarehouseManagement/OrganizationWarehouseManagement";
+
 
 export const organizationDashboardRoutes = [
   {
