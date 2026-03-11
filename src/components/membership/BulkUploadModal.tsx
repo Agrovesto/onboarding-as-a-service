@@ -4,7 +4,8 @@ import { useState, Fragment, useRef } from 'react';
 import toast from 'react-hot-toast';
 
 import { Bulk_Upload_Icon, Upload_document_icon } from '@/assets/images';
-import { bulkUploadFarmers, bulkOnboardMembership } from '@/services/agent';
+import { bulkUploadFarmers } from '@/services/agent';
+import { bulkOnboardMembership } from '@/services/membership';
 import { UserType } from '@/utils/functions/Enums';
 
 interface BulkUploadModalProps {

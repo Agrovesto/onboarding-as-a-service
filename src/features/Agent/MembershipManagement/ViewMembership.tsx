@@ -10,8 +10,10 @@ import { Farm_Mapping_Progress_Icon, People_Icon, Total_Farmers_Icon, Farms_Icon
 import StatCard from '@/components/dashboard/StatCard';
 import AddFarmerDrawer from '@/components/farmer/AddFarmerDrawer';
 import BulkUploadModal from '@/components/membership/BulkUploadModal';
-import { getMemberships, getMembershipDashboard, getFarmersByMembership } from '@/services/agent';
-import { Membership, MembershipDashboardData } from '@/services/agent/type';
+import { getMemberships, getFarmersByMembership } from '@/services/agent';
+import { Membership } from '@/services/agent/type';
+import { getMembershipDashboard } from '@/services/membership';
+import { MembershipDashboardData } from '@/services/membership/type';
 import { selectBusinessCode } from '@/states/slices/businessReducer';
 
 
@@ -29,9 +31,8 @@ interface Farmer {
 const ViewMembership = () => {
   const { membershipId } = useParams<{ membershipId: string }>();
   const [searchParams] = useSearchParams();
-  const id = searchParams.get('Id') || '';
-  console.log("this is the membership id", membershipId);
-  console.log("this is the id", id);
+  const id = searchParams.get('Id') ?? '';
+
   const navigate = useNavigate();
   const businessCode = useSelector(selectBusinessCode);
   const [membership, setMembership] = useState<Membership | null>(null);

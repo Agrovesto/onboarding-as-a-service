@@ -13,8 +13,9 @@ import EditPersonalInformationModal from '@/components/farmer/EditPersonalInform
 import LinkMembershipModal from '@/components/farmer/LinkMembershipModal';
 import RemoveMembershipModal from '@/components/farmer/RemoveMembershipModal';
 import UploadLiveImageModal from '@/components/farmer/UploadLiveImageModal';
-import { getFarmerProfile, getFarmerFarm, getMembershipFarmerDetails, removeFarmerFromMembership, updateFarmerProfile } from '@/services/agent';
+import { getFarmerProfile, getFarmerFarm, removeFarmerFromMembership, updateFarmerProfile } from '@/services/agent';
 import { FarmListItem } from '@/services/agent/type';
+import { getMembershipFarmerDetails } from '@/services/membership';
 import { sharedApis } from '@/services/shared';
 import { CooperativeInformation, FarmerProfileDto } from '@/services/shared/type';
 import { selectBusinessCode } from '@/states/slices/businessReducer';
@@ -202,7 +203,12 @@ const ViewFarmer = () => {
           farmId: f.farmId ?? undefined,
           landSize: f.landSize,
           mappingStatus: f.mappingStatus,
-          dateAdded: f.dateAdded,
+          dateAdded: f.dateAdded ?? undefined,
+          farmName: f.farmName ?? undefined,
+          location: f.location ?? undefined,
+          state: f.state ?? undefined,
+          lga: f.lga ?? undefined,
+          documentStatus: f.documentStatus ?? undefined,
         }));
         setFarms(farmList);
       } else {
@@ -551,7 +557,7 @@ const ViewFarmer = () => {
               <div className="flex items-center justify-between gap-4">
                 <div>
                   <p className="text-[#686868] text-[16px] mb-1">Gender</p>
-                  <p className="text-[#1e1e1e] text-[14px] font-medium">{personalInfo.gender || 'N/A'}</p>
+                  <p className="text-[#1e1e1e] text-[14px] font-medium">{personalInfo.gender ?? 'N/A'}</p>
                 </div>
                 <div>
                   <p className="text-[#686868] text-[16px] mb-1">Date of Birth</p>
@@ -567,7 +573,7 @@ const ViewFarmer = () => {
                   <p className="text-[#686868] text-[16px] mb-1">Phone Number</p>
                   <div className="flex items-center gap-2">
                     <p className="text-[#1e1e1e] text-[14px] font-medium">
-                      {personalInfo.phoneNumber || 'N/A'}
+                      {personalInfo.phoneNumber ?? 'N/A'}
                     </p>
                   </div>
                 </div>
@@ -575,7 +581,7 @@ const ViewFarmer = () => {
 
                 <div>
                   <p className="text-[#686868] text-[16px] mb-1">Email Address</p>
-                  <p className="text-[#1e1e1e] text-[14px] font-medium">{personalInfo.email || 'N/A'}</p>
+                  <p className="text-[#1e1e1e] text-[14px] font-medium">{personalInfo.email ?? 'N/A'}</p>
                 </div>
               </div>
 
@@ -588,7 +594,7 @@ const ViewFarmer = () => {
                 </div>
                 <div>
                   <p className="text-[#686868] text-[16px] mb-1">NIN</p>
-                  <p className="text-[#1e1e1e] text-[14px] font-medium">{personalInfo.nin || 'N/A'}</p>
+                  <p className="text-[#1e1e1e] text-[14px] font-medium">{personalInfo.nin ?? 'N/A'}</p>
                 </div>
               </div>
             </div>
@@ -630,72 +636,74 @@ const ViewFarmer = () => {
           </div>
 
           {/* Membership Information Section */}
-          <div className="bg-white border border-[#e4e4e6] rounded-[16px] ">
-            <div className="flex items-center justify-between rounded-t-[16px] bg-[#f8f8f8] mb-4 px-4 py-3 border-b border-[#e4e4e6]">
-              <h3 className="text-[#1e1e1e] text-[16px] font-semibold">Membership Information</h3>
-              <button
-                onClick={() => setIsLinkModalOpen(true)}
-                className="flex items-center gap-2 px-[16px] py-[10px] bg-white border border-[#e4e4e6] rounded-[16px] text-[#686868] text-[13px] font-medium hover:bg-[#f1f1f3] transition-colors"
-              >
-                <img src={Link_Coop_Icon} alt="link cooperative" className="" />
-                Link to membership
-              </button>
-            </div>
+          {basePath === '/agent' && (
+            <div className="bg-white border border-[#e4e4e6] rounded-[16px] ">
+              <div className="flex items-center justify-between rounded-t-[16px] bg-[#f8f8f8] mb-4 px-4 py-3 border-b border-[#e4e4e6]">
+                <h3 className="text-[#1e1e1e] text-[16px] font-semibold">Membership Information</h3>
+                <button
+                  onClick={() => setIsLinkModalOpen(true)}
+                  className="flex items-center gap-2 px-[16px] py-[10px] bg-white border border-[#e4e4e6] rounded-[16px] text-[#686868] text-[13px] font-medium hover:bg-[#f1f1f3] transition-colors"
+                >
+                  <img src={Link_Coop_Icon} alt="link cooperative" className="" />
+                  Link to membership
+                </button>
+              </div>
 
-            {farmerData.cooperativeInformation.length > 0 ? (
-              <div className="space-y-4">
-                {farmerData.cooperativeInformation.map((membership, index) => (
-                  <div
-                    key={membership.memberShipTypeId || index}
-                    className=" border border-[#e4e4e6] rounded-[12px] m-6 p-6 flex items-center justify-between"
-                  >
-                    <div className="flex flex-col gap-6 w-[318px] ">
-                      <div className="flex items-start justify-between gap-6">
-                        <div className="flex items-start gap-2 flex-col">
-                          <p className="text-[#686868] text-[16px]">Assigned Membership</p>
-                          <p className="text-[#1e1e1e] text-[14px] font-semibold mb-1">
-                            {membership.name}
-                          </p>
-                        </div>
-                        <div className="flex items-start gap-2 flex-col">
-                          <p className="text-[#686868] text-[16px]"> Membership ID</p>
-                          <p className="text-[#1e1e1e] text-[14px] font-semibold mb-1">
-                            {formatMembershipId(membership.memberShipTypeId)}
-                          </p>
-                        </div>
-                      </div>
-
-                      <div className="flex items-start justify-between gap-6">
-                        <div className="flex items-start gap-2 flex-col">
-                          <p className="text-[#686868] text-[16px]"> Membership Type</p>
-                          <p className="text-[#1e1e1e] text-[14px] font-semibold mb-1">
-                            {membership.membershipType || 'N/A'}
-                          </p>
-                        </div>
-                        <div className="flex items-start gap-2 flex-col">
-                          <p className="text-[#686868] text-[16px]"> Status in Membership</p>
-                          <p className="text-[#1E1E1E] text-[13px] font-medium">Active Member</p>
-                        </div>
-                      </div>
-
-
-                    </div>
-                    <button
-                      onClick={() => handleRemoveMembershipClick(membership.id, membership.name)}
-                      className="flex items-center gap-1 text-[#dc2626] text-[13px] font-medium hover:text-[#b91c1c] transition-colors"
+              {farmerData.cooperativeInformation.length > 0 ? (
+                <div className="space-y-4">
+                  {farmerData.cooperativeInformation.map((membership, index) => (
+                    <div
+                      key={membership.memberShipTypeId || index}
+                      className=" border border-[#e4e4e6] rounded-[12px] m-6 p-6 flex items-center justify-between"
                     >
-                      <Trash2 className="w-4 h-4" />
-                      Remove
-                    </button>
-                  </div>
-                ))}
-              </div>
-            ) : (
-              <div className="text-center py-8">
-                <p className="text-[#686868] text-[13px]">No membership assigned</p>
-              </div>
-            )}
-          </div>
+                      <div className="flex flex-col gap-6 w-[318px] ">
+                        <div className="flex items-start justify-between gap-6">
+                          <div className="flex items-start gap-2 flex-col">
+                            <p className="text-[#686868] text-[16px]">Assigned Membership</p>
+                            <p className="text-[#1e1e1e] text-[14px] font-semibold mb-1">
+                              {membership.name}
+                            </p>
+                          </div>
+                          <div className="flex items-start gap-2 flex-col">
+                            <p className="text-[#686868] text-[16px]"> Membership ID</p>
+                            <p className="text-[#1e1e1e] text-[14px] font-semibold mb-1">
+                              {formatMembershipId(membership.memberShipTypeId)}
+                            </p>
+                          </div>
+                        </div>
+
+                        <div className="flex items-start justify-between gap-6">
+                          <div className="flex items-start gap-2 flex-col">
+                            <p className="text-[#686868] text-[16px]"> Membership Type</p>
+                            <p className="text-[#1e1e1e] text-[14px] font-semibold mb-1">
+                              {membership.membershipType || 'N/A'}
+                            </p>
+                          </div>
+                          <div className="flex items-start gap-2 flex-col">
+                            <p className="text-[#686868] text-[16px]"> Status in Membership</p>
+                            <p className="text-[#1E1E1E] text-[13px] font-medium">Active Member</p>
+                          </div>
+                        </div>
+
+
+                      </div>
+                      <button
+                        onClick={() => handleRemoveMembershipClick(membership.id, membership.name)}
+                        className="flex items-center gap-1 text-[#dc2626] text-[13px] font-medium hover:text-[#b91c1c] transition-colors"
+                      >
+                        <Trash2 className="w-4 h-4" />
+                        Remove
+                      </button>
+                    </div>
+                  ))}
+                </div>
+              ) : (
+                <div className="text-center py-8">
+                  <p className="text-[#686868] text-[13px]">No membership assigned</p>
+                </div>
+              )}
+            </div>
+          )}
         </div>
       )}
 
@@ -928,7 +936,7 @@ const ViewFarmer = () => {
           setIsRemoveModalOpen(false);
           setSelectedMembershipForRemoval(null);
         }}
-        onConfirm={handleConfirmRemove}
+        onConfirm={() => void handleConfirmRemove()}
         membershipName={selectedMembershipForRemoval?.name}
         isRemoving={isRemoving}
       />
@@ -942,7 +950,7 @@ const ViewFarmer = () => {
           lga: locationInfo.lga || '',
           ward: locationInfo.ward || '',
         }}
-        onSave={handleUpdateLocation}
+        onSave={(locationData) => void handleUpdateLocation(locationData)}
         isSaving={isUpdatingLocation}
       />
 
@@ -959,7 +967,7 @@ const ViewFarmer = () => {
           bvn: personalInfo.bvn ?? null,
           nin: personalInfo.nin ?? null,
         }}
-        onSave={handleUpdatePersonalInfo}
+        onSave={(info) => void handleUpdatePersonalInfo(info)}
         isSaving={isUpdatingPersonalInfo}
       />
 
@@ -969,7 +977,10 @@ const ViewFarmer = () => {
           onClose={() => setIsAddFarmDrawerOpen(false)}
           farmerId={getFarmerId}
           businessCode={businessCode}
-          onSuccess={() => void fetchFarms()}
+          onSuccess={() => {
+            void refreshFarmerData();
+            setIsAddFarmDrawerOpen(false);
+          }}
         />
       )}
     </div>
