@@ -8,8 +8,8 @@ import StatCard from '@/components/dashboard/StatCard';
 import WelcomeSection from '@/components/dashboard/WelcomeSection';
 import AddFarmerDrawer from '@/components/farmer/AddFarmerDrawer';
 import { useAppSelector } from '@/hooks';
-import { getMembershipDashboard } from '@/services/agent';
-import { MembershipDashboardData } from '@/services/agent/type';
+import { getMembershipDashboard } from '@/services/membership';
+import { MembershipDashboardData } from '@/services/membership/type';
 import { selectUser } from '@/states/slices/authReducer';
 import { selectBusinessCode } from '@/states/slices/businessReducer';
 

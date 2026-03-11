@@ -8,9 +8,10 @@ import Drawer from '@/components/ui/Drawer';
 import { Cities, States, Wards } from '@/services/admin/agents/types';
 import cooperativeApis from '@/services/admin/cooperatives/cooperativeApis';
 import { Cooperatives, CooperativesResponse } from '@/services/admin/cooperatives/types';
-import { assignFarmerToMembership, createMembershipFarmer } from '@/services/agent';
-import { CreateMembershipFarmerPayload } from '@/services/agent/type';
+import { assignFarmerToMembership } from '@/services/agent';
 import { authApis } from '@/services/auth/authApis';
+import { createMembershipFarmer } from '@/services/membership';
+import { CreateMembershipFarmerPayload } from '@/services/membership/type';
 import { sharedApis } from '@/services/shared';
 import { valueChainData } from '@/services/shared/type';
 import { selectUser } from '@/states/slices/authReducer';
@@ -264,15 +265,15 @@ const AddFarmerDrawer = ({ isOpen, onClose, membershipId }: AddFarmerDrawerProps
             items: ['', ''] as [string, string],
           },
         ] as [
-          {
-            valueChainType: string;
-            items: [string, string];
-          },
-          {
-            valueChainType: string;
-            items: [string, string];
-          },
-        ],
+            {
+              valueChainType: string;
+              items: [string, string];
+            },
+            {
+              valueChainType: string;
+              items: [string, string];
+            },
+          ],
       };
 
       await authApis.CreateProfile(params, payload);
@@ -766,27 +767,27 @@ const AddFarmerDrawer = ({ isOpen, onClose, membershipId }: AddFarmerDrawerProps
         </p>
       </div>
 
-        <div>
-          <label className="block text-[13px] text-[#686868] mb-1">Select cooperative</label>
-          <div className="relative">
-            <div
-              className="flex items-center justify-between border border-[#e4e4e6] rounded-[12px] px-3 py-2 cursor-pointer bg-white"
-              onClick={() => {
+      <div>
+        <label className="block text-[13px] text-[#686868] mb-1">Select cooperative</label>
+        <div className="relative">
+          <div
+            className="flex items-center justify-between border border-[#e4e4e6] rounded-[12px] px-3 py-2 cursor-pointer bg-white"
+            onClick={() => {
+              setIsCoopDropdownOpen(!isCoopDropdownOpen);
+            }}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter' || e.key === ' ') {
+                e.preventDefault();
                 setIsCoopDropdownOpen(!isCoopDropdownOpen);
-              }}
-              onKeyDown={(e) => {
-                if (e.key === 'Enter' || e.key === ' ') {
-                  e.preventDefault();
-                  setIsCoopDropdownOpen(!isCoopDropdownOpen);
-                }
-              }}
-              role="button"
-              tabIndex={0}
-              aria-label="Select cooperative"
-            >
-              <span className={`text-[13px] ${cooperativeId ? 'text-[#1e1e1e]' : 'text-[#b9b9b9]'}`}>
-                {cooperatives.find((c) => c.id === cooperativeId)?.name ?? 'Select'}
-              </span>
+              }
+            }}
+            role="button"
+            tabIndex={0}
+            aria-label="Select cooperative"
+          >
+            <span className={`text-[13px] ${cooperativeId ? 'text-[#1e1e1e]' : 'text-[#b9b9b9]'}`}>
+              {cooperatives.find((c) => c.id === cooperativeId)?.name ?? 'Select'}
+            </span>
             <ChevronDown className="w-4 h-4 text-[#686868]" />
           </div>
           {isCoopDropdownOpen && (
@@ -933,12 +934,14 @@ const AddFarmerDrawer = ({ isOpen, onClose, membershipId }: AddFarmerDrawerProps
           </div>
 
           {/* Cooperative (if selected) or membership link */}
-          {membershipId ? (
+          {membershipId && (
             <div className="border border-[#e4e4e6] rounded-[12px] p-4">
               <h3 className="text-[#1e1e1e] text-[14px] font-semibold mb-2">Membership</h3>
               <p className="text-[#686868] text-[13px]">This farmer will be linked to your membership.</p>
             </div>
-          ) : selectedCooperative ? (
+          )}
+
+          {!membershipId && selectedCooperative && (
             <div className="border border-[#e4e4e6] rounded-[12px] p-4">
               <div className="flex items-center justify-between mb-3">
                 <h3 className="text-[#1e1e1e] text-[14px] font-semibold">Cooperative</h3>
@@ -954,7 +957,7 @@ const AddFarmerDrawer = ({ isOpen, onClose, membershipId }: AddFarmerDrawerProps
                 <span className="text-[#1e1e1e] text-[13px] font-medium">{selectedCooperative.name}</span>
               </div>
             </div>
-          ) : null}
+          )}
         </div>
       </div>
     );
@@ -974,22 +977,22 @@ const AddFarmerDrawer = ({ isOpen, onClose, membershipId }: AddFarmerDrawerProps
           <p className="text-[#686868] text-[13px] text-center">
             Enter the farmer&apos;s details to register them on the platform.
           </p>
-        
+
         </div>
 
         {/* Content */}
         <div className="flex-1 overflow-y-auto">
-        <div className="bg-[#fcfcfc]">
-        <div className=" px-6 pt-4">
-            <span className="px-[12px] py-[6px] bg-[#ffffff] text-[#686868] text-[13px] h-[16px] border border-[#E5E5E5] rounded-full">
-              Step {step} of 4
-            </span>
+          <div className="bg-[#fcfcfc]">
+            <div className=" px-6 pt-4">
+              <span className="px-[12px] py-[6px] bg-[#ffffff] text-[#686868] text-[13px] h-[16px] border border-[#E5E5E5] rounded-full">
+                Step {step} of 4
+              </span>
+            </div>
+            {step === 1 && renderStep1()}
+            {step === 2 && renderStep2()}
+            {step === 3 && renderStep3()}
+            {step === 4 && renderStep4()}
           </div>
-          {step === 1 && renderStep1()}
-          {step === 2 && renderStep2()}
-          {step === 3 && renderStep3()}
-          {step === 4 && renderStep4()}
-        </div>
         </div>
         {/* Footer */}
         <div className="px-6 py-4 border-t border-[#e4e4e6] flex items-center justify-between gap-4 bg-[#ffffff]">

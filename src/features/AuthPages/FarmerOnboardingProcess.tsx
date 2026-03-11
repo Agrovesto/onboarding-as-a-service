@@ -49,6 +49,7 @@ const FarmerOnboardingProcess = ({ onGoBack }: FarmerOnboardingProcessProps) => 
   //dispatch(setSignage(signage));
 
   // const [businessData, setBusinessData] = useState<any>(null);
+  const TOTAL_STEPS = 5;
   const [step, setStep] = useState(1);
   const [selectedTab, setSelectedTab] = useState("phone");
   //const [isRegistered, setIsRegistered] = useState(false);
@@ -133,9 +134,18 @@ const FarmerOnboardingProcess = ({ onGoBack }: FarmerOnboardingProcessProps) => 
       id: "",
     });
 
+  const farmerCategories = ["Production", "Aggregation", "Trading"];
+  const educationLevels = ["None", "Primary", "Secondary", "Tertiary"];
+  const yearsInAgricOptions = [
+    { value: 1, label: "0 - 1 year" },
+    { value: 3, label: "1 - 3 years" },
+    { value: 5, label: "3 - 5 years" },
+    { value: 10, label: "More than 5 years" },
+  ];
+
   // Validation computed values (only for button disable, not for showing errors)
-  const isEmailValid = emailRegex.test(formData.email || "");
-  const isPhoneNumberValid = phoneNumberRegex.test(formData.phoneNumber || "");
+  const isEmailValid = emailRegex.test(formData.email ?? "");
+  const isPhoneNumberValid = phoneNumberRegex.test(formData.phoneNumber ?? "");
 
   const getStates = async () => {
     try {
@@ -146,7 +156,7 @@ const FarmerOnboardingProcess = ({ onGoBack }: FarmerOnboardingProcessProps) => 
     }
   };
   useEffect(() => {
-    getStates();
+    void getStates();
   }, []);
 
   const filteredStates = states.length
@@ -180,7 +190,7 @@ const FarmerOnboardingProcess = ({ onGoBack }: FarmerOnboardingProcessProps) => 
 
   useEffect(() => {
     if (selectedLga) {
-      getWards();
+      void getWards();
     }
   }, [selectedLga]);
 
@@ -197,7 +207,7 @@ const FarmerOnboardingProcess = ({ onGoBack }: FarmerOnboardingProcessProps) => 
 
   useEffect(() => {
     if (selectedState) {
-      getCities();
+      void getCities();
     }
   }, [selectedState]);
 
@@ -302,7 +312,7 @@ const FarmerOnboardingProcess = ({ onGoBack }: FarmerOnboardingProcessProps) => 
   // Handle phone number blur validation
   const handlePhoneNumberBlur = () => {
     setPhoneNumberTouched(true);
-    const isValid = phoneNumberRegex.test(formData.phoneNumber || "");
+    const isValid = phoneNumberRegex.test(formData.phoneNumber ?? "");
     setPhoneNumberError(!isValid);
     if (!isValid && formData.phoneNumber) {
       toast.error("Please enter a valid phone number (11 digits)");
@@ -319,6 +329,10 @@ const FarmerOnboardingProcess = ({ onGoBack }: FarmerOnboardingProcessProps) => 
   };
 
   const handleEditCoverageArea = () => {
+    setStep(4);
+  };
+
+  const handleEditFarmingProfile = () => {
     setStep(3);
   };
 
@@ -347,11 +361,12 @@ const FarmerOnboardingProcess = ({ onGoBack }: FarmerOnboardingProcessProps) => 
         .filter(Boolean)
         .join(" ");
 
-      const payload: any = {
+      const payload: CreateProfilePayloadTypes = {
         onboardedByUserId: userId || "",
         id: createdUserId,
-        phoneNumber: UpdateProfileFormData.phoneNumber || "",
-        email: UpdateProfileFormData.email || "",
+        phoneNumber:
+          UpdateProfileFormData.phoneNumber || formData.phoneNumber || "",
+        email: UpdateProfileFormData.email || formData.email || "",
         createdOn: new Date().toISOString(),
         createdBy: createdUserId,
         dateModified: new Date().toISOString(),
@@ -368,10 +383,11 @@ const FarmerOnboardingProcess = ({ onGoBack }: FarmerOnboardingProcessProps) => 
         dateOfBirth: UpdateProfileFormData.dateOfBirth || "",
         bvn: UpdateProfileFormData.bvn || "",
         nin: UpdateProfileFormData.nin || "",
-        farmerCategory: "",
+        farmerCategory: UpdateProfileFormData.farmerCategory || "",
         yearsInAgric: UpdateProfileFormData.yearsInAgric || 0,
-        highestLevelOfEducation: "",
-        valueChainDto: [],
+        highestLevelOfEducation:
+          UpdateProfileFormData.highestLevelOfEducation || "",
+        valueChainDto: UpdateProfileFormData.valueChainDto || [],
       };
 
       const response = await authApis.CreateProfile(params, payload);
@@ -457,9 +473,21 @@ const FarmerOnboardingProcess = ({ onGoBack }: FarmerOnboardingProcessProps) => 
 
       const userId = response.data.id;
       setCreatedUserId(userId || "");
-      //setIsRegistered(true);
+
+      setUpdateProfileFormData((prev) => ({
+        ...prev,
+        phoneNumber:
+          selectedTab === "phone"
+            ? formData.phoneNumber || prev.phoneNumber
+            : prev.phoneNumber,
+        email:
+          selectedTab === "email"
+            ? formData.email || prev.email
+            : prev.email,
+      }));
+
       setStep(2); // move to step 2 - Tell us about yourself
-      toast.success("Account created successfully. Please verify OTP.");
+      toast.success("Account created successfully.");
     } catch (error: any) {
       toast.error(error.response?.data?.message || "Account creation failed");
     } finally {
@@ -472,10 +500,37 @@ const FarmerOnboardingProcess = ({ onGoBack }: FarmerOnboardingProcessProps) => 
       // handle account creation
       handleCreateAccount();
     } else if (step === 2) {
+      if (
+        !UpdateProfileFormData.firstName ||
+        !UpdateProfileFormData.lastName ||
+        !UpdateProfileFormData.phoneNumber ||
+        !UpdateProfileFormData.gender ||
+        !UpdateProfileFormData.dateOfBirth
+      ) {
+        toast.error("Please complete your personal information");
+        return;
+      }
       setStep(3);
     } else if (step === 3) {
+      if (
+        !UpdateProfileFormData.farmerCategory ||
+        !UpdateProfileFormData.highestLevelOfEducation ||
+        !UpdateProfileFormData.yearsInAgric
+      ) {
+        toast.error("Please complete your farming profile");
+        return;
+      }
       setStep(4);
     } else if (step === 4) {
+      if (
+        !UpdateProfileFormData.state ||
+        !UpdateProfileFormData.lga ||
+        !UpdateProfileFormData.ward ||
+        !UpdateProfileFormData.location
+      ) {
+        toast.error("Please complete your coverage area");
+        return;
+      }
       setStep(5);
     }
   };
@@ -621,7 +676,7 @@ const FarmerOnboardingProcess = ({ onGoBack }: FarmerOnboardingProcessProps) => 
           </div>
           <motion.button
             whileHover={{ scale: 1.05 }}
-            onClick={() => navigate("/login")}
+            onClick={() => void navigate("/login")}
             className="text-[14px] font-medium w-full h-[50px] bg-[#059669] text-white rounded-[16px] shadow-[0px_1px_2px_0px_rgba(12,156,111,0.06)]"
           >
             Go to sign in
@@ -642,351 +697,15 @@ const FarmerOnboardingProcess = ({ onGoBack }: FarmerOnboardingProcessProps) => 
         <div className="flex items-center gap-2">
           <div className="bg-[#ffffff] w-[92px] h-[28px] flex items-center justify-center border border-[#e5e5e5] rounded-full">
             <span className="text-[15px] font-normal text-[#686868]">
-              Step {step} of 4
+              Step {step} of {TOTAL_STEPS}
             </span>
           </div>
         </div>
 
         {/* FORM STEPS */}
-        <form onSubmit={handleSubmit} className="flex flex-col gap-[24px]">
+        <form onSubmit={void handleSubmit} className="flex flex-col gap-[24px]">
           {step === 1 && (
-            // <>
-            // {isRegistered ? (
-            //   <>
-            //     <div className="flex flex-col gap-[8px] items-start text-left">
-            //       <div className="w-full mb-4">
-            //         <img src={Verify_User_Icon} alt="verify" className="" />
-            //       </div>
-            //       <h1 className="text-[32px] font-medium text-[#1E1E1E]">
-            //         Verify your contact details
-            //       </h1>
-            //       <p className="text-[16px] font-normal text-[#686868]">
-            //         Enter the 6 digit code sent to your{" "}
-            //         {formData.email ? "email" : "phone number"}
-            //       </p>
-            //     </div>
 
-            //     <OtpInput value={otp} onChange={setOtp} />
-
-            //     <motion.button
-            //       whileHover={{ scale: 1.05 }}
-            //       type="button"
-            //       onClick={handleVerifyOtp}
-            //       disabled={isLoading}
-            //       className="text-[14px] font-medium w-full h-[50px] bg-[#059669] text-white rounded-[16px] shadow-[0px_1px_2px_0px_rgba(12,156,111,0.06)] disabled:opacity-50 disabled:cursor-not-allowed"
-            //     >
-            //       {isLoading ? (
-            //         <Loader2 className="animate-spin w-5 h-5 mx-auto" />
-            //       ) : (
-            //         "Verify and continue"
-            //       )}
-            //     </motion.button>
-
-            //     <div className="flex flex-col gap-2 items-center">
-            //       <button
-            //         type="button"
-            //         onClick={handleResendOtp}
-            //         disabled={isLoading}
-            //         className="text-[14px] font-normal text-[#059669] text-center disabled:opacity-50 disabled:cursor-not-allowed"
-            //       >
-            //         Resend OTP
-            //       </button>
-            //       <button
-            //         type="button"
-            //         className="text-[14px] font-normal text-[#059669] text-center"
-            //       >
-            //         {formData.email ? "Change email" : "Change phone number"}
-            //       </button>
-            //     </div>
-            //   </>
-            // ) : (
-            //   <>
-            //     <div className="flex flex-col gap-[8px] items-start">
-            //       <h1 className="text-[32px] font-medium text-left w-full text-[#1E1E1E]">
-            //         Create your account
-            //       </h1>
-            //       <p className="text-[16px] font-normal text-left w-full text-[#686868]">
-            //         Set up your login details. You will use these to sign in
-            //         to NomaOS.
-            //       </p>
-            //     </div>
-
-            //     <div className="flex bg-[#f7f7f7] border border-[#E9E9E9] rounded-[12px] p-[4px]">
-            //       <button
-            //         type="button"
-            //         onClick={() => handleTabSwitch("phone")}
-            //         className={`flex-1 py-2 text-center rounded-[10px] transition ${
-            //           selectedTab === "phone"
-            //             ? "bg-white border border-[#ECECF0] text-[#1E1E1E] text-[16px] leading-[21.12px] font-regular"
-            //             : "text-[#686868] text-[16px] leading-[21.12px] font-regular"
-            //         }`}
-            //       >
-            //         Phone Number
-            //       </button>
-            //       <button
-            //         type="button"
-            //         onClick={() => handleTabSwitch("email")}
-            //         className={`flex-1 py-2 text-center rounded-[10px] transition ${
-            //           selectedTab === "email"
-            //             ? "bg-white border border-[#ECECF0] text-[#1E1E1E] text-[16px] leading-[21.12px] font-regular"
-            //             : "text-[#686868] text-[16px] leading-[21.12px] font-regular"
-            //         }`}
-            //       >
-            //         Email Address
-            //       </button>
-            //   </div>
-
-            //   {selectedTab === "email" ? (
-            //     <>
-            //         <div className="relative flex flex-col gap-[8px]">
-            //           <label
-            //             htmlFor="email"
-            //             className="text-[16px] leading-[21.12px] font-regular text-[#686868]"
-            //           >
-            //             Email Address
-            //           </label>
-            //           <div className="relative">
-            //             <img
-            //               src={Email_Icon}
-            //               alt="email"
-            //               className="absolute top-[18px] left-3 w-5 h-5"
-            //             />
-            //             <input
-            //         type="email"
-            //               name="email"
-            //               placeholder="Enter email address"
-            //               value={formData.email || ""}
-            //         onChange={handleChange}
-            //               className="w-full border rounded-[12px] border-[#E4E4E6] p-[16px] pl-10 focus:outline-none shadow-[0px_1px_2px_0px_rgba(16,24,40,0.05)] focus:ring-0 focus:border-green-500"
-            //         required
-            //       />
-            //           </div>
-            //         </div>
-            //         <div className="relative flex flex-col gap-[8px]">
-            //           <label
-            //             htmlFor="password"
-            //             className="text-[16px] leading-[21.12px] font-regular text-[#686868]"
-            //           >
-            //             Password
-            //           </label>
-            //           <div className="relative">
-            //             <img
-            //               src={Password_Icon}
-            //               alt="password"
-            //               className="absolute top-[18px] left-3 w-5 h-5"
-            //             />
-            //             <input
-            //               type={showEmailPin ? "text" : "password"}
-            //               name="password"
-            //               placeholder="Enter password"
-            //               value={formData.password || ""}
-            //               onChange={handlePasswordChange}
-            //               className="w-full border rounded-[12px] border-[#E4E4E6] p-[16px] pl-10 pr-10 focus:outline-none shadow-[0px_1px_2px_0px_rgba(16,24,40,0.05)] focus:ring-0 focus:border-green-500"
-            //             />
-            //             <button
-            //               type="button"
-            //               className="absolute right-3 top-[18px]"
-            //               onClick={() => setShowEmailPin(!showEmailPin)}
-            //             >
-            //               {showEmailPin ? (
-            //                 <img
-            //                   src={Eye_Off_Icon}
-            //                   alt="eye-off"
-            //                   className="w-5 h-5"
-            //                 />
-            //               ) : (
-            //                 <img
-            //                   src={Eye_Open_Icon}
-            //                   alt="eye-open"
-            //                   className="w-5 h-5"
-            //                 />
-            //               )}
-            //             </button>
-            //           </div>
-            //         </div>
-            //         <div className="relative flex flex-col gap-[8px]">
-            //           <label
-            //             htmlFor="confirmPassword"
-            //             className="text-[16px] leading-[21.12px] font-regular text-[#686868]"
-            //           >
-            //             Confirm Password
-            //           </label>
-            //           <div className="relative">
-            //             <img
-            //               src={Password_Icon}
-            //               alt="password"
-            //               className="absolute top-[18px] left-3 w-5 h-5"
-            //             />
-            //             <input
-            //               type={showConfirmEmailPin ? "text" : "password"}
-            //               name="confirmPassword"
-            //               placeholder="Confirm password"
-            //               value={confirmPassword}
-            //               onChange={handleConfirmPasswordChange}
-            //               className="w-full border rounded-[12px] border-[#E4E4E6] p-[16px] pl-10 pr-10 focus:outline-none shadow-[0px_1px_2px_0px_rgba(16,24,40,0.05)] focus:ring-0 focus:border-green-500"
-            //             />
-            //             <button
-            //               type="button"
-            //               className="absolute right-3 top-[18px]"
-            //               onClick={() =>
-            //                 setShowConfirmEmailPin(!showConfirmEmailPin)
-            //               }
-            //             >
-            //               {showConfirmEmailPin ? (
-            //                 <img
-            //                   src={Eye_Off_Icon}
-            //                   alt="eye-off"
-            //                   className="w-5 h-5"
-            //                 />
-            //               ) : (
-            //                 <img
-            //                   src={Eye_Open_Icon}
-            //                   alt="eye-open"
-            //                   className="w-5 h-5"
-            //                 />
-            //               )}
-            //             </button>
-            //           </div>
-            //         </div>
-            //     </>
-            //   ) : (
-            //     <>
-            //         <div className="relative flex flex-col gap-[8px]">
-            //           <label
-            //             htmlFor="phoneNumber"
-            //             className="text-[16px] leading-[21.12px] font-regular text-[#686868]"
-            //           >
-            //             Phone Number
-            //           </label>
-            //           <div className="relative">
-            //             <img
-            //               src={Phone_Icon}
-            //               alt="phone"
-            //               className="absolute top-[18px] left-3 w-5 h-5"
-            //             />
-            //             <input
-            //         type="tel"
-            //               name="phoneNumber"
-            //               placeholder="Enter phone number (e.g. 08012345678)"
-            //               value={formData.phoneNumber || ""}
-            //         onChange={handleChange}
-            //               className="w-full border rounded-[12px] border-[#E4E4E6] p-[16px] pl-10 focus:outline-none shadow-[0px_1px_2px_0px_rgba(16,24,40,0.05)] focus:ring-0 focus:border-green-500"
-            //         required
-            //       />
-            //           </div>
-            //         </div>
-            //         <div className="relative flex flex-col gap-[8px]">
-            //           <label
-            //             htmlFor="password"
-            //             className="text-[16px] leading-[21.12px] font-regular text-[#686868]"
-            //           >
-            //             4 digit or 6 digit PIN
-            //       </label>
-            //           <div className="relative">
-            //             <img
-            //               src={Password_Icon}
-            //               alt="pin"
-            //               className="absolute top-[18px] left-3 w-5 h-5"
-            //             />
-            //             <input
-            //               type={showPhonePin ? "number" : "password"}
-            //               name="pin"
-            //               placeholder="Enter pin"
-            //         value={formData.pin || ""}
-            //               onChange={handlePinChange}
-            //               className="w-full border rounded-[12px] border-[#E4E4E6] p-[16px] pl-10 pr-10 focus:outline-none shadow-[0px_1px_2px_0px_rgba(16,24,40,0.05)] focus:ring-0 focus:border-green-500"
-            //             />
-            //             <button
-            //               type="button"
-            //               className="absolute right-3 top-[18px]"
-            //               onClick={() => setShowPhonePin(!showPhonePin)}
-            //             >
-            //               {showPhonePin ? (
-            //                 <img
-            //                   src={Eye_Off_Icon}
-            //                   alt="eye-off"
-            //                   className="w-5 h-5"
-            //                 />
-            //               ) : (
-            //                 <img
-            //                   src={Eye_Open_Icon}
-            //                   alt="eye-open"
-            //                   className="w-5 h-5"
-            //                 />
-            //               )}
-            //             </button>
-            //           </div>
-            //         </div>
-            //         <div className="relative flex flex-col gap-[8px]">
-            //           <label
-            //             htmlFor="confirmPin"
-            //             className="text-[16px] leading-[21.12px] font-regular text-[#686868]"
-            //           >
-            //         Confirm PIN
-            //       </label>
-            //           <div className="relative">
-            //             <img
-            //               src={Password_Icon}
-            //               alt="pin"
-            //               className="absolute top-[18px] left-3 w-5 h-5"
-            //             />
-            //             <input
-            //               type={showConfirmPhonePin ? "number" : "password"}
-            //               name="confirmPin"
-            //               placeholder="Confirm pin"
-            //               value={confirmPin}
-            //               onChange={handleConfirmPinChange}
-            //               className="w-full border rounded-[12px] border-[#E4E4E6] p-[16px] pl-10 pr-10 focus:outline-none shadow-[0px_1px_2px_0px_rgba(16,24,40,0.05)] focus:ring-0 focus:border-green-500"
-            //             />
-            //             <button
-            //               type="button"
-            //               className="absolute right-3 top-[18px]"
-            //               onClick={() =>
-            //                 setShowConfirmPhonePin(!showConfirmPhonePin)
-            //               }
-            //             >
-            //               {showConfirmPhonePin ? (
-            //                 <img
-            //                   src={Eye_Off_Icon}
-            //                   alt="eye-off"
-            //                   className="w-5 h-5"
-            //                 />
-            //               ) : (
-            //                 <img
-            //                   src={Eye_Open_Icon}
-            //                   alt="eye-open"
-            //                   className="w-5 h-5"
-            //                 />
-            //               )}
-            //             </button>
-            //           </div>
-            //         </div>
-            //     </>
-            //   )}
-
-            //     <motion.button
-            //       whileHover={{ scale: 1.05 }}
-            //     type="button"
-            //     onClick={nextStep}
-            //       disabled={isCreatingAccount}
-            //       className="text-[14px] font-medium w-full h-[50px] bg-[#059669] text-white rounded-[16px] shadow-[0px_1px_2px_0px_rgba(12,156,111,0.06)] flex items-center justify-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed"
-            //     >
-            //       {isCreatingAccount ? (
-            //         <Loader2 className="animate-spin w-5 h-5" />
-            //       ) : (
-            //         <>
-            //           Next{" "}
-            //           <img
-            //             src={Arrow_Right_Icon}
-            //             alt="arrow-right"
-            //             className="w-4 h-4"
-            //           />
-            //         </>
-            //       )}
-            //     </motion.button>
-            //   </>
-            // )}
-            // </>
             <>
               <div className="flex flex-col gap-[8px] items-start">
                 <h1 className="text-[32px] font-medium text-left w-full text-[#1E1E1E]">
@@ -1040,7 +759,7 @@ const FarmerOnboardingProcess = ({ onGoBack }: FarmerOnboardingProcessProps) => 
                         type="email"
                         name="email"
                         placeholder="Enter email address"
-                        value={formData.email || ""}
+                        value={formData.email ?? ""}
                         onChange={handleChange}
                         onBlur={handleEmailBlur}
                         className={`w-full border rounded-[12px] p-[16px] pl-10 focus:outline-none shadow-[0px_1px_2px_0px_rgba(16,24,40,0.05)] focus:ring-0 ${emailTouched && emailError
@@ -1073,7 +792,7 @@ const FarmerOnboardingProcess = ({ onGoBack }: FarmerOnboardingProcessProps) => 
                         type={showEmailPin ? "text" : "password"}
                         name="password"
                         placeholder="Enter password"
-                        value={formData.password || ""}
+                        value={formData.password ?? ""}
                         onChange={handlePasswordChange}
                         className="w-full border rounded-[12px] border-[#E4E4E6] p-[16px] pl-10 pr-10 focus:outline-none shadow-[0px_1px_2px_0px_rgba(16,24,40,0.05)] focus:ring-0 focus:border-green-500"
                       />
@@ -1115,7 +834,7 @@ const FarmerOnboardingProcess = ({ onGoBack }: FarmerOnboardingProcessProps) => 
                         type={showConfirmEmailPin ? "text" : "password"}
                         name="confirmPassword"
                         placeholder="Confirm password"
-                        value={confirmPassword}
+                        value={confirmPassword ?? ""}
                         onChange={handleConfirmPasswordChange}
                         className="w-full border rounded-[12px] border-[#E4E4E6] p-[16px] pl-10 pr-10 focus:outline-none shadow-[0px_1px_2px_0px_rgba(16,24,40,0.05)] focus:ring-0 focus:border-green-500"
                       />
@@ -1162,7 +881,7 @@ const FarmerOnboardingProcess = ({ onGoBack }: FarmerOnboardingProcessProps) => 
                         type="tel"
                         name="phoneNumber"
                         placeholder="Enter phone number (e.g. 08012345678)"
-                        value={formData.phoneNumber || ""}
+                        value={formData.phoneNumber ?? ""}
                         onChange={handleChange}
                         onBlur={handlePhoneNumberBlur}
                         className={`w-full border rounded-[12px] p-[16px] pl-10 focus:outline-none shadow-[0px_1px_2px_0px_rgba(16,24,40,0.05)] focus:ring-0 ${phoneNumberTouched && phoneNumberError
@@ -1195,7 +914,7 @@ const FarmerOnboardingProcess = ({ onGoBack }: FarmerOnboardingProcessProps) => 
                         type={showPhonePin ? "number" : "password"}
                         name="pin"
                         placeholder="Enter pin"
-                        value={formData.pin || ""}
+                        value={formData.pin ?? ""}
                         onChange={handlePinChange}
                         className="w-full border rounded-[12px] border-[#E4E4E6] p-[16px] pl-10 pr-10 focus:outline-none shadow-[0px_1px_2px_0px_rgba(16,24,40,0.05)] focus:ring-0 focus:border-green-500"
                       />
@@ -1305,11 +1024,11 @@ const FarmerOnboardingProcess = ({ onGoBack }: FarmerOnboardingProcessProps) => 
               </div>
 
               <div className="flex flex-col gap-4 w-full">
-                {(userId || orgCode) && (
+                {(userId ?? orgCode) && (
                   <InputField
                     label="Organization Code"
                     name="organizationCode"
-                    value={orgCode || ""}
+                    value={orgCode ?? ""}
                     readOnly
                     disabled
                   />
@@ -1400,11 +1119,86 @@ const FarmerOnboardingProcess = ({ onGoBack }: FarmerOnboardingProcessProps) => 
             <>
               <div className="flex flex-col gap-[8px] items-start">
                 <h1 className="text-[32px] font-medium text-left w-full text-[#1E1E1E]">
+                  Your farming profile
+                </h1>
+                <p className="text-[16px] font-normal text-left w-full text-[#686868]">
+                  Tell us more about your experience and role in agriculture.
+                </p>
+              </div>
+
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <SelectField
+                  label="Farmer category"
+                  name="farmerCategory"
+                  value={UpdateProfileFormData.farmerCategory || ""}
+                  onChange={handleUpdateProfileChange}
+                  options={farmerCategories}
+                />
+
+                <SelectField
+                  label="Highest level of education"
+                  name="highestLevelOfEducation"
+                  value={UpdateProfileFormData.highestLevelOfEducation || ""}
+                  onChange={handleUpdateProfileChange}
+                  options={educationLevels}
+                />
+
+                <div className="flex flex-col gap-[8px] w-full">
+                  <label className="text-[16px] leading-[21.12px] font-regular text-[#686868]">
+                    Years in agribusiness
+                  </label>
+                  <select
+                    name="yearsInAgric"
+                    value={
+                      UpdateProfileFormData.yearsInAgric
+                        ? String(UpdateProfileFormData.yearsInAgric)
+                        : ""
+                    }
+                    onChange={(e) =>
+                      setUpdateProfileFormData((prev) => ({
+                        ...prev,
+                        yearsInAgric: Number(e.target.value),
+                      }))
+                    }
+                    className="w-full bg-[#ffffff] border rounded-[12px] border-[#E4E4E6] p-[16px] focus:outline-none shadow-[0px_1px_2px_0px_rgba(16,24,40,0.05)] focus:ring-0 focus:border-green-500"
+                  >
+                    <option value="">Select</option>
+                    {yearsInAgricOptions.map((option) => (
+                      <option key={option.value} value={option.value}>
+                        {option.label}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              </div>
+
+              <div className="flex w-full">
+                <motion.button
+                  whileHover={{ scale: 1.05 }}
+                  onClick={nextStep}
+                  type="button"
+                  className="text-[14px] w-full font-medium px-6 h-[50px] bg-[#059669] text-white rounded-[16px] shadow-[0px_1px_2px_0px_rgba(12,156,111,0.06)] flex items-center justify-center gap-2"
+                >
+                  Continue{" "}
+                  <img
+                    src={Arrow_Right_Icon}
+                    alt="arrow-right"
+                    className="w-4 h-4"
+                  />
+                </motion.button>
+              </div>
+            </>
+          )}
+
+          {step === 4 && (
+            <>
+              <div className="flex flex-col gap-[8px] items-start">
+                <h1 className="text-[32px] font-medium text-left w-full text-[#1E1E1E]">
                   Your coverage area
                 </h1>
                 <p className="text-[16px] font-normal text-left w-full text-[#686868]">
-                  Tell us where you operate as an agent. This helps NomaOS
-                  connect you with farmers and cooperatives in your region.
+                  Tell us where you operate as a farmer. This helps NomaOS
+                  connect you with the right opportunities in your region.
                 </p>
               </div>
 
@@ -1633,7 +1427,7 @@ const FarmerOnboardingProcess = ({ onGoBack }: FarmerOnboardingProcessProps) => 
             </>
           )}
 
-          {step === 4 && (
+          {step === 5 && (
             <>
               <div className="flex flex-col gap-[8px] items-start">
                 <h1 className="text-[32px] font-medium text-left w-full text-[#1E1E1E]">
@@ -1707,7 +1501,44 @@ const FarmerOnboardingProcess = ({ onGoBack }: FarmerOnboardingProcessProps) => 
 
                 <div className="flex justify-between items-center pt-3 border-t border-[#EFEFF3]">
                   <h3 className="text-[14px] font-medium text-[#686868]">
-                    Agent Coverage Area
+                    Farming profile
+                  </h3>
+                  <button
+                    type="button"
+                    onClick={handleEditFarmingProfile}
+                    className="text-[#059669] text-sm hover:opacity-80 transition-opacity"
+                  >
+                    <img src={Edit_Icon} alt="edit" className="w-4 h-4" />
+                  </button>
+                </div>
+                <div className="text-[14px] flex items-center justify-between gap-2 font-normal text-[#686868]">
+                  <span className="font-regular text-[#686868]">
+                    Farmer category:
+                  </span>
+                  <p className="text-[#686868]">
+                    {UpdateProfileFormData.farmerCategory || "NA"}
+                  </p>
+                </div>
+                <div className="text-[14px] flex items-center justify-between gap-2 font-normal text-[#686868]">
+                  <span className="font-regular text-[#686868]">
+                    Highest level of education:
+                  </span>
+                  <p className="text-[#686868]">
+                    {UpdateProfileFormData.highestLevelOfEducation || "NA"}
+                  </p>
+                </div>
+                <div className="text-[14px] flex items-center justify-between gap-2 font-normal text-[#686868]">
+                  <span className="font-regular text-[#686868]">
+                    Years in agribusiness:
+                  </span>
+                  <p className="text-[#686868]">
+                    {UpdateProfileFormData.yearsInAgric || "NA"}
+                  </p>
+                </div>
+
+                <div className="flex justify-between items-center pt-3 border-t border-[#EFEFF3]">
+                  <h3 className="text-[14px] font-medium text-[#686868]">
+                    Coverage Area
                   </h3>
                   <button
                     type="button"
