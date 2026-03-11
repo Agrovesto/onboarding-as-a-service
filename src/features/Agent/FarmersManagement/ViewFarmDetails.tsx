@@ -97,6 +97,7 @@ const ViewFarmDetails = () => {
     return moment(dateString).format('DD MMM YYYY');
   }, []);
 
+  // load farm details
   useEffect(() => {
     const load = async () => {
       if (!farmId || !businessCode) {
@@ -115,10 +116,10 @@ const ViewFarmDetails = () => {
 
         const listRes = await getFarmerFarm({ businessCode, farmerId: farmerId ?? '' });
         const list = Array.isArray(listRes.data) ? listRes.data : (listRes.data as { data?: FarmListItem[] }).data ?? [];
-        const found = list.find((f: FarmListItem) => (f.farmId ?? f.id ?? '') === farmId);
+        const found = list.find((f: FarmListItem) => (f.farmId ?? f.farmId ?? '') === farmId);
         if (found) {
           setFarm({
-            farmId: found.farmId ?? found.id ?? farmId,
+            farmId: found.farmId ?? found.farmId ?? farmId,
             dateAdded: found.dateAdded,
             mappingStatus: found.mappingStatus,
             currentMeasurement: found.landSize != null ? `${found.landSize} hectares` : undefined,
@@ -138,6 +139,7 @@ const ViewFarmDetails = () => {
     void load();
   }, [farmerId, farmId, businessCode]);
 
+  // loading state
   if (isLoading) {
     return (
       <div className="w-full p-4">
