@@ -7,7 +7,6 @@ interface WelcomeSectionProps {
   subtitle?: string;
   actionButtonText?: string;
   onActionClick?: () => void;
-  /** When set, used instead of "Welcome back" (e.g. "Good morning") */
   greeting?: string;
 }
 
