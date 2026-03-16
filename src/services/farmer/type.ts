@@ -83,3 +83,34 @@ export interface FarmerWalletsResponse {
         }[];
     };
 }
+
+/** Wallet summary for farmer wallet page (total balance, outstanding debt, next repayment) */
+export interface FarmerWalletSummaryResponse {
+    totalBalance?: number;
+    outstandingInputDebt?: number;
+    nextRepaymentDue?: number;
+    availableBalance?: number;
+    reservedForObligations?: number;
+    availableForTransfer?: number;
+}
+
+export interface FarmerAgentsResponse {
+    code: string;
+    succeeded: boolean;
+    message: string;
+        data: {
+            id: number;
+            agentUserId: string;
+            agentName: string;
+            phoneNumber: string;
+            totalAssignedFarmers: number;
+            status: string;
+            dateAdded: string;
+            state: string;
+            lga: string;
+        }[];
+        count: number;
+        pageSize: number;
+        pageNumber: number;
+        totalPages: number;
+    };

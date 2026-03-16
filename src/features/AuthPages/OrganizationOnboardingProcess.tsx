@@ -1,8 +1,11 @@
+/* eslint-disable jsx-a11y/no-static-element-interactions */
+/* eslint-disable jsx-a11y/click-events-have-key-events */
+/* eslint-disable @typescript-eslint/no-unsafe-argument */
 import { motion } from 'framer-motion';
 import { Loader2, CheckCircle2, Search, ChevronDown } from 'lucide-react';
 import React, { useEffect, useState } from 'react';
 import toast from 'react-hot-toast';
-import { useNavigate, useSearchParams } from 'react-router-dom';
+import { useNavigate } from 'react-router-dom';
 
 import {
   Email_Icon,
@@ -25,10 +28,11 @@ import {
 import authApis from '@/services/auth/authApis';
 import {
   CreateAccountPayloadTypes,
-  OrganizationOnboardingPayload,
   OrganizationType,
   ManagerRole,
 } from '@/services/auth/types';
+import { createOrganizationProfile } from '@/services/organization';
+import { OrganizationProfilePayload } from '@/services/organization/type';
 import { sharedApis } from '@/services/shared';
 import { setBusinessCode } from '@/states/slices/businessReducer';
 import { UserType } from '@/utils/functions/Enums';
@@ -48,6 +52,13 @@ const MANAGER_ROLES: ManagerRole[] = [
   'Other',
 ];
 
+const ORGANIZATION_TYPE_MAP: Record<OrganizationType, string> = {
+  Business: 'Business',
+  'Limited Liability': 'LLC',
+  'Public Limited Liability': 'PLC',
+  NGO: 'NGO',
+};
+
 interface OrganizationOnboardingProcessProps {
   onGoBack?: () => void;
 }
@@ -55,7 +66,6 @@ interface OrganizationOnboardingProcessProps {
 const OrganizationOnboardingProcess = ({ onGoBack }: OrganizationOnboardingProcessProps) => {
   const navigate = useNavigate();
   const dispatch = useAppDispatch();
-  const [searchParams] = useSearchParams();
   const bsCd = import.meta.env.VITE_BUSINESS_CODE;
 
   dispatch(setBusinessCode(bsCd));
@@ -92,7 +102,6 @@ const OrganizationOnboardingProcess = ({ onGoBack }: OrganizationOnboardingProce
   const [confirmPin, setConfirmPin] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
 
-  const [contactPhone, setContactPhone] = useState('');
   const [contactEmail, setContactEmail] = useState('');
 
   const [companyName, setCompanyName] = useState('');
@@ -243,8 +252,6 @@ const OrganizationOnboardingProcess = ({ onGoBack }: OrganizationOnboardingProce
       setCreatedUserId(userId || '');
       if (selectedTab === 'email') {
         setContactEmail(formData.email || '');
-      } else {
-        setContactPhone(formData.phoneNumber || '');
       }
       setStep(2); // Next: Organization details (no Contact step per design)
       toast.success('Account created successfully.');
@@ -292,27 +299,30 @@ const OrganizationOnboardingProcess = ({ onGoBack }: OrganizationOnboardingProce
 
     try {
       setIsLoading(true);
-      const payload: OrganizationOnboardingPayload = {
-        contactPhone: contactPhone || formData.phoneNumber || undefined,
-        contactEmail: contactEmail || formData.email || undefined,
+      const loginEmail = (contactEmail || formData.email || '').trim();
+      const payload: OrganizationProfilePayload = {
+        companyType: ORGANIZATION_TYPE_MAP[organizationType || 'Business'],
+        roleInOrganization: managerRole === 'Other' ? managerRoleOther.trim() : (managerRole || 'CEO'),
+        contactEmail: loginEmail,
+        companyEmail: loginEmail,
         companyName: companyName.trim(),
-        organizationType: organizationType || 'Business',
-        cacNumber: cacNumber.trim() || '',
-        state: selectedState.state,
-        lga: selectedLga.name,
-        address: address.trim(),
-        managerFirstName: managerFirstName.trim(),
-        managerLastName: managerLastName.trim(),
-        managerEmail: managerEmail.trim(),
-        managerPhone: managerPhone.trim(),
-        managerRole: managerRole || 'CEO',
-        managerRoleOther: managerRole === 'Other' ? managerRoleOther.trim() : undefined,
+        firstName: managerFirstName.trim(),
+        lastName: managerLastName.trim(),
+        phoneNumber: managerPhone.trim(),
+        stateId: Number(selectedState.stateId),
+        lgaId: Number(selectedLga.lgaId),
+        companyAddress: address.trim(),
+        ...(cacNumber.trim() ? { cacNumber: cacNumber.trim() } : {}),
       };
-      await authApis.CompleteOrganizationOnboarding(
-        { userId: createdUserId, businessCode: bsCd },
+      await createOrganizationProfile(
+        {
+          userId: createdUserId,
+          businessCode: bsCd,
+          userType: UserType.ORGANIZATION,
+        },
         payload
       );
-      toast.success('Organization onboarding completed successfully.');
+      toast.success('Organization profile created successfully.');
       setIsSuccess(true);
     } catch (error: unknown) {
       const err = error as { response?: { data?: { message?: string } } };
@@ -401,7 +411,7 @@ const OrganizationOnboardingProcess = ({ onGoBack }: OrganizationOnboardingProce
           </div>
           <motion.button
             whileHover={{ scale: 1.05 }}
-            onClick={() => navigate('/login')}
+            onClick={() => void navigate('/login')}
             className="text-[14px] font-medium w-full h-[50px] bg-[#059669] text-white rounded-[16px] shadow-[0px_1px_2px_0px_rgba(12,156,111,0.06)]"
           >
             Go to sign in

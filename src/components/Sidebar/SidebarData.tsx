@@ -1,5 +1,6 @@
 
 import {
+  Eye,
   FileQuestion,
   HomeIcon,
   LocateIcon,
@@ -570,7 +571,7 @@ export const organizeMembershipLinks = (): SidebarSection[] => {
 export const organizeFarmerLinks = (): SidebarSection[] => {
   return [
     {
-      title: "MAIN",
+      title: "OVERVIEW",
       links: [
         {
           label: "Dashboard",
@@ -579,38 +580,91 @@ export const organizeFarmerLinks = (): SidebarSection[] => {
           iconInActive: <img src={Dashboard_Inactive_Icon} alt="Dashboard Inactive Icon" />,
           alt: "Overview",
         },
-      ], // Dashboard
+        {
+          label: "Farms",
+          path: "/farmer/farms",
+          icon: <img src={Farms_Icon} alt="Farms" />,
+          iconInActive: <img src={Farms_Icon} alt="Farms" />,
+          alt: "Farms",
+        },
+      ],
     },
     {
-      title: "REPORTING & INSIGHTS",
+      title: "OPERATIONS",
+      links: [
+        {
+          label: "Wallet",
+          path: "/farmer/wallet",
+          icon: <Wallet2Icon className="w-4 h-4" />,
+          iconInActive: <Wallet2Icon className="w-4 h-4" />,
+          alt: "Wallet",
+        },
+        {
+          label: "Membership",
+          path: "/farmer/membership",
+          icon: <img src={User_Group_Active_Icon} alt="Membership" />,
+          iconInActive: <img src={User_Group_Inactive_Icon} alt="Membership" />,
+          alt: "Membership",
+        },
+        {
+          label: "Agents",
+          path: "/farmer/agents",
+          icon: <img src={User_Group_Active_Icon} alt="Agents" />,
+          iconInActive: <img src={User_Group_Inactive_Icon} alt="Agents" />,
+          alt: "Agents",
+        },
+        {
+          label: "Warehouse",
+          path: "/farmer/warehouse",
+          icon: <img src={Warehouse_Active_Icon} alt="Warehouse" />,
+          iconInActive: <img src={Warehouse_Inactive_Icon} alt="Warehouse" />,
+          alt: "Warehouse",
+        },
+        {
+          label: "Input Financing",
+          path: "/farmer/input-financing",
+          icon: <Eye className="w-4 h-4" />,
+          iconInActive: <Eye className="w-4 h-4" />,
+          alt: "Input Financing",
+        },
+      ],
+    },
+    {
+      title: "MONITORING & INTELLIGENCE",
       links: [
         {
           label: "Activities",
-          path: "/farmer/report-and-insights",
-          icon: <UserIcon className="w-4 h-4" />,
-          iconInActive: <UserIcon className="w-4 h-4" />,
+          path: "/farmer/activities",
+          icon: <img src={Activity_Active_Icon} alt="Activities" />,
+          iconInActive: <img src={Activity_Inactive_Icon} alt="Activities" />,
           alt: "Activities",
         },
         {
           label: "Reports",
           path: "/farmer/reports",
-          icon: <UserIcon className="w-4 h-4" />,
-          iconInActive: <UserIcon className="w-4 h-4" />,
+          icon: <img src={Report_Active_Icon} alt="Reports" />,
+          iconInActive: <img src={Report_Inactive_Icon} alt="Reports" />,
           alt: "Reports",
         },
       ],
     },
     {
-      title: "ACCOUNT & PREFERENCES",
+      title: "ACCOUNT & SYSTEM",
       links: [
         {
           label: "Profile",
           path: "/farmer/profile",
-          icon: <UserIcon className="w-4 h-4" />,
-          iconInActive: <UserIcon className="w-4 h-4" />,
+          icon: <img src={Profile_Active_Icon} alt="Profile" />,
+          iconInActive: <img src={Profile_Inactive_Icon} alt="Profile" />,
           alt: "Profile",
         },
-        farmerSidebarLinks.find((link) => link.label === "Settings") || farmerSidebarLinks[farmerSidebarLinks.length - 2],
+        {
+          label: "Settings",
+          path: "/farmer/settings",
+          icon: <img src={Settings_Active_Icon} alt="Settings" />,
+          iconInActive: <img src={Settings_Inactive_Icon} alt="Settings" />,
+          alt: "Settings",
+        },
       ],
     },
   ];
