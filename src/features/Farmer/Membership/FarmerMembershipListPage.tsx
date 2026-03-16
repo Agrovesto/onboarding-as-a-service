@@ -52,8 +52,9 @@ const FarmerMembershipListPage = () => {
         pageSize: 50,
         pageNumber: 1,
       });
-      const {data} = (response as FarmerMembershipsResponse);
-      const list = data.memberships ?? [];
+      const api = response as { data?: FarmerMembershipsResponse };
+      const payload = api.data;
+      const list = payload?.data.memberships ?? [];
       const mapped: MembershipListItem[] = list.map((m) => ({
         id: m.id,
         name: m.name,

@@ -1,3 +1,4 @@
+/* eslint-disable no-nested-ternary */
 import { useCallback, useEffect, useState } from 'react';
 import { useSelector } from 'react-redux';
 import { Link, useParams } from 'react-router-dom';
@@ -43,7 +44,11 @@ const FarmerMembershipDetailsPage = () => {
         businessCode: bizCode,
         userId: user.id,
       });
-      const {data} = (response as FarmerMembershipDetailsResponse);
+
+      const api = response as { data?: FarmerMembershipDetailsResponse };
+      const payload = api.data;
+      const data = payload?.data;
+
       if (!data) {
         setSummary(null);
       } else {
