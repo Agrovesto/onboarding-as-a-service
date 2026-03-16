@@ -203,31 +203,78 @@ export const farmersByAgent = async (params: {
 }
 
 //add farm
+// export const addFarm = async (
+//   params: {
+//     businessCode: string;
+//     farmerId: string;
+//     farmId?: string;
+//   },
+//   payloads: AddFarmPayload
+// ): Promise<ApiResponse<unknown>> => {
+//   const query = new URLSearchParams({
+//     farmerId: params.farmerId,
+//     businessCode: params.businessCode,
+//   });
+//   if (params.farmId) query.set('farmId', params.farmId);
+//   const response = await API.post<ApiResponse<unknown>>(
+//     `/api/v2/farms/submit-farm?${query.toString()}`,
+//     payloads,
+//     {
+//       headers: {
+//         "Content-Type": "multipart/form-data",
+//       },
+//     }
+//   );
+//   return response.data;
+// };
 export const addFarm = async (
   params: {
     businessCode: string;
     farmerId: string;
     farmId?: string;
   },
-  payloads: AddFarmPayload
+  payload: AddFarmPayload
 ): Promise<ApiResponse<unknown>> => {
+
   const query = new URLSearchParams({
     farmerId: params.farmerId,
     businessCode: params.businessCode,
   });
+
   if (params.farmId) query.set('farmId', params.farmId);
+
+  const formData = new FormData();
+
+  formData.append("OwnershipType", payload.ownershipType);
+  formData.append("FarmName", payload.farmName);
+  formData.append("FarmLocation", payload.farmLocation);
+  formData.append("FarmState", payload.farmState);
+  formData.append("FarmLga", payload.farmLga);
+  formData.append("FarmWard", payload.farmWard);
+  formData.append("SizeInHectares", payload.sizeInHectares.toString());
+  formData.append("SizeInKm", payload.sizeInKm.toString());
+
+
+  payload.documentTypes.forEach(type => {
+    formData.append("DocumentTypes", type);
+  });
+
+  payload.documents.forEach(file => {
+    formData.append("Documents", file);
+  });
+
   const response = await API.post<ApiResponse<unknown>>(
     `/api/v2/farms/submit-farm?${query.toString()}`,
-    payloads,
+    formData,
     {
       headers: {
         "Content-Type": "multipart/form-data",
       },
     }
   );
+
   return response.data;
 };
-
 // get farm details (optional farmId if backend supports single-farm fetch)
 export const getFarmDetails = async (params: {
   businessCode: string;
