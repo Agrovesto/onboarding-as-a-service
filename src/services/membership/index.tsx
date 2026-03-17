@@ -16,7 +16,7 @@ import {
     MembershipFarmerListItem,
 } from './type';
 
-// Membership POV: get all farmers (backend infers membership from auth)
+// Membership POV: get all farmers
 export const getMembershipFarmers = async (params: {
     businessCode: string;
     pageNumber?: number;

@@ -1,7 +1,7 @@
 import { API } from "../../config";
 import { ApiResponse } from "../admin/warehouses/types";
 
-import { FarmerDashboardResponse, FarmerMembershipDetailsResponse, FarmerMembershipsResponse, FarmerWalletsResponse } from "./type";
+import { FarmerAgentsResponse, FarmerDashboardResponse, FarmerMembershipDetailsResponse, FarmerMembershipsResponse, FarmerWalletsResponse } from "./type";
 
 export const farmerApis = {
     farmerDashboard: async (params: {
@@ -9,6 +9,14 @@ export const farmerApis = {
     }) => {
         const response = await API.get<ApiResponse<FarmerDashboardResponse>>(
             `/api/farmer/dashboard?businessCode=${params.businessCode}`
+        );
+        return response.data;
+    },
+    farmerAgents: async (params: {
+        businessCode: string;
+    }) => {
+        const response = await API.get<ApiResponse<FarmerAgentsResponse>>(
+            `/api/v2/farmer/agents?businessCode=${params.businessCode}`
         );
         return response.data;
     },
