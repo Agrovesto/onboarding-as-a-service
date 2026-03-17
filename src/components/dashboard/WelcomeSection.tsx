@@ -7,6 +7,7 @@ interface WelcomeSectionProps {
   subtitle?: string;
   actionButtonText?: string;
   onActionClick?: () => void;
+  greeting?: string;
 }
 
 const WelcomeSection: React.FC<WelcomeSectionProps> = ({
@@ -14,12 +15,14 @@ const WelcomeSection: React.FC<WelcomeSectionProps> = ({
   subtitle = 'Overview of your farmers, cooperatives, and farm mapping activity',
   actionButtonText = 'Add farmer',
   onActionClick,
+  greeting,
 }) => {
+  const titleText = greeting ? `${greeting}, ${userName ?? 'User'}!` : `Welcome back, ${userName ?? 'User'}!`;
   return (
     <div className="p-4 flex flex-col sm:flex-row items-start sm:items-center justify-between mb-6 gap-4">
       <div className="flex flex-col gap-[6px]">
         <h1 className="text-[#1e1e1e] text-[24px] leading-[31.2px] font-medium">
-          Welcome back, {userName}!
+          {titleText}
         </h1>
         <p className="text-[#686868] text-[16px] leading-[21.12px] font-regular max-w-[445px] overflow-hidden text-ellipsis sm:whitespace-nowrap">
           {subtitle}

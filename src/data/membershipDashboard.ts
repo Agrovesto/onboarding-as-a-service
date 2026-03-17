@@ -1,11 +1,11 @@
 import type { ComponentType } from 'react';
 
-import FarmLandMeasurementView from '@/features/Agent/FarmersManagement/FarmLandMeasurementView';
-import ViewFarmDetails from '@/features/Agent/FarmersManagement/ViewFarmDetails';
-import ViewFarmer from '@/features/Agent/FarmersManagement/ViewFarmer';
 import MembershipAgentsList from '@/features/Membership/AgentsManagement/MembershipAgentsList';
 import ViewMembershipAgent from '@/features/Membership/AgentsManagement/ViewMembershipAgent';
 import MembershipFarmersList from '@/features/Membership/FarmersManagement/MembershipFarmersList';
+import MembershipFarmLandMeasurementView from '@/features/Membership/FarmersManagement/MembershipFarmLandMeasurementView';
+import ViewMembershipFarmDetails from '@/features/Membership/FarmersManagement/ViewMembershipFarmDetails';
+import ViewMembershipFarmer from '@/features/Membership/FarmersManagement/ViewMembershipFarmer';
 import MembershipDashboard from '@/features/Membership/overview/MembershipDashboard';
 import MembershipWarehouseManagement from '@/features/Membership/WarehouseManagement/MembershipWarehouseManagement';
 
@@ -51,24 +51,24 @@ export const membershipDashboardRoutes: MembershipRoute[] = [
     id: 5,
     name: 'View Farmer',
     path: 'membership/farmers/view-farmer/:farmerUserId',
-    element: ViewFarmer,
+    element: ViewMembershipFarmer,
   },
   {
     id: 6,
     name: 'Farm Details',
     path: 'membership/farmers/view-farmer/:farmerUserId/farm/:farmId/farmerId/:farmerId',
-    element: ViewFarmDetails,
+    element: ViewMembershipFarmDetails,
   },
   {
     id: 7,
     name: 'View Farm',
     path: 'membership/farmers/farm/:farmId',
-    element: ViewFarmDetails,
+    element: ViewMembershipFarmDetails,
   },
   {
     id: 8,
     name: 'Land Measurement',
     path: 'membership/farmers/farm/:farmId/land-measurement',
-    element: FarmLandMeasurementView,
+    element: MembershipFarmLandMeasurementView,
   },
 ];
