@@ -8,11 +8,11 @@ import path from 'path'
 export default defineConfig({
   plugins: [react()],
   server: {
-    port: 5173,
+    port: 5175,
     host: true,
     proxy: {
       '/api': {
-        target: 'https://platform-service.agrovesto.com',
+        target: 'https://localhost:7260',
         changeOrigin: true,
         rewrite: (path) => path.replace(/^\/api/, ''),
       },
