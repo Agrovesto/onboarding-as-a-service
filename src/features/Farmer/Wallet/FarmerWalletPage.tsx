@@ -1,6 +1,6 @@
 /* eslint-disable @typescript-eslint/no-unsafe-assignment */
 /* eslint-disable no-nested-ternary */
-import { Calendar, Eye, FileText, Plus, Wallet } from 'lucide-react';
+import { Banknote, Calendar, CreditCard, Eye, FileText, Plus, PlusCircle, Wallet } from 'lucide-react';
 import moment from 'moment';
 import { useCallback, useEffect, useState } from 'react';
 import toast from 'react-hot-toast';
@@ -11,20 +11,15 @@ import CreateWalletModal from './CreateWalletModal';
 
 import StatCard from '@/components/dashboard/StatCard';
 import { farmerApis } from '@/services/farmer';
-import type { FarmerWalletSummaryResponse } from '@/services/farmer/type';
+import type {
+  FarmerWalletListItem,
+  FarmerWalletSummaryResponse,
+  FarmerWalletsResponse,
+} from '@/services/farmer/type';
 import { selectUser, selectOrganizations } from '@/states/slices/authReducer';
 import { selectBusinessCode } from '@/states/slices/businessReducer';
 
 
-
-interface WalletItem {
-  id: number;
-  userId: string;
-  walletType: string;
-  walletAddress: string;
-  walletBalance: number;
-  createdAt: string;
-}
 
 function walletTypeDisplayName(walletType: string): string {
   const map: Record<string, string> = {
@@ -38,28 +33,43 @@ function walletTypeDisplayName(walletType: string): string {
   return map[walletType.toUpperCase() ?? ''] ?? walletType ?? 'Wallet';
 }
 
+function walletDisplayName(w: FarmerWalletListItem): string {
+  const name = w.providerName.trim();
+  if (name && name.length > 0) return name;
+  if (w.walletType?.trim()) return walletTypeDisplayName(w.walletType);
+  return 'Wallet';
+}
+
+function formatWalletBalance(w: FarmerWalletListItem): string {
+  const n = Number(w.walletBalance) || 0;
+  if (w.currency === 'NGN') return `₦${n.toLocaleString('en-NG')}`;
+  return `${w.currency} ${n.toLocaleString('en-NG')}`;
+}
+
 const FarmerWalletPage = () => {
   const navigate = useNavigate();
   const businessCode = useSelector(selectBusinessCode);
   const user = useSelector(selectUser);
   const organizations = useSelector(selectOrganizations);
-  const [wallets, setWallets] = useState<WalletItem[]>([]);
+  const [wallets, setWallets] = useState<FarmerWalletListItem[]>([]);
   const [summary, setSummary] = useState<FarmerWalletSummaryResponse | null>(null);
   const [loading, setLoading] = useState(true);
   const [activeTab, setActiveTab] = useState<'wallets' | 'obligations' | 'history'>('wallets');
   const [createModalOpen, setCreateModalOpen] = useState(false);
 
   const bizCode = businessCode ?? import.meta.env.VITE_BSCD ?? '';
-  const env = import.meta.env.VITE_ENV ?? '';
   const organizationCode = organizations[0]?.organizationCode ?? '';
+
 
   const fetchWallets = useCallback(async () => {
     if (!bizCode) return;
     try {
-      const response = await farmerApis.farmerWallets({ businessCode: bizCode });
-      const { data } = (response as { data?: { wallets?: WalletItem[] } });
-      const list = data?.wallets ?? [];
-      setWallets(Array.isArray(list) ? list : []);
+      const body = (await farmerApis.farmerWallets({
+        businessCode: bizCode,
+      }));
+      const raw = body.data;
+      const list = Array.isArray(raw) ? raw : [];
+      setWallets(list);
     } catch (error) {
       console.error('Error fetching wallets:', error);
       toast.error('Failed to load wallets');
@@ -74,14 +84,13 @@ const FarmerWalletPage = () => {
         businessCode: bizCode,
         organizationCode,
         userId: user.id,
-        env,
       });
       const data = (response as { data?: FarmerWalletSummaryResponse }).data ?? response;
       if (data && typeof data === 'object') setSummary(data as FarmerWalletSummaryResponse);
     } catch {
       setSummary(null);
     }
-  }, [bizCode, user?.id, organizationCode, env]);
+  }, [bizCode, user?.id, organizationCode]);
 
   useEffect(() => {
     setLoading(true);
@@ -100,12 +109,12 @@ const FarmerWalletPage = () => {
   };
 
   return (
-    <div className="w-full p-4 lg:p-6">
-      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 mb-6">
+    <div className="w-full ">
+      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 mb-6 p-4 lg:p-6">
         <div>
-          <h1 className="text-[#1e1e1e] text-[20px] font-semibold">Wallet</h1>
-          <p className="text-[#686868] text-[13px] mt-1">
-            Manage your balances, pay for inputs, and transfer funds securely.
+
+          <p className="text-[#686868] text-[16px] mt-1">
+            Manage your balances, pay for inputs, and transfer funds securely
           </p>
         </div>
         <div className="flex items-center gap-2">
@@ -113,7 +122,7 @@ const FarmerWalletPage = () => {
             type="button"
             className="flex items-center gap-2 px-4 py-3 border border-[#e4e4e6] rounded-[16px] text-[#686868] text-[14px] font-medium hover:bg-[#f1f1f3] transition-colors"
           >
-            <Wallet className="w-4 h-4" />
+            <Banknote className="w-4 h-4" />
             Top Up Wallet
           </button>
           <button
@@ -121,7 +130,7 @@ const FarmerWalletPage = () => {
             onClick={() => setCreateModalOpen(true)}
             className="flex items-center gap-2 bg-[#059669] text-white rounded-[16px] px-4 py-3 text-[14px] font-medium hover:bg-[#047857] transition-colors"
           >
-            <Plus className="w-4 h-4" />
+            <PlusCircle className="w-4 h-4 text-white" />
             Create Wallet
           </button>
         </div>
@@ -133,7 +142,7 @@ const FarmerWalletPage = () => {
         </div>
       ) : (
         <>
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 mb-6">
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 mb-6 p-4 lg:p-6">
             <StatCard
               title="Total Wallet Balance"
               value={`₦${totalBalance.toLocaleString('en-NG')}`}
@@ -154,7 +163,7 @@ const FarmerWalletPage = () => {
             />
           </div>
 
-          <div className="bg-white border border-[#e4e4e6] rounded-[16px] overflow-hidden">
+          <div className="bg-white border border-[#e4e4e6]  overflow-hidden">
             <div className="flex border-b border-[#e4e4e6]">
               {(['wallets', 'obligations', 'history'] as const).map((tab) => (
                 <button
@@ -171,13 +180,13 @@ const FarmerWalletPage = () => {
               ))}
             </div>
 
-            <div className="p-4">
+            <div className="p-4 lg:p-6">
               {activeTab === 'wallets' && (
                 <>
                   <div className="overflow-x-auto">
                     <table className="w-full text-left text-[13px]">
-                      <thead>
-                        <tr className="border-b border-[#e4e4e6] text-[#686868]">
+                      <thead className="  border-[#e4e4e6] text-[#686868] bg-[#FAFAFA] p-4">
+                        <tr className="">
                           <th className="py-3 pr-4">S/n</th>
                           <th className="py-3 pr-4">Wallet Name</th>
                           <th className="py-3 pr-4">Current Balance</th>
@@ -197,17 +206,20 @@ const FarmerWalletPage = () => {
                             <tr key={w.id} className="border-b border-[#efeff3] hover:bg-[#fafafa]">
                               <td className="py-3 pr-4 text-[#686868]">{idx + 1}</td>
                               <td className="py-3 pr-4 text-[#1e1e1e] font-medium">
-                                {walletTypeDisplayName(w.walletType)}
+                                {walletDisplayName(w)}
                               </td>
                               <td className="py-3 pr-4 text-[#1e1e1e]">
-                                ₦{(Number(w.walletBalance) || 0).toLocaleString('en-NG')}
+                                {formatWalletBalance(w)}
                               </td>
-                              <td className="py-3 pr-4 text-[#686868]">{formatDate(w.createdAt)}</td>
+                              <td className="py-3 pr-4 text-[#686868]">
+                                {w.createdAt ? formatDate(w.createdAt) : 'N/A'}
+                              </td>
                               <td className="py-3 flex items-center gap-2">
                                 <button
                                   type="button"
-                                  className="px-3 py-2 border border-[#e4e4e6] rounded-[12px] text-[#686868] text-[13px] hover:bg-[#f1f1f3]"
+                                  className="flex items-center gap-1 px-3 py-2 border border-[#e4e4e6] rounded-[12px] text-[#686868] text-[13px] hover:bg-[#f1f1f3]"
                                 >
+                                  <Banknote className="w-4 h-4" />
                                   Top Up
                                 </button>
                                 <button

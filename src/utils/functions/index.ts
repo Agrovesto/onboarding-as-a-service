@@ -40,3 +40,11 @@ export const getSidebarTitle = (superRole: UserType | null | undefined, pathname
   const sortedByPathLength = [...allLinks].filter((link) => pathname.startsWith(link.path)).sort((a, b) => b.path.length - a.path.length);
   return sortedByPathLength[0]?.label ?? "Dashboard";
 };
+
+// Helper functions to get time based greeting
+export const getTimeBasedGreeting = (): string => {
+  const hour = new Date().getHours();
+  if (hour < 12) return 'Good Morning';
+  if (hour < 18) return 'Good Afternoon';
+  return 'Good Evening';
+};

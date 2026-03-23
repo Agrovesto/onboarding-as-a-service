@@ -5,15 +5,67 @@ import toast from 'react-hot-toast';
 import { useSelector } from 'react-redux';
 import { Link } from 'react-router-dom';
 
-import { Farms_Icon } from '@/assets/images';
+import { Farm_Green_Icon, Farms_Icon } from '@/assets/images';
 import AddFarmDrawer from '@/components/farm/AddFarmDrawer';
-import { getFarmerFarm } from '@/services/agent';
-import { FarmListItem } from '@/services/agent/type';
+import { farmerApis } from '@/services/farmer';
+import type { FarmListItem } from '@/services/farmer/type';
 import { selectUser } from '@/states/slices/authReducer';
 import { selectBusinessCode } from '@/states/slices/businessReducer';
+import { UserType } from '@/utils/functions/Enums';
 
 export type FarmStatusTab = 'all' | 'completed' | 'in_capture' | 'unmapped';
 
+export type FarmDateFilterPreset = 'all' | '7d' | '30d' | '90d' | 'year';
+
+function parseFarmDateAdded(dateAdded: string | undefined): Date | null {
+  if (!dateAdded?.trim()) return null;
+  const d = new Date(dateAdded);
+  return Number.isNaN(d.getTime()) ? null : d;
+}
+
+function getDateFilterStart(preset: FarmDateFilterPreset): Date | null {
+  if (preset === 'all') return null;
+  const now = new Date();
+  const start = new Date(now);
+  switch (preset) {
+    case '7d':
+      start.setDate(start.getDate() - 7);
+      break;
+    case '30d':
+      start.setDate(start.getDate() - 30);
+      break;
+    case '90d':
+      start.setDate(start.getDate() - 90);
+      break;
+    case 'year':
+      start.setMonth(0, 1);
+      start.setHours(0, 0, 0, 0);
+      break;
+    default:
+      return null;
+  }
+  return start;
+}
+
+function farmMatchesDatePreset(farm: FarmListItem, preset: FarmDateFilterPreset): boolean {
+  if (preset === 'all') return true;
+  const added = parseFarmDateAdded(farm.dateAdded);
+  if (!added) return false;
+  const start = getDateFilterStart(preset);
+  if (!start) return true;
+  return added >= start && added <= new Date();
+}
+
+const DATE_FILTER_OPTIONS: { value: FarmDateFilterPreset; label: string }[] = [
+  { value: 'all', label: 'All dates' },
+  { value: '7d', label: 'Last 7 days' },
+  { value: '30d', label: 'Last 30 days' },
+  { value: '90d', label: 'Last 90 days' },
+  { value: 'year', label: 'This year' },
+];
+
+// Helper function to normalize farm status
+// get the actually statues from backend later....
 function normalizeStatus(mappingStatus: string | undefined): FarmStatusTab {
   const s = (mappingStatus ?? '').toLowerCase();
   if (s === 'completed' || s === 'mapped') return 'completed';
@@ -48,6 +100,7 @@ const FarmerFarmsList = () => {
   const [activeTab, setActiveTab] = useState<FarmStatusTab>('all');
   const [addDrawerOpen, setAddDrawerOpen] = useState(false);
   const [menuIndex, setMenuIndex] = useState<number | null>(null);
+  const [dateFilter, setDateFilter] = useState<FarmDateFilterPreset>('all');
   const menuRef = useRef<HTMLDivElement | null>(null);
 
   const fetchFarms = useCallback(async () => {
@@ -58,8 +111,16 @@ const FarmerFarmsList = () => {
     }
     setIsLoading(true);
     try {
-      const response = await getFarmerFarm({ businessCode, farmerId: user.id });
-      const list = Array.isArray(response.data) ? response.data : ((response.data as { data?: FarmListItem[] }).data ?? []);
+      const response = await farmerApis.getFarmerFarms({ businessCode });
+      const raw = (response as { data?: unknown }).data ?? response;
+
+      let list: FarmListItem[] = [];
+      if (Array.isArray(raw)) {
+        list = raw as FarmListItem[];
+      } else if (raw && Array.isArray((raw as { farms?: FarmListItem[] }).farms)) {
+        list = (raw as { farms: FarmListItem[] }).farms;
+      }
+
       setFarms(list);
     } catch (error) {
       console.error('Error fetching farms:', error);
@@ -95,11 +156,16 @@ const FarmerFarmsList = () => {
   const filteredBySearch = searchTerm.trim()
     ? filteredByTab.filter((f) => {
       const name = (f.farmName ?? '').toLowerCase();
-      const loc = (f.location ?? f.state ?? f.lga ?? '').toLowerCase();
+      const loc = (
+        f.farmLocation ??
+        [f.farmState, f.farmLga].filter(Boolean).join(', ')
+      ).toLowerCase();
       const term = searchTerm.toLowerCase().trim();
       return name.includes(term) || loc.includes(term);
     })
     : filteredByTab;
+
+  const filteredByDate = filteredBySearch.filter((f) => farmMatchesDatePreset(f, dateFilter));
 
   const tabs: { key: FarmStatusTab; count: number }[] = [
     { key: 'all', count: farms.length },
@@ -123,8 +189,8 @@ const FarmerFarmsList = () => {
               type="button"
               onClick={() => setActiveTab(key)}
               className={`px-4 py-2 text-[13px] font-medium border-b-2 transition-colors ${activeTab === key
-                  ? 'border-[#059669] text-[#059669]'
-                  : 'border-transparent text-[#686868] hover:text-[#1e1e1e]'
+                ? 'border-[#059669] text-[#059669]'
+                : 'border-transparent text-[#686868] hover:text-[#1e1e1e]'
                 }`}
             >
               {statusDisplayLabel(key)} ({count})
@@ -132,9 +198,18 @@ const FarmerFarmsList = () => {
           ))}
         </div>
         <div className="flex items-center gap-2">
-          <div className="relative">
-            <select className="bg-white border border-[#e4e4e6] rounded-[12px] pl-3 pr-8 py-2 text-[13px] text-[#686868] appearance-none cursor-pointer">
-              <option>Date</option>
+          <div className="relative min-w-[140px]">
+            <select
+              value={dateFilter}
+              onChange={(e) => setDateFilter(e.target.value as FarmDateFilterPreset)}
+              className="w-full bg-white border border-[#e4e4e6] rounded-[12px] pl-3 pr-8 py-2 text-[13px] text-[#686868] appearance-none cursor-pointer"
+              aria-label="Filter farms by date added"
+            >
+              {DATE_FILTER_OPTIONS.map((opt) => (
+                <option key={opt.value} value={opt.value}>
+                  {opt.label}
+                </option>
+              ))}
             </select>
             <ChevronDown className="absolute right-2 top-1/2 -translate-y-1/2 w-4 h-4 text-[#686868] pointer-events-none" />
           </div>
@@ -166,43 +241,53 @@ const FarmerFarmsList = () => {
         <div className="flex items-center justify-center py-16">
           <div className="animate-spin rounded-full h-10 w-10 border-t-2 border-b-2 border-[#059669]" />
         </div>
-      ) : filteredBySearch.length === 0 ? (
+      ) : filteredByDate.length === 0 ? (
         <div className="bg-white border border-[#e4e4e6] rounded-[16px] p-8 text-center text-[#686868] text-[13px]">
-          {farms.length === 0 ? 'No farms yet. Add a farm to get started.' : 'No farms match your filters.'}
+          {farms.length === 0
+            ? 'No farms yet. Add a farm to get started.'
+            : `No farms match your filters.${searchTerm.trim() ? ` Try adjusting search "${searchTerm.trim()}".` : ''}${dateFilter !== 'all' ? ' Try a different date range.' : ''}`}
         </div>
       ) : (
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
-          {filteredBySearch.map((farm, index) => {
-            const farmId = farm.farmId ?? `farm-${index}`;
+          {filteredByDate.map((farm, index) => {
+            const farmId = farm.farmId != null && farm.farmId !== ''
+              ? String(farm.farmId)
+              : `farm-${index}`;
             const statusKey = farm.statusKey ?? normalizeStatus(farm.mappingStatus);
-            const locationText = farm.location ?? [farm.state, farm.lga].filter(Boolean).join(', ') ?? 'N/A';
+            const locationText = farm.farmLocation
+              ? farm.farmLocation
+              : (() => {
+                const joined = [farm.farmState, farm.farmLga].filter(Boolean).join(', ');
+                return joined || 'N/A';
+              })();
             const isMenuOpen = menuIndex === index;
             return (
               <div
                 key={farmId}
-                className="bg-white border border-[#e4e4e6] rounded-[16px] p-4 flex flex-col"
+                className="bg-white border border-[#e4e4e6] rounded-[16px] flex flex-col"
               >
-                <div className="flex items-start justify-between gap-2 mb-3">
+                <div className="flex items-start justify-between gap-2 p-4">
                   <div className="flex items-center gap-2 min-w-0">
-                    <div className="w-10 h-10 rounded-lg bg-[#E8F6ED] flex items-center justify-center shrink-0">
-                      <img src={Farms_Icon} alt="" className="w-5 h-5" />
+                    <div className=" flex items-center justify-center shrink-0">
+                      <img src={Farm_Green_Icon} alt="" className="" />
                     </div>
-                    <div className="min-w-0">
-                      <p className="text-[#1e1e1e] text-[14px] font-medium truncate">{farm.farmName ?? 'Unnamed Farm'}</p>
-                      <p className="text-[#686868] text-[12px] flex items-center gap-1 mt-0.5">
-                        <MapPin className="w-3 h-3 shrink-0" />
-                        <span className="truncate">{locationText}</span>
-                      </p>
-                    </div>
+
                   </div>
                   <span className={`shrink-0 text-[12px] px-2 py-1 rounded-full ${statusBadgeClass(statusKey)}`}>
                     {statusDisplayLabel(statusKey)}
                   </span>
                 </div>
-                <div className="mt-auto flex items-center gap-2 pt-3 border-t border-[#efeff3]">
+                <div className="min-w-0 px-4 pb-4">
+                  <p className="text-[#1e1e1e] text-[14px] font-medium truncate">{farm.farmName ?? 'Unnamed Farm'}</p>
+                  <p className="text-[#686868] text-[12px] flex items-center gap-1 mt-0.5">
+                    <MapPin className="w-3 h-3 shrink-0" />
+                    <span className="truncate">{locationText}</span>
+                  </p>
+                </div>
+                <div className="mt-auto flex items-center gap-2 p-4 border-t border-[#efeff3]">
                   <Link
                     to={`/farmer/farms/${farmId}`}
-                    className="flex-1 text-center px-3 py-2 border border-[#e4e4e6] rounded-[12px] text-[#686868] text-[13px] font-medium hover:bg-[#f1f1f3] transition-colors"
+                    className="flex-1 text-center px-4 py-3 border border-[#e4e4e6] rounded-[16px] text-[#686868] text-[13px] font-medium hover:bg-[#f1f1f3] transition-colors"
                   >
                     View details
                   </Link>
@@ -210,13 +295,13 @@ const FarmerFarmsList = () => {
                     <button
                       type="button"
                       onClick={() => setMenuIndex(isMenuOpen ? null : index)}
-                      className="p-2 border border-[#e4e4e6] rounded-[12px] hover:bg-[#f1f1f3] transition-colors"
+                      className="px-4 py-3 border border-[#e4e4e6] rounded-[16px] hover:bg-[#f1f1f3] transition-colors"
                       aria-label="More actions"
                     >
                       <MoreHorizontal className="w-4 h-4 text-[#686868]" />
                     </button>
                     {isMenuOpen && (
-                      <div className="absolute right-0 top-full mt-1 z-20 bg-white border border-[#e4e4e6] rounded-[12px] shadow-lg overflow-hidden min-w-[120px]">
+                      <div className="absolute right-0 top-full mt-1 z-20 bg-white border border-[#e4e4e6] rounded-[16px] shadow-lg overflow-hidden min-w-[120px]">
                         <Link
                           to={`/farmer/farms/${farmId}`}
                           className="block w-full text-left px-4 py-2 text-[13px] text-[#686868] hover:bg-[#f1f1f3]"
@@ -260,6 +345,7 @@ const FarmerFarmsList = () => {
         isOpen={addDrawerOpen}
         onClose={() => setAddDrawerOpen(false)}
         farmerId={user?.id ?? null}
+        userTypeProp={UserType.FARMER}
         businessCode={businessCode ?? import.meta.env.VITE_BSCD ?? ''}
         onSuccess={() => {
           setAddDrawerOpen(false);

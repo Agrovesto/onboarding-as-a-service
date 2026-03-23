@@ -1,24 +1,20 @@
-import { ChevronRight, FileText, MapPin, Package, Wallet } from 'lucide-react';
+import { ArrowRight, ChevronRight, MapPin } from 'lucide-react';
 import { useCallback, useEffect, useState } from 'react';
 import { useSelector } from 'react-redux';
 import { Link, useNavigate } from 'react-router-dom';
 
-import { Farms_Icon } from '@/assets/images';
+import { Oustanding_Input_Debt_Icon, Total_Farms_Icon, Total_Input_Received, Total_Wallet_Balance_Icon } from '@/assets/images';
 import StatCard from '@/components/dashboard/StatCard';
 import WelcomeSection from '@/components/dashboard/WelcomeSection';
 import AddFarmDrawer from '@/components/farm/AddFarmDrawer';
-import { getFarmerFarm } from '@/services/agent';
-import { FarmListItem } from '@/services/agent/type';
 import { farmerApis } from '@/services/farmer';
+import type { FarmListItem } from '@/services/farmer/type';
 import { selectUser } from '@/states/slices/authReducer';
 import { selectBusinessCode } from '@/states/slices/businessReducer';
+import { getTimeBasedGreeting } from '@/utils/functions';
+import { UserType } from '@/utils/functions/Enums';
 
-function getTimeBasedGreeting(): string {
-  const hour = new Date().getHours();
-  if (hour < 12) return 'Good morning';
-  if (hour < 17) return 'Good afternoon';
-  return 'Good evening';
-}
+
 
 function normalizeStatus(mappingStatus: string | undefined): 'completed' | 'in_capture' | 'unmapped' {
   const s = (mappingStatus ?? '').toLowerCase();
@@ -81,11 +77,21 @@ const FarmerDashboard = () => {
   const fetchFarms = useCallback(async () => {
     if (!bizCode || !user?.id) return;
     try {
-      const response = await getFarmerFarm({ businessCode: bizCode, farmerId: user.id });
-      const list: FarmListItem[] = Array.isArray(response.data) ? response.data : ((response.data as { data?: FarmListItem[] }).data ?? []);
+      const response = await farmerApis.getFarmerFarms({ businessCode: bizCode });
+      const raw = (response as { data?: unknown }).data ?? response;
+
+      let list: FarmListItem[] = [];
+      if (Array.isArray(raw)) {
+        list = raw as FarmListItem[];
+      } else if (raw && Array.isArray((raw as { farms?: FarmListItem[] }).farms)) {
+        list = (raw as { farms: FarmListItem[] }).farms;
+      }
+
       setFarms(list);
     } catch (error) {
-      console.error('Error fetching farms:', error);
+
+      console.error('Error fetching farmer farms:', error);
+      setFarms([]);
     }
   }, [bizCode, user?.id]);
 
@@ -124,41 +130,36 @@ const FarmerDashboard = () => {
             <StatCard
               title="Total Farms"
               value={dashboardData?.totalFarms ?? 0}
-              icon={<img src={Farms_Icon} alt="" className="w-4 h-4" />}
+              icon={<img src={Total_Farms_Icon} alt="" />}
               onSeeMore={() => { void navigate('/farmer/farms'); }}
             />
             <StatCard
               title="Total Wallet Balance"
               value={`₦${(dashboardData?.totalWalletBalance ?? 0).toLocaleString('en-NG')}`}
-              icon={<Wallet className="w-4 h-4 text-[#686868]" />}
+              icon={<img src={Total_Wallet_Balance_Icon} alt="" />}
               onSeeMore={() => { void navigate('/farmer/wallet'); }}
             />
             <StatCard
               title="Total Input Received"
               value={(dashboardData?.totalInputReceived ?? 0).toLocaleString('en-NG')}
-              icon={<Package className="w-4 h-4 text-[#686868]" />}
-              onSeeMore={() => {}}
+              icon={<img src={Total_Input_Received} alt="" />}
+              onSeeMore={() => { }}
             />
             <StatCard
               title="Outstanding Input Debt"
               value={`₦${(dashboardData?.outstandingInputDebt ?? 0).toLocaleString('en-NG')}`}
-              icon={<FileText className="w-4 h-4 text-[#686868]" />}
-              onSeeMore={() => {}}
+              icon={<img src={Oustanding_Input_Debt_Icon} alt="" />}
+              onSeeMore={() => { }}
             />
           </div>
 
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
             {/* Continue Farm Mapping */}
             <div className="bg-white border border-[#e4e4e6] rounded-[16px] overflow-hidden">
-              <div className="px-4 py-3 border-b border-[#e4e4e6] flex items-center justify-between">
-                <h2 className="text-[#1e1e1e] text-[16px] font-semibold">Continue Farm Mapping</h2>
-                <Link
-                  to="/farmer/farms"
-                  className="text-[#686868] text-[13px] font-medium hover:text-[#059669] flex items-center gap-1"
-                >
-                  See all
-                  <ChevronRight className="w-4 h-4" />
-                </Link>
+              <div className="px-4 py-3 border-b border-[#e4e4e6] flex items-center gap-2">
+                <img src={Total_Farms_Icon} alt="" />
+                <h2 className="text-[#686868] text-[16px] font-normal">Continue Farm Mapping</h2>
+
               </div>
               <div className="p-4 divide-y divide-[#efeff3]">
                 {inProgressFarms.length === 0 ? (
@@ -187,28 +188,38 @@ const FarmerDashboard = () => {
                   })
                 )}
               </div>
+
+              <div className="px-4 py-3 border-t border-[#e4e4e6] ">
+                <Link
+                  to="/farmer/farms"
+                  className="text-[#686868] border border-[#e4e4e6] rounded-[16px] px-[16px] py-[10px] text-[13px] font-medium hover:text-[#059669] flex items-center justify-center gap-1"
+                >
+                  See all
+                  <ArrowRight className="w-4 h-4" />
+                </Link>
+              </div>
             </div>
 
             {/* Your Farms */}
             <div className="bg-white border border-[#e4e4e6] rounded-[16px] overflow-hidden">
-              <div className="px-4 py-3 border-b border-[#e4e4e6] flex items-center justify-between">
-                <h2 className="text-[#1e1e1e] text-[16px] font-semibold">Your Farms</h2>
-                <Link
-                  to="/farmer/farms"
-                  className="text-[#686868] text-[13px] font-medium hover:text-[#059669] flex items-center gap-1"
-                >
-                  See all
-                  <ChevronRight className="w-4 h-4" />
-                </Link>
+              <div className="px-4 py-3 border-b border-[#e4e4e6] flex items-center gap-2">
+                <img src={Total_Farms_Icon} alt="" />
+                <h2 className="text-[#686868] text-[16px] font-normal">Your Farms</h2>
+
               </div>
-              <div className="p-4 divide-y divide-[#efeff3]">
+              <div className="p-4 divide-y divide-[#efeff3] overflow-y-auto max-h-[300px]`">
                 {yourFarmsPreview.length === 0 ? (
                   <p className="text-[#686868] text-[13px] py-4">No farms yet. Add a farm to get started.</p>
                 ) : (
                   yourFarmsPreview.map((farm, idx) => {
-                    const farmId = farm.farmId ?? '';
+                    const farmId = farm.farmId ? String(farm.farmId) : '';
                     const statusKey = normalizeStatus(farm.mappingStatus);
-                    const locationText = farm.location ?? [farm.state, farm.lga].filter(Boolean).join(', ') ?? 'N/A';
+                    const locationText = farm.farmLocation
+                      ? farm.farmLocation
+                      : (() => {
+                        const joined = [farm.farmState, farm.farmLga].filter(Boolean).join(', ');
+                        return joined || 'N/A';
+                      })();
                     return (
                       <div
                         key={farmId || idx}
@@ -238,6 +249,16 @@ const FarmerDashboard = () => {
                   })
                 )}
               </div>
+
+              <div className="px-4 py-3 border-t border-[#e4e4e6] ">
+                <Link
+                  to="/farmer/farms"
+                  className="text-[#686868] border border-[#e4e4e6] rounded-[16px] px-[16px] py-[10px] text-[13px] font-medium hover:text-[#059669] flex items-center justify-center gap-1"
+                >
+                  See all
+                  <ArrowRight className="w-4 h-4" />
+                </Link>
+              </div>
             </div>
           </div>
         </>
@@ -247,6 +268,7 @@ const FarmerDashboard = () => {
         isOpen={addDrawerOpen}
         onClose={() => setAddDrawerOpen(false)}
         farmerId={user?.id ?? null}
+        userTypeProp={UserType.FARMER}
         businessCode={bizCode}
         onSuccess={() => {
           setAddDrawerOpen(false);

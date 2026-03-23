@@ -1,10 +1,10 @@
+/* eslint-disable no-nested-ternary */
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useSelector } from 'react-redux';
 import { useNavigate } from 'react-router-dom';
 
 import { User_Group_Active_Icon } from '@/assets/images';
 import { farmerApis } from '@/services/farmer';
-import type { FarmerMembershipsResponse } from '@/services/farmer/type';
 import { selectUser } from '@/states/slices/authReducer';
 import { selectBusinessCode } from '@/states/slices/businessReducer';
 
@@ -15,6 +15,39 @@ interface MembershipListItem {
   name: string;
   type: string;
   status: string;
+  dateCreated?: string;
+}
+
+function extractMembershipsFromResponse(response: unknown): MembershipListItem[] {
+  const envelope = response as {
+    data?: unknown;
+  };
+  const inner = envelope.data;
+
+  let raw: unknown[] = [];
+  if (Array.isArray(inner)) {
+    raw = inner;
+  } else if (inner && typeof inner === 'object' && 'memberships' in inner) {
+    const m = (inner as { memberships?: unknown[] }).memberships;
+    raw = Array.isArray(m) ? m : [];
+  }
+
+  return raw.map((item) => {
+    const m = item as {
+      id?: number;
+      name?: string;
+      membershipType?: string;
+      status?: string;
+      dateCreated?: string;
+    };
+    return {
+      id: m.id ?? 0,
+      name: m.name ?? '',
+      type: m.membershipType ?? '',
+      status: m.status ?? '',
+      dateCreated: m.dateCreated,
+    };
+  });
 }
 
 const TABS: { key: MembershipStatusFilter; label: string }[] = [
@@ -52,18 +85,10 @@ const FarmerMembershipListPage = () => {
         pageSize: 50,
         pageNumber: 1,
       });
-      const api = response as { data?: FarmerMembershipsResponse };
-      const payload = api.data;
-      const list = payload?.data.memberships ?? [];
-      const mapped: MembershipListItem[] = list.map((m) => ({
-        id: m.id,
-        name: m.name,
-        type: m.membershipType,
-        status: m.status,
-      }));
+      const mapped = extractMembershipsFromResponse(response);
       setMemberships(mapped);
     } catch (e) {
-       
+
       console.error('Error fetching farmer memberships:', e);
       setError('Unable to load memberships. Please try again.');
       setMemberships([]);
@@ -163,11 +188,10 @@ const FarmerMembershipListPage = () => {
                 key={tab.key}
                 type="button"
                 onClick={() => setActiveTab(tab.key)}
-                className={`px-2 sm:px-4 py-3 text-[13px] font-medium border-b-2 transition-colors ${
-                  isActive
-                    ? 'border-[#059669] text-[#059669]'
-                    : 'border-transparent text-[#989898] hover:text-[#1e1e1e]'
-                }`}
+                className={`px-2 sm:px-4 py-3 text-[13px] font-medium border-b-2 transition-colors ${isActive
+                  ? 'border-[#059669] text-[#059669]'
+                  : 'border-transparent text-[#989898] hover:text-[#1e1e1e]'
+                  }`}
               >
                 {tab.label} ({count})
               </button>
@@ -202,7 +226,7 @@ const FarmerMembershipListPage = () => {
               key={membership.id}
               type="button"
               onClick={() =>
-                navigate(`/farmer/memberships/${membership.id}`)
+                void navigate(`/farmer/memberships/${membership.id}`)
               }
               className="bg-white border border-[#e4e4e6] rounded-[16px] p-4 text-left hover:shadow-[0px_1px_4px_2px_rgba(0,0,0,0.03)] transition-shadow"
             >
