@@ -1,14 +1,15 @@
 import { API } from "../../config";
 import { ApiResponse } from "../admin/warehouses/types";
+import { AddFarmPayload } from "../agent/type";
 
-import { FarmerAgentsResponse, FarmerDashboardResponse, FarmerMembershipDetailsResponse, FarmerMembershipsResponse, FarmerWalletsResponse } from "./type";
+import { CreateFarmerWalletPayload, FarmerAgentsResponse, FarmerDashboardResponse, FarmerFarmDetailsResponse, FarmerFarmsResponse, FarmerMembershipDetailsResponse, FarmerMembershipsResponse, FarmerWalletsResponse, WalletProviders, WalletProvidersResponse } from "./type";
 
 export const farmerApis = {
     farmerDashboard: async (params: {
         businessCode: string;
     }) => {
         const response = await API.get<ApiResponse<FarmerDashboardResponse>>(
-            `/api/farmer/dashboard?businessCode=${params.businessCode}`
+            `/api/v2/farmer/dashboard?businessCode=${params.businessCode}`
         );
         return response.data;
     },
@@ -47,20 +48,29 @@ export const farmerApis = {
     farmerWallets: async (params: {
         businessCode: string;
     }) => {
-        const response = await API.get<ApiResponse<FarmerWalletsResponse>>(
-            `/api/v2/farmer/wallets?businessCode=${params.businessCode}&env=${import.meta.env.VITE_ENV}`
+        const env = import.meta.env.VITE_DEMO as string;
+        const response = await API.get<FarmerWalletsResponse>(
+            `/api/v2/farmer/wallets?businessCode=${params.businessCode}&env=${env}`
         );
         return response.data;
+    },
+
+    fetchWalletProviders: async (): Promise<WalletProviders[]> => {
+        const response = await API.get<WalletProvidersResponse>(
+            `/api/lov/wallet/provider`
+        );
+        const list = response.data.data;
+        return Array.isArray(list) ? list : [];
     },
 
     farmerWalletSummary: async (params: {
         businessCode: string;
         organizationCode: string;
         userId: string;
-        env: string;
     }) => {
+        const env = import.meta.env.VITE_DEMO as string;
         const response = await API.get<ApiResponse<any>>(
-            `/api/v2/farmer/wallet-summary?businessCode=${params.businessCode}&organizationCode=${params.organizationCode}&userId=${params.userId}&env=${params.env}`
+            `/api/v2/farmer/wallet-summary?businessCode=${params.businessCode}&organizationCode=${params.organizationCode}&userId=${params.userId}&env=${env}`
         );
         return response.data;
     },
@@ -69,15 +79,53 @@ export const farmerApis = {
         businessCode: string;
         organizationCode: string;
         userId: string;
-        id: string;
-        env: string;
-    }, payload: {
-        walletProviderCode: string;
-        isDefault: boolean;
-    }) => {
-        const response = await API.post<ApiResponse<any>>(
-            `/api/v2/farmer/create-wallet?businessCode=${params.businessCode}&organizationCode=${params.organizationCode}&userId=${params.userId}&env=${params.env}`,
+    }, payload: CreateFarmerWalletPayload) => {
+        const env = import.meta.env.VITE_DEMO as string;
+        const response = await API.post<ApiResponse<unknown>>(
+            `/api/v2/farmer/create-wallet?businessCode=${params.businessCode}&organizationCode=${params.organizationCode}&userId=${params.userId}&env=${env}`,
             payload
+        );
+        return response.data;
+    },
+
+    getFarmerFarms: async (params: {
+        businessCode: string;
+    }) => {
+        const response = await API.get<ApiResponse<FarmerFarmsResponse>>(
+            `/api/v2/farmer/farms?businessCode=${params.businessCode}`
+        );
+        return response.data;
+    },
+
+    farmerFarmDetails: async (params: {
+        businessCode: string;
+        farmId: string;
+    }) => {
+        const response = await API.get<ApiResponse<FarmerFarmDetailsResponse>>(
+            `/api/v2/farmer/farm-details?businessCode=${params.businessCode}&farmId=${params.farmId}`
+        );
+        return response.data;
+    },
+
+
+    farmerAddFarm: async (params: {
+        businessCode: string;
+        continueDraft: boolean; // true if continuing a draft farm, false if creating a new farm
+        farmId: string;
+    }, payload: AddFarmPayload) => {
+        const query = new URLSearchParams({
+            businessCode: params.businessCode,
+            continueDraft: params.continueDraft.toString(),
+        });
+        if (params.farmId) query.set('farmId', params.farmId);
+        const response = await API.post<ApiResponse<unknown>>(
+            `/api/v2/farmer/add-farm?${query.toString()}`
+            , payload,
+            {
+                headers: {
+                    "Content-Type": "multipart/form-data",
+                },
+            }
         );
         return response.data;
     },

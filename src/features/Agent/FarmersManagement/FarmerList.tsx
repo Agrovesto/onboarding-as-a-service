@@ -11,6 +11,7 @@ import { agentManagementApis } from '@/services/agent';
 import { Farmers, FarmersResponse, FarmListItem } from '@/services/agent/type';
 import { selectUser } from '@/states/slices/authReducer';
 import { selectBusinessCode } from '@/states/slices/businessReducer';
+import { UserType } from '@/utils/functions/Enums';
 
 
 
@@ -1035,6 +1036,7 @@ const FarmersList = () => {
           isOpen={isAddFarmDrawerOpen}
           onClose={() => setIsAddFarmDrawerOpen(false)}
           businessCode={businessCode}
+          userTypeProp={UserType.AGENT}
           farmers={farmers}
           onSuccess={() => setIsAddFarmDrawerOpen(false)}
         />

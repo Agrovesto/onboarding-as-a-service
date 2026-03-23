@@ -13,12 +13,25 @@ export interface FarmerDashboardResponse {
             }
 }
 
+/** API may return `data` as a membership array or as `{ memberships: [...] }`. */
 export interface FarmerMembershipsResponse {
     code: string;
     succeeded: boolean;
     message: string;
-    data: {
-        memberships: {
+    data:
+        | {
+            memberships: {
+                id: number;
+                userId: string;
+                membershipId: number;
+                name: string;
+                membershipType: string;
+                status: string;
+                dateCreated: string;
+                location: string;
+            }[];
+        }
+        | {
             id: number;
             userId: string;
             membershipId: number;
@@ -28,7 +41,6 @@ export interface FarmerMembershipsResponse {
             dateCreated: string;
             location: string;
         }[];
-    };
     count: number;
     pageSize: number;
     pageNumber: number;
@@ -68,20 +80,51 @@ export interface FarmerMembershipDetailsResponse {
     }
 }
 
+/** Context row on a farmer wallet (e.g. Personal + default flag). */
+export interface FarmerWalletContext {
+    contextType: string;
+    contextReferenceId: string;
+    isDefault: boolean;
+}
+
+/** Single wallet row from GET /api/v2/farmer/wallets. */
+export interface FarmerWalletListItem {
+    id: number;
+    userId: string;
+    walletProviderId: number;
+    providerName: string;
+    walletNumber: string;
+    walletBalance: number;
+    currency: string;
+    isActive: boolean;
+    belongToBusinessCode: string;
+    contexts: FarmerWalletContext[];
+    /** Present on some API versions; omit when not returned. */
+    createdAt?: string;
+    walletType?: string;
+}
+
+/** Full envelope for farmer wallets list API. */
 export interface FarmerWalletsResponse {
     code: string;
     succeeded: boolean;
     message: string;
-    data: {
-        wallets: {
-            id: number;
-            userId: string;
-            walletType: string;
-            walletAddress: string;
-            walletBalance: number;
-            createdAt: string;
-        }[];
-    };
+    data: FarmerWalletListItem[];
+    count: number;
+    pageSize: number;
+    pageNumber: number;
+    totalPages: number;
+}
+
+/** Body for POST /api/v2/farmer/create-wallet (camelCase for ASP.NET Core JSON). */
+export interface CreateFarmerWalletPayload {
+  walletProviderCode: string;
+  isDefault: boolean;
+  phoneNumber: string;
+  fullName: string;
+  nin: string;
+  dob: string;
+  transactionPin: string;
 }
 
 /** Wallet summary for farmer wallet page (total balance, outstanding debt, next repayment) */
@@ -114,3 +157,52 @@ export interface FarmerAgentsResponse {
         pageNumber: number;
         totalPages: number;
     };
+
+export interface FarmListItem {
+    farmState: string;
+    farmLga: string;
+    farmWard: string;
+    farmLocation: string;
+    farmId: string;
+    farmName: string;
+    landSize: number;
+    documentStatus?: string;
+    mappingStatus?: string;
+    dateAdded?: string;
+}
+
+export interface FarmerFarmsResponse {
+    code: string;
+    succeeded: boolean;
+    message: string;
+    data: {
+        farms: FarmListItem[];
+    };
+}
+
+export interface FarmerFarmDetailsResponse {
+    code: string;
+    succeeded: boolean;
+    message: string;
+    data: {
+        farm: FarmListItem;
+    };
+}
+
+export interface WalletProvidersResponse {
+    code: string;
+    succeeded: boolean;
+    message: string;
+    data: WalletProviders[];
+}
+
+export interface WalletProviders {
+    providerId: number;
+    code: string;
+    name: string;
+    status: number;
+    walletProviderParameters: null | [];
+}
+
+
+ 

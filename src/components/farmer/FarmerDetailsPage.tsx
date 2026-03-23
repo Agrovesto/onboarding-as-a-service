@@ -18,6 +18,7 @@ import { FarmListItem } from '@/services/agent/type';
 import { sharedApis } from '@/services/shared';
 import { FarmerProfileDto } from '@/services/shared/type';
 import { selectBusinessCode } from '@/states/slices/businessReducer';
+import { UserType } from '@/utils/functions/Enums';
 
 
 interface FarmerDetailsPageProps {
@@ -906,6 +907,7 @@ const FarmerDetailsPage = ({ basePath }: FarmerDetailsPageProps) => {
           isOpen={isAddFarmDrawerOpen}
           onClose={() => setIsAddFarmDrawerOpen(false)}
           farmerId={getFarmerId}
+          userTypeProp={UserType.AGENT}
           businessCode={businessCode}
           onSuccess={() => {
             void refreshFarmerData();
