@@ -9,8 +9,10 @@ import Drawer from '@/components/ui/Drawer';
 import { Cities, States, Wards } from '@/services/admin/agents/types';
 import { addFarm } from '@/services/agent';
 import { AddFarmPayload, Farmers, FARM_DOCUMENT_TYPES, type FarmDocumentType } from '@/services/agent/type';
+import { farmerApis } from '@/services/farmer';
 import { sharedApis } from '@/services/shared';
 import { selectBusinessCode } from '@/states/slices/businessReducer';
+import { UserType } from '@/utils/functions/Enums';
 
 const ACCEPT = { 'application/pdf': ['.pdf'], 'image/png': ['.png'] } as const;
 const MAX_SIZE = 2 * 1024 * 1024;
@@ -65,9 +67,10 @@ interface AddFarmDrawerProps {
   businessCode: string;
   onSuccess: () => void;
   farmers?: Farmers[];
+  userTypeProp: UserType.FARMER | UserType.AGENT;
 }
 
-const AddFarmDrawer = ({ isOpen, onClose, farmerId: farmerIdProp, businessCode, onSuccess, farmers = [] }: AddFarmDrawerProps) => {
+const AddFarmDrawer = ({ isOpen, onClose, userTypeProp, farmerId: farmerIdProp, businessCode, onSuccess, farmers = [] }: AddFarmDrawerProps) => {
   const bizCode = useSelector(selectBusinessCode) ?? businessCode;
 
   const showFarmerDropdown = !farmerIdProp
@@ -275,10 +278,17 @@ const AddFarmDrawer = ({ isOpen, onClose, farmerId: farmerIdProp, businessCode, 
         sizeInKm: Number(distanceCovered) || 0,
       };
 
-      await addFarm(
-        { businessCode: bizCode, farmerId: effectiveFarmerId ?? '' },
-        payload
-      );
+      if (userTypeProp === UserType.FARMER) {
+        await farmerApis.farmerAddFarm(
+          { businessCode: bizCode, continueDraft: false, farmId: '' },
+          payload
+        );
+      } else {
+        await addFarm(
+          { businessCode: bizCode, farmerId: effectiveFarmerId ?? '' },
+          payload
+        );
+      }
 
       toast.success('Farm added successfully');
       onSuccess();

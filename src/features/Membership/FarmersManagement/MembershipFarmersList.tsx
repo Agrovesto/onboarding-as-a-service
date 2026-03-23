@@ -13,6 +13,7 @@ import { Farmers, FarmListItem } from '@/services/agent/type';
 import { getAllFarmsByMembership, getMembershipFarmers } from '@/services/membership';
 import { selectUser } from '@/states/slices/authReducer';
 import { selectBusinessCode } from '@/states/slices/businessReducer';
+import { UserType } from '@/utils/functions/Enums';
 
 interface MembershipFarmerRow {
   id: number;
@@ -621,6 +622,7 @@ const MembershipFarmersList = () => {
           isOpen={isAddFarmDrawerOpen}
           onClose={() => setIsAddFarmDrawerOpen(false)}
           businessCode={businessCode}
+          userTypeProp={UserType.AGENT}
           farmers={farmersForAddFarm}
           onSuccess={() => {
             setIsAddFarmDrawerOpen(false);

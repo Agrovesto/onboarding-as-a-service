@@ -583,8 +583,8 @@ export const organizeFarmerLinks = (): SidebarSection[] => {
         {
           label: "Farms",
           path: "/farmer/farms",
-          icon: <img src={Farms_Icon} alt="Farms" />,
-          iconInActive: <img src={Farms_Icon} alt="Farms" />,
+          icon: <img src={Farmer_Active_Icon} alt="Farmer Active Icon" />,
+          iconInActive: <img src={Farmer_Inactive_Icon} alt="Farmer Inactive Icon" />,
           alt: "Farms",
         },
       ],
@@ -601,7 +601,7 @@ export const organizeFarmerLinks = (): SidebarSection[] => {
         },
         {
           label: "Membership",
-          path: "/farmer/membership",
+          path: "/farmer/memberships",
           icon: <img src={User_Group_Active_Icon} alt="Membership" />,
           iconInActive: <img src={User_Group_Inactive_Icon} alt="Membership" />,
           alt: "Membership",
