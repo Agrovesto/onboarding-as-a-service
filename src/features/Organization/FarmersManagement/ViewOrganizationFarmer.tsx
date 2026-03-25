@@ -1,24 +1,19 @@
 import { useEffect, useState } from 'react';
 import toast from 'react-hot-toast';
-import { useSelector } from 'react-redux';
 import { useParams } from 'react-router-dom';
 
-import ReadOnlyFarmerDetailsPage from '@/components/farmer/ReadOnlyFarmerDetailsPage';
+import OrganizationFarmerDetailsPage from '@/features/Organization/FarmersManagement/OrganizationFarmerDetailsPage';
 import { mapOrganizationFarmerDetailsToProfile, mapOrganizationFarmerFarms } from '@/features/shared/farmerView/mappers';
 import { FarmListItem } from '@/services/agent/type';
 import { getOrganizationFarmerDetails } from '@/services/organization';
-import { sharedApis } from '@/services/shared';
-import { FarmerProfileDto } from '@/services/shared/type';
-import { selectBusinessCode } from '@/states/slices/businessReducer';
+import type { FarmerDetailDto, FarmerProfileDto } from '@/services/shared/type';
 
 const ViewOrganizationFarmer = () => {
   const { farmerUserId } = useParams<{ farmerUserId: string }>();
-  const businessCode = useSelector(selectBusinessCode);
   const [farmerData, setFarmerData] = useState<FarmerProfileDto | null>(null);
+  const [farmerDetailRaw, setFarmerDetailRaw] = useState<FarmerDetailDto | null>(null);
   const [farms, setFarms] = useState<FarmListItem[]>([]);
   const [isLoading, setIsLoading] = useState(true);
-  const [walletData, setWalletData] = useState<{ accountBalance?: number; walletProvider?: string } | null>(null);
-  const [isWalletLoading, setIsWalletLoading] = useState(false);
 
   useEffect(() => {
     const load = async () => {
@@ -31,6 +26,7 @@ const ViewOrganizationFarmer = () => {
         setIsLoading(true);
         const response = await getOrganizationFarmerDetails({ userId: farmerUserId });
         setFarmerData(mapOrganizationFarmerDetailsToProfile(response));
+        setFarmerDetailRaw(response);
         setFarms(mapOrganizationFarmerFarms(response));
       } catch (error) {
         console.error('Error fetching organization farmer details:', error);
@@ -43,33 +39,13 @@ const ViewOrganizationFarmer = () => {
     void load();
   }, [farmerUserId]);
 
-  useEffect(() => {
-    const loadWallet = async () => {
-      if (!farmerUserId || !businessCode) return;
-
-      try {
-        setIsWalletLoading(true);
-        const env = import.meta.env.VITE_ENV ?? 'production';
-        const response = await sharedApis.getUserWallet({ userId: farmerUserId, businessCode, env });
-        setWalletData(response.data.data ?? null);
-      } catch (error) {
-        console.error('Error fetching wallet data:', error);
-      } finally {
-        setIsWalletLoading(false);
-      }
-    };
-
-    void loadWallet();
-  }, [farmerUserId, businessCode]);
-
   return (
-    <ReadOnlyFarmerDetailsPage
+    <OrganizationFarmerDetailsPage
       basePath="/organization"
-      farmerData={farmerData}
+      farmerProfile={farmerData}
+      farmerDetailRaw={farmerDetailRaw}
       farms={farms}
       isLoading={isLoading}
-      walletData={walletData}
-      isWalletLoading={isWalletLoading}
       pageTitle="Farmers"
       membershipSectionTitle="Organization Linked Memberships"
     />

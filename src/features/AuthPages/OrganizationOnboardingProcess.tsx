@@ -45,11 +45,11 @@ const ORGANIZATION_TYPES: OrganizationType[] = [
 ];
 
 const MANAGER_ROLES: ManagerRole[] = [
-  'CEO',
+  'Admin',
+  'Director',
   'COO',
-  'Operations Manager',
-  'Operations Officer',
-  'Other',
+  'CEO',
+  'CTO',
 ];
 
 const ORGANIZATION_TYPE_MAP: Record<OrganizationType, string> = {
@@ -114,7 +114,7 @@ const OrganizationOnboardingProcess = ({ onGoBack }: OrganizationOnboardingProce
   const [managerEmail, setManagerEmail] = useState('');
   const [managerPhone, setManagerPhone] = useState('');
   const [managerRole, setManagerRole] = useState<ManagerRole | ''>('');
-  const [managerRoleOther, setManagerRoleOther] = useState('');
+
 
   const isEmailValid = emailRegex.test(formData.email ?? '');
   const isPhoneNumberValid = phoneNumberRegex.test(formData.phoneNumber ?? '');
@@ -292,7 +292,7 @@ const OrganizationOnboardingProcess = ({ onGoBack }: OrganizationOnboardingProce
       toast.error('Please enter a valid manager phone number (11 digits)');
       return;
     }
-    if (managerRole === 'Other' && !managerRoleOther.trim()) {
+    if (!managerRole) {
       toast.error('Please enter manager role');
       return;
     }
@@ -302,7 +302,7 @@ const OrganizationOnboardingProcess = ({ onGoBack }: OrganizationOnboardingProce
       const loginEmail = (contactEmail || formData.email || '').trim();
       const payload: OrganizationProfilePayload = {
         companyType: ORGANIZATION_TYPE_MAP[organizationType || 'Business'],
-        roleInOrganization: managerRole === 'Other' ? managerRoleOther.trim() : (managerRole || 'CEO'),
+        roleInOrganization: managerRole,
         contactEmail: loginEmail,
         companyEmail: loginEmail,
         companyName: companyName.trim(),
@@ -370,10 +370,6 @@ const OrganizationOnboardingProcess = ({ onGoBack }: OrganizationOnboardingProce
       }
       if (!managerRole) {
         toast.error('Please select role within the organization');
-        return;
-      }
-      if (managerRole === 'Other' && !managerRoleOther.trim()) {
-        toast.error('Please enter role');
         return;
       }
       setStep(5);
@@ -896,7 +892,7 @@ const OrganizationOnboardingProcess = ({ onGoBack }: OrganizationOnboardingProce
                     ))}
                   </select>
                 </div>
-                {managerRole === 'Other' && (
+                {/* {managerRole === 'Other' && (
                   <div className="flex flex-col gap-[8px]">
                     <label className="text-[16px] leading-[21.12px] font-regular text-[#686868]">Specify role *</label>
                     <input
@@ -907,7 +903,7 @@ const OrganizationOnboardingProcess = ({ onGoBack }: OrganizationOnboardingProce
                       className="w-full border rounded-[12px] border-[#E4E4E6] p-[16px] focus:outline-none focus:border-green-500"
                     />
                   </div>
-                )}
+                )} */}
               </div>
 
               <motion.button
@@ -973,7 +969,7 @@ const OrganizationOnboardingProcess = ({ onGoBack }: OrganizationOnboardingProce
                   <p className="text-[14px] text-[#1e1e1e]"><span className="text-[#686868]">Full Name:</span> {[managerFirstName, managerLastName].filter(Boolean).join(' ') || '—'}</p>
                   <p className="text-[14px] text-[#1e1e1e]"><span className="text-[#686868]">Email address:</span> {managerEmail || '—'}</p>
                   <p className="text-[14px] text-[#1e1e1e]"><span className="text-[#686868]">Phone number:</span> {managerPhone || '—'}</p>
-                  <p className="text-[14px] text-[#1e1e1e]"><span className="text-[#686868]">Role:</span> {managerRole === 'Other' ? managerRoleOther : managerRole}</p>
+                  <p className="text-[14px] text-[#1e1e1e]"><span className="text-[#686868]">Role:</span> {managerRole}</p>
                 </div>
               </div>
 
@@ -1007,6 +1003,15 @@ const OrganizationOnboardingProcess = ({ onGoBack }: OrganizationOnboardingProce
             Back
           </motion.button>
         </div> */}
+        {step === 1 && (
+          <button
+            type="button"
+            onClick={prevStep}
+            className="text-[14px] font-medium text-[#686868] "
+          >
+            Go back
+          </button>
+        )}
       </div>
     </AuthWrapper>
   );

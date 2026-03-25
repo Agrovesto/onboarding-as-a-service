@@ -1,6 +1,6 @@
 import {UserType} from './Enums';
 
-import { organizeAgentLinks, organizeFarmerLinks, organizeMembershipLinks, SidebarSection } from '@/components/Sidebar/SidebarData';
+import { organizeAgentLinks, organizeFarmerLinks, organizeMembershipLinks, organizeOrganizationLinks, SidebarSection } from '@/components/Sidebar/SidebarData';
 
 /**
  * Gets the sidebar title based on the user's role and current pathname
@@ -24,6 +24,9 @@ export const getSidebarTitle = (superRole: UserType | null | undefined, pathname
       break;
     case UserType.MEMBERSHIP:
       sections = organizeMembershipLinks();
+      break;
+    case UserType.ORGANIZATION:
+      sections = organizeOrganizationLinks();
       break;
     default:
       return "Dashboard";

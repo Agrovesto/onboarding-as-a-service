@@ -1,6 +1,7 @@
 import React from 'react';
-import { Auth_background, Auth_Image } from '@/assets/images';
 import { Link } from 'react-router-dom';
+
+import { Auth_background, Auth_Image } from '@/assets/images';
 
 interface AuthWrapperProps {
   children: React.ReactNode;
@@ -10,8 +11,8 @@ interface AuthWrapperProps {
 
 const AuthWrapper: React.FC<AuthWrapperProps> = ({
   children,
-  businessLogo,
-  businessName,
+  // businessLogo,
+  //businessName,
 }) => {
 
   return (
@@ -24,7 +25,7 @@ const AuthWrapper: React.FC<AuthWrapperProps> = ({
             className=" h-full w-[120px]"
           />
         </Link>
-        <div className="w-full lg:w-1/2 flex">
+        {/* <div className="w-full lg:w-1/2 flex">
           {businessLogo && (
             <img
               src={businessLogo}
@@ -32,12 +33,12 @@ const AuthWrapper: React.FC<AuthWrapperProps> = ({
               className="absolute top-4 left-4 w-24 rounded-full"
             />
           )}
-        </div>
-        {businessName && (
+        </div> */}
+        {/* {businessName && (
           <h1 className="absolute top-4 right-4 text-lg font-bold">
             {businessName}
           </h1>
-        )}
+        )} */}
         <div className="flex flex-col items-center justify-center h-full">
           {children}
         </div>

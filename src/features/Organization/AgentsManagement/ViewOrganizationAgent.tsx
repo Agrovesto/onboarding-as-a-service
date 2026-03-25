@@ -1,0 +1,623 @@
+import { Warehouse } from 'lucide-react';
+import moment from 'moment';
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import toast from 'react-hot-toast';
+import { Link, useParams } from 'react-router-dom';
+
+import Modal from '@/components/ui/modal';
+import { useAppSelector } from '@/hooks';
+import {
+  assignAgentLocation,
+  getAgentActivityLog,
+  getAgentDetails,
+  getAgentInputAllocation,
+  getAgentLocationAssignment,
+  getAgentPerformanceSummary,
+  getAgentSubscribers,
+  getAgentTransactionHistory,
+  getLocations,
+} from '@/services/organization';
+import type {
+  GetAgentActivityLogResponse,
+  GetAgentInputAllocationResponse,
+  GetAgentLocationAssignmentResponse,
+  GetAgentPerformanceSummaryResponse,
+  GetAgentSubscribersResponse,
+  GetAgentTransactionHistoryResponse,
+  GetLocationsResponse,
+} from '@/services/organization/type';
+import { selectBusinessCode } from '@/states/slices/businessReducer';
+
+type OrganizationLocationRow = GetLocationsResponse['data'][number];
+
+interface OrganizationAgentDetailViewModel {
+  agentId: number;
+  userId: string;
+  name: string;
+  email: string | null;
+  phoneNumber: string;
+  state: string;
+  lga: string;
+  ward: string;
+  onBoardedOn: string;
+  locations: Array<{
+    locationId: number;
+    locationName: string;
+    locationType: string;
+    state: string;
+    lga: string;
+  }>;
+  roles: Array<{
+    roleId: number;
+    roleName: string;
+  }>;
+}
+
+type AgentTab =
+  | 'performance'
+  | 'inputAllocation'
+  | 'subscribers'
+  | 'transactionHistory'
+  | 'locationAssignment'
+  | 'activityLogs';
+
+const tabs: Array<{ key: AgentTab; label: string }> = [
+  { key: 'performance', label: 'Performance Summary' },
+  { key: 'inputAllocation', label: 'Input Allocation' },
+  { key: 'subscribers', label: 'Subscribers' },
+  { key: 'transactionHistory', label: 'Transaction History' },
+  { key: 'locationAssignment', label: 'Location Assignment' },
+  { key: 'activityLogs', label: 'Activity Logs' },
+];
+
+const numberFormatter: Intl.NumberFormat = new Intl.NumberFormat('en-NG');
+const currencyFormatter: Intl.NumberFormat = new Intl.NumberFormat('en-NG', {
+  style: 'currency',
+  currency: 'NGN',
+  maximumFractionDigits: 0,
+});
+
+const ViewOrganizationAgent = () => {
+  const { agentUserId } = useParams<{ agentUserId: string }>();
+  const businessCode = useAppSelector(selectBusinessCode);
+
+  const [activeTab, setActiveTab] = useState<AgentTab>('performance');
+  const [agentDetails, setAgentDetails] = useState<OrganizationAgentDetailViewModel | null>(null);
+  const [detailsLoading, setDetailsLoading] = useState<boolean>(false);
+  const [detailsError, setDetailsError] = useState<string | null>(null);
+
+  const [performanceData, setPerformanceData] = useState<GetAgentPerformanceSummaryResponse['data'] | null>(null);
+  const [inputAllocationData, setInputAllocationData] = useState<GetAgentInputAllocationResponse['data']>([]);
+  const [subscribersData, setSubscribersData] = useState<GetAgentSubscribersResponse['data']>([]);
+  const [transactionData, setTransactionData] = useState<GetAgentTransactionHistoryResponse['data']>([]);
+  const [locationData, setLocationData] = useState<GetAgentLocationAssignmentResponse['data']>([]);
+  const [activityData, setActivityData] = useState<GetAgentActivityLogResponse['data']>([]);
+
+  const [tabLoading, setTabLoading] = useState<boolean>(false);
+  const [tabError, setTabError] = useState<string | null>(null);
+  const [isAssignWarehouseModalOpen, setIsAssignWarehouseModalOpen] = useState<boolean>(false);
+
+  const fetchDetails = useCallback(async (): Promise<void> => {
+    if (!businessCode || !agentUserId) return;
+    setDetailsLoading(true);
+    setDetailsError(null);
+    try {
+      const response = await getAgentDetails({ businessCode, userId: agentUserId });
+      const firstItem = response.data[0] as unknown as Partial<OrganizationAgentDetailViewModel> | undefined;
+      if (!firstItem) {
+        setAgentDetails(null);
+        return;
+      }
+      setAgentDetails({
+        agentId: firstItem.agentId ?? 0,
+        userId: firstItem.userId ?? '',
+        name: firstItem.name ?? 'N/A',
+        email: firstItem.email ?? null,
+        phoneNumber: firstItem.phoneNumber ?? '',
+        state: firstItem.state ?? '',
+        lga: firstItem.lga ?? '',
+        ward: firstItem.ward ?? '',
+        onBoardedOn: firstItem.onBoardedOn ?? '',
+        locations: Array.isArray(firstItem.locations) ? firstItem.locations : [],
+        roles: Array.isArray(firstItem.roles) ? firstItem.roles : [],
+      });
+    } catch (error) {
+      console.error('Failed to load organization agent details', error);
+      setDetailsError('Unable to load agent details.');
+      setAgentDetails(null);
+    } finally {
+      setDetailsLoading(false);
+    }
+  }, [businessCode, agentUserId]);
+
+  const fetchActiveTabData = useCallback(async (): Promise<void> => {
+    if (!businessCode || !agentUserId) return;
+    setTabLoading(true);
+    setTabError(null);
+    try {
+      if (activeTab === 'performance') {
+        const response = await getAgentPerformanceSummary({ businessCode, userId: agentUserId });
+        setPerformanceData(response.data);
+      }
+      if (activeTab === 'inputAllocation') {
+        const response = await getAgentInputAllocation({ businessCode, userId: agentUserId });
+        setInputAllocationData(response.data);
+      }
+      if (activeTab === 'subscribers') {
+        const response = await getAgentSubscribers({ businessCode, userId: agentUserId });
+        setSubscribersData(response.data);
+      }
+      if (activeTab === 'transactionHistory') {
+        const response = await getAgentTransactionHistory({ businessCode, userId: agentUserId });
+        setTransactionData(response.data);
+      }
+      if (activeTab === 'locationAssignment') {
+        const response = await getAgentLocationAssignment({ businessCode, userId: agentUserId });
+        setLocationData(response.data);
+      }
+      if (activeTab === 'activityLogs') {
+        const response = await getAgentActivityLog({ businessCode, userId: agentUserId });
+        setActivityData(response.data);
+      }
+    } catch (error) {
+      console.error(`Failed to load ${activeTab}`, error);
+      setTabError('Unable to load this section. Please try again.');
+    } finally {
+      setTabLoading(false);
+    }
+  }, [activeTab, businessCode, agentUserId]);
+
+  useEffect(() => {
+    void fetchDetails();
+  }, [fetchDetails]);
+
+  useEffect(() => {
+    void fetchActiveTabData();
+  }, [fetchActiveTabData]);
+
+  const headerStatus = useMemo(() => {
+    const hasRole = (agentDetails?.roles.length ?? 0) > 0;
+    return hasRole ? 'Active' : 'Inactive';
+  }, [agentDetails?.roles.length]);
+
+  const assignedLocationIds = useMemo(
+    () => agentDetails?.locations.map((loc) => loc.locationId) ?? [],
+    [agentDetails],
+  );
+
+  if (detailsLoading) {
+    return <PageState text="Loading agent details..." />;
+  }
+
+  if (detailsError || !agentDetails) {
+    return (
+      <div className="p-6">
+        <div className="rounded-[16px] border border-[#e4e4e6] bg-white p-8 text-center">
+          <p className="text-[14px] text-[#D14343]">{detailsError ?? 'Agent details not found.'}</p>
+          <Link to="/organization/agents" className="mt-3 inline-block text-[14px] text-[#059669] hover:underline">
+            Back to Agent Management
+          </Link>
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <div className="w-full p-4 lg:p-6">
+      <div className="mb-4 flex items-center gap-2 text-[14px]">
+        <Link to="/organization/agents" className="text-[#686868] hover:text-[#059669]">Agents</Link>
+        <span className="text-[#686868]">{'>'}</span>
+        <span className="font-medium text-[#059669]">{agentDetails.name}</span>
+      </div>
+
+      <div className="rounded-[16px] border border-[#e4e4e6] bg-white">
+        <div className="border-b border-[#efeff3] p-5">
+          <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
+            <div className="flex items-center gap-4">
+              <div className="flex h-14 w-14 items-center justify-center rounded-full bg-[#efeff3] text-[22px] font-semibold text-[#686868]">
+                {agentDetails.name.charAt(0)}
+              </div>
+              <div>
+                <p className="text-[13px] text-[#9a9a9a]">{agentDetails.userId}</p>
+                <h2 className="text-[24px] font-semibold text-[#1e1e1e]">{agentDetails.name}</h2>
+              </div>
+            </div>
+            <div className="flex flex-wrap items-center gap-2">
+              <button
+                type="button"
+                disabled
+                className="rounded-[12px] border border-[#e4e4e6] px-4 py-2 text-[13px] text-[#b0b0b0] cursor-not-allowed"
+              >
+                Assign Inputs
+              </button>
+              <button
+                type="button"
+                onClick={() => setIsAssignWarehouseModalOpen(true)}
+                className="rounded-[12px] border border-[#e4e4e6] px-4 py-2 text-[13px] text-[#1e1e1e] transition-colors hover:bg-[#f9f9f9]"
+              >
+                Assign Warehouse
+              </button>
+            </div>
+          </div>
+          <div className="mt-4 grid grid-cols-1 gap-3 md:grid-cols-3 lg:grid-cols-4">
+            <InfoItem label="Status" value={headerStatus} />
+            <InfoItem label="Role" value={agentDetails.roles[0]?.roleName ?? 'N/A'} />
+            <InfoItem label="Assigned Location" value={agentDetails.locations[0]?.locationName ?? 'N/A'} />
+            <InfoItem label="Phone Number" value={agentDetails.phoneNumber || 'N/A'} />
+          </div>
+        </div>
+
+        <div className="border-b border-[#efeff3] p-5">
+          <p className="mb-2 text-[13px] text-[#8f8f8f]">Contact Information</p>
+          <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
+            <InfoItem label="Email" value={agentDetails.email || 'N/A'} />
+            <InfoItem label="Phone Number" value={agentDetails.phoneNumber || 'N/A'} />
+          </div>
+        </div>
+
+        <div className="border-b border-[#efeff3] px-5 pt-3">
+          <div className="flex flex-wrap gap-4">
+            {tabs.map((tab) => (
+              <button
+                key={tab.key}
+                type="button"
+                onClick={() => setActiveTab(tab.key)}
+                className={`border-b-2 pb-3 text-[14px] ${activeTab === tab.key
+                  ? 'border-[#059669] font-medium text-[#059669]'
+                  : 'border-transparent text-[#8f8f8f]'
+                  }`}
+              >
+                {tab.label}
+              </button>
+            ))}
+          </div>
+        </div>
+
+        <div className="p-5">
+          {tabLoading && <PageState text="Loading tab data..." />}
+          {!tabLoading && tabError && (
+            <div className="rounded-[12px] border border-[#F0D2D2] bg-[#FFF7F7] p-4 text-[13px] text-[#D14343]">
+              {tabError}
+            </div>
+          )}
+
+          {!tabLoading && !tabError && activeTab === 'performance' && (
+            <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-4">
+              <SummaryCard label="Subscribers" value={numberFormatter.format(performanceData?.subscribers ?? 0)} />
+              <SummaryCard label="Inputs Disbursed" value={`${numberFormatter.format(performanceData?.inputDisbursed ?? 0)} Bags`} />
+              <SummaryCard label="Total Equity Paid" value={currencyFormatter.format(performanceData?.equityPaid ?? 0)} />
+              <SummaryCard label="Products Sold" value={currencyFormatter.format(performanceData?.productSold ?? 0)} />
+            </div>
+          )}
+
+          {!tabLoading && !tabError && activeTab === 'inputAllocation' && (
+            <SimpleTable
+              columns={['S/n', 'Input Name', 'Allocated', 'Distributed', 'Remaining']}
+              rows={inputAllocationData.map((row, index) => ([
+                String(index + 1),
+                row.inputName,
+                numberFormatter.format(row.allocated),
+                numberFormatter.format(row.distributed),
+                numberFormatter.format(row.remaining),
+              ]))}
+              emptyText="No input allocation data available."
+            />
+          )}
+
+          {!tabLoading && !tabError && activeTab === 'subscribers' && (
+            <SimpleTable
+              columns={['S/n', 'Farmer Name', 'Input Package', 'Equity Paid (NGN)', 'Status']}
+              rows={subscribersData.map((row, index) => ([
+                String(index + 1),
+                row.farmerName,
+                row.inputPackage,
+                currencyFormatter.format(row.equityPaid),
+                row.status ? 'Active' : 'Inactive',
+              ]))}
+              emptyText="No subscriber records available."
+            />
+          )}
+
+          {!tabLoading && !tabError && activeTab === 'transactionHistory' && (
+            <SimpleTable
+              columns={['S/n', 'Transaction Type', 'Farmer Name', 'Input Type', 'Quantity', 'Amount (NGN)', 'Status']}
+              rows={transactionData.map((row, index) => ([
+                String(index + 1),
+                row.transactionType,
+                row.farmerName,
+                row.inputType,
+                `${numberFormatter.format(row.quantity)} ${row.quantityType}`,
+                currencyFormatter.format(row.amount),
+                row.status,
+              ]))}
+              emptyText="No transaction history available."
+            />
+          )}
+
+          {!tabLoading && !tabError && activeTab === 'locationAssignment' && (
+            <SimpleTable
+              columns={['S/n', 'Location Name', 'Location Type', 'State', 'LGA', 'Status', 'Current Usage']}
+              rows={locationData.map((row, index) => ([
+                String(index + 1),
+                row.locationName,
+                row.locationType,
+                row.state,
+                row.lga,
+                row.isActive ? 'Active' : 'Inactive',
+                numberFormatter.format(row.allocation),
+              ]))}
+              emptyText="No location assignment found."
+            />
+          )}
+
+          {!tabLoading && !tabError && activeTab === 'activityLogs' && (
+            <div className="rounded-[12px] border border-[#efeff3] bg-white p-4">
+              {activityData.length === 0 && (
+                <p className="text-[13px] text-[#686868]">No activities available.</p>
+              )}
+              {activityData.length > 0 && (
+                <div className="space-y-4">
+                  {activityData.map((item) => (
+                    <div key={item.id} className="flex items-start gap-3 border-b border-[#efeff3] pb-3 last:border-0">
+                      <span className="mt-[7px] h-2 w-2 rounded-full bg-[#059669]" />
+                      <div>
+                        <p className="text-[14px] font-medium text-[#1e1e1e]">{item.activityName}</p>
+                        <p className="text-[12px] text-[#8f8f8f]">{moment(item.timeStamp).format('DD MMM, YYYY [at] h:mm A')}</p>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+          )}
+        </div>
+      </div>
+
+      {businessCode && agentUserId && (
+        <AssignWarehouseToAgentModal
+          isOpen={isAssignWarehouseModalOpen}
+          onClose={() => setIsAssignWarehouseModalOpen(false)}
+          businessCode={businessCode}
+          agentUserId={agentUserId}
+          assignedLocationIds={assignedLocationIds}
+          onSuccess={async () => {
+            setIsAssignWarehouseModalOpen(false);
+            await fetchDetails();
+            if (activeTab === 'locationAssignment') {
+              await fetchActiveTabData();
+            }
+          }}
+        />
+      )}
+    </div>
+  );
+};
+
+interface AssignWarehouseToAgentModalProps {
+  isOpen: boolean;
+  onClose: () => void;
+  businessCode: string;
+  agentUserId: string;
+  assignedLocationIds: number[];
+  onSuccess: () => void | Promise<void>;
+}
+
+// modal for assigning a warehouse to an agent
+const AssignWarehouseToAgentModal = ({
+  isOpen,
+  onClose,
+  businessCode,
+  agentUserId,
+  assignedLocationIds,
+  onSuccess,
+}: AssignWarehouseToAgentModalProps) => {
+  const [locations, setLocations] = useState<OrganizationLocationRow[]>([]);
+  const [listLoading, setListLoading] = useState<boolean>(false);
+  const [listError, setListError] = useState<string | null>(null);
+  const [selectedLocationId, setSelectedLocationId] = useState<string>('');
+  const [isSubmitting, setIsSubmitting] = useState<boolean>(false);
+
+  useEffect(() => {
+    if (!isOpen || !businessCode) return;
+    setSelectedLocationId('');
+    setListError(null);
+    let cancelled = false;
+    const loadLocations = async (): Promise<void> => {
+      setListLoading(true);
+      try {
+        const response = await getLocations({ businessCode });
+        const rows = Array.isArray(response.data) ? response.data : [];
+        const active = rows.filter((row) => row.isActive);
+        const assignedSet = new Set(assignedLocationIds);
+        const selectable = active.filter((row) => !assignedSet.has(row.id));
+        if (!cancelled) {
+          setLocations(selectable);
+        }
+      } catch (error) {
+        console.error('Failed to load locations for assign warehouse', error);
+        if (!cancelled) {
+          setListError('Could not load warehouses. Try again.');
+          setLocations([]);
+        }
+      } finally {
+        if (!cancelled) {
+          setListLoading(false);
+        }
+      }
+    };
+    void loadLocations();
+    return () => {
+      cancelled = true;
+    };
+  }, [isOpen, businessCode, assignedLocationIds]);
+
+  const handleConfirm = async (): Promise<void> => {
+    const locationId = Number.parseInt(selectedLocationId, 10);
+    if (!Number.isFinite(locationId) || locationId <= 0) {
+      toast.error('Please select a warehouse.');
+      return;
+    }
+    setIsSubmitting(true);
+    try {
+      const result = await assignAgentLocation(
+        { businessCode, userId: agentUserId },
+        { locationId },
+      );
+      if (result.succeeded === false) {
+        toast.error(result.message || 'Assignment failed.');
+        return;
+      }
+      toast.success(result.message || 'Warehouse assigned successfully.');
+      await onSuccess();
+    } catch (error) {
+      console.error('assignAgentLocation failed', error);
+      toast.error('Could not assign warehouse. Please try again.');
+    } finally {
+      setIsSubmitting(false);
+    }
+  };
+
+  return (
+    <Modal isOpen={isOpen} onClose={onClose} width="539px">
+      <div className="px-8 pb-6 pt-2">
+        <div className="flex flex-col items-center text-center">
+          <div className="mb-4 flex h-14 w-14 items-center justify-center rounded-[12px] border-2 border-[#059669]/30 bg-[#ecfdf5]">
+            <Warehouse className="h-7 w-7 text-[#059669]" strokeWidth={1.5} />
+          </div>
+          <h2 className="text-[18px] font-semibold text-[#1e1e1e]">Assign Warehouse to Agent</h2>
+          <p className="mt-2 max-w-[420px] text-[13px] leading-relaxed text-[#686868]">
+            Select a warehouse that this agent will manage and draw inventory from.
+          </p>
+        </div>
+
+        <div className="mt-6 border-t border-[#efeff3] pt-6">
+          <label htmlFor="assign-warehouse-select" className="mb-2 block text-left text-[13px] font-medium text-[#1e1e1e]">
+            Select Warehouse
+          </label>
+          {listLoading && (
+            <p className="text-[13px] text-[#686868]">Loading warehouses...</p>
+          )}
+          {!listLoading && listError && (
+            <p className="text-[13px] text-[#D14343]">{listError}</p>
+          )}
+          {!listLoading && !listError && (
+            <select
+              id="assign-warehouse-select"
+              value={selectedLocationId}
+              onChange={(e) => setSelectedLocationId(e.target.value)}
+              className="w-full appearance-none rounded-[12px] border border-[#e4e4e6] bg-white px-4 py-3 text-[14px] text-[#1e1e1e] outline-none focus:border-[#059669] focus:ring-1 focus:ring-[#059669]"
+            >
+              <option value="">Select</option>
+              {locations.map((loc) => (
+                <option key={loc.id} value={String(loc.id)}>
+                  {loc.locationName}
+                  {loc.locationType ? ` — ${loc.locationType}` : ''}
+                </option>
+              ))}
+            </select>
+          )}
+          {!listLoading && !listError && locations.length === 0 && (
+            <p className="mt-2 text-[12px] text-[#686868]">
+              No available warehouses to assign. All active locations may already be assigned to this agent.
+            </p>
+          )}
+        </div>
+
+        <div className="mt-8 flex gap-3 border-t border-[#efeff3] pt-6">
+          <button
+            type="button"
+            onClick={onClose}
+            disabled={isSubmitting}
+            className="flex-1 rounded-[12px] border border-[#e4e4e6] bg-white py-3 text-[14px] font-medium text-[#1e1e1e] transition-colors hover:bg-[#fafafa] disabled:opacity-50"
+          >
+            Cancel
+          </button>
+          <button
+            type="button"
+            onClick={() => void handleConfirm()}
+            disabled={isSubmitting || !selectedLocationId || listLoading || Boolean(listError)}
+            className="flex-1 rounded-[12px] bg-[#059669] py-3 text-[14px] font-medium text-white transition-colors hover:bg-[#047857] disabled:cursor-not-allowed disabled:opacity-50"
+          >
+            {isSubmitting ? 'Assigning...' : 'Confirm Assignment'}
+          </button>
+        </div>
+      </div>
+    </Modal>
+  );
+};
+
+interface InfoItemProps {
+  label: string;
+  value: string;
+}
+
+const InfoItem = ({ label, value }: InfoItemProps) => (
+  <div>
+    <p className="text-[13px] text-[#8f8f8f]">{label}</p>
+    <p className="text-[15px] font-medium text-[#1e1e1e]">{value}</p>
+  </div>
+);
+
+interface SummaryCardProps {
+  label: string;
+  value: string;
+}
+
+const SummaryCard = ({ label, value }: SummaryCardProps) => (
+  <div className="rounded-[12px] border border-[#e4e4e6] bg-white p-4">
+    <p className="text-[13px] text-[#8f8f8f]">{label}</p>
+    <p className="mt-1 text-[30px] font-semibold leading-none text-[#1e1e1e]">{value}</p>
+  </div>
+);
+
+interface SimpleTableProps {
+  columns: string[];
+  rows: string[][];
+  emptyText: string;
+}
+
+const SimpleTable = ({ columns, rows, emptyText }: SimpleTableProps) => {
+  return (
+    <div className="overflow-x-auto rounded-[12px] border border-[#efeff3]">
+      <table className="min-w-full">
+        <thead className="bg-[#fafafa]">
+          <tr>
+            {columns.map((column) => (
+              <th key={column} className="px-4 py-3 text-left text-[12px] font-medium text-[#686868]">
+                {column}
+              </th>
+            ))}
+          </tr>
+        </thead>
+        <tbody className="divide-y divide-[#efeff3]">
+          {rows.length === 0 && (
+            <tr>
+              <td colSpan={columns.length} className="p-6 text-center text-[13px] text-[#686868]">{emptyText}</td>
+            </tr>
+          )}
+          {rows.map((row, rowIndex) => (
+            <tr key={`${row.join('-')}-${rowIndex}`} className="hover:bg-[#fafafa]">
+              {row.map((cell, cellIndex) => (
+                <td key={`${cell}-${cellIndex}`} className="px-4 py-3 text-[13px] text-[#686868]">
+                  {cell}
+                </td>
+              ))}
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  );
+};
+
+interface PageStateProps {
+  text: string;
+}
+
+const PageState = ({ text }: PageStateProps) => (
+  <div className="flex items-center justify-center py-16">
+    <p className="text-[14px] text-[#686868]">{text}</p>
+  </div>
+);
+
+export default ViewOrganizationAgent;

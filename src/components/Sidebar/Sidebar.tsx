@@ -3,7 +3,7 @@
 import { Dialog, Transition } from "@headlessui/react";
 import { Fragment } from "react";
 import { useDispatch, useSelector } from "react-redux";
-import { Link, useNavigate } from "react-router-dom";
+import { Link, useLocation, useNavigate } from "react-router-dom";
 
 import {
   SidebarLinkTypes,
@@ -11,6 +11,7 @@ import {
   organizeAgentLinks,
   organizeFarmerLinks,
   organizeMembershipLinks,
+  organizeOrganizationLinks,
 } from "./SidebarData";
 
 import { Close_Menu_Icon, Dashboard_Logo_Icon, Logout_Icon, Right_Sidebar_Icon } from "@/assets/images";
@@ -35,6 +36,7 @@ interface SidebarProps {
 export const Sidebar = (props: SidebarProps) => {
   const dispatch = useDispatch();
   const navigate = useNavigate();
+  const location = useLocation();
   const roles = useSelector(selectRoles);
   //const businessLogo = useSelector(selectBusinessLogo);
 
@@ -53,6 +55,8 @@ export const Sidebar = (props: SidebarProps) => {
         return organizeFarmerLinks();
       case UserType.MEMBERSHIP:
         return organizeMembershipLinks();
+      case UserType.ORGANIZATION:
+        return organizeOrganizationLinks();
       default:
         // Return empty sections for other roles
         return [];
@@ -95,7 +99,7 @@ export const Sidebar = (props: SidebarProps) => {
                 <SidebarLink
                   key={link.path}
                   link={link}
-                  isActive={window.location.pathname === link.path}
+                  isActive={isLinkActive(location.pathname, link.path)}
                   onClose={props.onClose}
                 />
               ))}
@@ -194,4 +198,14 @@ const SidebarLink = ({ link, isActive, onClose }: SidebarLinkProps) => {
       </button>
     </Link>
   );
+};
+
+const isLinkActive = (pathname: string, linkPath: string): boolean => {
+  if (pathname === linkPath) return true;
+  if (linkPath === '/organization') return pathname === '/organization';
+  if (linkPath === '/membership') return pathname === '/membership';
+  if (linkPath === '/agent') return pathname === '/agent';
+  if (linkPath === '/farmer') return pathname === '/farmer';
+
+  return pathname.startsWith(`${linkPath}/`);
 };

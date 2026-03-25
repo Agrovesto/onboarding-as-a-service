@@ -11,7 +11,9 @@ const OrganizationFarmLandMeasurementView = () => {
     <FarmLandMeasurementPage
       basePath="/organization"
       loadFarmDetails={({ farmId }) =>
-        businessCode ? getOrganizationFarmDetails({ businessCode, farmId }) : Promise.resolve(null)
+        businessCode
+          ? getOrganizationFarmDetails({ businessCode, farmId }).then((data) => data ?? null)
+          : Promise.resolve(null)
       }
     />
   );
