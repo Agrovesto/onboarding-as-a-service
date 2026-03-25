@@ -1103,7 +1103,7 @@ const MembershipOnboardingProcess = ({ onGoBack }: MembershipOnboardingProcessPr
           <button
             type="button"
             onClick={prevStep}
-            className="text-[14px] font-medium text-[#686868] self-start"
+            className="text-[14px] font-medium text-[#686868] "
           >
             Go back
           </button>

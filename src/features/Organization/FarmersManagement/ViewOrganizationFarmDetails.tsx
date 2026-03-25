@@ -12,11 +12,15 @@ const ViewOrganizationFarmDetails = () => {
     <FarmDetailsPage
       basePath="/organization"
       loadFarmDetails={({ farmId }) =>
-        businessCode ? getOrganizationFarmDetails({ businessCode, farmId }) : Promise.resolve(null)
+        businessCode
+          ? getOrganizationFarmDetails({ businessCode, farmId }).then((data) => data ?? null)
+          : Promise.resolve(null)
       }
       loadFarmerFarms={({ farmerUserId }) =>
         farmerUserId
-          ? getOrganizationFarmerDetails({ userId: farmerUserId }).then((response) => mapOrganizationFarmerFarms(response))
+          ? getOrganizationFarmerDetails({ userId: farmerUserId }).then((response) =>
+              mapOrganizationFarmerFarms(response),
+            )
           : Promise.resolve([])
       }
     />

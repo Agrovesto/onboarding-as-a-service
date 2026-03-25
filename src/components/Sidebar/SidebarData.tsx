@@ -669,3 +669,110 @@ export const organizeFarmerLinks = (): SidebarSection[] => {
     },
   ];
 };
+
+export const organizeOrganizationLinks = (): SidebarSection[] => {
+  return [
+    {
+      title: 'OVERVIEW',
+      links: [
+        {
+          label: 'Dashboard',
+          path: '/organization',
+          icon: <img src={Dashboard_Active_Icon} alt="Dashboard Home Icon" />,
+          iconInActive: <img src={Dashboard_Inactive_Icon} alt="Dashboard Inactive Icon" />,
+          alt: 'Dashboard',
+        },
+      ],
+    },
+    {
+      title: 'OPERATIONS',
+      links: [
+        {
+          label: 'Agent Management',
+          path: '/organization/agents',
+          icon: <img src={User_Group_Active_Icon} alt="Agent Management Icon" />,
+          iconInActive: <img src={User_Group_Inactive_Icon} alt="Agent Management Icon" />,
+          alt: 'Agent Management',
+        },
+        {
+          label: 'Farmer Management',
+          path: '/organization/farmers',
+          icon: <img src={Farmer_Active_Icon} alt="Farmer Management Icon" />,
+          iconInActive: <img src={Farmer_Inactive_Icon} alt="Farmer Management Icon" />,
+          alt: 'Farmer Management',
+        },
+        {
+          label: 'Membership Management',
+          path: '/organization/membership',
+          icon: <img src={Coop_Active_Icon} alt="Membership Management Icon" />,
+          iconInActive: <img src={Coop_Inactive_Icon} alt="Membership Management Icon" />,
+          alt: 'Membership Management',
+        },
+        {
+          label: 'Warehouse',
+          path: '/organization/warehouse',
+          icon: <img src={Warehouse_Active_Icon} alt="Warehouse Icon" />,
+          iconInActive: <img src={Warehouse_Inactive_Icon} alt="Warehouse Icon" />,
+          alt: 'Warehouse',
+        },
+        {
+          label: 'Wallet',
+          path: '/organization/wallet',
+          icon: <Wallet2Icon className="w-4 h-4" />,
+          iconInActive: <Wallet2Icon className="w-4 h-4" />,
+          alt: 'Wallet',
+        },
+      ],
+    },
+    {
+      title: 'FINANCING',
+      links: [
+        {
+          label: 'Input Financing',
+          path: '/organization/input-financing',
+          icon: <Eye className="w-4 h-4" />,
+          iconInActive: <Eye className="w-4 h-4" />,
+          alt: 'Input Financing',
+        },
+      ],
+    },
+    {
+      title: 'MONITORING & INTELLIGENCE',
+      links: [
+        {
+          label: 'Activities',
+          path: '/organization/activities',
+          icon: <img src={Activity_Active_Icon} alt="Activities Icon" />,
+          iconInActive: <img src={Activity_Inactive_Icon} alt="Activities Icon" />,
+          alt: 'Activities',
+        },
+        {
+          label: 'Reports',
+          path: '/organization/reports',
+          icon: <img src={Report_Active_Icon} alt="Reports Icon" />,
+          iconInActive: <img src={Report_Inactive_Icon} alt="Reports Icon" />,
+          alt: 'Reports',
+        },
+      ],
+    },
+    {
+      title: 'ACCOUNT & SYSTEM',
+      links: [
+        {
+          label: 'Profile',
+          path: '/organization/profile',
+          icon: <img src={Profile_Active_Icon} alt="Profile Icon" />,
+          iconInActive: <img src={Profile_Inactive_Icon} alt="Profile Icon" />,
+          alt: 'Profile',
+        },
+        {
+          label: 'Settings',
+          path: '/organization/settings',
+          icon: <img src={Settings_Active_Icon} alt="Settings Icon" />,
+          iconInActive: <img src={Settings_Inactive_Icon} alt="Settings Icon" />,
+          alt: 'Settings',
+        },
+      ],
+    },
+  ];
+};
