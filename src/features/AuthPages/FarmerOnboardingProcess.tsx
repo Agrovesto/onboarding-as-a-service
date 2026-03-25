@@ -1,3 +1,5 @@
+/* eslint-disable jsx-a11y/no-static-element-interactions */
+/* eslint-disable jsx-a11y/click-events-have-key-events */
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import { motion } from "framer-motion";
 import { Loader2, CheckCircle2, Search, ChevronDown } from "lucide-react";
@@ -1444,9 +1446,7 @@ const FarmerOnboardingProcess = ({ onGoBack }: FarmerOnboardingProcessProps) => 
                   <h3 className="text-[14px] font-medium text-[#686868]">
                     Account Information
                   </h3>
-                  {/* <button type="button" className="text-[#059669] text-sm">
-                    <img src={Edit_Icon} alt="edit" className="w-4 h-4" />
-                  </button> */}
+
                 </div>
                 <div className="text-[14px] flex items-center justify-between gap-2 font-normal text-[#686868]">
                   <span className="font-regular text-[#686868]">

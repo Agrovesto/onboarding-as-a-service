@@ -179,7 +179,7 @@ code: string;
   }
 
   export type OrganizationType = 'Business' | 'Limited Liability' | 'Public Limited Liability' | 'NGO';
-  export type ManagerRole = 'CEO' | 'COO' | 'Operations Manager' | 'Operations Officer' | 'Other';
+  export type ManagerRole = 'Admin' | 'Director' | 'COO' | 'CEO' | 'CTO';
 
   export interface OrganizationOnboardingPayload {
     contactPhone?: string;

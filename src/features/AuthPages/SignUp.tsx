@@ -1,3 +1,4 @@
+/* eslint-disable @typescript-eslint/no-unsafe-assignment */
 import { motion } from 'framer-motion';
 import { useCallback, useEffect, useState } from 'react';
 import { toast } from 'react-hot-toast';
@@ -25,8 +26,8 @@ import {
 const SignUp = () => {
   const dispatch = useAppDispatch();
   const [searchParams] = useSearchParams();
-  const bsCd = searchParams.get('bsCd') || import.meta.env.VITE_BSCD;
-  const signage = searchParams.get('signage') || import.meta.env.VITE_SIGNAGE;
+  const bsCd = searchParams.get('bsCd') ?? import.meta.env.VITE_BSCD;
+  const signage = searchParams.get('signage') ?? import.meta.env.VITE_SIGNAGE;
 
   dispatch(setBusinessCode(bsCd));
   dispatch(setSignage(signage));
@@ -60,7 +61,7 @@ const SignUp = () => {
   }, [bsCd, signage, dispatch]);
 
   useEffect(() => {
-    getBusinessCode();
+    void getBusinessCode();
   }, [getBusinessCode]);
 
   const handleRoleSelect = (role: string) => {

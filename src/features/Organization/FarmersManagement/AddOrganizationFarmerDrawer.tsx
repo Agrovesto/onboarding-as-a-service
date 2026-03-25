@@ -1,0 +1,765 @@
+/* eslint-disable jsx-a11y/no-static-element-interactions */
+/* eslint-disable jsx-a11y/click-events-have-key-events */
+import { ChevronDown, Loader2, Search, UserRound } from 'lucide-react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import toast from 'react-hot-toast';
+
+import Drawer from '@/components/ui/Drawer';
+import { Cities, States, Wards } from '@/services/admin/agents/types';
+import { createOrganizationFarmer } from '@/services/organization';
+import type { CreateOrganizationFarmerPayload } from '@/services/organization/type';
+import { sharedApis } from '@/services/shared';
+import { education, valueChainData } from '@/services/shared/type';
+import { UserType } from '@/utils/functions/Enums';
+
+const GENDER_OPTIONS = ['Male', 'Female', 'Other'] as const;
+
+const FARMER_CATEGORIES = valueChainData.map((v) => v.FarmerCategory);
+
+const MAX_BVN_NIN_DIGITS = 11;
+
+const sanitizeDigits = (value: string, maxLen: number): string =>
+  value.replace(/\D/g, '').slice(0, maxLen);
+
+const buildValueChainDto = (
+  chainType: string,
+  itemNames: string[],
+): CreateOrganizationFarmerPayload['valueChainDto'] => {
+  const items = itemNames.length > 0 ? itemNames : [''];
+  return [
+    { valueChainType: chainType || 'Crop', items },
+    { valueChainType: '', items: [] },
+    { valueChainType: '', items: [] },
+  ] as CreateOrganizationFarmerPayload['valueChainDto'];
+};
+
+interface AddOrganizationFarmerDrawerProps {
+  isOpen: boolean;
+  onClose: () => void;
+  onSuccess: () => void;
+  businessCode: string;
+}
+
+const AddOrganizationFarmerDrawer = ({
+  isOpen,
+  onClose,
+  onSuccess,
+  businessCode,
+}: AddOrganizationFarmerDrawerProps) => {
+  const [isSubmitting, setIsSubmitting] = useState(false);
+
+  const [firstName, setFirstName] = useState('');
+  const [middleName, setMiddleName] = useState('');
+  const [lastName, setLastName] = useState('');
+  const [gender, setGender] = useState('');
+  const [dateOfBirth, setDateOfBirth] = useState('');
+  const [email, setEmail] = useState('');
+  const [phoneNumber, setPhoneNumber] = useState('');
+  const [bvn, setBvn] = useState('');
+  const [nin, setNin] = useState('');
+  const [location, setLocation] = useState('');
+  const [farmerCategory, setFarmerCategory] = useState('');
+  const [highestLevelOfEducation, setHighestLevelOfEducation] = useState('');
+  const [yearsInAgric, setYearsInAgric] = useState('');
+  const [valueChainTypeName, setValueChainTypeName] = useState('Crop');
+  const [selectedChainItems, setSelectedChainItems] = useState<string[]>([]);
+
+  const [stateSearchTerm, setStateSearchTerm] = useState('');
+  const [lgaSearchTerm, setLgaSearchTerm] = useState('');
+  const [wardSearchTerm, setWardSearchTerm] = useState('');
+  const [states, setStates] = useState<States[]>([]);
+  const [cities, setCities] = useState<Cities[]>([]);
+  const [wards, setWards] = useState<Wards[]>([]);
+  const [selectedState, setSelectedState] = useState<States | null>(null);
+  const [selectedLga, setSelectedLga] = useState<Cities | null>(null);
+  const [selectedWard, setSelectedWard] = useState<Wards | null>(null);
+
+  const [isGenderOpen, setIsGenderOpen] = useState(false);
+  const [isStateOpen, setIsStateOpen] = useState(false);
+  const [isLgaOpen, setIsLgaOpen] = useState(false);
+  const [isWardOpen, setIsWardOpen] = useState(false);
+  const [isCategoryOpen, setIsCategoryOpen] = useState(false);
+  const [isEducationOpen, setIsEducationOpen] = useState(false);
+  const [isVcTypeOpen, setIsVcTypeOpen] = useState(false);
+
+  const productionEntry = valueChainData.find((v) => v.FarmerCategory === 'Production');
+  const chainTypeOptions =
+    productionEntry?.ValueChainType.map((t) => t.name) ?? [];
+
+  const chainItemsForType = useMemo(() => {
+    const t = productionEntry?.ValueChainType.find((x) => x.name === valueChainTypeName);
+    return t?.FarmerValueChainItem.map((i) => i.name) ?? [];
+  }, [productionEntry, valueChainTypeName]);
+
+  const isProductionCategory = farmerCategory === 'Production';
+
+  const resetForm = useCallback(() => {
+    setFirstName('');
+    setMiddleName('');
+    setLastName('');
+    setGender('');
+    setDateOfBirth('');
+    setEmail('');
+    setPhoneNumber('');
+    setBvn('');
+    setNin('');
+    setLocation('');
+    setFarmerCategory('');
+    setHighestLevelOfEducation('');
+    setYearsInAgric('');
+    setValueChainTypeName('Crop');
+    setSelectedChainItems([]);
+    setStateSearchTerm('');
+    setLgaSearchTerm('');
+    setWardSearchTerm('');
+    setSelectedState(null);
+    setSelectedLga(null);
+    setSelectedWard(null);
+    setCities([]);
+    setWards([]);
+    setIsGenderOpen(false);
+    setIsStateOpen(false);
+    setIsLgaOpen(false);
+    setIsWardOpen(false);
+    setIsCategoryOpen(false);
+    setIsEducationOpen(false);
+    setIsVcTypeOpen(false);
+  }, []);
+
+  useEffect(() => {
+    if (!isOpen) resetForm();
+  }, [isOpen, resetForm]);
+
+  useEffect(() => {
+    if (!isOpen) return;
+    const loadStates = async (): Promise<void> => {
+      try {
+        const response = await sharedApis.getStates();
+        const data = response.data ?? response;
+        setStates(Array.isArray(data) ? data : (data as { data?: States[] }).data ?? []);
+      } catch (error) {
+        console.error('Error fetching states:', error);
+      }
+    };
+    void loadStates();
+  }, [isOpen]);
+
+  useEffect(() => {
+    if (!selectedState?.stateId) {
+      setCities([]);
+      setSelectedLga(null);
+      setSelectedWard(null);
+      setWards([]);
+      return;
+    }
+    const loadCities = async (): Promise<void> => {
+      try {
+        const response = await sharedApis.getCities(Number(selectedState.stateId));
+        const data = response.data ?? response;
+        setCities(Array.isArray(data) ? data : (data as { data?: Cities[] }).data ?? []);
+      } catch (error) {
+        console.error('Error fetching LGAs:', error);
+      }
+    };
+    void loadCities();
+  }, [selectedState]);
+
+  useEffect(() => {
+    if (!selectedLga?.lgaId) {
+      setWards([]);
+      setSelectedWard(null);
+      return;
+    }
+    const loadWards = async (): Promise<void> => {
+      try {
+        const response = await sharedApis.getWards(Number(selectedLga.lgaId));
+        const data = response.data ?? response;
+        setWards(Array.isArray(data) ? data : (data as { data?: Wards[] }).data ?? []);
+      } catch (error) {
+        console.error('Error fetching wards:', error);
+      }
+    };
+    void loadWards();
+  }, [selectedLga]);
+
+  useEffect(() => {
+    setSelectedChainItems([]);
+  }, [valueChainTypeName]);
+
+  useEffect(() => {
+    if (chainTypeOptions.length > 0 && !chainTypeOptions.includes(valueChainTypeName)) {
+      setValueChainTypeName(chainTypeOptions[0]);
+    }
+  }, [chainTypeOptions, valueChainTypeName]);
+
+  const filteredStates = states.filter((s) =>
+    s.state.toLowerCase().includes(stateSearchTerm.toLowerCase()),
+  );
+  const filteredLgas = cities.filter((c) =>
+    c.name.toLowerCase().includes(lgaSearchTerm.toLowerCase()),
+  );
+  const filteredWards = wards.filter((w) =>
+    w.name.toLowerCase().includes(wardSearchTerm.toLowerCase()),
+  );
+
+  const toggleChainItem = (name: string): void => {
+    setSelectedChainItems((prev) =>
+      prev.includes(name) ? prev.filter((x) => x !== name) : [...prev, name],
+    );
+  };
+
+  const validate = (): boolean => {
+    if (!firstName.trim()) {
+      toast.error('First name is required');
+      return false;
+    }
+    if (!lastName.trim()) {
+      toast.error('Last name is required');
+      return false;
+    }
+    if (!phoneNumber.trim()) {
+      toast.error('Phone number is required');
+      return false;
+    }
+    if (!gender) {
+      toast.error('Please select gender');
+      return false;
+    }
+    if (!dateOfBirth) {
+      toast.error('Date of birth is required');
+      return false;
+    }
+    if (!selectedState?.state) {
+      toast.error('Please select state');
+      return false;
+    }
+    if (!selectedLga?.name) {
+      toast.error('Please select LGA');
+      return false;
+    }
+    if (!selectedWard?.name) {
+      toast.error('Please select ward');
+      return false;
+    }
+    if (!location.trim()) {
+      toast.error('Community / location is required');
+      return false;
+    }
+    if (!farmerCategory) {
+      toast.error('Please select farmer category');
+      return false;
+    }
+    if (!highestLevelOfEducation) {
+      toast.error('Please select education level');
+      return false;
+    }
+    const years = Number.parseInt(yearsInAgric, 10);
+    if (!Number.isFinite(years) || years < 0) {
+      toast.error('Years in agriculture must be a valid non-negative number');
+      return false;
+    }
+    const bvnDigits = bvn.trim();
+    const ninDigits = nin.trim();
+    if (!bvnDigits) {
+      toast.error('BVN is required');
+      return false;
+    }
+    if (!/^\d+$/.test(bvnDigits) || bvnDigits.length > MAX_BVN_NIN_DIGITS) {
+      toast.error(`BVN must be numeric only (max ${MAX_BVN_NIN_DIGITS} digits)`);
+      return false;
+    }
+    if (!ninDigits) {
+      toast.error('NIN is required');
+      return false;
+    }
+    if (!/^\d+$/.test(ninDigits) || ninDigits.length > MAX_BVN_NIN_DIGITS) {
+      toast.error(`NIN must be numeric only (max ${MAX_BVN_NIN_DIGITS} digits)`);
+      return false;
+    }
+    return true;
+  };
+
+  const handleSubmit = async (): Promise<void> => {
+    if (!validate()) return;
+    if (!businessCode) {
+      toast.error('Business code is missing');
+      return;
+    }
+    const years = Number.parseInt(yearsInAgric, 10);
+    const valueChainDto: CreateOrganizationFarmerPayload['valueChainDto'] = isProductionCategory
+      ? buildValueChainDto(
+          valueChainTypeName || (chainTypeOptions[0] ?? 'Crop'),
+          selectedChainItems,
+        )
+      : ([
+          { valueChainType: '', items: [''] },
+          { valueChainType: '', items: [] },
+          { valueChainType: '', items: [] },
+        ] as CreateOrganizationFarmerPayload['valueChainDto']);
+
+    const payload: CreateOrganizationFarmerPayload = {
+      bvn: bvn.trim(),
+      nin: nin.trim(),
+      phoneNumber: phoneNumber.trim(),
+      email: email.trim() || null,
+      firstName: firstName.trim(),
+      middleName: middleName.trim(),
+      lastName: lastName.trim(),
+      gender,
+      dateOfBirth,
+      location: location.trim(),
+      state: selectedState?.state ?? '',
+      lga: selectedLga?.name ?? '',
+      ward: selectedWard?.name ?? '',
+      farmerCategory,
+      highestLevelOfEducation,
+      yearsInAgric: years,
+      valueChainDto,
+    };
+
+    setIsSubmitting(true);
+    try {
+      const response = await createOrganizationFarmer(
+        { businessCode, userType: UserType.FARMER },
+        payload,
+      );
+      if (!response.succeeded) {
+        toast.error(response.message || 'Failed to add farmer');
+        return;
+      }
+      toast.success(response.message || 'Farmer added successfully.');
+      onSuccess();
+      onClose();
+    } catch (error: unknown) {
+      const message =
+        error &&
+        typeof error === 'object' &&
+        'response' in error &&
+        (error as { response?: { data?: { message?: string } } }).response?.data?.message;
+      toast.error(typeof message === 'string' ? message : 'Failed to add farmer');
+    } finally {
+      setIsSubmitting(false);
+    }
+  };
+
+  return (
+    <Drawer isOpen={isOpen} onClose={onClose}>
+      <div className="flex h-full flex-col px-6 pb-8">
+        <div className="mb-4 flex flex-col items-center gap-2 text-center">
+          <div className="flex h-14 w-14 items-center justify-center rounded-[12px] border-2 border-[#059669]/35 bg-[#ecfdf5]">
+            <UserRound className="h-8 w-8 text-[#059669]" strokeWidth={1.5} />
+          </div>
+          <h2 className="text-[20px] font-semibold text-[#1e1e1e]">Add farmer</h2>
+          <p className="text-[14px] text-[#686868]">
+            Register a farmer under your organization.
+          </p>
+        </div>
+
+        <div className="flex-1 space-y-4 overflow-y-auto">
+          <div className="grid grid-cols-2 gap-3">
+            <div>
+              <label className="mb-1 block text-[13px] text-[#686868]">First name</label>
+              <input
+                type="text"
+                value={firstName}
+                onChange={(e) => setFirstName(e.target.value)}
+                className="w-full rounded-[12px] border border-[#E4E4E6] px-3 py-2.5 text-[14px] outline-none focus:border-transparent focus:ring-2 focus:ring-[#059669]"
+                placeholder="Enter first name"
+              />
+            </div>
+            <div>
+              <label className="mb-1 block text-[13px] text-[#686868]">Last name</label>
+              <input
+                type="text"
+                value={lastName}
+                onChange={(e) => setLastName(e.target.value)}
+                className="w-full rounded-[12px] border border-[#E4E4E6] px-3 py-2.5 text-[14px] outline-none focus:border-transparent focus:ring-2 focus:ring-[#059669]"
+                placeholder="Enter last name"
+              />
+            </div>
+          </div>
+          <div>
+            <label className="mb-1 block text-[13px] text-[#686868]">Middle name</label>
+            <input
+              type="text"
+              value={middleName}
+              onChange={(e) => setMiddleName(e.target.value)}
+              className="w-full rounded-[12px] border border-[#E4E4E6] px-3 py-2.5 text-[14px] outline-none focus:border-transparent focus:ring-2 focus:ring-[#059669]"
+              placeholder="Optional"
+            />
+          </div>
+
+          <div className="relative">
+            <label className="mb-1 block text-[13px] text-[#686868]">Gender</label>
+            <button
+              type="button"
+              onClick={() => setIsGenderOpen((o) => !o)}
+              className="flex w-full items-center justify-between rounded-[12px] border border-[#E4E4E6] px-3 py-2.5 text-left text-[14px]"
+            >
+              <span className={gender ? 'text-[#1e1e1e]' : 'text-[#989898]'}>
+                {gender || 'Select'}
+              </span>
+              <ChevronDown className="h-4 w-4 text-[#686868]" />
+            </button>
+            {isGenderOpen && (
+              <div className="absolute z-20 mt-1 w-full overflow-hidden rounded-[12px] border border-[#E4E4E6] bg-white shadow-lg">
+                {GENDER_OPTIONS.map((opt) => (
+                  <button
+                    key={opt}
+                    type="button"
+                    onClick={() => {
+                      setGender(opt);
+                      setIsGenderOpen(false);
+                    }}
+                    className="block w-full px-4 py-2 text-left text-[14px] hover:bg-[#f7f7f7]"
+                  >
+                    {opt}
+                  </button>
+                ))}
+              </div>
+            )}
+          </div>
+
+          <div>
+            <label className="mb-1 block text-[13px] text-[#686868]">Date of birth</label>
+            <input
+              type="date"
+              value={dateOfBirth}
+              onChange={(e) => setDateOfBirth(e.target.value)}
+              className="w-full rounded-[12px] border border-[#E4E4E6] px-3 py-2.5 text-[14px] outline-none focus:border-transparent focus:ring-2 focus:ring-[#059669]"
+            />
+          </div>
+
+          <div>
+            <label className="mb-1 block text-[13px] text-[#686868]">Phone number</label>
+            <input
+              type="tel"
+              value={phoneNumber}
+              onChange={(e) => setPhoneNumber(e.target.value)}
+              placeholder="+234..."
+              className="w-full rounded-[12px] border border-[#E4E4E6] px-3 py-2.5 text-[14px] outline-none focus:border-transparent focus:ring-2 focus:ring-[#059669]"
+            />
+          </div>
+          <div>
+            <label className="mb-1 block text-[13px] text-[#686868]">Email (optional)</label>
+            <input
+              type="email"
+              value={email}
+              onChange={(e) => setEmail(e.target.value)}
+              className="w-full rounded-[12px] border border-[#E4E4E6] px-3 py-2.5 text-[14px] outline-none focus:border-transparent focus:ring-2 focus:ring-[#059669]"
+              placeholder="email@example.com"
+            />
+          </div>
+
+          <div className="grid grid-cols-2 gap-3">
+            <div>
+              <label className="mb-1 block text-[13px] text-[#686868]">BVN</label>
+              <input
+                type="text"
+                inputMode="numeric"
+                autoComplete="off"
+                maxLength={MAX_BVN_NIN_DIGITS}
+                value={bvn}
+                onChange={(e) => setBvn(sanitizeDigits(e.target.value, MAX_BVN_NIN_DIGITS))}
+                className="w-full rounded-[12px] border border-[#E4E4E6] px-3 py-2.5 text-[14px] outline-none focus:border-transparent focus:ring-2 focus:ring-[#059669]"
+                placeholder={`Up to ${MAX_BVN_NIN_DIGITS} digits`}
+              />
+            </div>
+            <div>
+              <label className="mb-1 block text-[13px] text-[#686868]">NIN</label>
+              <input
+                type="text"
+                inputMode="numeric"
+                autoComplete="off"
+                maxLength={MAX_BVN_NIN_DIGITS}
+                value={nin}
+                onChange={(e) => setNin(sanitizeDigits(e.target.value, MAX_BVN_NIN_DIGITS))}
+                className="w-full rounded-[12px] border border-[#E4E4E6] px-3 py-2.5 text-[14px] outline-none focus:border-transparent focus:ring-2 focus:ring-[#059669]"
+                placeholder={`Up to ${MAX_BVN_NIN_DIGITS} digits`}
+              />
+            </div>
+          </div>
+
+          <div className="relative">
+            <label className="mb-1 block text-[13px] text-[#686868]">State</label>
+            <div
+              className="flex w-full cursor-pointer items-center gap-2 rounded-[12px] border border-[#E4E4E6] px-3 py-2.5"
+              onClick={() => setIsStateOpen((o) => !o)}
+            >
+              <Search className="h-4 w-4 shrink-0 text-[#686868]" />
+              <input
+                type="text"
+                placeholder="Search states..."
+                value={stateSearchTerm || (selectedState?.state ?? '')}
+                onChange={(e) => {
+                  setStateSearchTerm(e.target.value);
+                  setSelectedState(null);
+                }}
+                onFocus={() => setIsStateOpen(true)}
+                className="min-w-0 flex-1 bg-transparent text-[14px] outline-none"
+              />
+              <ChevronDown className="h-4 w-4 shrink-0 text-[#686868]" />
+            </div>
+            {isStateOpen && (
+              <div className="absolute z-20 mt-1 max-h-48 w-full overflow-auto rounded-[12px] border border-[#E4E4E6] bg-white shadow-lg">
+                {filteredStates.map((s) => (
+                  <button
+                    key={s.stateId}
+                    type="button"
+                    onClick={() => {
+                      setSelectedState(s);
+                      setStateSearchTerm('');
+                      setIsStateOpen(false);
+                    }}
+                    className="block w-full px-4 py-2 text-left text-[14px] hover:bg-[#f7f7f7]"
+                  >
+                    {s.state}
+                  </button>
+                ))}
+              </div>
+            )}
+          </div>
+
+          <div className="relative">
+            <label className="mb-1 block text-[13px] text-[#686868]">LGA</label>
+            <div
+              className="flex w-full cursor-pointer items-center gap-2 rounded-[12px] border border-[#E4E4E6] px-3 py-2.5"
+              onClick={() => setIsLgaOpen((o) => !o)}
+            >
+              <Search className="h-4 w-4 shrink-0 text-[#686868]" />
+              <input
+                type="text"
+                placeholder="Search LGA..."
+                value={lgaSearchTerm || (selectedLga?.name ?? '')}
+                onChange={(e) => {
+                  setLgaSearchTerm(e.target.value);
+                  setSelectedLga(null);
+                }}
+                onFocus={() => setIsLgaOpen(true)}
+                className="min-w-0 flex-1 bg-transparent text-[14px] outline-none"
+              />
+              <ChevronDown className="h-4 w-4 shrink-0 text-[#686868]" />
+            </div>
+            {isLgaOpen && (
+              <div className="absolute z-20 mt-1 max-h-48 w-full overflow-auto rounded-[12px] border border-[#E4E4E6] bg-white shadow-lg">
+                {filteredLgas.map((c) => (
+                  <button
+                    key={c.lgaId}
+                    type="button"
+                    onClick={() => {
+                      setSelectedLga(c);
+                      setLgaSearchTerm('');
+                      setIsLgaOpen(false);
+                    }}
+                    className="block w-full px-4 py-2 text-left text-[14px] hover:bg-[#f7f7f7]"
+                  >
+                    {c.name}
+                  </button>
+                ))}
+              </div>
+            )}
+          </div>
+
+          <div className="relative">
+            <label className="mb-1 block text-[13px] text-[#686868]">Ward</label>
+            <div
+              className="flex w-full cursor-pointer items-center gap-2 rounded-[12px] border border-[#E4E4E6] px-3 py-2.5"
+              onClick={() => setIsWardOpen((o) => !o)}
+            >
+              <Search className="h-4 w-4 shrink-0 text-[#686868]" />
+              <input
+                type="text"
+                placeholder="Search ward..."
+                value={wardSearchTerm || (selectedWard?.name ?? '')}
+                onChange={(e) => {
+                  setWardSearchTerm(e.target.value);
+                  setSelectedWard(null);
+                }}
+                onFocus={() => setIsWardOpen(true)}
+                className="min-w-0 flex-1 bg-transparent text-[14px] outline-none"
+              />
+              <ChevronDown className="h-4 w-4 shrink-0 text-[#686868]" />
+            </div>
+            {isWardOpen && (
+              <div className="absolute z-20 mt-1 max-h-48 w-full overflow-auto rounded-[12px] border border-[#E4E4E6] bg-white shadow-lg">
+                {filteredWards.map((w) => (
+                  <button
+                    key={w.wardId}
+                    type="button"
+                    onClick={() => {
+                      setSelectedWard(w);
+                      setWardSearchTerm('');
+                      setIsWardOpen(false);
+                    }}
+                    className="block w-full px-4 py-2 text-left text-[14px] hover:bg-[#f7f7f7]"
+                  >
+                    {w.name}
+                  </button>
+                ))}
+              </div>
+            )}
+          </div>
+
+          <div>
+            <label className="mb-1 block text-[13px] text-[#686868]">Community / location</label>
+            <input
+              type="text"
+              value={location}
+              onChange={(e) => setLocation(e.target.value)}
+              className="w-full rounded-[12px] border border-[#E4E4E6] px-3 py-2.5 text-[14px] outline-none focus:border-transparent focus:ring-2 focus:ring-[#059669]"
+              placeholder="Enter community or location"
+            />
+          </div>
+
+          <div className="relative">
+            <label className="mb-1 block text-[13px] text-[#686868]">Farmer category</label>
+            <button
+              type="button"
+              onClick={() => setIsCategoryOpen((o) => !o)}
+              className="flex w-full items-center justify-between rounded-[12px] border border-[#E4E4E6] px-3 py-2.5 text-left text-[14px]"
+            >
+              <span className={farmerCategory ? 'text-[#1e1e1e]' : 'text-[#989898]'}>
+                {farmerCategory || 'Select'}
+              </span>
+              <ChevronDown className="h-4 w-4 text-[#686868]" />
+            </button>
+            {isCategoryOpen && (
+              <div className="absolute z-20 mt-1 max-h-48 w-full overflow-auto rounded-[12px] border border-[#E4E4E6] bg-white shadow-lg">
+                {FARMER_CATEGORIES.map((c) => (
+                  <button
+                    key={c}
+                    type="button"
+                    onClick={() => {
+                      setFarmerCategory(c);
+                      setIsCategoryOpen(false);
+                    }}
+                    className="block w-full px-4 py-2 text-left text-[14px] hover:bg-[#f7f7f7]"
+                  >
+                    {c}
+                  </button>
+                ))}
+              </div>
+            )}
+          </div>
+
+          <div className="relative">
+            <label className="mb-1 block text-[13px] text-[#686868]">Highest level of education</label>
+            <button
+              type="button"
+              onClick={() => setIsEducationOpen((o) => !o)}
+              className="flex w-full items-center justify-between rounded-[12px] border border-[#E4E4E6] px-3 py-2.5 text-left text-[14px]"
+            >
+              <span className={highestLevelOfEducation ? 'text-[#1e1e1e]' : 'text-[#989898]'}>
+                {highestLevelOfEducation || 'Select'}
+              </span>
+              <ChevronDown className="h-4 w-4 text-[#686868]" />
+            </button>
+            {isEducationOpen && (
+              <div className="absolute z-20 mt-1 max-h-48 w-full overflow-auto rounded-[12px] border border-[#E4E4E6] bg-white shadow-lg">
+                {education.map((e) => (
+                  <button
+                    key={e.Level}
+                    type="button"
+                    onClick={() => {
+                      setHighestLevelOfEducation(e.Level);
+                      setIsEducationOpen(false);
+                    }}
+                    className="block w-full px-4 py-2 text-left text-[14px] hover:bg-[#f7f7f7]"
+                  >
+                    {e.Level}
+                  </button>
+                ))}
+              </div>
+            )}
+          </div>
+
+          <div>
+            <label className="mb-1 block text-[13px] text-[#686868]">Years in agriculture</label>
+            <input
+              type="text"
+              inputMode="numeric"
+              value={yearsInAgric}
+              onChange={(e) => setYearsInAgric(e.target.value.replace(/\D/g, ''))}
+              className="w-full rounded-[12px] border border-[#E4E4E6] px-3 py-2.5 text-[14px] outline-none focus:border-transparent focus:ring-2 focus:ring-[#059669]"
+              placeholder="e.g. 5"
+            />
+          </div>
+
+          {isProductionCategory && chainTypeOptions.length > 0 && (
+            <div className="relative">
+              <label className="mb-1 block text-[13px] text-[#686868]">Value chain type</label>
+              <button
+                type="button"
+                onClick={() => setIsVcTypeOpen((o) => !o)}
+                className="flex w-full items-center justify-between rounded-[12px] border border-[#E4E4E6] px-3 py-2.5 text-left text-[14px]"
+              >
+                <span className="text-[#1e1e1e]">{valueChainTypeName}</span>
+                <ChevronDown className="h-4 w-4 text-[#686868]" />
+              </button>
+              {isVcTypeOpen && (
+                <div className="absolute z-20 mt-1 max-h-48 w-full overflow-auto rounded-[12px] border border-[#E4E4E6] bg-white shadow-lg">
+                  {chainTypeOptions.map((name) => (
+                    <button
+                      key={name}
+                      type="button"
+                      onClick={() => {
+                        setValueChainTypeName(name);
+                        setIsVcTypeOpen(false);
+                      }}
+                      className="block w-full px-4 py-2 text-left text-[14px] hover:bg-[#f7f7f7]"
+                    >
+                      {name}
+                    </button>
+                  ))}
+                </div>
+              )}
+            </div>
+          )}
+
+          {isProductionCategory && chainItemsForType.length > 0 && (
+            <div>
+              <p className="mb-2 text-[13px] text-[#686868]">Value chain items (select one or more)</p>
+              <div className="flex max-h-40 flex-wrap gap-2 overflow-y-auto rounded-[12px] border border-[#E4E4E6] p-3">
+                {chainItemsForType.map((item) => (
+                  <button
+                    key={item}
+                    type="button"
+                    onClick={() => toggleChainItem(item)}
+                    className={`rounded-full px-3 py-1 text-[12px] font-medium ${
+                      selectedChainItems.includes(item)
+                        ? 'bg-[#059669] text-white'
+                        : 'bg-[#f1f1f3] text-[#686868]'
+                    }`}
+                  >
+                    {item}
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
+        </div>
+
+        <div className="mt-6 flex gap-3 border-t border-[#e4e4e6] pt-6">
+          <button
+            type="button"
+            onClick={onClose}
+            className="flex-1 rounded-[12px] border border-[#e4e4e6] bg-white py-3 text-[14px] font-medium text-[#686868]"
+          >
+            Cancel
+          </button>
+          <button
+            type="button"
+            onClick={() => void handleSubmit()}
+            disabled={isSubmitting}
+            className="flex flex-1 items-center justify-center gap-2 rounded-[12px] bg-[#059669] py-3 text-[14px] font-medium text-white shadow-[0px_1px_2px_0px_rgba(12,156,111,0.48)] hover:bg-[#047857] disabled:opacity-60"
+          >
+            {isSubmitting ? <Loader2 className="h-4 w-4 animate-spin" /> : null}
+            Add farmer
+          </button>
+        </div>
+      </div>
+    </Drawer>
+  );
+};
+
+export default AddOrganizationFarmerDrawer;
