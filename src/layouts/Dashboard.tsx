@@ -1,9 +1,14 @@
-/* eslint-disable react/react-in-jsx-scope */
+ 
  
 import { JSX, useEffect, useState } from "react";
-import { Sidebar } from "@/components/Sidebar/Sidebar";
+import { useSelector } from "react-redux";
+
 import Header from "@/components/Sidebar/Header";
+import { Sidebar } from "@/components/Sidebar/Sidebar";
 import { useMediaQuery } from "@/hooks/useMediaQuery";
+import { selectRoles } from "@/states/slices/authReducer";
+import { getSidebarTitle } from "@/utils/functions";
+import { getSuperRole } from "@/utils/functions/Enums";
 
 interface LayoutProps {
   children: JSX.Element;
@@ -13,7 +18,7 @@ const DashboardLayout = (props: LayoutProps) => {
   const isMobileView = useMediaQuery("(max-width: 640px)");
   const isTabletView = useMediaQuery("(max-width: 840px)");
   const [isSideNavVisible, setSideNavVisible] = useState(true);
-  // const [setOpen] = useState(false);
+  const roles = useSelector(selectRoles);
 
   useEffect(() => {
     if (isMobileView) {
@@ -23,13 +28,23 @@ const DashboardLayout = (props: LayoutProps) => {
     }
   }, [isMobileView]);
 
+  
   return (
-    <div className="lg:flex h-screen w-screen ">
+    <div className="lg:flex h-[100vh]  bg-[#F1F1F3]">
       {isMobileView || isTabletView ? (
         <div
           className={`fixed top-0 left-0 bottom-0 w-full bg-gray-800/60 z-20 ${isSideNavVisible ? "" : "hidden"
             }`}
           onClick={() => setSideNavVisible(false)}
+          onKeyDown={(e) => {
+            if (e.key === 'Enter' || e.key === ' ') {
+              e.preventDefault();
+              setSideNavVisible(false);
+            }
+          }}
+          role="button"
+          tabIndex={0}
+          aria-label="Close sidebar"
         />
       ) : null}
 
@@ -41,15 +56,19 @@ const DashboardLayout = (props: LayoutProps) => {
         }}
       />
 
-      <div className="w-full lg:w-[82vw] h-full flex-1 ">
+      <div className=" lg:flex-1 lg:h-[calc(100vh-40px)] h-full overflow-hidden bg-white lg:m-5 border border-[#E4E4E6] lg:rounded-[16px]">
         <Header onMenu={() => setSideNavVisible(true)} />
+        <div className="lg:hidden">
+        <div className="flex items-center lg:flex p-4 border-b border-[#E4E4E6]">
+        <h1 className="leading-[28px] text-[#1E1E1E] font-bold text-[16px]">{getSidebarTitle(getSuperRole(roles), location.pathname)}</h1>
 
-        <div className=" w-full  overflow-x-hidden h-[80%] bg-[#f4f4f4] ">
-          <div className=" pb-0 md:pb-80  px-4 lg:px-0 lg:pb-0 ">
+      </div>
+        </div>
 
+        <div className="w-full  overflow-y-auto lg:h-[calc(100vh-100px)] h-full lg:pb-0 pb-10">
+          <div className="p-0">
             {props.children}
           </div>
-          
         </div>
       </div>
     </div>

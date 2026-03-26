@@ -1,29 +1,31 @@
-/* eslint-disable react/react-in-jsx-scope */
-/* eslint-disable @typescript-eslint/no-explicit-any */
-import { Link, useNavigate } from "react-router-dom";
-import {
-  SidebarLinkTypes,
-  businessSidebarLinks,
-  agentSidebarLinks,
-  farmerSidebarLinks,
-  cooperativeSidebarLinks,
-  operationSidebarLinks,
-  financeSidebarLinks,
-  organizationSidebarLinks
-} from "./SidebarData";
-import { useMediaQuery } from "@/hooks/useMediaQuery";
-import { logout, selectRoles } from "@/states/slices/authReducer";
-import { useDispatch, useSelector } from "react-redux";
-import { getSuperRole, UserType } from "@/utils/functions/Enums";
-import { LogOut, X } from "lucide-react";
+ 
+ 
 import { Dialog, Transition } from "@headlessui/react";
+import { Fragment } from "react";
+import { useDispatch, useSelector } from "react-redux";
+import { Link, useLocation, useNavigate } from "react-router-dom";
 
 import {
-  selectBusinessLogo,
+  SidebarLinkTypes,
+  SidebarSection,
+  organizeAgentLinks,
+  organizeFarmerLinks,
+  organizeMembershipLinks,
+  organizeOrganizationLinks,
+} from "./SidebarData";
+
+import { Close_Menu_Icon, Dashboard_Logo_Icon, Logout_Icon, Right_Sidebar_Icon } from "@/assets/images";
+import { useMediaQuery } from "@/hooks/useMediaQuery";
+import { logout, selectRoles } from "@/states/slices/authReducer";
+import {
   selectBusinessName,
   //selectBusinessWebsite,
 } from "@/states/slices/businessReducer";
-import { Fragment } from "react";
+import { getSuperRole, UserType } from "@/utils/functions/Enums";
+
+
+
+
 interface SidebarProps {
   open: boolean;
   onClose: () => void;
@@ -34,82 +36,89 @@ interface SidebarProps {
 export const Sidebar = (props: SidebarProps) => {
   const dispatch = useDispatch();
   const navigate = useNavigate();
+  const location = useLocation();
   const roles = useSelector(selectRoles);
-  const businessLogo = useSelector(selectBusinessLogo);
-  
-  const businessName = useSelector(selectBusinessName);
- // const businessWebsite = useSelector(selectBusinessWebsite);
+  //const businessLogo = useSelector(selectBusinessLogo);
 
-  const getSidebarLinks = () => {
+  const businessName = useSelector(selectBusinessName);
+  // const businessWebsite = useSelector(selectBusinessWebsite);
+
+  const getSidebarSections = (): SidebarSection[] => {
     const superRole = getSuperRole(roles);
     switch (superRole) {
-      case UserType.BUSINESS:
-      case UserType.ADMIN:
-        return businessSidebarLinks;
-      case UserType.ORGANIZATION:
-        return organizationSidebarLinks;
       case UserType.AGENT:
       case UserType.FIELD:
       case UserType.WAREHOUSE:
       case UserType.OPERATION:
-        return agentSidebarLinks;
-      case UserType.COOPERATIVE:
-        return cooperativeSidebarLinks;
+        return organizeAgentLinks();
       case UserType.FARMER:
-        return farmerSidebarLinks;
-      
-      case UserType.SUPERVISOR:
-      case UserType.SALES:
-        return operationSidebarLinks;
-        
-      case UserType.FINANCE:
-        return financeSidebarLinks;
+        return organizeFarmerLinks();
+      case UserType.MEMBERSHIP:
+        return organizeMembershipLinks();
+      case UserType.ORGANIZATION:
+        return organizeOrganizationLinks();
       default:
+        // Return empty sections for other roles
         return [];
     }
   };
 
+  const sidebarSections = getSidebarSections();
+
   const sidebarContent = (
-    <div className="h-full w-60 lg:w-[20vw] bg-[#08AC5C] flex flex-col justify-between">
-   <div className="py-6 px-6 flex items-center gap-3">
-  <div className="w-[50px] h-[50px] rounded-full bg-white flex items-center justify-center overflow-hidden shadow-md">
-    <img
-      alt="LOGO"
-      className="object-contain w-full h-full"
-      src={businessLogo}
-      onError={(e) => (e.currentTarget.style.display = "none")}
-    />
-  </div>
-  <h1 className="text-white font-extrabold text-lg leading-tight tracking-wide">
-    {businessName}
-  </h1>
-</div>
+    <div className="h-full w-[218px]  flex flex-col">
+      {/* Logo/Brand Section */}
+      <div className="px-3 py-6 flex items-center justify-between mt-6">
+        <div className="flex items-center gap-2">
+          <img src={Dashboard_Logo_Icon} alt="Right Sidebar Icon" className="" />
+          <h1 className="text-[#1e1e1e] font-medium text-[13px] leading-tight tracking-wide">
+            {businessName || "NomaOS"}
+          </h1>
+        </div>
+
+        <button className="lg:flex items-center gap-2 hidden " onClick={props.onClose}>
+          <img src={Right_Sidebar_Icon} alt="Right Sidebar Icon" className="" />
+        </button>
+
+        <button className="lg:hidden flex items-center gap-2" onClick={props.onClose}>
+          <img src={Close_Menu_Icon} alt="Close Menu Icon" className="" />
+        </button>
 
 
-      <div className="flex-1 overflow-y-auto pb-10 pr-5 pt-6">
-        <ul>
-        <Tabs
-  active={(item: SidebarLinkTypes) => window.location.pathname === item.path}
-  className="hover:font-medium"
-            tabs={getSidebarLinks()}
-            onClose={props.onClose}
-          />
-        </ul>
       </div>
 
-      <div className="flex flex-col pl-6 pb-6">
+      {/* Navigation Sections */}
+      <div className="flex-1 overflow-y-auto px-3 pt-6">
+        {sidebarSections.map((section, sectionIndex) => (
+          <div key={sectionIndex} className="mb-6">
+            <p className="text-[#aaaab6] text-[10px] font-medium mb-[13px] uppercase">
+              {section.title}
+            </p>
+            <div className="flex flex-col gap-[9px]">
+              {section.links.map((link) => (
+                <SidebarLink
+                  key={link.path}
+                  link={link}
+                  isActive={isLinkActive(location.pathname, link.path)}
+                  onClose={props.onClose}
+                />
+              ))}
+            </div>
+          </div>
+        ))}
+      </div>
+
+      {/* Logout Button */}
+      <div className="px-3 pb-6">
         <button
-          className="text-[16px] text-black bg-[#ABCE52] flex items-center gap-2 w-fit px-3 py-2 rounded-lg"
+          className="w-full flex items-center gap-2 px-3 py-2 rounded-lg hover:bg-[#f1f1f3] transition-colors"
           onClick={() => {
             dispatch(logout());
-            // if (businessWebsite) {
-            //   window.open(businessWebsite, "_blank");
-            // }
             navigate("/login");
           }}
         >
-          <h1 className="text-black">Logout</h1>
-          <LogOut className="w-4 h-4" />
+          <img src={Logout_Icon} alt="Logout Icon" className="w-4 h-4 text-[#686868]" />
+          <span className="text-[#686868] text-[14px] font-medium">Logout</span>
         </button>
       </div>
     </div>
@@ -142,13 +151,9 @@ export const Sidebar = (props: SidebarProps) => {
               leaveFrom="translate-x-0"
               leaveTo="-translate-x-full"
             >
-              <Dialog.Panel className="relative w-64 bg-[#08AC5C] h-full shadow-xl">
+              <Dialog.Panel className="relative w-64 bg-[#F1F1F3] h-full shadow-xl">
                 {/* Close button */}
-                <div className="absolute top-4 right-4">
-                  <button onClick={props.onClose}>
-                    <X className="h-6 w-6 text-white" />
-                  </button>
-                </div>
+
                 {sidebarContent}
               </Dialog.Panel>
             </Transition.Child>
@@ -162,48 +167,45 @@ export const Sidebar = (props: SidebarProps) => {
   );
 };
 
-interface TabsProps {
-  tabs: SidebarLinkTypes[] | undefined;
-  active: any;
-  className?: string;
-  containerClassName?: string;
+interface SidebarLinkProps {
+  link: SidebarLinkTypes;
+  isActive: boolean;
   onClose?: () => void;
 }
 
-const Tabs = ({
-  tabs,
-  active,
-  className,
-  containerClassName,
-  onClose,
-}: TabsProps) => {
+const SidebarLink = ({ link, isActive, onClose }: SidebarLinkProps) => {
   const isMobile = useMediaQuery("(max-width: 640px)");
   const isTablet = useMediaQuery("(max-width: 840px)");
+
   return (
-    <>
-      {tabs?.map((tab) => (
-        <button
-          className={`${containerClassName} mb-2 flex flex-col items-start`}
-          key={tab.label}
-          onClick={isMobile || isTablet ? onClose : () => {}}
-          type="button"
-        >
-          <Link className="" to={tab.path}>
-            <button
-              className={` flex  w-full items-center gap-2 py-2 px-3 ${className} ${
-                active(tab)
-                  ? "border border-[#ABCE52] text-[#ffffff] rounded-lg bg-[#ABCE52] w-[240px] font-bold"
-                  : "font-medium text-[#ffffff]"
-              }text-[#000] ml-[10px]`}
-            >
-              {active(tab) ? tab.icon : tab.iconInActive}
-              <h1 className="text-left text-[16px] leading-[21.12px]">
-                {tab.label}
-              </h1>
-            </button>
-          </Link>
-        </button>
-      ))}
-    </>
+    <Link
+      to={link.path}
+      onClick={isMobile || isTablet ? onClose : undefined}
+      className="block"
+    >
+      <button
+        className={`w-full flex items-center gap-2 px-3 py-2 rounded-lg transition-colors ${isActive
+            ? "bg-white text-[#059669] shadow-[0px_1px_2px_0px_rgba(0,0,0,0.13)]"
+            : "text-[#686868] hover:bg-[#f1f1f3]"
+          }`}
+      >
+        <div className={isActive ? "text-[#059669]" : "text-[#686868]"}>
+          {isActive ? link.icon : link.iconInActive}
+        </div>
+        <span className={`text-[14px] font-medium ${isActive ? "text-[#059669]" : "text-[#686868]"}`}>
+          {link.label.length > 15 ? `${link.label.slice(0, 15)  }...` : link.label}
+        </span>
+      </button>
+    </Link>
   );
+};
+
+const isLinkActive = (pathname: string, linkPath: string): boolean => {
+  if (pathname === linkPath) return true;
+  if (linkPath === '/organization') return pathname === '/organization';
+  if (linkPath === '/membership') return pathname === '/membership';
+  if (linkPath === '/agent') return pathname === '/agent';
+  if (linkPath === '/farmer') return pathname === '/farmer';
+
+  return pathname.startsWith(`${linkPath}/`);
 };

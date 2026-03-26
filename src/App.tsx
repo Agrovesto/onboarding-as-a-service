@@ -1,17 +1,18 @@
-/* eslint-disable react/react-in-jsx-scope */
+
 import "./App.css";
+import { Toaster } from "react-hot-toast";
 import { Navigate, Route, Routes } from "react-router-dom";
 
 import NotFound from "./components/ui/notfound";
 import { Agent, Login, SignUp } from "./features/AuthPages";
+import Cooperative from "./features/AuthPages/cooperative";
+import ForgotPassword from "./features/AuthPages/ForgotPassword";
+import ResetPassword from "./features/AuthPages/ResetPassword";
+import SplashScreen from "./features/AuthPages/SplashScreen";
 import { useAppSelector } from "./hooks";
-import { globalLoading } from "./states/slices/authReducer";
-import { Toaster } from "react-hot-toast";
 import MainRoutes from "./Routes";
 import { PrivateRoutes } from "./Routes/private";
-import HomePage from "./features/LandingPage/HomePage";
-import OrgSignUp from "./features/AuthPages/OrgSignUp";
-import Cooperative from "./features/AuthPages/cooperative";
+import { globalLoading } from "./states/slices/authReducer";
 function App() {
   const isLoading = useAppSelector(globalLoading);
   return (
@@ -29,11 +30,11 @@ function App() {
         {/* <Route path="/" element={<Login />} />  */}
         <Route path="/login" element={<Login />} />
         <Route path="/signup" element={<SignUp />} />
-        <Route path="/organization" element={<OrgSignUp />} />
         <Route path="/auth/cooperative" element={<Cooperative />} />
         <Route path="/auth/agent" element={<Agent />} />
-        <Route path="/" element={<HomePage />} />
-
+        <Route path="/forgot-password" element={<ForgotPassword />} />
+        <Route path="/reset-password" element={<ResetPassword />} />
+        <Route path="/" element={<SplashScreen />} />
         <Route path="*" element={<NotFound />} />
 
         <Route element={<Navigate replace to="/" />} path="/" />

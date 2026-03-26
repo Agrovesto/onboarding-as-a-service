@@ -1,4 +1,4 @@
-/* eslint-disable @typescript-eslint/no-explicit-any */
+
 export interface UploadFarmerImage {
   File: string | Blob | null;
   FarmerUserId: string;
@@ -77,3 +77,202 @@ export interface SubscriptionInteresResponse {
   message: string;
   data: AccountDetails;
 }
+
+export interface Farmers {
+  id: number;
+  farmerUserId: string;
+  fullName: string;
+  state: string;
+  lga: string;
+  cooperativeStatus: string;
+  mappingStatus: string;
+  dateAdded: string;
+  totalLinkedFarmers: number;
+  totalMappedFarms: number;
+  totalFarms: number;
+  totalFarmSizeHectares: number;
+}
+export interface FarmersResponse {
+  code: string;
+  succeeded: boolean;
+  message: string;
+  data: Farmers[];
+  count: number;
+  pageSize: number;
+  pageNumber: number;
+  totalPages: number;
+}
+
+export interface Cooperatives {
+    id: number;
+    firstName: string;
+    middleName: string;
+    lastName: string;
+    location: string;
+    state: string;
+    lga: string;
+    ward: string;
+    gender: string;
+    dateOfBirth: string;
+    bvn: string;  
+    nin: string;
+    farmerCategory: string;
+    yearsInAgric: number;
+    highestLevelOfEducation: string;
+    valueChainDto: ValueChainDto[];
+}
+
+export interface ValueChainDto {
+    valueChainType: string;
+    items: string[];
+}
+
+export interface Membership {
+  isLeaderAFarmer: boolean;
+  memberShipTypeId: number;
+  name: string;
+  password: string | null;
+  pin: string | null;
+  membershipType: string;
+  location: string;
+  state: string;
+  lga: string;
+  ward: string | null;
+  contactPerson: string;
+  email: string;
+  phoneNumber: string;
+  userId: string;
+  id: number;
+  belongToBusinessCode: string;
+  organizationCode: string | null;
+  membershipLeaderFirstName: string | null;
+  membershipLeaderMiddleName: string | null;
+  membershipLeaderLastName: string | null;
+  membershipLeaderGender: string | null;
+  hasbeenAssignedAgent: boolean;
+  onBoardedOn: string;
+  isAssignedToAgentId: string | null;
+  totalFarmers: number;
+  farmers: null;
+  wallet:  null;
+  onboardedById: string | null;
+  tier: string;
+}
+
+export interface AgentDashboard {
+  totalCooperatives: number;
+  totalFarmers: number;
+  totalFarmSizeHectares: number;
+  totalFarms: number;
+  mappedFarms: number;
+  unmappedFarms: number;
+  farmersLinkedToCooperatives: number;
+  farmersNotLinkedToCooperatives: number;
+}
+         
+/** Inner payload of the membership dashboard API (data property) */
+/** Membership types */
+export interface MembershipType {
+  id: number;
+  description: string;
+  createdBy: string;
+  name: string;
+}
+
+export interface CreateMembershipPayload {
+    memberShipTypeId: number;
+    name: string;
+    location: string;
+    state: string;
+    lga: string;
+    ward: string;
+    email: string;
+    phoneNumber: string;
+    membershipLeaderFirstName: string;
+    membershipLeaderMiddleName: string;
+    membershipLeaderLastName: string;
+    membershipLeaderGender: string;
+  }
+
+  export const FARM_DOCUMENT_TYPES = ['LandDocument', 'LandOwnerShip', 'LandLease'] as const;
+  export type FarmDocumentType = (typeof FARM_DOCUMENT_TYPES)[number];
+
+  export interface AddFarmPayload {
+    ownershipType: string;
+    farmName: string;
+    farmState: string;
+    farmLga: string;
+    farmSize: number;
+    farmWard: string;
+    farmLocation: string;
+    sizeInHectares: number;
+    documents: File[];
+    documentTypes: string[];
+    // measurementMode: string;
+    sizeInKm: number;
+  }
+
+  /** Farm list item for table rows (getFarmerFarm / getAllFarmsByAgent response) */
+  export interface FarmListItem {
+    farmId?: string;
+    farmerId?: string;
+    farmerUserId?: string;
+    farmName?: string;
+    location?: string;
+    state?: string;
+    lga?: string;
+    landSize?: number;
+    documentStatus?: string;
+    mappingStatus?: string;
+    dateAdded?: string;
+  }
+
+  /** Land document for Farm Details */
+  export interface FarmLandDocument {
+    documentType?: string;
+    documentName?: string;
+    documentUrl?: string;
+    documentTitle?: string;
+    uploadedOn?: string;
+    uploadedBy?:string;
+    status?: string;
+  }
+
+  /** Farm details for View Farm Details page */
+  export interface FarmDetailsDto {
+    farmId?: string;
+    dateAdded?: string;
+    addedBy?: string;
+    documents?: FarmLandDocument[];
+    landDocuments?: FarmLandDocument[];
+    latitude?: string;
+    longitude?: string;
+    farmerName?: string;
+    farmerId?: string;
+    farmerState?: string;
+    farmerLga?: string;
+    farmerWard?: string;
+    currentMeasurement?: string;
+    measurementMode?: string;
+    distanceCovered?: string;
+    measurementDate?: string;
+    mappingStatus?: string;
+    coordinates?: {
+      latitude?: string;
+      longitude?: string;
+      order?: number;
+    }[];
+    measurementDetails?: {
+      mappingAccuracy?: null;
+      pinnedLongitude?: number;
+      pinnedLatitude?: number;
+      measuredArea?: number;
+      areaUnit?: number;
+      measurementMode?: string;
+      distanceCovered?: number;
+      measurementDate?: string;
+    };
+    capturedOn?: string;
+    capturedBy?: string;
+    accuracy?: string | null;
+  }

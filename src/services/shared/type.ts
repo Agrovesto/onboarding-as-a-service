@@ -1,6 +1,7 @@
 export interface FarmerDetailDto {
   farmer: {
     id: number;
+    belongToBusinessCode: string;
     dateOfBirth: string;
     email: string;
     gender: string;
@@ -13,28 +14,72 @@ export interface FarmerDetailDto {
     state: string;
     userId: string;
     ward: string;
-    farmerCategory: string;
     highestLevelOfEducation: string;
     yearsInAgric: number;
     valueChainItems: ValueChainItems[];
-    nin: string | undefined;
-    isNinVerified:boolean;
-    
+    nin: string | null;
+    bvn: string | null;
+    farmerCategory: string;
+    isNinVerified: boolean;
+    farmerImage: string | null;
+    onboardedByUserId: string | null;
+    selectedItems: string[] | null;
+    cooperativeIds: number[] | null,
+    agentIds: number[] | null,
+    cooperativeNames: string[] | null,
+    cooperativeName: string | null
+
   };
-  cooperative: {
-    name: string;
-    phoneNumber: string;
-    userId: string;
-  };
-  agent?: {
-    email: string;
-    name: string;
-    phoneNumber: string;
-    userId: string;
-  };
+  cooperatives: {
+    name: string,
+    location: string,
+    state: string,
+    lga: string,
+    ward: string,
+    contactPerson: string | null,
+    email: string | null,
+    phoneNumber: string | null,
+    userId: string,
+    id: number,
+    belongToBusinessCode: string,
+    organizationCode: string | null,
+    cooperativeLeaderFirstName: string | null,
+    cooperativeLeaderMiddleName: string | null,
+    cooperativeLeaderLastName: string | null,
+    cooperativeLeaderGender: string | null,
+    hasbeenAssignedAgent: boolean,
+    onBoardedOn: string,
+    isAssignedToAgentId: string,
+    totalFarmers: number,
+    farmers: null,
+    wallet: null,
+    onboardedById: string
+  }[]
+
+  agents: {
+    name: string,
+    location: string,
+    state: string,
+    lga: string,
+    ward: string,
+    email: string | null,
+    phoneNumber: string,
+    userId: string,
+    id: number,
+    belongToBusinessCode: string,
+    onBoardedOn: string,
+    supervisorUserId: string | null,
+    organizationCode: string | null,
+    onboardedById: string | null
+  }[] | null;
   farmerImage?: {
+    id: number;
+    imageName: string;
+    farmerUserId: string;
+    belongToBusinessCode: string;
+    organizationCode: string;
     imageKey: string;
-  };
+  } | null;
   plotDetails: {
     areaInDegrees: string;
     areaInHectare: string;
@@ -46,7 +91,7 @@ export interface FarmerDetailDto {
     farmLocation: string;
     farmState: string;
     farmWard: string;
-    latitude1 : string;
+    latitude1: string;
     latitude2: string;
     latitude3: string;
     latitude4: string;
@@ -68,7 +113,7 @@ export interface FarmerDetailDto {
     createdOn: string;
     description: string;
     farmerLabourCost: number;
-    inputCost:number;
+    inputCost: number;
     inputQuantity: number;
     inputType: string;
     officerName: string;
@@ -77,21 +122,83 @@ export interface FarmerDetailDto {
     supportingImageUrl: string;
     totalCost: string;
     activityType: string;
-    farmerTransportCost:number;
+    farmerTransportCost: number;
   }[];
+  repayments: {
+    amount: number;
+    repaymentDate: string;
+    repaymentMode: string;
+    repaymentStatus: string;
+    repaymentType: string;
+    repaymentId: string;
+    repaymentAmount: number;
+  }[];
+  valueChainItems: ValueChainItems[];
+}
+
+export interface FarmerProfileDto {
 
 
+  location: {
+    state: string;
+    lga: string;
+    ward: string;
+    location: string;
+  },
+  personalInformation: {
+    id: number;
+    userId: string;
+    name: string;
+    gender: string;
+    dateOfBirth: string;
+    phoneNumber: string;
+    email: string | null;
+    bvn: string | null;
+    nin: string | null;
+    farmerImage: string | null;
+    farmerLevel: string;
+    isActive: boolean;
+    dateRegistered: string;
+  },
+  cooperativeInformation: CooperativeInformation[]
 
 }
 
-export interface ValueChainItems{
+export interface FarmerProfileResponse {
+  code: string;
+  succeeded: boolean;
+  message: string;
+  data: FarmerProfileDto;
+}
+
+export interface CooperativeInformation {
+
+  isLeaderAFarmer: boolean;
+  memberShipTypeId: number;
+  name: string;
+  membershipType: string | null;
+  location: string;
+  state: string;
+  lga: string;
+  ward: string;
+  contactPerson: string;
+  email: string;
+  phoneNumber: string;
+  userId: string;
+  id: number;
+  tier: string;
+
+}
+
+
+export interface ValueChainItems {
   typeName: string;
   itemName: string;
 }
 export type FarmerCredit = {
   farmerId: number;
   businessCode: string;
-    organizationCODE: string;
+  organizationCODE: string;
   name: string;
   nin: string;
   phoneNumber?: string;
@@ -101,51 +208,51 @@ export type FarmerCredit = {
   lastUpdated: string;
 };
 
-export interface NINVerificationResponse{
+export interface NINVerificationResponse {
   birthCountry: string;
-  birthdate:string;
-  firstname:string;
+  birthdate: string;
+  firstname: string;
   nin: string;
   religion: string;
   surname: string;
-  telephoneno:string;
+  telephoneno: string;
   gender: string;
-  middlename:string;
+  middlename: string;
   photo: string;
 }
 
 export interface FarmPlotDetails {
-    areaInDegrees: string;
-    areaInHectare: string;
-    areaInSqMetre: string;
-    coordinateTakenBy: string;
-    createdOn: string;
-    coordinateTakenByUserId: string;
-    farmLga: string;
-    farmLocation: string;
-    farmState: string;
-    farmWard: string;
-    latitude1 : string;
-    latitude2: string;
-    latitude3: string;
-    latitude4: string;
-    longitude1: string;
-    longitude2: string;
-    longitude3: string;
-    longitude4: string;
-    businessCode?: string;
-    organizationCode?: string;
-    isFarmFlaggedBySystem: boolean;
-    flaggedReason: string;
-    coordinateOverlapWithFarmerIds: string;
-    unflagFarm: boolean;
-    farmUnflaggedByUserId: string;
-    farmUnflaggedByName: string;
-    unflaggedOn: string;
-     farmerName: string;
-     cooperativeName: string;
-     farmerId: number;
-     id: number;
+  areaInDegrees: string;
+  areaInHectare: string;
+  areaInSqMetre: string;
+  coordinateTakenBy: string;
+  createdOn: string;
+  coordinateTakenByUserId: string;
+  farmLga: string;
+  farmLocation: string;
+  farmState: string;
+  farmWard: string;
+  latitude1: string;
+  latitude2: string;
+  latitude3: string;
+  latitude4: string;
+  longitude1: string;
+  longitude2: string;
+  longitude3: string;
+  longitude4: string;
+  businessCode?: string;
+  organizationCode?: string;
+  isFarmFlaggedBySystem: boolean;
+  flaggedReason: string;
+  coordinateOverlapWithFarmerIds: string;
+  unflagFarm: boolean;
+  farmUnflaggedByUserId: string;
+  farmUnflaggedByName: string;
+  unflaggedOn: string;
+  farmerName: string;
+  cooperativeName: string;
+  farmerId: number;
+  id: number;
 }
 
 export const valueChainData = [
@@ -203,31 +310,31 @@ export const valueChainData = [
   }
 ];
 
-export const education =[
-{
-  Level: "None",
-},
-{
-  Level: "Primary",
-},
-{
-  Level: "Secondary",
-},
-{
-  Level: "Associate's Degree",
-},
-{
-  Level: "Bachelor's Degree",
-},
-{
-  Level: "Master's Degree",
-},
-{
-  Level: "Doctoral Degree",
-},
-{
-  Level: "Professional Degree",
-},
+export const education = [
+  {
+    Level: "None",
+  },
+  {
+    Level: "Primary",
+  },
+  {
+    Level: "Secondary",
+  },
+  {
+    Level: "Associate's Degree",
+  },
+  {
+    Level: "Bachelor's Degree",
+  },
+  {
+    Level: "Master's Degree",
+  },
+  {
+    Level: "Doctoral Degree",
+  },
+  {
+    Level: "Professional Degree",
+  },
 
 ];
 export interface ValueChainSelectionDto {

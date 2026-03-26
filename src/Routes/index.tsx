@@ -1,17 +1,15 @@
-/* eslint-disable no-fallthrough */
-/* eslint-disable react/react-in-jsx-scope */
+ 
+ 
 import { Route, Routes } from "react-router-dom";
 
-import { businessDashboardRoutes } from "@/data/businessDashboard";
-import { agentDashboardRoutes } from "@/data/agentDashboard";
-import DashboardLayout from "@/layouts/Dashboard";
-import { selectRoles } from "@/states/slices/authReducer";
-import { useAppSelector } from "@/hooks/useRedux";
-import { getSuperRole, UserType } from "@/utils/functions/Enums";
-import { financeRoutes } from "@/data/financeDashboard";
-import { farmerDashboardRoutes } from "@/data/farmerDashboard";
-import { cooperativeDashboardRoutes } from "@/data/cooperativeDashboard";
-import { operationsRoutes } from "@/data/operationDashboard";
+import { agentDashboardRoutes } from '@/data/agentDashboard';
+import { farmerDashboardRoutes } from '@/data/farmerDashboard';
+import { membershipDashboardRoutes } from '@/data/membershipDashboard';
+import { organizationDashboardRoutes } from '@/data/organizationDashboard';
+import { useAppSelector } from '@/hooks/useRedux';
+import DashboardLayout from '@/layouts/Dashboard';
+import { selectRoles } from '@/states/slices/authReducer';
+import { getSuperRole, UserType } from '@/utils/functions/Enums';
 
 const MainRoutes = () => {
   const roles = useAppSelector(selectRoles);
@@ -25,44 +23,28 @@ const MainRoutes = () => {
             const superRole = getSuperRole(roles);
 //console.log('super role', superRole);
             switch (superRole) {
-              case UserType.BUSINESS:
-              case UserType.ADMIN:
-                 case UserType.ORGANIZATION:
-                return businessDashboardRoutes.map((route, index) => (
-                  <Route key={index} path={route.path} element={<route.element />} />
-                ));
-
               case UserType.AGENT:                
-              case UserType.WAREHOUSE:
-              case UserType.OPERATION:
-                
-              case UserType.FIELD:
                 return agentDashboardRoutes.map((route, index) => (
-
                   <Route key={index} path={route.path} element={<route.element />} />
                 ));
-              case UserType.COOPERATIVE:
-                return cooperativeDashboardRoutes.map((route, index) => (
-                  <Route key={index} path={route.path} element={<route.element />} />
-                ));
+              
               case UserType.FARMER:
                 return farmerDashboardRoutes.map((route, index) => (
                   <Route key={index} path={route.path} element={<route.element />} />
                 ));
 
-       
-              case UserType.SALES:
-              case UserType.SUPERVISOR:
-                return operationsRoutes.map((route, index) => (
+              case UserType.MEMBERSHIP:
+                return membershipDashboardRoutes.map((route, index) => (
                   <Route key={index} path={route.path} element={<route.element />} />
                 ));
 
-              case UserType.FINANCE:
-                return financeRoutes.map((route, index) => (
+              case UserType.ORGANIZATION:
+                return organizationDashboardRoutes.map((route, index) => (
                   <Route key={index} path={route.path} element={<route.element />} />
                 ));
 
               default:
+                // Other user types can sign up but don't have dashboard access
                 return null;
             }
           })()}

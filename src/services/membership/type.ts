@@ -1,0 +1,240 @@
+export interface MembershipDashboardData {
+  membership: {
+    userId: string;
+    membershipId: number;
+    name: string;
+    membershipType: string;
+    status: string;
+    dateCreated: string;
+    location: string;
+  };
+  summary: {
+    totalFarmers: number;
+    totalAgents: number;
+    totalFarmSize: number;
+    totalFarms: number;
+    farmsMapped: number;
+    mappingProgressPercentage: number;
+  };
+  mappingProgress: {
+    totalFarms: number;
+    completed: number;
+    inProgress: number;
+    notStarted: number;
+  };
+  farmerLinkHistogram?: Array<{ period?: string; count?: number }>;
+  recentActivities?: Array<{ id?: string; message?: string; createdAt?: string }>;
+  canAddFarmer?: boolean;
+}
+
+export interface MembershipFarmerListItem {
+  id: number;
+  farmerUserId: string;
+  fullName: string;
+  state: string | null;
+  lga: string | null;
+  mappingStatus: string;
+  level: string;
+  dateAdded: string;
+  totalFarms: number;
+  landSize: number;
+}
+
+export interface MembershipFarmerDetailsResponse {
+  location: {
+    state: string;
+    lga: string;
+    ward: string;
+    location: string;
+  };
+  personalInformation: {
+    id: number;
+    userId: string;
+    name: string;
+    gender: string;
+    dateOfBirth: string;
+    phoneNumber: string;
+    email: string;
+    bvn: string;
+    nin: string;
+    farmerImage: string | null;
+    farmerLevel: string;
+    isActive: boolean;
+    dateRegistered: string;
+  };
+  farms: Array<{
+    farmId?: string;
+    farmName?: string;
+    location?: string;
+    state?: string;
+    lga?: string;
+    landSize?: number;
+    mappingStatus?: string;
+    documentStatus?: string;
+    dateAdded?: string;
+    [key: string]: unknown;
+  }>;
+  wallet?: unknown;
+  activityLogs?: unknown[];
+  cooperativeInformation: unknown[];
+}
+
+export interface CreateMembershipFarmerPayload {
+  bvn: string;
+  nin: string;
+  phoneNumber: string;
+  firstName: string;
+  middleName: string;
+  lastName: string;
+  gender: string;
+  dateOfBirth: string;
+  location: string;
+  state: string;
+  lga: string;
+  ward: string;
+  farmerCategory: string;
+  highestLevelOfEducation: string;
+  yearsInAgric: number;
+  valueChainDto: Array<{ valueChainType: string; items: string[] }>;
+}
+
+export interface MembershipBulkOnboardResponse {
+  data: {
+    total: number;
+    successful: number;
+    failed: number;
+    errors: string[];
+  };
+}
+
+export interface CreateMembershipAgentPayload {
+    firstName: string,
+ middleName: string,
+ lastName: string,
+  phoneNumber: string,
+ gender: string,
+  dateOfBirth: string,
+  location: string,
+  state: string,
+  lga: string,
+  ward: string,
+   bvn: string,
+    nin: string
+}
+
+export interface CreateMembershipAgentResponse {
+    code: string;
+    succeeded: boolean;
+    message: string;
+    data: {
+        userId: string;
+        agentUserId: string;
+        agentId: number;
+        requiresProfileCompletion: boolean;
+    }
+}
+
+export interface MembershipAgentListItem {
+code: string;
+succeeded: boolean;
+message: string | null;
+data: Array<{
+  id: number;
+  agentUserId: string;
+    agentName: string;
+    phoneNumber: string;
+    totalAssignedFarmers: number;
+    status: string;
+    dateAdded: string;
+    state: string;
+    lga: string;
+  }>;
+  count: number;
+  pageSize: number;
+  pageNumber: number;
+  totalPages: number;
+}
+
+
+export interface MembershipAgentDetailsResponse {
+    code: string;
+    succeeded: boolean;
+    message: string;
+    data: {
+    agentId: number;
+    status: string;
+    dateRegistered: string;
+    fullName: string;
+    phoneNumber: string;
+    email: string | null;
+    agentUserId: string;
+    communityName: string | null;
+    state: string;
+    totalMemberships: number;
+    totalFarmers: number;
+    totalFarmSize: number;
+    farms: number;
+    }
+}
+
+export interface MembershipAgentFarmerListItem {
+    code: string;
+    succeeded: boolean;
+    message: string;
+    data: Array<{   
+    id: number;
+    farmerUserId: string;
+    fullName: string;
+    state: string;
+    lga: string;
+    cooperativeStatus: string;
+    mappingStatus: string;
+    dateAdded: string;
+    totalLinkedFarmers: number;
+    totalMappedFarms: number;
+    totalFarms: number;
+    totalFarmSizeHectares: number;
+}>;
+count: number;
+pageSize: number;
+pageNumber: number;
+totalPages: number;
+}
+
+export interface MembershipAssignAgentToFarmerResponse {
+    code: string;
+    succeeded: boolean;
+    message: string;
+    data: {
+            belongToBusinessCode: string;
+            name: string;
+            location: string;
+            state: string;
+            lga: string;
+            ward: string;
+            phoneNumber: string;
+            email: string;
+            userId: string;
+            id: number;
+            onBoardedOn: string;
+            gender: string;
+            dateOfBirth: string;
+                onboardedByUserId: string;
+            farmerImage: string | null;
+            organizationCode: string | null;
+            nin: string | null;
+            bvn: string | null;
+            farmerCategory: string | null;
+            yearsInAgric: number;
+            highestLevelOfEducation: string | null;
+            isNinVerified: boolean;
+            onboardedById: string | null;
+            selectedItems: string[] | null;
+            valueChainItems: string[] | null;
+            cooperativeIds: number[] | null;
+            agentIds: number[] | null;
+            cooperativeNames: string[] | null;
+            cooperativeName: string | null;
+            level: string;
+        }
+}

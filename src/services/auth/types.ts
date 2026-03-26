@@ -1,10 +1,17 @@
 import { OrganizationDto } from "@/states/slices/authReducer";
 
 export interface UserPayload {
+  token: string;
+  tokenType: number;
+  expiresOn: string;    
   id: string;
-  name: string;
-  email: string;
   phone_number: string;
+  email: string;
+  name: string;
+  twoFactorEnabled: boolean;
+  expiresIn: number;
+  roles: string[];
+  organizations: OrganizationDto[] | null;
 }
 
 
@@ -15,8 +22,10 @@ export interface LoginResponsePayload {
   data: {
     token: string;
     tokenType: number;
-    expiresOn: string;
+    expiresOn: string;    
     id: string;
+    phone_number: string;
+    email: string;
     twoFactorEnabled: boolean;
     expiresIn: number;
     roles: string[];
@@ -40,12 +49,12 @@ export interface LoadBusinessResponsePayload {
 }
 
   export interface LoginPayloadTypes {
-    username: string;
-    password: string;
-    phonenumber: string;
-    pin: string;
-    loginMethod: number;
-    bsCd: string;
+    email?: string;
+    password?: string;
+    phonenumber?: string;
+    pin?: string;
+    loginMethod?: number;
+
   }
 
 export interface RegisterResponsePayload {
@@ -96,3 +105,96 @@ export interface OrganizationSignupResponsePayload {
       code:number;
       data: string;
   }
+
+  export interface CreateAccountPayloadTypes {
+    phoneNumber?: string | null;
+    pin?: string | null;
+    password?: string | null;
+    email?: string | null;
+  }
+  export interface CreateAccountResponse{
+      code: string;
+      succeeded: boolean;
+      message: string;
+      data: {
+        id: string;
+        phoneNumber: string | null;
+        pin: string | null;
+        password: string;
+        email: string;
+      };
+  } 
+
+  export interface CreateProfilePayloadTypes {
+    onboardedByUserId: string;
+      id: string;
+      phoneNumber: string;
+      email: string;
+      createdOn: string;
+      createdBy: string;
+      dateModified: string;
+      modifiedBy: string;
+      firstName: string;
+      fullName: string;
+      middleName: string;
+      lastName: string,
+      location: string,
+      state: string,
+      lga: string,  
+      ward: string,
+      gender: string,
+      dateOfBirth: string,
+      bvn: string,
+      nin: string,
+      farmerCategory: string,
+      yearsInAgric: number,
+      highestLevelOfEducation: string,
+      valueChainDto: [
+        {
+          valueChainType: string,
+          items: [
+            string,
+            string
+          ]
+        },
+        {
+          valueChainType: string,
+          items: [
+            string,
+            string
+          ]
+        }
+      ]
+    }
+  
+  export interface VerifyOtpPayloadTypes {
+code: string;
+    userId: string;
+    purpose: number;
+  }
+  export interface ResendOtpPayloadTypes {
+    otpTarget: number;
+    userId: string;
+    purpose: number;
+  }
+
+  export type OrganizationType = 'Business' | 'Limited Liability' | 'Public Limited Liability' | 'NGO';
+  export type ManagerRole = 'Admin' | 'Director' | 'COO' | 'CEO' | 'CTO';
+
+  export interface OrganizationOnboardingPayload {
+    contactPhone?: string;
+    contactEmail?: string;
+    companyName: string;
+    organizationType: OrganizationType;
+    cacNumber: string;
+    state: string;
+    lga: string;
+    address: string;
+    managerFirstName: string;
+    managerLastName: string;
+    managerEmail: string;
+    managerPhone: string;
+    managerRole: ManagerRole;
+    managerRoleOther?: string;
+  }
+

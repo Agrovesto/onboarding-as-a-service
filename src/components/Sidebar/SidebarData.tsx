@@ -1,5 +1,6 @@
-/* eslint-disable react/react-in-jsx-scope */
+
 import {
+  Eye,
   FileQuestion,
   HomeIcon,
   LocateIcon,
@@ -7,256 +8,37 @@ import {
   UserIcon,
   Wallet2Icon,
   WarehouseIcon,
-} from "lucide-react";
+} from 'lucide-react';
 
-export const businessSidebarLinks = [
-  {
-    label: "Overview",
-    path: "/business",
-    icon: <HomeIcon />,
-    iconInActive: <HomeIcon />,
-    alt: "Overview",
-  },
-  {
-    label: "How it works",
-    path: "/business/how-it-works",
-    icon: <FileQuestion />,
-    iconInActive: <FileQuestion />,
-    alt: "How it works",
-  },
-  {
-    label: "Organization",
-    path: "/business/org",
-    icon: <UserIcon />,
-    iconInActive: <UserIcon />,
-    alt: "Organization",
-  },
-  {
-    label: "Wallet Provider Configuration",
-    path: "/business/wallet-providers",
-    icon: <Wallet2Icon />,
-    iconInActive: <Wallet2Icon />,
-    alt: "Wallet Provider Configuration",
-  },
-  {
-    label: "Credit Score",
-    path: "/business/credit-score",
-    icon: <Wallet2Icon />,
-    iconInActive: <Wallet2Icon />,
-    alt: "Credit Score",
-  },
-  {
-    label: "Warehouse Management",
-    path: "/business/warehouse-management",
-    icon: <WarehouseIcon />,
-    iconInActive: <WarehouseIcon />,
-    alt: "Warhouse Management",
-  },
-  {
-    label: "Agent Management",
-    path: "/business/agent-management",
-    icon: <UserIcon />,
-    iconInActive: <UserIcon />,
-    alt: "Agent Management",
-  },
-  {
-    label: "Cooperative and Farmer Management",
-    path: "/business/cooperative-and-farmer-management",
-    icon: <UserIcon />,
-    iconInActive: <UserIcon />,
-    alt: "Cooperative and Farmer Management",
-  },
-  {
-    label: "Farm Visitation Management",
-    path: "/business/farm-visitation-management",
-    icon: <UserIcon />,
-    iconInActive: <UserIcon />,
-    alt: "Farm Visitation Management",
-  },
-  {
-    label: "Monitoring and Evaluation",
-    path: "/business/m-and-e",
-    icon: <UserIcon />,
-    iconInActive: <UserIcon />,
-    alt: "Monitoring and Evaluation",
-  },
-  // {
-  //   label: "Monitoring and Evaluation",
-  //   path: "/business/m-and-e/sub-activities",
-  //   icon: <UserIcon />,
-  //   iconInActive: <UserIcon />,
-  //   alt: "Monitoring and Evaluation",
-  // },
-  {
-    label: "Bundle Management",
-    path: "/business/input-bundle-management",
-    icon: <UserIcon />,
-    iconInActive: <UserIcon />,
-    alt: "Input Bundle Management",
-  },
-  {
-    label: "Input Disbursement Management",
-    path: "/business/bundle-distribution",
-    icon: <UserIcon />,
-    iconInActive: <UserIcon />,
-    alt: "Bundle Distribution",
-  },
-  // {
-  //   label: "Input Subscription Management",
-  //   path: "/business/subscription-management",
-  //   icon: <UserIcon />,
-  //   iconInActive: <UserIcon />,
-  //   alt: "Subscription Management",
-  // },
-  {
-    label: "Input Subscription Management",
-    path: "/business/subscriptions",
-    icon: <UserIcon />,
-    iconInActive: <UserIcon />,
-    alt: "Subscription Management",
-  },
-  {
-    label: "User Management",
-    path: "/business/user-management",
-    icon: <UserIcon />,
-    iconInActive: <UserIcon />,
-    alt: "User Management",
-  },
-  {
-    label: "Farmer Market Record",
-    path: "/business/transaction-management",
-    icon: <UserIcon />,
-    iconInActive: <UserIcon />,
-    alt: "Farmer Market Record",
-  },
+import {
+  Activity_Active_Icon,
+  Activity_Inactive_Icon,
+  Coop_Active_Icon,
+  Coop_Inactive_Icon,
+  Dashboard_Active_Icon,
+  Dashboard_Inactive_Icon,
+  Farmer_Active_Icon,
+  Farmer_Inactive_Icon,
+  Profile_Active_Icon,
+  Profile_Inactive_Icon,
+  Report_Active_Icon,
+  Report_Inactive_Icon,
+  Settings_Active_Icon,
+  Settings_Inactive_Icon,
+  User_Group_Active_Icon,
+  Farms_Icon,
+  User_Group_Inactive_Icon,
+  Warehouse_Active_Icon,
+  Warehouse_Inactive_Icon,
+} from '@/assets/images';
 
-  {
-    label: "Settings",
-    path: "/business/settings",
-    icon: <SettingsIcon />,
-    iconInActive: <SettingsIcon />,
-    alt: "Settings",
-  },
-];
-
-export const organizationSidebarLinks = [
-  {
-    label: "Overview",
-    path: "/business",
-    icon: <HomeIcon />,
-    iconInActive: <HomeIcon />,
-    alt: "Overview",
-  },
-  {
-    label: "How it works",
-    path: "/business/how-it-works",
-    icon: <FileQuestion />,
-    iconInActive: <FileQuestion />,
-    alt: "How it works",
-  },
-  {
-    label: "Credit Score",
-    path: "/business/credit-score",
-    icon: <Wallet2Icon />,
-    iconInActive: <Wallet2Icon />,
-    alt: "Credit Score",
-  },
-  {
-    label: "Warehouse Management",
-    path: "/business/warehouse-management",
-    icon: <WarehouseIcon />,
-    iconInActive: <WarehouseIcon />,
-    alt: "Warhouse Management",
-  },
-  {
-    label: "Agent Management",
-    path: "/business/agent-management",
-    icon: <UserIcon />,
-    iconInActive: <UserIcon />,
-    alt: "Agent Management",
-  },
-  {
-    label: "Cooperative and Farmer Management",
-    path: "/business/cooperative-and-farmer-management",
-    icon: <UserIcon />,
-    iconInActive: <UserIcon />,
-    alt: "Cooperative and Farmer Management",
-  },
-  {
-    label: "Monitoring and Evaluation",
-    path: "/business/m-and-e",
-    icon: <UserIcon />,
-    iconInActive: <UserIcon />,
-    alt: "Monitoring and Evaluation",
-  },
-
-  {
-    label: "Farm Visitation Management",
-    path: "/business/farm-visitation-management",
-    icon: <UserIcon />,
-    iconInActive: <UserIcon />,
-    alt: "Farm Visitation Management",
-  },
-
-  // {
-  //   label: "Bundle Management",
-  //   path: "/business/input-bundle-management",
-  //   icon: <UserIcon />,
-  //   iconInActive: <UserIcon />,
-  //   alt: "Input Bundle Management",
-  // },
-  // {
-  //   label: "Input Disbursement Management",
-  //   path: "/business/bundle-distribution",
-  //   icon: <UserIcon />,
-  //   iconInActive: <UserIcon />,
-  //   alt: "Bundle Distribution",
-  // },
-  //   {
-  //     label: "Input Subscription Management",
-  //     path: "/business/subscription-management",
-  //     icon: <UserIcon />,
-  //     iconInActive: <UserIcon />,
-  //     alt: "Subscription Management",
-  //   },
-  // {
-  //   label: "Input Subscription Management",
-  //   path: "/business/subscriptions",
-  //   icon: <UserIcon />,
-  //   iconInActive: <UserIcon />,
-  //   alt: "Subscription Management",
-  // },
-  {
-    label: "Farmer Market Record",
-    path: "/business/transaction-management",
-    icon: <UserIcon />,
-    iconInActive: <UserIcon />,
-    alt: "Farmer Market Record",
-  },
-
-  {
-    label: "User Management",
-    path: "/business/user-management",
-    icon: <UserIcon />,
-    iconInActive: <UserIcon />,
-    alt: "User Management",
-  },
-
-  {
-    label: "Settings",
-    path: "/business/settings",
-    icon: <SettingsIcon />,
-    iconInActive: <SettingsIcon />,
-    alt: "Settings",
-  },
-];
 
 export const agentSidebarLinks = [
   {
     label: "Overview",
     path: "/agent",
-    icon: <HomeIcon />,
-    iconInActive: <HomeIcon />,
+    icon: <img src={Dashboard_Active_Icon} alt="Dashboard Home Icon" />,
+    iconInActive: <img src={Dashboard_Active_Icon} alt="Dashboard Home Icon" />,
     alt: "Overview",
   },
   {
@@ -343,8 +125,8 @@ export const farmerSidebarLinks = [
   {
     label: "Dashboard",
     path: "/farmer",
-    icon: <HomeIcon />,
-    iconInActive: <HomeIcon />,
+    icon: <img src={Dashboard_Active_Icon} alt="Dashboard Home Icon" />,
+    iconInActive: <img src={Dashboard_Active_Icon} alt="Dashboard Home Icon" />,
     alt: "Overview",
   },
   {
@@ -383,14 +165,6 @@ export const farmerSidebarLinks = [
     iconInActive: <UserIcon />,
     alt: "Sell On Agrovesto",
   },
-
-  // {
-  //   label: "Profile",
-  //   path: "/farmer/profile",
-  //   icon: <SettingsIcon />,
-  //   iconInActive: <SettingsIcon />,
-  //   alt: "Profile",
-  // },
   {
     label: "Settings",
     path: "/farmer/settings",
@@ -405,13 +179,7 @@ export const farmerSidebarLinks = [
     iconInActive: <UserIcon />,
     alt: "Notification",
   },
-  // {
-  //   label: "Monitoring and Evaluation",
-  //   path: "/farmer/m-and-e",
-  //   icon: <UserIcon />,
-  //   iconInActive: <UserIcon />,
-  //   alt: "Monitoring and Evaluation",
-  // },
+
 ];
 export const cooperativeSidebarLinks = [
   {
@@ -648,3 +416,363 @@ export interface SidebarLinkTypes {
   iconInActive: React.ReactNode;
   alt: string;
 }
+
+export interface SidebarSection {
+  title: string;
+  links: SidebarLinkTypes[];
+}
+
+// Helper function to organize links into sections
+export const organizeAgentLinks = (): SidebarSection[] => {
+  return [
+    {
+      title: "MAIN",
+      links: [
+        {
+          label: "Dashboard",
+          path: "/agent",
+          icon: <img src={Dashboard_Active_Icon} alt="Dashboard Home Icon" />,
+          iconInActive: <img src={Dashboard_Inactive_Icon} alt="Dashboard Inactive Icon" />,
+          alt: "Overview",
+        },
+        {
+          label: "Farmers",
+          path: "/agent/farmers",
+          icon: <img src={Farmer_Active_Icon} alt="Farmer Active Icon" />,
+          iconInActive: <img src={Farmer_Inactive_Icon} alt="Farmer Inactive Icon" />,
+          alt: "Farmers",
+        },
+        {
+          label: "Membership",
+          path: "/agent/membership",
+          icon: <img src={Coop_Active_Icon} alt="Coop Active Icon" />,
+          iconInActive: <img src={Coop_Inactive_Icon} alt="Coop Inactive Icon" />,
+          alt: "Cooperatives",
+        },
+      ],
+    },
+    {
+      title: "REPORTING & INSIGHTS",
+      links: [
+        {
+          label: "Activities",
+          path: "/agent/report-and-insights",
+          icon: <img src={Activity_Active_Icon} alt="Activity Active Icon" />,
+          iconInActive: <img src={Activity_Inactive_Icon} alt="Activity Inactive Icon" />,
+          alt: "Activities",
+        },
+        {
+          label: "Reports",
+          path: "/agent/reports",
+          icon: <img src={Report_Active_Icon} alt="Report Active Icon" />,
+          iconInActive: <img src={Report_Inactive_Icon} alt="Report Inactive Icon" />,
+          alt: "Reports",
+        },
+      ],
+    },
+    {
+      title: "ACCOUNT & PREFERENCES",
+      links: [
+        {
+          label: "Profile",
+          path: "/agent/profile",
+          icon: <img src={Profile_Active_Icon} alt="Profile Active Icon" />,
+          iconInActive: <img src={Profile_Inactive_Icon} alt="Profile Inactive Icon" />,
+          alt: "Profile",
+        },
+        {
+          label: "Settings",
+          path: "/agent/settings",
+          icon: <img src={Settings_Active_Icon} alt="Settings Active Icon" />,
+          iconInActive: <img src={Settings_Inactive_Icon} alt="Settings Inactive Icon" />,
+          alt: "Settings",
+        },
+      ],
+    },
+  ];
+};
+
+export const organizeMembershipLinks = (): SidebarSection[] => {
+  return [
+    {
+      title: 'MAIN',
+      links: [
+        {
+          label: 'Dashboard',
+          path: '/membership',
+          icon: <img src={Dashboard_Active_Icon} alt="Dashboard Home Icon" />,
+          iconInActive: <img src={Dashboard_Inactive_Icon} alt="Dashboard Inactive Icon" />,
+          alt: 'Overview',
+        },
+        {
+          label: 'Farmers',
+          path: '/membership/farmers',
+          icon: <img src={Farmer_Active_Icon} alt="Farmer Active Icon" />,
+          iconInActive: <img src={Farmer_Inactive_Icon} alt="Farmer Inactive Icon" />,
+          alt: 'Farmers',
+        },
+        {
+          label: 'Agents',
+          path: '/membership/agents',
+          icon: <img src={User_Group_Active_Icon} alt="Agents Icon" />,
+          iconInActive: <img src={User_Group_Inactive_Icon} alt="Agents Icon" />,
+          alt: 'Agents',
+        },
+        {
+          label: 'Warehouse Management',
+          path: '/membership/warehouse-management',
+          icon: <img src={Warehouse_Active_Icon} alt="Warehouse Management Icon" />,
+          iconInActive: <img src={Warehouse_Inactive_Icon} alt="Warehouse Management Icon" />,
+          alt: 'Warehouse Management',
+        },
+      ],
+    },
+    {
+      title: "REPORTING & INSIGHTS",
+      links: [
+        {
+          label: "Activities",
+          path: "/membership/activities",
+          icon: <img src={Activity_Active_Icon} alt="Activity Active Icon" />,
+          iconInActive: <img src={Activity_Inactive_Icon} alt="Activity Inactive Icon" />,
+          alt: "Activities",
+        },
+        {
+          label: "Reports",
+          path: "/membership/reports",
+          icon: <img src={Report_Active_Icon} alt="Report Active Icon" />,
+          iconInActive: <img src={Report_Inactive_Icon} alt="Report Inactive Icon" />,
+          alt: "Reports",
+        },
+      ],
+    },
+    {
+      title: "ACCOUNT & PREFERENCES",
+      links: [
+        {
+          label: "Profile",
+          path: "/membership/profile",
+          icon: <img src={Profile_Active_Icon} alt="Profile Active Icon" />,
+          iconInActive: <img src={Profile_Inactive_Icon} alt="Profile Inactive Icon" />,
+          alt: "Profile",
+        },
+        {
+          label: "Settings",
+          path: "/membership/settings",
+          icon: <img src={Settings_Active_Icon} alt="Settings Active Icon" />,
+          iconInActive: <img src={Settings_Inactive_Icon} alt="Settings Inactive Icon" />,
+          alt: "Settings",
+        },
+      ],
+    },
+  ];
+};
+
+export const organizeFarmerLinks = (): SidebarSection[] => {
+  return [
+    {
+      title: "OVERVIEW",
+      links: [
+        {
+          label: "Dashboard",
+          path: "/farmer",
+          icon: <img src={Dashboard_Active_Icon} alt="Dashboard Home Icon" />,
+          iconInActive: <img src={Dashboard_Inactive_Icon} alt="Dashboard Inactive Icon" />,
+          alt: "Overview",
+        },
+        {
+          label: "Farms",
+          path: "/farmer/farms",
+          icon: <img src={Farmer_Active_Icon} alt="Farmer Active Icon" />,
+          iconInActive: <img src={Farmer_Inactive_Icon} alt="Farmer Inactive Icon" />,
+          alt: "Farms",
+        },
+      ],
+    },
+    {
+      title: "OPERATIONS",
+      links: [
+        {
+          label: "Wallet",
+          path: "/farmer/wallet",
+          icon: <Wallet2Icon className="w-4 h-4" />,
+          iconInActive: <Wallet2Icon className="w-4 h-4" />,
+          alt: "Wallet",
+        },
+        {
+          label: "Membership",
+          path: "/farmer/memberships",
+          icon: <img src={User_Group_Active_Icon} alt="Membership" />,
+          iconInActive: <img src={User_Group_Inactive_Icon} alt="Membership" />,
+          alt: "Membership",
+        },
+        {
+          label: "Agents",
+          path: "/farmer/agents",
+          icon: <img src={User_Group_Active_Icon} alt="Agents" />,
+          iconInActive: <img src={User_Group_Inactive_Icon} alt="Agents" />,
+          alt: "Agents",
+        },
+        {
+          label: "Warehouse",
+          path: "/farmer/warehouse",
+          icon: <img src={Warehouse_Active_Icon} alt="Warehouse" />,
+          iconInActive: <img src={Warehouse_Inactive_Icon} alt="Warehouse" />,
+          alt: "Warehouse",
+        },
+        {
+          label: "Input Financing",
+          path: "/farmer/input-financing",
+          icon: <Eye className="w-4 h-4" />,
+          iconInActive: <Eye className="w-4 h-4" />,
+          alt: "Input Financing",
+        },
+      ],
+    },
+    {
+      title: "MONITORING & INTELLIGENCE",
+      links: [
+        {
+          label: "Activities",
+          path: "/farmer/activities",
+          icon: <img src={Activity_Active_Icon} alt="Activities" />,
+          iconInActive: <img src={Activity_Inactive_Icon} alt="Activities" />,
+          alt: "Activities",
+        },
+        {
+          label: "Reports",
+          path: "/farmer/reports",
+          icon: <img src={Report_Active_Icon} alt="Reports" />,
+          iconInActive: <img src={Report_Inactive_Icon} alt="Reports" />,
+          alt: "Reports",
+        },
+      ],
+    },
+    {
+      title: "ACCOUNT & SYSTEM",
+      links: [
+        {
+          label: "Profile",
+          path: "/farmer/profile",
+          icon: <img src={Profile_Active_Icon} alt="Profile" />,
+          iconInActive: <img src={Profile_Inactive_Icon} alt="Profile" />,
+          alt: "Profile",
+        },
+        {
+          label: "Settings",
+          path: "/farmer/settings",
+          icon: <img src={Settings_Active_Icon} alt="Settings" />,
+          iconInActive: <img src={Settings_Inactive_Icon} alt="Settings" />,
+          alt: "Settings",
+        },
+      ],
+    },
+  ];
+};
+
+export const organizeOrganizationLinks = (): SidebarSection[] => {
+  return [
+    {
+      title: 'OVERVIEW',
+      links: [
+        {
+          label: 'Dashboard',
+          path: '/organization',
+          icon: <img src={Dashboard_Active_Icon} alt="Dashboard Home Icon" />,
+          iconInActive: <img src={Dashboard_Inactive_Icon} alt="Dashboard Inactive Icon" />,
+          alt: 'Dashboard',
+        },
+      ],
+    },
+    {
+      title: 'OPERATIONS',
+      links: [
+        {
+          label: 'Agent Management',
+          path: '/organization/agents',
+          icon: <img src={User_Group_Active_Icon} alt="Agent Management Icon" />,
+          iconInActive: <img src={User_Group_Inactive_Icon} alt="Agent Management Icon" />,
+          alt: 'Agent Management',
+        },
+        {
+          label: 'Farmer Management',
+          path: '/organization/farmers',
+          icon: <img src={Farmer_Active_Icon} alt="Farmer Management Icon" />,
+          iconInActive: <img src={Farmer_Inactive_Icon} alt="Farmer Management Icon" />,
+          alt: 'Farmer Management',
+        },
+        {
+          label: 'Membership Management',
+          path: '/organization/membership',
+          icon: <img src={Coop_Active_Icon} alt="Membership Management Icon" />,
+          iconInActive: <img src={Coop_Inactive_Icon} alt="Membership Management Icon" />,
+          alt: 'Membership Management',
+        },
+        {
+          label: 'Warehouse',
+          path: '/organization/warehouse',
+          icon: <img src={Warehouse_Active_Icon} alt="Warehouse Icon" />,
+          iconInActive: <img src={Warehouse_Inactive_Icon} alt="Warehouse Icon" />,
+          alt: 'Warehouse',
+        },
+        {
+          label: 'Wallet',
+          path: '/organization/wallet',
+          icon: <Wallet2Icon className="w-4 h-4" />,
+          iconInActive: <Wallet2Icon className="w-4 h-4" />,
+          alt: 'Wallet',
+        },
+      ],
+    },
+    {
+      title: 'FINANCING',
+      links: [
+        {
+          label: 'Input Financing',
+          path: '/organization/input-financing',
+          icon: <Eye className="w-4 h-4" />,
+          iconInActive: <Eye className="w-4 h-4" />,
+          alt: 'Input Financing',
+        },
+      ],
+    },
+    {
+      title: 'MONITORING & INTELLIGENCE',
+      links: [
+        {
+          label: 'Activities',
+          path: '/organization/activities',
+          icon: <img src={Activity_Active_Icon} alt="Activities Icon" />,
+          iconInActive: <img src={Activity_Inactive_Icon} alt="Activities Icon" />,
+          alt: 'Activities',
+        },
+        {
+          label: 'Reports',
+          path: '/organization/reports',
+          icon: <img src={Report_Active_Icon} alt="Reports Icon" />,
+          iconInActive: <img src={Report_Inactive_Icon} alt="Reports Icon" />,
+          alt: 'Reports',
+        },
+      ],
+    },
+    {
+      title: 'ACCOUNT & SYSTEM',
+      links: [
+        {
+          label: 'Profile',
+          path: '/organization/profile',
+          icon: <img src={Profile_Active_Icon} alt="Profile Icon" />,
+          iconInActive: <img src={Profile_Inactive_Icon} alt="Profile Icon" />,
+          alt: 'Profile',
+        },
+        {
+          label: 'Settings',
+          path: '/organization/settings',
+          icon: <img src={Settings_Active_Icon} alt="Settings Icon" />,
+          iconInActive: <img src={Settings_Inactive_Icon} alt="Settings Icon" />,
+          alt: 'Settings',
+        },
+      ],
+    },
+  ];
+};
