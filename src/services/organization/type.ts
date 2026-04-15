@@ -119,17 +119,17 @@ export interface GetAgentDetailsResponse {
         onBoardedOn: string;
         locations: {
             locationId: number;
-                locationName: string;
-                locationType: string;
-                state: string;
-                lga: string;
-            }
+            locationName: string;
+            locationType: string;
+            state: string;
+            lga: string;
         }[];
         roles: {
             roleId: number;
             roleName: string;
         }[];
     };
+}
 
 export interface GetAgentLocationAssignmentResponse {
     code: string;
@@ -267,6 +267,20 @@ export interface AgentManagementOverviewResponse {
         totalEquityPaid: number;
         totalProduceSold: number;
     };
+}
+
+export interface OrganizationFarmerManagementOverviewData {
+    totalFarmers: number;
+    activeFarmers: number;
+    farmersWithLoans: number;
+    recoveryRate: number;
+}
+
+export interface GetOrganizationFarmerOverviewResponse {
+    code: string;
+    succeeded: boolean;
+    message: string;
+    data: OrganizationFarmerManagementOverviewData;
 }
 
 export interface CreateLocationPayload {
@@ -511,10 +525,261 @@ export interface GetOrganizationFarmerDetailResponse {
             agentId: number;
             agentName: string;
             agentRole: string;
+            assignedOn: string;
+            active: boolean;
+            /** When present, use for View agent navigation. */
+            agentUserId?: string;
         }[],
         memberships: {
             membershipId: number;
             membershipName: string;
+            joinedOn: string;
+            active: boolean;
+            /** When present, display as membership code; else UI falls back to COOP-{membershipId}. */
+            membershipCode?: string;
+
         }[]
+    }
+}
+
+export interface OrganizationFarmerSalesHistoryItem {
+    id: number;
+    transactionType?: string;
+    inputType?: string;
+    quantity?: number;
+    quantityType?: string;
+    amount?: number;
+    status?: string;
+    timeStamp?: string;
+    transactionDate?: string;
+    date?: string;
+    /** When present, shown as Product sold; else UI falls back to inputType / transactionType. */
+    productSold?: string;
+    unitPrice?: number;
+    totalValue?: number;
+    /** When present, used for payment status column and filter; else UI falls back to status. */
+    paymentStatus?: string;
+}
+
+export interface GetOrganizationFarmerSalesHistoryResponse {
+    code: string;
+    succeeded: boolean;
+    message: string;
+    data: OrganizationFarmerSalesHistoryItem[];
+}
+
+export interface GetOrganizationFarmerSalesOverviewResponse {
+    code: string;
+    succeeded: boolean;
+    message: string;
+    data: {
+        totalVolumeSold: number;
+        totalRevenue: number;
+        averageSalesValue: number;
+    }
+}
+
+export interface GetOrganizationFarmerFinancingOverviewResponse {
+    code: string;
+    succeeded: boolean;
+    message: string;
+    data: {
+        totalLoansIssued: number;
+        totalActiveLoans: number;
+        totalRepaid: number;
+        totalOutstandingBalance: number;
+    }
+}
+
+export interface OrganizationFarmerFinancingHistoryRow {
+    /** When present, used for input-financing-detail and row actions. */
+    id?: number;
+    loanName: string;
+    amount: number;
+    dateIssued: string;
+    dueDate: string;
+    repaymentPercentage: number;
+    status: string;
+}
+
+export interface GetOrganizationFarmerFinancingHistoryResponse {
+    code: string;
+    succeeded: boolean;
+    message: string;
+    data: OrganizationFarmerFinancingHistoryRow[];
+    count: number;
+    pageSize: number;
+    pageNumber: number;
+    totalPages: number;
+}
+
+
+
+export interface GetOrganizationFarmerFinancingDetailResponse {
+    code: string;
+    succeeded: boolean;
+    message: string;
+    data: {
+        loanName: string;
+        loanAmount: number;
+        dateIssued: string;
+        dueDate: string;
+        interestRate: number;
+        inputs:[];
+        installmentsPaid:[];
+        repaymentSchedule:[];
+    }
+
+}
+
+export interface GetOrganizationFarmerFinancePaymentHistoryResponse {
+    code: string;
+    succeeded: boolean;
+    message: string;
+    data: {
+        date: string;
+        loanAmount: number;
+        amountPaid: number;
+        methodOfPayment: string;
+        balanceRemaining: number;
+    }[];
+    count: number;
+    pageSize: number;
+    pageNumber: number;
+    totalPages: number;
+}
+
+export interface GetOrganizationFarmerFinancePaymentOverviewResponse {
+    code: string;
+    succeeded: boolean;
+    message: string;
+    data: {
+        totalExpectedRepaymentValue: number;
+        totalPaid: number;
+        totalOutstanding: number;
+        repaymentPercentage: number;
+    }
+}
+
+
+export interface GetOrganizationMembershipsResponse {
+    code: string;
+    succeeded: boolean;
+    message: string;
+    data: {
+        name: string;
+        membershipType: string | null;
+        location: string;
+        state: string;
+        lga: string;
+        ward: string;
+        contactPerson: string;
+        phoneNumber: string;
+        userId: string;
+        id: number;
+        hasbeenAssignedAgent: boolean;
+        onBoardedOn: string;
+        totalFarmers: number;
+        walletBalance: number;
+        totalInputReceived: number;
+        totalVerifiedFarmers: number;
+        totalUnverifiedFarmers: number;
+        recoveryAmount: number;
+        tier: string;
+    }[];
+    count: number;
+    pageSize: number;
+    pageNumber: number;
+    totalPages: number;
+}
+
+export interface OrganizationAssignAgentToFarmerResponse {
+    code: string;
+    succeeded: boolean;
+    message: string;
+    data: {
+belongToBusinessCode: string;
+name: string;
+location: string;
+state: string;
+lga: string;
+ward: string;
+phoneNumber: string;
+email: string;
+userId: string;
+id: number;
+onBoardedOn: string;
+gender: string;
+dateOfBirth: string | null;
+onboardedByUserId: string | null;
+farmerImage: string | null;
+organizationCode: string | null;
+nin: string | null;
+bvn: string | null;
+farmerCategory: string | null;
+yearsInAgric: number;
+highestLevelOfEducation: string | null;
+isNinVerified: boolean;
+onboardedById: string | null;
+selectedItems: string[] | null;
+valueChainItems: string[] | null;
+cooperativeIds: number[] | null;
+agentIds: number[] | null;
+cooperativeNames: string[] | null;
+cooperativeName: string | null;
+level: string;
+}
+}
+
+export interface OrganizationFarmerFarmsResponse {
+    code: string;
+    succeeded: boolean;
+    message: string;
+    data: {
+        farmState: string;
+        farmLga: string;
+        farmWard: string;
+        farmName: string;
+        farmLocation: string;
+        farmId: number;
+        landSize: number;
+        documentStatus: string;
+        mappingStatus: string;
+        dateAdded: string;
+    }[];
+    count: number;
+    pageSize: number;
+    pageNumber: number;
+    totalPages: number;
+}
+
+export interface CreateOrganizationMembershipPayload {
+        isLeaderAFarmer: boolean;
+        memberShipTypeId: number;
+        name: string;
+        location: string;
+        state: string;
+        lga: string;
+        ward: string;
+        email: string;
+        phoneNumber: string;
+        membershipLeaderFirstName: string;
+        membershipLeaderMiddleName: string;
+        membershipLeaderLastName: string;
+        membershipLeaderGender: string;
+      
+      }
+
+export interface GetOrganizationMembershipOverviewResponse {
+    code: string;
+    succeeded: boolean;
+    message: string;
+    data: {
+        totalMemberships: number;
+        totalFarmers: number;
+        totalVerifiedFarmers: number;
+        totalUnverifiedFarmers: number;
+        totalRecoveryAmount: number;
+        totalInputDisbursed: number;
     }
 }
