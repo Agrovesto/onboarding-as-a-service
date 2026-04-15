@@ -4,6 +4,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import toast from 'react-hot-toast';
 import { Link, useParams } from 'react-router-dom';
 
+import { Total_Agent_Product_Sold_Icon, Total_Agent_Equity_Paid_Icon, Total_Agent_Input_Disbursed_Icon, Total_Agent_Subscribers_Icon } from '@/components/iconSvgs';
 import Modal from '@/components/ui/modal';
 import { useAppSelector } from '@/hooks';
 import {
@@ -19,6 +20,7 @@ import {
 } from '@/services/organization';
 import type {
   GetAgentActivityLogResponse,
+  GetAgentDetailsResponse,
   GetAgentInputAllocationResponse,
   GetAgentLocationAssignmentResponse,
   GetAgentPerformanceSummaryResponse,
@@ -27,6 +29,7 @@ import type {
   GetLocationsResponse,
 } from '@/services/organization/type';
 import { selectBusinessCode } from '@/states/slices/businessReducer';
+
 
 type OrganizationLocationRow = GetLocationsResponse['data'][number];
 
@@ -77,6 +80,8 @@ const currencyFormatter: Intl.NumberFormat = new Intl.NumberFormat('en-NG', {
   maximumFractionDigits: 0,
 });
 
+const ACTIVITY_LOG_PAGE_SIZE = 10;
+
 const ViewOrganizationAgent = () => {
   const { agentUserId } = useParams<{ agentUserId: string }>();
   const businessCode = useAppSelector(selectBusinessCode);
@@ -92,6 +97,8 @@ const ViewOrganizationAgent = () => {
   const [transactionData, setTransactionData] = useState<GetAgentTransactionHistoryResponse['data']>([]);
   const [locationData, setLocationData] = useState<GetAgentLocationAssignmentResponse['data']>([]);
   const [activityData, setActivityData] = useState<GetAgentActivityLogResponse['data']>([]);
+  const [activityPageNumber, setActivityPageNumber] = useState<number>(1);
+  const [activityTotalPages, setActivityTotalPages] = useState<number>(1);
 
   const [tabLoading, setTabLoading] = useState<boolean>(false);
   const [tabError, setTabError] = useState<string | null>(null);
@@ -103,7 +110,10 @@ const ViewOrganizationAgent = () => {
     setDetailsError(null);
     try {
       const response = await getAgentDetails({ businessCode, userId: agentUserId });
-      const firstItem = response.data[0] as unknown as Partial<OrganizationAgentDetailViewModel> | undefined;
+      const detailsPayload: GetAgentDetailsResponse['data'] | undefined = Array.isArray(response.data)
+        ? (response.data[0] as GetAgentDetailsResponse['data'] | undefined)
+        : response.data;
+      const firstItem = detailsPayload as Partial<OrganizationAgentDetailViewModel> | undefined;
       if (!firstItem) {
         setAgentDetails(null);
         return;
@@ -156,8 +166,23 @@ const ViewOrganizationAgent = () => {
         setLocationData(response.data);
       }
       if (activeTab === 'activityLogs') {
-        const response = await getAgentActivityLog({ businessCode, userId: agentUserId });
-        setActivityData(response.data);
+        const response = await getAgentActivityLog({
+          businessCode,
+          userId: agentUserId,
+          pageNumber: activityPageNumber,
+          pageSize: ACTIVITY_LOG_PAGE_SIZE,
+        });
+        const rows = Array.isArray(response.data) ? response.data : [];
+        setActivityData(rows);
+        const totalFromApi =
+          typeof response.totalPages === 'number' && response.totalPages > 0
+            ? response.totalPages
+            : null;
+        const totalFromCount =
+          typeof response.count === 'number' && response.count > 0
+            ? Math.max(1, Math.ceil(response.count / ACTIVITY_LOG_PAGE_SIZE))
+            : null;
+        setActivityTotalPages(totalFromApi ?? totalFromCount ?? 1);
       }
     } catch (error) {
       console.error(`Failed to load ${activeTab}`, error);
@@ -165,7 +190,7 @@ const ViewOrganizationAgent = () => {
     } finally {
       setTabLoading(false);
     }
-  }, [activeTab, businessCode, agentUserId]);
+  }, [activeTab, businessCode, agentUserId, activityPageNumber]);
 
   useEffect(() => {
     void fetchDetails();
@@ -174,6 +199,16 @@ const ViewOrganizationAgent = () => {
   useEffect(() => {
     void fetchActiveTabData();
   }, [fetchActiveTabData]);
+
+  useEffect(() => {
+    if (activeTab !== 'activityLogs') {
+      setActivityPageNumber(1);
+    }
+  }, [activeTab]);
+
+  useEffect(() => {
+    setActivityPageNumber(1);
+  }, [agentUserId]);
 
   const headerStatus = useMemo(() => {
     const hasRole = (agentDetails?.roles.length ?? 0) > 0;
@@ -282,11 +317,11 @@ const ViewOrganizationAgent = () => {
           )}
 
           {!tabLoading && !tabError && activeTab === 'performance' && (
-            <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-4">
-              <SummaryCard label="Subscribers" value={numberFormatter.format(performanceData?.subscribers ?? 0)} />
-              <SummaryCard label="Inputs Disbursed" value={`${numberFormatter.format(performanceData?.inputDisbursed ?? 0)} Bags`} />
-              <SummaryCard label="Total Equity Paid" value={currencyFormatter.format(performanceData?.equityPaid ?? 0)} />
-              <SummaryCard label="Products Sold" value={currencyFormatter.format(performanceData?.productSold ?? 0)} />
+            <div className="grid grid-cols-1 gap-4 md:grid-cols-4">
+              <SummaryCard label="Subscribers" value={numberFormatter.format(performanceData?.subscribers ?? 0)} icon={<Total_Agent_Subscribers_Icon />} />
+              <SummaryCard label="Inputs Disbursed" value={`${numberFormatter.format(performanceData?.inputDisbursed ?? 0)} Bags`} icon={<Total_Agent_Input_Disbursed_Icon />} />
+              <SummaryCard label="Total Equity Paid" value={currencyFormatter.format(performanceData?.equityPaid ?? 0)} icon={<Total_Agent_Equity_Paid_Icon />} />
+              <SummaryCard label="Products Sold" value={currencyFormatter.format(performanceData?.productSold ?? 0)} icon={<Total_Agent_Product_Sold_Icon />} />
             </div>
           )}
 
@@ -351,22 +386,56 @@ const ViewOrganizationAgent = () => {
           )}
 
           {!tabLoading && !tabError && activeTab === 'activityLogs' && (
-            <div className="rounded-[12px] border border-[#efeff3] bg-white p-4">
+            <div className="flex flex-col gap-3">
               {activityData.length === 0 && (
                 <p className="text-[13px] text-[#686868]">No activities available.</p>
               )}
               {activityData.length > 0 && (
-                <div className="space-y-4">
-                  {activityData.map((item) => (
-                    <div key={item.id} className="flex items-start gap-3 border-b border-[#efeff3] pb-3 last:border-0">
-                      <span className="mt-[7px] h-2 w-2 rounded-full bg-[#059669]" />
-                      <div>
-                        <p className="text-[14px] font-medium text-[#1e1e1e]">{item.activityName}</p>
-                        <p className="text-[12px] text-[#8f8f8f]">{moment(item.timeStamp).format('DD MMM, YYYY [at] h:mm A')}</p>
-                      </div>
+                <>
+                  <div className="max-h-[min(420px,55vh)] overflow-y-auto rounded-[12px] border border-[#efeff3] bg-white p-4 pr-2">
+                    <div className="space-y-4">
+                      {activityData.map((item) => (
+                        <div
+                          key={`${item.id}-${item.timeStamp}`}
+                          className="flex items-start gap-3 border-b border-[#efeff3] pb-3 last:border-b-0 last:pb-0"
+                        >
+                          <span className="mt-[7px] h-2 w-2 shrink-0 rounded-full bg-[#059669]" />
+                          <div className="min-w-0">
+                            <p className="text-[14px] font-medium text-[#1e1e1e]">{item.activityName}</p>
+                            <p className="text-[12px] text-[#8f8f8f]">
+                              {moment(item.timeStamp).format('DD MMM, YYYY [at] h:mm A')}
+                            </p>
+                          </div>
+                        </div>
+                      ))}
                     </div>
-                  ))}
-                </div>
+                  </div>
+                  {activityTotalPages > 1 && (
+                    <div className="flex flex-wrap items-center justify-center gap-2">
+                      <button
+                        type="button"
+                        onClick={() => setActivityPageNumber((p) => Math.max(1, p - 1))}
+                        disabled={activityPageNumber <= 1}
+                        className="rounded-[10px] border border-[#e4e4e6] px-3 py-2 text-[13px] text-[#686868] transition-colors hover:bg-[#fafafa] disabled:cursor-not-allowed disabled:opacity-50"
+                      >
+                        Prev
+                      </button>
+                      <span className="text-[13px] text-[#686868]">
+                        Page {activityPageNumber} of {activityTotalPages}
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setActivityPageNumber((p) => Math.min(activityTotalPages, p + 1))
+                        }
+                        disabled={activityPageNumber >= activityTotalPages}
+                        className="rounded-[10px] border border-[#059669] bg-[#059669] px-3 py-2 text-[13px] text-white transition-colors hover:bg-[#047857] disabled:cursor-not-allowed disabled:opacity-50"
+                      >
+                        Next
+                      </button>
+                    </div>
+                  )}
+                </>
               )}
             </div>
           )}
@@ -561,12 +630,16 @@ const InfoItem = ({ label, value }: InfoItemProps) => (
 interface SummaryCardProps {
   label: string;
   value: string;
+  icon: React.ReactNode;
 }
 
-const SummaryCard = ({ label, value }: SummaryCardProps) => (
-  <div className="rounded-[12px] border border-[#e4e4e6] bg-white p-4">
+const SummaryCard = ({ label, value, icon }: SummaryCardProps) => (
+  <div className="rounded-[12px] border border-[#e4e4e6] bg-white p-4 flex flex-col  justify-center gap-2">
+    <div className="flex items-center gap-2">
+      {icon}
+    </div>
     <p className="text-[13px] text-[#8f8f8f]">{label}</p>
-    <p className="mt-1 text-[30px] font-semibold leading-none text-[#1e1e1e]">{value}</p>
+    <p className="text-[20px] font-semibold leading-none text-[#1e1e1e]">{value}</p>
   </div>
 );
 

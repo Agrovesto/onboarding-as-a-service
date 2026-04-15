@@ -1,12 +1,13 @@
 import { Search, Bell, ChevronDown } from "lucide-react";
-import { useSelector } from "react-redux";
-import { selectUser } from "@/states/slices/authReducer";
-import { selectRoles } from "@/states/slices/authReducer";
-import { getSuperRole } from "@/utils/functions/Enums";
-import { getSidebarTitle } from "@/utils/functions";
 import { useState, useEffect, useRef } from "react";
+import { useSelector } from "react-redux";
 import { useLocation } from "react-router-dom";
+
 import { Menu_Icon } from "@/assets/images";
+import { selectUser, selectRoles } from "@/states/slices/authReducer";
+import { getSidebarTitle } from "@/utils/functions";
+import { getSuperRole } from "@/utils/functions/Enums";
+
 
 interface HeaderProps {
   onMenu: () => void;
@@ -20,7 +21,7 @@ const Header = (props: HeaderProps) => {
   const [showNotifications, setShowNotifications] = useState(false);
   const [showUserMenu, setShowUserMenu] = useState(false);
 
-  const userName = user?.name || "User";
+  const userName = user?.name ?? "User";
   const userRole = superRole || "Admin";
   const notificationRef = useRef<HTMLDivElement>(null);
   const userMenuRef = useRef<HTMLDivElement>(null);
@@ -47,7 +48,7 @@ const Header = (props: HeaderProps) => {
       {/* Mobile Menu Button */}
       <div className="flex items-center lg:hidden">
         <button onClick={props.onMenu} className="p-2">
-            <img src={Menu_Icon} alt="Menu Icon" className="" />
+          <img src={Menu_Icon} alt="Menu Icon" className="" />
         </button>
       </div>
       <div className=" items-center lg:flex hidden">
@@ -69,64 +70,64 @@ const Header = (props: HeaderProps) => {
 
         {/* Notification Button */}
         <div className="flex items-center gap-2">
-        <div className="relative" ref={notificationRef}>
-          <button
-            onClick={() => setShowNotifications(!showNotifications)}
-            className="bg-white rounded-[10px] px-2 py-[10px] flex items-center gap-[6px] hover:bg-[#f1f1f3] transition-colors"
-          >
-            <Bell className="w-4 h-4 text-[#686868]" />
-            <span className="text-[13px] text-[#686868] font-medium hidden lg:inline">Notification</span>
-            <ChevronDown className="w-4 h-4 text-[#686868]" />
-          </button>
-          {showNotifications && (
-            <div className="absolute right-0 mt-2 w-64 bg-white border border-[#e4e4e6] rounded-[12px] shadow-lg p-4 z-50">
-              <p className="text-[13px] text-[#686868]">No notifications</p>
-            </div>
-          )}
+          <div className="relative" ref={notificationRef}>
+            <button
+              onClick={() => setShowNotifications(!showNotifications)}
+              className="bg-white rounded-[10px] px-2 py-[10px] flex items-center gap-[6px] hover:bg-[#f1f1f3] transition-colors"
+            >
+              <Bell className="w-4 h-4 text-[#686868]" />
+              <span className="text-[13px] text-[#686868] font-medium hidden lg:inline">Notification</span>
+              <ChevronDown className="w-4 h-4 text-[#686868]" />
+            </button>
+            {showNotifications && (
+              <div className="absolute right-0 mt-2 w-64 bg-white border border-[#e4e4e6] rounded-[12px] shadow-lg p-4 z-50">
+                <p className="text-[13px] text-[#686868]">No notifications</p>
+              </div>
+            )}
+          </div>
+
+          {/* User Profile Dropdown */}
+          <div className="relative" ref={userMenuRef}>
+            <button
+              onClick={() => setShowUserMenu(!showUserMenu)}
+              className="bg-white rounded-[10px] px-2 py-1 flex items-center lg:gap-[24px] gap-2 hover:bg-[#f1f1f3] transition-colors"
+            >
+              <div className="flex items-center gap-[6px]">
+                <div className="w-[25px]  h-[25px] rounded-full bg-[#f1f1f3] flex items-center justify-center overflow-hidden">
+                  {user?.name ? (
+                    <span className="text-[10px] text-[#686868] font-medium">
+                      {user.name.charAt(0).toUpperCase()}
+                    </span>
+                  ) : (
+                    <div className="w-full h-full bg-[#059669] flex items-center justify-center">
+                      <span className="text-[10px] text-white font-medium">U</span>
+                    </div>
+                  )}
+                </div>
+                <div className=" flex-col items-start hidden lg:flex">
+                  <span className="text-[13px] text-[#686868] font-medium">
+                    {userName}
+                  </span>
+                  <span className="text-[10px] text-[#686868] font-regular overflow-hidden text-ellipsis">
+                    {userRole}
+                  </span>
+                </div>
+              </div>
+              <ChevronDown className="w-4 h-4 text-[#686868]" />
+            </button>
+            {showUserMenu && (
+              <div className="absolute right-0 mt-2 w-48 bg-white border border-[#e4e4e6] rounded-[12px] shadow-lg p-2 z-50">
+                <button className="w-full text-left px-3 py-2 rounded-lg hover:bg-[#f1f1f3] text-[13px] text-[#686868]">
+                  Profile
+                </button>
+                <button className="w-full text-left px-3 py-2 rounded-lg hover:bg-[#f1f1f3] text-[13px] text-[#686868]">
+                  Settings
+                </button>
+              </div>
+            )}
+          </div>
         </div>
 
-        {/* User Profile Dropdown */}
-        <div className="relative" ref={userMenuRef}>
-          <button
-            onClick={() => setShowUserMenu(!showUserMenu)}
-            className="bg-white rounded-[10px] px-2 py-1 flex items-center lg:gap-[24px] gap-2 hover:bg-[#f1f1f3] transition-colors"
-          >
-            <div className="flex items-center gap-[6px]">
-              <div className="w-[25px]  h-[25px] rounded-full bg-[#f1f1f3] flex items-center justify-center overflow-hidden">
-                {user?.name ? (
-                  <span className="text-[10px] text-[#686868] font-medium">
-                    {user.name.charAt(0).toUpperCase()}
-                  </span>
-                ) : (
-                  <div className="w-full h-full bg-[#059669] flex items-center justify-center">
-                    <span className="text-[10px] text-white font-medium">U</span>
-                  </div>
-                )}
-              </div>
-              <div className=" flex-col items-start hidden lg:flex">
-                <span className="text-[13px] text-[#686868] font-medium">
-                  {userName}
-                </span>
-                <span className="text-[10px] text-[#686868] font-regular overflow-hidden text-ellipsis">
-                  {userRole}
-                </span>
-              </div>
-            </div>
-            <ChevronDown className="w-4 h-4 text-[#686868]" />
-          </button>
-          {showUserMenu && (
-            <div className="absolute right-0 mt-2 w-48 bg-white border border-[#e4e4e6] rounded-[12px] shadow-lg p-2 z-50">
-              <button className="w-full text-left px-3 py-2 rounded-lg hover:bg-[#f1f1f3] text-[13px] text-[#686868]">
-                Profile
-              </button>
-              <button className="w-full text-left px-3 py-2 rounded-lg hover:bg-[#f1f1f3] text-[13px] text-[#686868]">
-                Settings
-              </button>
-            </div>
-          )}
-        </div>
-        </div>
-       
       </div>
     </div>
   );

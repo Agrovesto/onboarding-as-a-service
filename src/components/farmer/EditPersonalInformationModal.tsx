@@ -5,6 +5,7 @@ import toast from 'react-hot-toast';
 
 import { Link_Farmer_To_Coop_Icon } from '@/assets/images';
 import { validatePhoneNumber, validateEmail } from '@/helperFunction/utils';
+import { getNinBvnValidationMessage, normalizeNinBvnInput } from '@/utils/ninBvn';
 
 interface EditPersonalInformationModalProps {
   isOpen: boolean;
@@ -164,14 +165,22 @@ const EditPersonalInformationModal = ({
       return;
     }
 
+    const ninBvnError = getNinBvnValidationMessage(nin, bvn, 'optional');
+    if (ninBvnError) {
+      toast.error(ninBvnError);
+      return;
+    }
+
+    const nBvn = normalizeNinBvnInput(bvn);
+    const nNin = normalizeNinBvnInput(nin);
     onSave({
       name: name.trim(),
       gender,
       dateOfBirth,
       phoneNumber: phoneNumber.trim(),
       email: email.trim() || null,
-      bvn: bvn.trim() || null,
-      nin: nin.trim() || null,
+      bvn: nBvn || null,
+      nin: nNin || null,
     });
   };
 

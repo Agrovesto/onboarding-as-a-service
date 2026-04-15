@@ -1,85 +1,101 @@
-import { Eye } from 'lucide-react';
-import moment from 'moment';
-import { useMemo, useState } from 'react';
+import { useCallback, useMemo, useState } from 'react';
+import toast from 'react-hot-toast';
 import { Link, useParams } from 'react-router-dom';
 
-import { FarmListItem } from '@/services/agent/type';
-import type {
-  FarmerDetailDto,
-  FarmerProfileDto,
-  ValueChainItems,
-} from '@/services/shared/type';
+import RemoveMembershipModal from '@/components/farmer/RemoveMembershipModal';
+import LinkOrganizationMembershipModal from '@/features/Organization/FarmersManagement/LinkOrganizationMembershipModal';
+import OrganizationFarmerFarmsTab from '@/features/Organization/FarmersManagement/OrganizationFarmerFarmsTab';
+import OrganizationFarmerFinancePaymentTab from '@/features/Organization/FarmersManagement/OrganizationFarmerFinancePaymentTab';
+import OrganizationFarmerFinancingTab from '@/features/Organization/FarmersManagement/OrganizationFarmerFinancingTab';
+import OrganizationFarmerOverviewTab from '@/features/Organization/FarmersManagement/OrganizationFarmerOverviewTab';
+import OrganizationFarmerSalesHistoryTab from '@/features/Organization/FarmersManagement/OrganizationFarmerSalesHistoryTab';
+import RemoveOrganizationFarmerAgentModal from '@/features/Organization/FarmersManagement/RemoveOrganizationFarmerAgentModal';
+import SelectOrganizationFarmerAgentModal from '@/features/Organization/FarmersManagement/SelectOrganizationFarmerAgentModal';
+import {
+  OrganizationRemoveFarmerFromAgent,
+  OrganizationRemoveMembershipFromFarmer,
+} from '@/services/organization';
+import type { GetOrganizationFarmerDetailResponse } from '@/services/organization/type';
 
 type OrganizationFarmerTab =
   | 'overview'
   | 'salesHistory'
   | 'financing'
   | 'financePayment'
-  | 'farmMapping';
+  | 'farms';
 
 interface OrganizationFarmerDetailsPageProps {
   basePath: string;
-  farmerProfile: FarmerProfileDto | null;
-  farmerDetailRaw: FarmerDetailDto | null;
-  farms: FarmListItem[];
+  farmerDetailRaw: GetOrganizationFarmerDetailResponse['data'] | null;
   isLoading: boolean;
   pageTitle: string;
   membershipSectionTitle: string;
+  businessCode: string | null;
+  onFarmerUpdated?: () => void | Promise<void>;
 }
-
-const formatDate = (dateString: string | undefined): string => {
-  if (!dateString) return 'N/A';
-  return moment(dateString).format('DD MMM YYYY');
-};
-
-const getInitials = (name: string | undefined): string => {
-  const safe = name ?? '';
-  return (
-    safe
-      .split(' ')
-      .map((part) => part[0])
-      .join('')
-      .toUpperCase()
-      .slice(0, 2) || 'U'
-  );
-};
 
 const OrganizationFarmerDetailsPage = ({
   basePath,
-  farmerProfile,
   farmerDetailRaw,
-  farms,
   isLoading,
   pageTitle,
   membershipSectionTitle,
+  businessCode,
+  onFarmerUpdated,
 }: OrganizationFarmerDetailsPageProps) => {
   const { farmerUserId } = useParams<{ farmerUserId: string }>();
   const [activeTab, setActiveTab] = useState<OrganizationFarmerTab>('overview');
+  const [isLinkMembershipModalOpen, setIsLinkMembershipModalOpen] = useState<boolean>(false);
+  const [removeMembershipTarget, setRemoveMembershipTarget] = useState<{
+    membershipId: number;
+    membershipName: string;
+  } | null>(null);
+  const [isRemovingMembership, setIsRemovingMembership] = useState<boolean>(false);
+  const [agentPicker, setAgentPicker] = useState<
+    { open: false } | { open: true; mode: 'assign' | 'change' }
+  >({ open: false });
+  const [isRemovingAgent, setIsRemovingAgent] = useState<boolean>(false);
+  const [removeAgentTarget, setRemoveAgentTarget] = useState<{
+    agentId: number;
+    agentName: string;
+  } | null>(null);
 
-  const personalInfo = farmerProfile?.personalInformation ?? null;
-  const locationInfo = farmerProfile?.location ?? null;
+  const assignedAgentIdsForPicker = useMemo(() => {
+    const agents = farmerDetailRaw?.agents;
+    if (!agents?.length) return [];
+    return agents.map((a) => a.agentId);
+  }, [farmerDetailRaw?.agents]);
 
-  const initials = useMemo(
-    () => getInitials(personalInfo?.name),
-    [personalInfo?.name],
-  );
-
-  const primaryValueChain = useMemo((): ValueChainItems | null => {
-    const valueChainItems = farmerDetailRaw?.farmer.valueChainItems ?? [];
-    return valueChainItems[0] ?? null;
-  }, [farmerDetailRaw]);
-
-  const cropTypeLabel = useMemo((): string => {
-    if (!primaryValueChain) return 'N/A';
-    const typeName = primaryValueChain.typeName.trim();
-    const itemName = primaryValueChain.itemName.trim();
-    if (typeName && itemName) return `${typeName} / ${itemName}`;
-    return typeName || itemName || 'N/A';
-  }, [primaryValueChain]);
-
-  const farmSizeTotalHa = useMemo((): number => {
-    return (farms || []).reduce((acc, farm) => acc + (farm.landSize ?? 0), 0);
-  }, [farms]);
+  const handleConfirmRemoveAgent = useCallback(async (): Promise<void> => {
+    if (!removeAgentTarget || !businessCode || !farmerUserId) {
+      toast.error('Missing information to remove agent.');
+      return;
+    }
+    setIsRemovingAgent(true);
+    try {
+      const result = await OrganizationRemoveFarmerFromAgent({
+        businessCode,
+        farmerUserId,
+        agentIds: [removeAgentTarget.agentId],
+      });
+      if (!result.succeeded) {
+        toast.error(result.message);
+        return;
+      }
+      toast.success(result.message);
+      setRemoveAgentTarget(null);
+      if (onFarmerUpdated) {
+        await onFarmerUpdated();
+      }
+    } catch (error: unknown) {
+      console.error('OrganizationRemoveFarmerFromAgent failed', error);
+      const axiosError = error as { response?: { data?: { message?: string } } };
+      const message = axiosError.response?.data?.message;
+      toast.error(message ?? 'Failed to remove agent.');
+    } finally {
+      setIsRemovingAgent(false);
+    }
+  }, [removeAgentTarget, businessCode, farmerUserId, onFarmerUpdated]);
 
   if (isLoading) {
     return (
@@ -93,7 +109,7 @@ const OrganizationFarmerDetailsPage = ({
     );
   }
 
-  if (!farmerProfile || !personalInfo || !locationInfo) {
+  if (!farmerDetailRaw) {
     return (
       <div className="w-full p-4">
         <div className="bg-white border border-[#e4e4e6] rounded-[16px] p-6">
@@ -106,7 +122,38 @@ const OrganizationFarmerDetailsPage = ({
   }
 
   const farmerDetail = farmerDetailRaw;
-  const agentRows = farmerDetail?.agents ?? [];
+  const personalInfo = farmerDetail;
+
+  const handleConfirmRemoveMembership = async (): Promise<void> => {
+    if (!removeMembershipTarget || !businessCode || !farmerDetail.userId) {
+      toast.error('Missing information to remove membership.');
+      return;
+    }
+    setIsRemovingMembership(true);
+    try {
+      const result = await OrganizationRemoveMembershipFromFarmer({
+        businessCode,
+        farmerUserId: farmerDetail.userId,
+        membershipIds: removeMembershipTarget.membershipId,
+      });
+      if (!result.succeeded) {
+        toast.error(result.message);
+        return;
+      }
+      toast.success(result.message);
+      setRemoveMembershipTarget(null);
+      if (onFarmerUpdated) {
+        await onFarmerUpdated();
+      }
+    } catch (error: unknown) {
+      console.error('OrganizationRemoveMembershipFromFarmer failed', error);
+      const axiosError = error as { response?: { data?: { message?: string } } };
+      const message = axiosError.response?.data?.message;
+      toast.error(message ?? 'Failed to remove membership.');
+    } finally {
+      setIsRemovingMembership(false);
+    }
+  };
 
   return (
     <div className="w-full">
@@ -128,18 +175,17 @@ const OrganizationFarmerDetailsPage = ({
               ['salesHistory', 'Sales History'],
               ['financing', 'Financing'],
               ['financePayment', 'Finance payment'],
-              ['farmMapping', 'Farm Mapping'],
+              ['farms', 'Farms'],
             ] as const
           ).map(([key, label]) => (
             <button
               key={key}
               type="button"
               onClick={() => setActiveTab(key)}
-              className={`px-3 py-3 text-[15px] font-medium transition-colors border-b-2 sm:px-4 ${
-                activeTab === key
-                  ? 'border-[#059669] text-[#059669]'
-                  : 'border-transparent text-[#989898]'
-              }`}
+              className={`px-3 py-3 text-[15px] font-medium transition-colors border-b-2 sm:px-4 ${activeTab === key
+                ? 'border-[#059669] text-[#059669]'
+                : 'border-transparent text-[#989898]'
+                }`}
             >
               {label}
             </button>
@@ -148,341 +194,91 @@ const OrganizationFarmerDetailsPage = ({
       </div>
 
       {activeTab === 'overview' && (
-        <div className="space-y-6 p-4 lg:mb-0 mb-20">
-          <div className="bg-[#F8F8F8] border border-[#e4e4e6] rounded-[16px] p-6">
-            <div className="flex flex-col gap-4 lg:flex-row items-center justify-between pb-4">
-              <div className="flex items-center gap-6">
-                {personalInfo.farmerImage ? (
-                  <img
-                    src={personalInfo.farmerImage}
-                    alt={personalInfo.name}
-                    className="w-24 h-24 rounded-full object-cover border-2 border-white"
-                  />
-                ) : (
-                  <div className="h-24 rounded-full w-24 bg-white flex items-center justify-center border-2 border-white">
-                    <span className="text-[#686868] text-[32px] font-medium">{initials}</span>
-                  </div>
-                )}
-                <div>
-                  <p className="text-[#686868] text-[13px] mb-1">{personalInfo.userId || 'N/A'}</p>
-                  <h2 className="text-[#1e1e1e] text-[20px] font-semibold mb-3">{personalInfo.name}</h2>
-                </div>
-              </div>
-
-              <div className="flex items-start gap-[7px] flex-col">
-                <p className="text-[#686868] text-[13px]">Date Registered</p>
-                <p className="text-[#1e1e1e] text-[13px] font-medium">
-                  {formatDate(personalInfo.dateRegistered)}
-                </p>
-              </div>
-            </div>
-
-            <div className="flex flex-col lg:flex-row lg:items-center justify-between lg:w-[410.32px] w-full gap-4">
-              <div className="flex items-start gap-[7px] flex-col">
-                <p className="text-[#686868] text-[13px]">Status</p>
-                <div
-                  className={`${
-                    personalInfo.isActive
-                      ? 'bg-[#d1fae5] text-[#059669]'
-                      : 'bg-[#fee2e2] text-[#dc2626]'
-                  } px-3 py-1 rounded-full text-[13px] font-medium`}
-                >
-                  {personalInfo.isActive ? 'Active' : 'Inactive'}
-                </div>
-              </div>
-              <div className="flex items-start gap-[7px] flex-col">
-                <p className="text-[#686868] text-[13px]">Level</p>
-                <p className="text-[#1e1e1e] text-[13px] font-medium">{personalInfo.farmerLevel || 'N/A'}</p>
-              </div>
-            </div>
-          </div>
-
-          <div className="bg-white border border-[#e4e4e6] rounded-[16px]">
-            <div className="rounded-t-[16px] bg-[#f8f8f8] mb-4 px-4 py-3 border-b border-[#e4e4e6]">
-              <h3 className="text-[#1e1e1e] text-[16px] font-semibold">Personal Information</h3>
-            </div>
-
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-6 p-6">
-              <div>
-                <p className="text-[#686868] text-[16px] mb-1">Gender</p>
-                <p className="text-[#1e1e1e] text-[14px] font-medium">{personalInfo.gender ?? 'N/A'}</p>
-              </div>
-              <div>
-                <p className="text-[#686868] text-[16px] mb-1">Date of Birth</p>
-                <p className="text-[#1e1e1e] text-[14px] font-medium">
-                  {formatDate(personalInfo.dateOfBirth)}
-                </p>
-              </div>
-              <div>
-                <p className="text-[#686868] text-[16px] mb-1">Phone Number</p>
-                <p className="text-[#1e1e1e] text-[14px] font-medium">{personalInfo.phoneNumber ?? 'N/A'}</p>
-              </div>
-              <div>
-                <p className="text-[#686868] text-[16px] mb-1">Email Address</p>
-                <p className="text-[#1e1e1e] text-[14px] font-medium">{personalInfo.email ?? 'N/A'}</p>
-              </div>
-              <div>
-                <p className="text-[#686868] text-[16px] mb-1">BVN</p>
-                <p className="text-[#1e1e1e] text-[14px] font-medium">{personalInfo.bvn ?? 'N/A'}</p>
-              </div>
-              <div>
-                <p className="text-[#686868] text-[16px] mb-1">NIN</p>
-                <p className="text-[#1e1e1e] text-[14px] font-medium">{personalInfo.nin ?? 'N/A'}</p>
-              </div>
-            </div>
-          </div>
-
-          <div className="bg-white border border-[#e4e4e6] rounded-[16px]">
-            <div className="rounded-t-[16px] bg-[#f8f8f8] mb-4 px-4 py-3 border-b border-[#e4e4e6]">
-              <h3 className="text-[#1e1e1e] text-[16px] font-semibold">Location Details</h3>
-            </div>
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-6 p-6">
-              <div>
-                <p className="text-[#686868] text-[16px] mb-1">State</p>
-                <p className="text-[#1e1e1e] text-[14px] font-medium">{locationInfo.state || 'N/A'}</p>
-              </div>
-              <div>
-                <p className="text-[#686868] text-[16px] mb-1">Local Government Area</p>
-                <p className="text-[#1e1e1e] text-[14px] font-medium">{locationInfo.lga || 'N/A'}</p>
-              </div>
-              <div>
-                <p className="text-[#686868] text-[16px] mb-1">Ward</p>
-                <p className="text-[#1e1e1e] text-[14px] font-medium">{locationInfo.ward || 'N/A'}</p>
-              </div>
-              <div>
-                <p className="text-[#686868] text-[16px] mb-1">Community / Location</p>
-                <p className="text-[#1e1e1e] text-[14px] font-medium">{locationInfo.location || 'N/A'}</p>
-              </div>
-            </div>
-          </div>
-
-          <div className="bg-white border border-[#e4e4e6] rounded-[16px]">
-            <div className="rounded-t-[16px] bg-[#f8f8f8] mb-4 px-4 py-3 border-b border-[#e4e4e6]">
-              <h3 className="text-[#1e1e1e] text-[16px] font-semibold">Farming Profile</h3>
-            </div>
-
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-6 p-6">
-              <div>
-                <p className="text-[#686868] text-[16px] mb-1">Crop Type</p>
-                <p className="text-[#1e1e1e] text-[14px] font-medium">{cropTypeLabel}</p>
-              </div>
-              <div>
-                <p className="text-[#686868] text-[16px] mb-1">Farm Size</p>
-                <p className="text-[#1e1e1e] text-[14px] font-medium">
-                  {farmSizeTotalHa ? `${farmSizeTotalHa.toLocaleString('en-NG')} ha` : 'N/A'}
-                </p>
-              </div>
-              <div>
-                <p className="text-[#686868] text-[16px] mb-1">Years in Agric</p>
-                <p className="text-[#1e1e1e] text-[14px] font-medium">
-                  {farmerDetail?.farmer.yearsInAgric ? `${farmerDetail.farmer.yearsInAgric} years` : 'N/A'}
-                </p>
-              </div>
-            </div>
-          </div>
-
-          <div className="bg-white border border-[#e4e4e6] rounded-[16px]">
-            <div className="rounded-t-[16px] bg-[#f8f8f8] mb-4 px-4 py-3 border-b border-[#e4e4e6]">
-              <h3 className="text-[#1e1e1e] text-[16px] font-semibold">{membershipSectionTitle}</h3>
-            </div>
-            {farmerProfile.cooperativeInformation.length > 0 ? (
-              <div className="space-y-4 p-6">
-                {farmerProfile.cooperativeInformation.map((membership, index) => (
-                  <div
-                    key={membership.id || index}
-                    className="border border-[#e4e4e6] rounded-[12px] p-4"
-                  >
-                    <div className="grid grid-cols-1 md:grid-cols-2 gap-4 text-[14px]">
-                      <div>
-                        <p className="text-[#686868]">Name</p>
-                        <p className="text-[#1e1e1e] font-medium">{membership.name}</p>
-                      </div>
-                      <div>
-                        <p className="text-[#686868]">Type</p>
-                        <p className="text-[#1e1e1e] font-medium">{membership.membershipType || 'N/A'}</p>
-                      </div>
-                      <div>
-                        <p className="text-[#686868]">State</p>
-                        <p className="text-[#1e1e1e] font-medium">{membership.state || 'N/A'}</p>
-                      </div>
-                      <div>
-                        <p className="text-[#686868]">LGA</p>
-                        <p className="text-[#1e1e1e] font-medium">{membership.lga || 'N/A'}</p>
-                      </div>
-                    </div>
-                  </div>
-                ))}
-              </div>
-            ) : (
-              <div className="text-center py-8">
-                <p className="text-[#686868] text-[13px]">No linked records found</p>
-              </div>
-            )}
-          </div>
-
-          <div className="bg-white border border-[#e4e4e6] rounded-[16px]">
-            <div className="rounded-t-[16px] bg-[#f8f8f8] mb-4 px-4 py-3 border-b border-[#e4e4e6]">
-              <h3 className="text-[#1e1e1e] text-[16px] font-semibold">Agent information</h3>
-            </div>
-
-            {agentRows && agentRows.length > 0 ? (
-              <div className="space-y-4 p-6">
-                {agentRows.map((agent) => (
-                  <div key={agent.id} className="border border-[#e4e4e6] rounded-[12px] p-4">
-                    <div className="grid grid-cols-1 md:grid-cols-2 gap-4 text-[14px]">
-                      <div>
-                        <p className="text-[#686868]">Name</p>
-                        <p className="text-[#1e1e1e] font-medium">{agent.name}</p>
-                      </div>
-                      <div>
-                        <p className="text-[#686868]">Location</p>
-                        <p className="text-[#1e1e1e] font-medium">{agent.location || 'N/A'}</p>
-                      </div>
-                      <div>
-                        <p className="text-[#686868]">State</p>
-                        <p className="text-[#1e1e1e] font-medium">{agent.state || 'N/A'}</p>
-                      </div>
-                      <div>
-                        <p className="text-[#686868]">LGA</p>
-                        <p className="text-[#1e1e1e] font-medium">{agent.lga || 'N/A'}</p>
-                      </div>
-                    </div>
-                    <div className="mt-3 grid grid-cols-1 md:grid-cols-2 gap-4 text-[14px]">
-                      <div>
-                        <p className="text-[#686868]">Role</p>
-                        <p className="text-[#1e1e1e] font-medium">N/A</p>
-                      </div>
-                      <div>
-                        <p className="text-[#686868]">Status</p>
-                        <p className="text-[#1e1e1e] font-medium">N/A</p>
-                      </div>
-                    </div>
-                  </div>
-                ))}
-              </div>
-            ) : (
-              <div className="text-center py-8">
-                <p className="text-[#686868] text-[13px]">No assigned agent found</p>
-              </div>
-            )}
-          </div>
-        </div>
+        <OrganizationFarmerOverviewTab
+          farmerDetail={farmerDetail}
+          basePath={basePath}
+          membershipSectionTitle={membershipSectionTitle}
+          onOpenLinkMembership={() => setIsLinkMembershipModalOpen(true)}
+          onRemoveMembershipClick={setRemoveMembershipTarget}
+          onOpenAssignAgent={() => setAgentPicker({ open: true, mode: 'assign' })}
+          onOpenChangeAgent={() => setAgentPicker({ open: true, mode: 'change' })}
+          onRemoveAgentClick={setRemoveAgentTarget}
+          isRemovingAgent={isRemovingAgent}
+        />
       )}
 
-      {activeTab === 'farmMapping' && (
-        <div className="p-4 lg:mb-0 mb-20">
-          <div className="bg-white overflow-hidden px-4">
-            <div className="hidden lg:block">
-              <div className="bg-[#fafafa] border-b border-[#e4e4e6] grid grid-cols-7 items-center rounded-[12px]">
-                {['S/n', 'Farm ID', 'Land Size (ha)', 'Documents', 'Status', 'Date Added', 'Action'].map(
-                  (label) => (
-                    <div key={label} className="px-4 py-[10px] text-left">
-                      <span className="text-[#686868] text-[13px] font-regular">{label}</span>
-                    </div>
-                  ),
-                )}
-              </div>
-              <div className="divide-y divide-[#efeff3]">
-                {farms.map((farm, index) => (
-                  <div
-                    key={farm.farmId || index}
-                    className="grid grid-cols-7 items-center hover:bg-[#fafafa] transition-colors"
-                  >
-                    <div className="px-4 py-[14px] text-[#686868] text-[13px]">{index + 1}</div>
-                    <div className="px-4 py-[14px] text-[#686868] text-[13px]">
-                      {farm.farmId ?? 'N/A'}
-                    </div>
-                    <div className="px-4 py-[14px] text-[#686868] text-[13px]">
-                      {farm.landSize ?? 'N/A'}
-                    </div>
-                    <div className="px-4 py-[14px] text-[#686868] text-[13px]">
-                      {farm.documentStatus ?? 'N/A'}
-                    </div>
-                    <div className="px-4 py-[14px] text-[#686868] text-[13px]">
-                      {farm.mappingStatus ?? 'N/A'}
-                    </div>
-                    <div className="px-4 py-[14px] text-[#686868] text-[13px]">
-                      {formatDate(farm.dateAdded)}
-                    </div>
-                    <div className="px-4 py-[14px]">
-                      <Link
-                        to={`${basePath}/farmers/view-farmer/${farmerUserId}/farm/${
-                          farm.farmId ?? ''
-                        }/farmerId/${personalInfo.id}`}
-                        className="inline-flex items-center gap-2 px-3 py-2 border border-[#e4e4e6] rounded-[8px] text-[#686868] text-[13px] hover:bg-[#f1f1f3]"
-                      >
-                        <Eye className="w-4 h-4" />
-                        View
-                      </Link>
-                    </div>
-                  </div>
-                ))}
-                {farms.length === 0 && (
-                  <div className="p-8 text-center text-[#686868] text-[13px]">No farms found.</div>
-                )}
-              </div>
-            </div>
-
-            <div className="lg:hidden p-4 space-y-4">
-              {farms.map((farm, index) => (
-                <div key={farm.farmId || index} className="bg-white border border-[#e4e4e6] rounded-[12px] p-4">
-                  <div className="flex items-center justify-between mb-3">
-                    <span className="text-[#686868] text-[14px] font-medium">#{index + 1}</span>
-                    <Link
-                      to={`${basePath}/farmers/view-farmer/${farmerUserId}/farm/${farm.farmId ?? ''}/farmerId/${personalInfo.id}`}
-                      className="flex items-center gap-2 px-3 py-2 border border-[#e4e4e6] rounded-[8px] text-[#686868] text-[13px] hover:bg-[#f1f1f3]"
-                    >
-                      <Eye className="w-4 h-4" />
-                      View
-                    </Link>
-                  </div>
-                  <div className="space-y-2 border-t border-[#efeff3] pt-3">
-                    <div className="flex justify-between text-[13px]">
-                      <span className="text-[#686868]">Farm ID:</span>
-                      <span className="text-[#1e1e1e] font-medium">{farm.farmId ?? 'N/A'}</span>
-                    </div>
-                    <div className="flex justify-between text-[13px]">
-                      <span className="text-[#686868]">Land Size (ha):</span>
-                      <span className="text-[#1e1e1e] font-medium">{farm.landSize ?? 'N/A'}</span>
-                    </div>
-                    <div className="flex justify-between text-[13px]">
-                      <span className="text-[#686868]">Status:</span>
-                      <span className="text-[#1e1e1e] font-medium">{farm.mappingStatus ?? 'N/A'}</span>
-                    </div>
-                  </div>
-                </div>
-              ))}
-              {farms.length === 0 && (
-                <div className="p-8 text-center text-[#686868] text-[13px]">No farms found.</div>
-              )}
-            </div>
-          </div>
-        </div>
+      {activeTab === 'salesHistory' && farmerUserId && (
+        <OrganizationFarmerSalesHistoryTab
+          farmerUserId={farmerUserId}
+          businessCode={businessCode}
+        />
       )}
 
-      {activeTab === 'salesHistory' && (
-        <div className="mx-4 mb-8 rounded-[16px] border border-[#e4e4e6] bg-white p-8">
-          <p className="text-center text-[15px] font-medium text-[#1e1e1e]">Sales history</p>
-          <p className="mt-2 text-center text-[13px] text-[#686868]">Sales data will appear here.</p>
-        </div>
+      {activeTab === 'financing' && farmerUserId && (
+        <OrganizationFarmerFinancingTab
+          key={`${farmerUserId}-${businessCode ?? ''}`}
+          farmerUserId={farmerUserId}
+          businessCode={businessCode}
+        />
       )}
 
-      {activeTab === 'financing' && (
-        <div className="mx-4 mb-8 rounded-[16px] border border-[#e4e4e6] bg-white p-8">
-          <p className="text-center text-[15px] font-medium text-[#1e1e1e]">Financing</p>
-          <p className="mt-2 text-center text-[13px] text-[#686868]">Financing packages will appear here.</p>
-        </div>
+      {activeTab === 'financePayment' && farmerUserId && (
+        <OrganizationFarmerFinancePaymentTab
+          key={`${farmerUserId}-${businessCode ?? ''}`}
+          farmerUserId={farmerUserId}
+          businessCode={businessCode}
+        />
       )}
 
-      {activeTab === 'financePayment' && (
-        <div className="mx-4 mb-8 rounded-[16px] border border-[#e4e4e6] bg-white p-8">
-          <p className="text-center text-[15px] font-medium text-[#1e1e1e]">Finance payment</p>
-          <p className="mt-2 text-center text-[13px] text-[#686868]">Repayment records will appear here.</p>
-        </div>
+      {activeTab === 'farms' && farmerUserId && (
+        <OrganizationFarmerFarmsTab
+          key={`${farmerUserId}-${businessCode ?? ''}`}
+          farmerUserId={farmerUserId}
+          businessCode={businessCode}
+        />
       )}
+
+      <LinkOrganizationMembershipModal
+        isOpen={isLinkMembershipModalOpen}
+        onClose={() => setIsLinkMembershipModalOpen(false)}
+        businessCode={businessCode}
+        farmerId={farmerDetail.farmerId}
+        existingMembershipIds={farmerDetail.memberships.map((m) => m.membershipId)}
+        onSuccess={onFarmerUpdated}
+      />
+      <RemoveMembershipModal
+        isOpen={removeMembershipTarget != null}
+        onClose={() => {
+          if (!isRemovingMembership) {
+            setRemoveMembershipTarget(null);
+          }
+        }}
+        onConfirm={() => void handleConfirmRemoveMembership()}
+        membershipName={removeMembershipTarget?.membershipName}
+        isRemoving={isRemovingMembership}
+      />
+      <SelectOrganizationFarmerAgentModal
+        isOpen={agentPicker.open}
+        onClose={() => setAgentPicker({ open: false })}
+        businessCode={businessCode}
+        farmerUserId={farmerDetail.userId}
+        mode={agentPicker.open ? agentPicker.mode : 'assign'}
+        excludeAgentIds={assignedAgentIdsForPicker}
+        onSuccess={onFarmerUpdated}
+      />
+      <RemoveOrganizationFarmerAgentModal
+        isOpen={removeAgentTarget != null}
+        onClose={() => {
+          if (!isRemovingAgent) {
+            setRemoveAgentTarget(null);
+          }
+        }}
+        onConfirm={() => void handleConfirmRemoveAgent()}
+        agentName={removeAgentTarget?.agentName}
+        isRemoving={isRemovingAgent}
+      />
     </div>
   );
 };
 
 export default OrganizationFarmerDetailsPage;
-

@@ -3,11 +3,11 @@ import OrganizationAgentsManagement from "@/features/Organization/AgentsManageme
 import ViewOrganizationAgent from "@/features/Organization/AgentsManagement/ViewOrganizationAgent";
 import OrganizationFarmerManagement from "@/features/Organization/FarmersManagement/OrganizationFarmerManagement";
 import OrganizationFarmLandMeasurementView from "@/features/Organization/FarmersManagement/OrganizationFarmLandMeasurementView";
-import ViewOrganizationFarmDetails from "@/features/Organization/FarmersManagement/ViewOrganizationFarmDetails";
 import ViewOrganizationFarmer from "@/features/Organization/FarmersManagement/ViewOrganizationFarmer";
 import OrganizationInputFinancing from "@/features/Organization/Financing/OrganizationInputFinancing";
 import OrganizationMembershipManagement from "@/features/Organization/MembershipManagement/OrganizationMembershipManagement";
-import OrganizationDashboard from "@/features/Organization/overview/OrganizationDashboard";
+import OrganizationMembershipProfilePage from "@/features/Organization/MembershipManagement/OrganizationMembershipProfilePage";
+import ViewOrganizationMembershipFarmer from "@/features/Organization/MembershipManagement/ViewOrganizationMembershipFarmer";
 import OrganizationProfile from "@/features/Organization/Profile/OrganizationProfile";
 import OrganizationReports from "@/features/Organization/Reports/OrganizationReports";
 import OrganizationSettings from "@/features/Organization/Settings/OrganizationSettings";
@@ -16,12 +16,7 @@ import OrganizationWarehouseManagement from "@/features/Organization/WarehouseMa
 
 
 export const organizationDashboardRoutes = [
-  {
-    id: 1,
-    name: 'Overview',
-    path: 'organization',
-    element: OrganizationDashboard,
-  },
+
   {
     id: 2,
     name: 'Agent Management',
@@ -47,18 +42,6 @@ export const organizationDashboardRoutes = [
     element: ViewOrganizationFarmer,
   },
   {
-    id: 6,
-    name: 'Farm Details',
-    path: 'organization/farmers/view-farmer/:farmerUserId/farm/:farmId/farmerId/:farmerId',
-    element: ViewOrganizationFarmDetails,
-  },
-  {
-    id: 7,
-    name: 'View Farm',
-    path: 'organization/farmers/farm/:farmId',
-    element: ViewOrganizationFarmDetails,
-  },
-  {
     id: 8,
     name: 'Land Measurement',
     path: 'organization/farmers/farm/:farmId/land-measurement',
@@ -72,42 +55,54 @@ export const organizationDashboardRoutes = [
   },
   {
     id: 10,
+    name: 'View Membership',
+    path: 'organization/membership/:membershipUserId',
+    element: OrganizationMembershipProfilePage,
+  },
+  {
+    id: 11,
+    name: 'View Membership Farmer',
+    path: 'organization/membership/:membershipUserId/farmers/:farmerUserId',
+    element: ViewOrganizationMembershipFarmer,
+  },
+  {
+    id: 12,
     name: 'Warehouse',
     path: 'organization/warehouse',
     element: OrganizationWarehouseManagement,
   },
   {
-    id: 11,
+    id: 13,
     name: 'Wallet',
     path: 'organization/wallet',
     element: OrganizationWallet,
   },
   {
-    id: 12,
+    id: 14,
     name: 'Input Financing',
     path: 'organization/input-financing',
     element: OrganizationInputFinancing,
   },
   {
-    id: 13,
+    id: 15,
     name: 'Activities',
     path: 'organization/activities',
     element: OrganizationActivities,
   },
   {
-    id: 14,
+    id: 16,
     name: 'Reports',
     path: 'organization/reports',
     element: OrganizationReports,
   },
   {
-    id: 15,
+    id: 17,
     name: 'Profile',
     path: 'organization/profile',
     element: OrganizationProfile,
   },
   {
-    id: 16,
+    id: 18,
     name: 'Settings',
     path: 'organization/settings',
     element: OrganizationSettings,
