@@ -264,6 +264,7 @@ export interface AgentManagementOverviewResponse {
     data: {
        totalAgents: number;
         totalActiveLocations: number;
+        totalInputDisbursed: number;
         totalEquityPaid: number;
         totalProduceSold: number;
     };

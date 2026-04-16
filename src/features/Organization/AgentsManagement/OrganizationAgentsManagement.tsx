@@ -2,6 +2,7 @@ import { Building2, CircleDot, Filter, MapPinPlus, MoreHorizontal, Plus, Search 
 import { type ReactNode, useCallback, useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 
+import { Active_Locations, Total_Agents, Total_Equity_Paid, Total_Input_Disbursement, Total_Product_Sold } from '@/components/iconSvgs';
 import AddOrganizationAgentDrawer from '@/features/Organization/AgentsManagement/AddOrganizationAgentDrawer';
 import CreateOrganizationLocationDrawer from '@/features/Organization/AgentsManagement/CreateOrganizationLocationDrawer';
 import CreateOrganizationRoleModal from '@/features/Organization/AgentsManagement/CreateOrganizationRoleModal';
@@ -219,29 +220,35 @@ const OrganizationAgentsManagement = () => {
         </div>
       </div>
 
-      <div className="mb-6 grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-4">
+      <div className="mb-6 grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-5">
         <OverviewCard
           title="Total Agent"
           value={overviewLoading ? '...' : formatCount(overview?.totalAgents)}
-          icon={<CircleDot className="h-4 w-4 text-[#B48B60]" />}
+          icon={<Total_Agents />}
           error={overviewError}
         />
         <OverviewCard
           title="Active Locations"
           value={overviewLoading ? '...' : formatCount(overview?.totalActiveLocations)}
-          icon={<MapPinPlus className="h-4 w-4 text-[#8E9F63]" />}
+          icon={<Active_Locations />}
+          error={overviewError}
+        />
+        <OverviewCard
+          title="Total Inputs Disbursed"
+          value={overviewLoading ? '...' : formatCount(overview?.totalInputDisbursed)}
+          icon={<Total_Input_Disbursement />}
           error={overviewError}
         />
         <OverviewCard
           title="Total Equity Paid"
           value={overviewLoading ? '...' : formatCurrency(overview?.totalEquityPaid)}
-          icon={<CircleDot className="h-4 w-4 text-[#63A892]" />}
+          icon={<Total_Equity_Paid />}
           error={overviewError}
         />
         <OverviewCard
           title="Total Product Sold"
           value={overviewLoading ? '...' : formatCount(overview?.totalProduceSold)}
-          icon={<CircleDot className="h-4 w-4 text-[#7583C4]" />}
+          icon={<Total_Product_Sold />}
           error={overviewError}
         />
       </div>
@@ -513,12 +520,12 @@ interface OverviewCardProps {
 
 const OverviewCard = ({ title, value, icon, error }: OverviewCardProps) => {
   return (
-    <div className="rounded-[14px] border border-[#e4e4e6] bg-white p-4">
-      <div className="mb-3 inline-flex rounded-full bg-[#f5f5f5] p-2">
+    <div className="rounded-[12px] border border-[#EFEFF3] bg-white p-4">
+      <div className="mb-3">
         {icon}
       </div>
       <p className="text-[13px] text-[#7a7a7a]">{title}</p>
-      <p className="mt-1 text-[28px] font-semibold leading-none text-[#1e1e1e]">{error ? '--' : value}</p>
+      <p className="mt-1 text-[20px] font-semibold leading-none text-[#1e1e1e]">{error ? '--' : value}</p>
     </div>
   );
 };
