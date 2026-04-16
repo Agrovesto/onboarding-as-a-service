@@ -69,3 +69,7 @@ export {default as Total_Input_Received} from './total-input-receive-icon.svg';
 export {default as Total_Farms_Icon} from './total-farms-icon.svg';
 export {default as Total_Wallet_Balance_Icon} from './total-wallet-icon.svg';
 export {default as Farm_Green_Icon} from './farm-green-icon.svg';
+
+export {default as Volume_Sold_Icon} from './volume-sold-icon.svg';
+export {default as Revenue_Icon} from './revenue-icon.svg';
+export {default as Average_Sale_Value_Icon} from './average-sale-value-icon.svg';

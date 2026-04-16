@@ -14,16 +14,12 @@ import type {
 } from '@/services/organization/type';
 import { sharedApis } from '@/services/shared';
 import { UserType } from '@/utils/functions/Enums';
+import { getNinBvnValidationMessage, normalizeNinBvnInput, NIN_BVN_DIGIT_LENGTH, sanitizeNinBvnDigits } from '@/utils/ninBvn';
 
 const GENDER_OPTIONS = ['Male', 'Female', 'Other'] as const;
 
 type LocationOption = GetLocationsResponse['data'][number];
 type OrganizationRoleRow = GetOrganizationRolesResponse['data'][number];
-
-const MAX_BVN_NIN_DIGITS = 11;
-
-const sanitizeDigits = (value: string, maxLen: number): string =>
-  value.replace(/\D/g, '').slice(0, maxLen);
 
 interface AddOrganizationAgentDrawerProps {
   isOpen: boolean;
@@ -259,22 +255,9 @@ const AddOrganizationAgentDrawer = ({
       toast.error('Community / location is required');
       return false;
     }
-    const bvnDigits = bvn.trim();
-    const ninDigits = nin.trim();
-    if (!bvnDigits) {
-      toast.error('BVN is required');
-      return false;
-    }
-    if (!/^\d+$/.test(bvnDigits) || bvnDigits.length > MAX_BVN_NIN_DIGITS) {
-      toast.error(`BVN must be numeric only (max ${MAX_BVN_NIN_DIGITS} digits)`);
-      return false;
-    }
-    if (!ninDigits) {
-      toast.error('NIN is required');
-      return false;
-    }
-    if (!/^\d+$/.test(ninDigits) || ninDigits.length > MAX_BVN_NIN_DIGITS) {
-      toast.error(`NIN must be numeric only (max ${MAX_BVN_NIN_DIGITS} digits)`);
+    const ninBvnError = getNinBvnValidationMessage(nin, bvn, 'required');
+    if (ninBvnError) {
+      toast.error(ninBvnError);
       return false;
     }
     return true;
@@ -326,8 +309,8 @@ const AddOrganizationAgentDrawer = ({
       state: selectedState?.state ?? '',
       lga: selectedLga?.name ?? '',
       ward: selectedWard?.name ?? '',
-      bvn: bvn.trim(),
-      nin: nin.trim(),
+      bvn: normalizeNinBvnInput(bvn),
+      nin: normalizeNinBvnInput(nin),
       roleId: roleId as number,
       locationId: locationId as number,
     };
@@ -496,11 +479,11 @@ const AddOrganizationAgentDrawer = ({
                     type="text"
                     inputMode="numeric"
                     autoComplete="off"
-                    maxLength={MAX_BVN_NIN_DIGITS}
+                    maxLength={NIN_BVN_DIGIT_LENGTH}
                     value={bvn}
-                    onChange={(e) => setBvn(sanitizeDigits(e.target.value, MAX_BVN_NIN_DIGITS))}
+                    onChange={(e) => setBvn(sanitizeNinBvnDigits(e.target.value))}
                     className="w-full rounded-[12px] border border-[#E4E4E6] px-3 py-2.5 text-[14px] outline-none focus:border-transparent focus:ring-2 focus:ring-[#059669]"
-                    placeholder={`Up to ${MAX_BVN_NIN_DIGITS} digits`}
+                    placeholder={`Up to ${NIN_BVN_DIGIT_LENGTH} digits`}
                   />
                 </div>
                 <div>
@@ -509,11 +492,11 @@ const AddOrganizationAgentDrawer = ({
                     type="text"
                     inputMode="numeric"
                     autoComplete="off"
-                    maxLength={MAX_BVN_NIN_DIGITS}
+                    maxLength={NIN_BVN_DIGIT_LENGTH}
                     value={nin}
-                    onChange={(e) => setNin(sanitizeDigits(e.target.value, MAX_BVN_NIN_DIGITS))}
+                    onChange={(e) => setNin(sanitizeNinBvnDigits(e.target.value))}
                     className="w-full rounded-[12px] border border-[#E4E4E6] px-3 py-2.5 text-[14px] outline-none focus:border-transparent focus:ring-2 focus:ring-[#059669]"
-                    placeholder={`Up to ${MAX_BVN_NIN_DIGITS} digits`}
+                    placeholder={`Up to ${NIN_BVN_DIGIT_LENGTH} digits`}
                   />
                 </div>
               </div>

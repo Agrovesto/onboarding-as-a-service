@@ -185,7 +185,33 @@ export interface FarmerFarmDetailsResponse {
     succeeded: boolean;
     message: string;
     data: {
-        farm: FarmListItem;
+        farmId: number;
+        dateAdded: string;
+        addedBy: string | null;
+        addedById: string;
+        addedByType: string;
+        mappingStatus: string;
+        capturedOn: string;
+        capturedBy: string | null;
+        capturedByType: string;
+        capturedById: string;
+        accuracy: string | null;
+        documents: null;
+        coordinates: {
+            latitude: number;
+            longitude: number;
+            order: number;
+        }[];
+            measurementDetails: {
+                mappingAccuracy: string | null;
+                pinnedLongitude: number;
+                pinnedLatitude: number;
+                measuredArea: number;
+                areaUnit: number;
+                measurementMode: string;
+                distanceCovered: number;
+                measurementDate: string;
+            };
     };
 }
 

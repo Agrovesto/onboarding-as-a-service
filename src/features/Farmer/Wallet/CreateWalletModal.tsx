@@ -12,6 +12,7 @@ import { farmerApis } from '@/services/farmer';
 import type { CreateFarmerWalletPayload, WalletProviders } from '@/services/farmer/type';
 import { selectOrganizations, selectUser } from '@/states/slices/authReducer';
 import { selectBusinessCode } from '@/states/slices/businessReducer';
+import { getNinValidationMessage, isNinBvnComplete, normalizeNinBvnInput } from '@/utils/ninBvn';
 
 
 function formatCreateWalletError(error: unknown): string {
@@ -111,7 +112,7 @@ const CreateWalletModal = ({ isOpen, onClose, onSuccess }: CreateWalletModalProp
   const canContinueStep2 =
     phone.trim().length > 0 &&
     fullName.trim().length > 0 &&
-    nin.trim().length > 0 &&
+    isNinBvnComplete(nin) &&
     dob.trim().length > 0 &&
     pinOk;
 
@@ -122,6 +123,11 @@ const CreateWalletModal = ({ isOpen, onClose, onSuccess }: CreateWalletModalProp
 
   const handleCreate = async () => {
     if (!provider || !user?.id) return;
+    const ninErr = getNinValidationMessage(nin, true);
+    if (ninErr) {
+      toast.error(ninErr);
+      return;
+    }
     setSubmitting(true);
     try {
       const payload: CreateFarmerWalletPayload = {
@@ -129,7 +135,7 @@ const CreateWalletModal = ({ isOpen, onClose, onSuccess }: CreateWalletModalProp
         isDefault,
         phoneNumber: phone.trim(),
         fullName: fullName.trim(),
-        nin: nin.trim(),
+        nin: normalizeNinBvnInput(nin),
         dob: dob.trim(),
         transactionPin: transactionPin.trim(),
       };

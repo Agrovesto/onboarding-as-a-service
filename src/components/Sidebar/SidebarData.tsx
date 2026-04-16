@@ -26,7 +26,6 @@ import {
   Settings_Active_Icon,
   Settings_Inactive_Icon,
   User_Group_Active_Icon,
-  Farms_Icon,
   User_Group_Inactive_Icon,
   Warehouse_Active_Icon,
   Warehouse_Inactive_Icon,
@@ -112,13 +111,6 @@ export const agentSidebarLinks = [
     iconInActive: <SettingsIcon />,
     alt: "Settings",
   },
-  // {
-  //   label: "Notification",
-  //   path: "/agent/notification",
-  //   icon: <UserIcon />,
-  //   iconInActive: <UserIcon />,
-  //   alt: "Notification",
-  // },
 ];
 
 export const farmerSidebarLinks = [
@@ -672,18 +664,7 @@ export const organizeFarmerLinks = (): SidebarSection[] => {
 
 export const organizeOrganizationLinks = (): SidebarSection[] => {
   return [
-    {
-      title: 'OVERVIEW',
-      links: [
-        {
-          label: 'Dashboard',
-          path: '/organization',
-          icon: <img src={Dashboard_Active_Icon} alt="Dashboard Home Icon" />,
-          iconInActive: <img src={Dashboard_Inactive_Icon} alt="Dashboard Inactive Icon" />,
-          alt: 'Dashboard',
-        },
-      ],
-    },
+
     {
       title: 'OPERATIONS',
       links: [

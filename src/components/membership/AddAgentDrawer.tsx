@@ -11,6 +11,7 @@ import type { CreateMembershipAgentPayload } from '@/services/membership/type';
 import { sharedApis } from '@/services/shared';
 import { selectBusinessCode } from '@/states/slices/businessReducer';
 import { UserType } from '@/utils/functions/Enums';
+import { getNinBvnValidationMessage, normalizeNinBvnInput } from '@/utils/ninBvn';
 
 const GENDER_OPTIONS = ['Male', 'Female', 'Other'];
 
@@ -186,6 +187,11 @@ const AddAgentDrawer = ({ isOpen, onClose, onSuccess, businessCode }: AddAgentDr
       toast.error('Business code is required');
       return;
     }
+    const ninBvnError = getNinBvnValidationMessage(nin, bvn, 'required');
+    if (ninBvnError) {
+      toast.error(ninBvnError);
+      return;
+    }
     const payload: CreateMembershipAgentPayload = {
       firstName: firstName.trim(),
       middleName: middleName.trim(),
@@ -197,8 +203,8 @@ const AddAgentDrawer = ({ isOpen, onClose, onSuccess, businessCode }: AddAgentDr
       state: selectedState?.state ?? '',
       lga: selectedLga?.name ?? '',
       ward: selectedWard?.name ?? '',
-      bvn: bvn.trim(),
-      nin: nin.trim(),
+      bvn: normalizeNinBvnInput(bvn),
+      nin: normalizeNinBvnInput(nin),
     };
     setIsLoading(true);
     try {

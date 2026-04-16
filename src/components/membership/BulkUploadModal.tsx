@@ -3,10 +3,13 @@ import { X, Download } from 'lucide-react';
 import { useState, Fragment, useRef } from 'react';
 import toast from 'react-hot-toast';
 
+import Farmer_Bulk_Upload_Template from '@/assets/bulk-upload-template/Farmer_upload_template.xlsx';
 import { Bulk_Upload_Icon, Upload_document_icon } from '@/assets/images';
 import { bulkUploadFarmers } from '@/services/agent';
 import { bulkOnboardMembership } from '@/services/membership';
+import { createOrganizationFarmerBulkUpload } from '@/services/organization';
 import { UserType } from '@/utils/functions/Enums';
+
 
 interface BulkUploadModalProps {
   isOpen: boolean;
@@ -17,20 +20,32 @@ interface BulkUploadModalProps {
   membershipIds?: string[];
   /** When true, use membership POV endpoint (backend infers membership from auth). No cooperativeIds sent. */
   useMembershipEndpoint?: boolean;
+  /** When true, use organization farmer bulk onboard endpoint. */
+  useOrganizationEndpoint?: boolean;
 }
 
-const BulkUploadModal = ({ isOpen, onClose, onSuccess, businessCode, membershipIds = [], useMembershipEndpoint = false }: BulkUploadModalProps) => {
+const BulkUploadModal = ({
+  isOpen,
+  onClose,
+  onSuccess,
+  businessCode,
+  membershipIds = [],
+  useMembershipEndpoint = false,
+  useOrganizationEndpoint = false,
+}: BulkUploadModalProps) => {
   const [file, setFile] = useState<File | null>(null);
   const [isUploading, setIsUploading] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
-
+  const [isDownloadingTemplate, setIsDownloadingTemplate] = useState(false);
   const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const selectedFile = e.target.files?.[0];
     if (selectedFile) {
-      // Validate file type
-      const validTypes = ['application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', 'application/vnd.ms-excel', 'application/pdf', 'image/png'];
+      const validTypes = [
+        'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+        'application/vnd.ms-excel',
+      ];
       if (!validTypes.includes(selectedFile.type)) {
-        toast.error('Please upload a valid file (Excel, PDF, or PNG)');
+        toast.error('Please upload a valid Excel file (.xlsx)');
         return;
       }
       // Validate file size (2MB)
@@ -52,9 +67,12 @@ const BulkUploadModal = ({ isOpen, onClose, onSuccess, businessCode, membershipI
     e.stopPropagation();
     if (e.dataTransfer.files.length === 0) return;
     const droppedFile = e.dataTransfer.files[0];
-    const validTypes = ['application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', 'application/vnd.ms-excel', 'application/pdf', 'image/png'];
+    const validTypes = [
+      'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+      'application/vnd.ms-excel',
+    ];
     if (!validTypes.includes(droppedFile.type)) {
-      toast.error('Please upload a valid file (Excel, PDF, or PNG)');
+      toast.error('Please upload a valid Excel file (.xlsx)');
       return;
     }
     if (droppedFile.size > 2 * 1024 * 1024) {
@@ -65,9 +83,21 @@ const BulkUploadModal = ({ isOpen, onClose, onSuccess, businessCode, membershipI
   };
 
   const handleDownloadTemplate = () => {
-    // Create a download link for template
-    // This would typically fetch a template file from the server
-    toast('Template download feature coming soon');
+    setIsDownloadingTemplate(true);
+    try {
+      const templateUrl: string = String(Farmer_Bulk_Upload_Template);
+      const link = document.createElement('a');
+      link.href = templateUrl;
+      link.download = 'farmer-bulk-upload-template.xlsx';
+      document.body.appendChild(link);
+      link.click();
+      document.body.removeChild(link);
+    } catch (error: unknown) {
+      console.error('Error downloading template:', error);
+      toast.error('Unable to download template');
+    } finally {
+      setIsDownloadingTemplate(false);
+    }
   };
 
   const handleUpload = async () => {
@@ -81,7 +111,7 @@ const BulkUploadModal = ({ isOpen, onClose, onSuccess, businessCode, membershipI
       return;
     }
 
-    if (!useMembershipEndpoint) {
+    if (!useMembershipEndpoint && !useOrganizationEndpoint) {
       const cooperativeIds = membershipIds.filter(Boolean);
       if (cooperativeIds.length === 0) {
         toast.error('Valid membership IDs are required');
@@ -99,13 +129,23 @@ const BulkUploadModal = ({ isOpen, onClose, onSuccess, businessCode, membershipI
           { businessCode, userType: UserType.FARMER },
           formData
         );
-        const { total, successful, failed, errors } = response.data ?? {};
-        if (failed !== undefined && failed > 0 && errors.length) {
-          toast.success(`${successful ?? 0} farmers uploaded. ${failed} failed.`);
+        const { total, successful, failed, errors } = response.data;
+        if (failed > 0 && errors.length > 0) {
+          toast.success(`${successful} farmers uploaded. ${failed} failed.`);
           errors.slice(0, 3).forEach((msg) => toast.error(msg));
         } else {
-          toast.success(`${successful ?? total ?? 0} farmers uploaded successfully`);
+          toast.success(`${successful || total} farmers uploaded successfully`);
         }
+      } else if (useOrganizationEndpoint) {
+        const response = await createOrganizationFarmerBulkUpload(
+          { businessCode, userType: UserType.FARMER },
+          formData
+        );
+        if (!response.succeeded) {
+          toast.error(response.message || 'Failed to upload farmers');
+          return;
+        }
+        toast.success(response.message || 'Farmers uploaded successfully');
       } else {
         const cooperativeIds = membershipIds.filter(Boolean);
         await bulkUploadFarmers(
@@ -130,6 +170,7 @@ const BulkUploadModal = ({ isOpen, onClose, onSuccess, businessCode, membershipI
     setFile(null);
     onClose();
   };
+
 
   return (
     <Transition appear show={isOpen} as={Fragment}>
@@ -188,8 +229,8 @@ const BulkUploadModal = ({ isOpen, onClose, onSuccess, businessCode, membershipI
                       onClick={handleDownloadTemplate}
                       className="flex items-center gap-2 px-4 py-2 bg-white border border-[#e4e4e6] rounded-[16px] text-[#686868] text-[13px] font-medium hover:bg-[#f1f1f3] transition-colors"
                     >
-                      Download template
-                      <Download className="w-4 h-4" />
+                      {isDownloadingTemplate ? <span className="text-[13px] font-medium">Downloading template...</span> : (<><span className="text-[13px] font-medium">Download template</span> <Download className="w-4 h-4" /> </>)}
+
 
                     </button>
                   </div>
@@ -213,7 +254,7 @@ const BulkUploadModal = ({ isOpen, onClose, onSuccess, businessCode, membershipI
                     <input
                       ref={fileInputRef}
                       type="file"
-                      accept=".xlsx,.xls,.pdf,.png"
+                      accept=".xlsx,.xls"
                       onChange={handleFileChange}
                       className="hidden"
                     />
@@ -229,7 +270,7 @@ const BulkUploadModal = ({ isOpen, onClose, onSuccess, businessCode, membershipI
                       <div className="space-y-2">
                         <img src={Upload_document_icon} alt="upload document" className="w-8 h-8 mx-auto" />
                         <p className="text-[#059669] text-[14px] font-medium">Upload Document</p>
-                        <p className="text-[#686868] text-[12px]">pdf, png • up to 2mb</p>
+                        <p className="text-[#686868] text-[12px]">xlsx, xls • up to 2mb</p>
                       </div>
                     )}
                   </div>

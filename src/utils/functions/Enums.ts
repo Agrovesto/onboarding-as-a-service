@@ -40,7 +40,7 @@ export enum UserType {
 
   export const userTypeRoutes: Record<UserType, string> = {
     [UserType.BUSINESS]: '/',
-    [UserType.ORGANIZATION]: '/organization',
+    [UserType.ORGANIZATION]: '/organization/agents',
     [UserType.AGENT]: '/agent',
     [UserType.COOPERATIVE]: '/',
     [UserType.MEMBERSHIP]: '/membership',
