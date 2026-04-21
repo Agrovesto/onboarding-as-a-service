@@ -5,7 +5,11 @@ import toast from 'react-hot-toast';
 
 import { Link_Farmer_To_Coop_Icon } from '@/assets/images';
 import { validatePhoneNumber, validateEmail } from '@/helperFunction/utils';
-import { getNinBvnValidationMessage, normalizeNinBvnInput } from '@/utils/ninBvn';
+import {
+  getNinBvnValidationMessage,
+  normalizeNinBvnInput,
+  sanitizeNinBvnDigits,
+} from '@/utils/ninBvn';
 
 interface EditPersonalInformationModalProps {
   isOpen: boolean;
@@ -68,8 +72,8 @@ const EditPersonalInformationModal = ({
       );
       setPhoneNumber(currentInfo.phoneNumber || '');
       setEmail(currentInfo.email || '');
-      setBvn(currentInfo.bvn || '');
-      setNin(currentInfo.nin || '');
+      setBvn(sanitizeNinBvnDigits(currentInfo.bvn || ''));
+      setNin(sanitizeNinBvnDigits(currentInfo.nin || ''));
       setPhoneError('');
       setEmailError('');
       setPhoneTouched(false);
@@ -371,7 +375,7 @@ const EditPersonalInformationModal = ({
                     <input
                       type="text"
                       value={bvn}
-                      onChange={(e) => setBvn(e.target.value)}
+                      onChange={(e) => setBvn(sanitizeNinBvnDigits(e.target.value))}
                       placeholder="Enter BVN"
                       maxLength={11}
                       className="w-full bg-white border border-[#e4e4e6] rounded-[12px] px-4 py-3 text-[13px] text-[#1e1e1e] focus:outline-none focus:border-[#059669]"
@@ -386,7 +390,7 @@ const EditPersonalInformationModal = ({
                     <input
                       type="text"
                       value={nin}
-                      onChange={(e) => setNin(e.target.value)}
+                      onChange={(e) => setNin(sanitizeNinBvnDigits(e.target.value))}
                       placeholder="Enter NIN"
                       maxLength={11}
                       className="w-full bg-white border border-[#e4e4e6] rounded-[12px] px-4 py-3 text-[13px] text-[#1e1e1e] focus:outline-none focus:border-[#059669]"

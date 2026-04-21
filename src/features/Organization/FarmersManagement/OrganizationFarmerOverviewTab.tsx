@@ -4,6 +4,7 @@ import { useMemo } from 'react';
 import toast from 'react-hot-toast';
 import { Link } from 'react-router-dom';
 
+import { Pencil_Icon, User_sharing_Icon } from '@/assets/images';
 import type { GetOrganizationFarmerDetailResponse } from '@/services/organization/type';
 
 const formatDate = (dateString: string | undefined): string => {
@@ -33,6 +34,9 @@ export interface OrganizationFarmerOverviewTabProps {
   onOpenChangeAgent: () => void;
   onRemoveAgentClick: (payload: { agentId: number; agentName: string }) => void;
   isRemovingAgent: boolean;
+  onOpenUploadLiveImage: () => void;
+  onOpenEditPersonalInfo: () => void;
+  onOpenEditLocation: () => void;
 }
 
 const OrganizationFarmerOverviewTab = ({
@@ -45,6 +49,9 @@ const OrganizationFarmerOverviewTab = ({
   onOpenChangeAgent,
   onRemoveAgentClick,
   isRemovingAgent,
+  onOpenUploadLiveImage,
+  onOpenEditPersonalInfo,
+  onOpenEditLocation,
 }: OrganizationFarmerOverviewTabProps) => {
   const personalInfo = farmerDetail;
   const agentRows = farmerDetail.agents;
@@ -62,20 +69,38 @@ const OrganizationFarmerOverviewTab = ({
   }, [farmerDetail.valueChainItems]);
 
   const farmSizeTotalHa = farmerDetail.farmSize;
+  const farmerImageUrl: string | null = farmerDetail.farmerImage ?? null;
+  const dateOfBirth: string | undefined = farmerDetail.dateOfBirth ?? undefined;
 
   return (
     <div className="space-y-6 p-4 lg:mb-0 mb-20">
       <div className="bg-[#ffffff] border border-[#E4E4E6] rounded-[16px] p-6">
         <div className="flex flex-col gap-4 lg:flex-row items-center justify-between pb-4">
           <div className="flex items-center gap-6">
-            <div className="h-24 rounded-full w-24 bg-white flex items-center justify-center border-2 border-white">
-              <span className="text-[#686868] text-[32px] font-medium">{initials}</span>
-            </div>
+            {farmerImageUrl ? (
+              <img
+                src={farmerImageUrl}
+                alt={personalInfo.name}
+                className="w-24 h-24 rounded-full object-cover border-2 border-white"
+              />
+            ) : (
+              <div className="h-24 rounded-full w-24 bg-white flex items-center justify-center border-2 border-white">
+                <span className="text-[#686868] text-[32px] font-medium">{initials}</span>
+              </div>
+            )}
             <div>
               <p className="text-[#686868] text-[13px] mb-1">{personalInfo.userId || 'N/A'}</p>
               <h2 className="text-[#1e1e1e] text-[20px] font-semibold mb-3">{personalInfo.name}</h2>
             </div>
           </div>
+          <button
+            type="button"
+            onClick={onOpenUploadLiveImage}
+            className="flex lg:w-auto w-full items-center justify-center gap-2 px-4 py-[10px] bg-white border border-[#e4e4e6] rounded-[16px] text-[#686868] text-[13px] font-medium hover:bg-[#f1f1f3] transition-colors"
+          >
+            <img src={User_sharing_Icon} alt="user sharing" />
+            Upload live image
+          </button>
         </div>
 
         <div className="flex flex-col lg:flex-row lg:items-center justify-between lg:w-[410.32px] w-full gap-4">
@@ -99,8 +124,16 @@ const OrganizationFarmerOverviewTab = ({
       </div>
 
       <div className="bg-white border border-[#e4e4e6] rounded-[16px]">
-        <div className="rounded-t-[16px] bg-[#f8f8f8] mb-4 px-4 py-3 border-b border-[#e4e4e6]">
+        <div className="rounded-t-[16px] bg-[#f8f8f8] mb-4 px-4 py-3 border-b border-[#e4e4e6] flex items-center justify-between">
           <h3 className="text-[#989898] text-[16px] font-medium">Personal Information</h3>
+          <button
+            type="button"
+            onClick={onOpenEditPersonalInfo}
+            className="flex items-center gap-2 px-[16px] py-[10px] bg-white border border-[#e4e4e6] rounded-[16px] text-[#686868] text-[13px] font-medium hover:bg-[#f1f1f3] transition-colors"
+          >
+            <img src={Pencil_Icon} alt="edit personal information" />
+            Edit details
+          </button>
         </div>
 
         <div className="grid grid-cols-1 md:grid-cols-3 gap-6 p-6">
@@ -110,7 +143,7 @@ const OrganizationFarmerOverviewTab = ({
           </div>
           <div>
             <p className="text-[#686868] text-[16px] mb-1">Date of Birth</p>
-            <p className="text-[#1e1e1e] text-[14px] font-medium">N/A</p>
+            <p className="text-[#1e1e1e] text-[14px] font-medium">{formatDate(dateOfBirth)}</p>
           </div>
           <div>
             <p className="text-[#686868] text-[16px] mb-1">Phone Number</p>
@@ -124,18 +157,26 @@ const OrganizationFarmerOverviewTab = ({
           </div>
           <div>
             <p className="text-[#686868] text-[16px] mb-1">BVN</p>
-            <p className="text-[#1e1e1e] text-[14px] font-medium">N/A</p>
+            <p className="text-[#1e1e1e] text-[14px] font-medium">{personalInfo.bvn ?? 'N/A'}</p>
           </div>
           <div>
             <p className="text-[#686868] text-[16px] mb-1">NIN</p>
-            <p className="text-[#1e1e1e] text-[14px] font-medium">N/A</p>
+            <p className="text-[#1e1e1e] text-[14px] font-medium">{personalInfo.nin ?? 'N/A'}</p>
           </div>
         </div>
       </div>
 
       <div className="bg-white border border-[#e4e4e6] rounded-[16px]">
-        <div className="rounded-t-[16px] bg-[#f8f8f8] mb-4 px-4 py-3 border-b border-[#e4e4e6]">
+        <div className="rounded-t-[16px] bg-[#f8f8f8] mb-4 px-4 py-3 border-b border-[#e4e4e6] flex items-center justify-between">
           <h3 className="text-[#989898] text-[16px] font-medium">Location Details</h3>
+          <button
+            type="button"
+            onClick={onOpenEditLocation}
+            className="flex items-center gap-2 px-[16px] py-[10px] bg-white border border-[#e4e4e6] rounded-[16px] text-[#686868] text-[13px] font-medium hover:bg-[#f1f1f3] transition-colors"
+          >
+            <img src={Pencil_Icon} alt="edit location details" />
+            Edit details
+          </button>
         </div>
         <div className="grid grid-cols-1 md:grid-cols-3 gap-6 p-6">
           <div>

@@ -1,6 +1,6 @@
 import { ApiResponse } from '../admin/warehouses/types';
 
-import { AgentManagementOverviewResponse, AssignAgentLocationPayload, AssignAgentRolePayload, AssignAgentToLocationPayload, CreateAgentPayload, CreateAgentResponse, CreateLocationPayload, CreateLocationResponse, CreateOrganizationFarmerPayload, CreateOrganizationMembershipPayload, CreateOrganizationRolePayload, CreateOrganizationRoleResponse, GetAgentActivityLogResponse, GetAgentDetailsResponse, GetAgentInputAllocationResponse, GetAgentLocationAssignmentResponse, GetAgentPerformanceSummaryResponse, GetAgentsResponse, GetAgentSubscribersResponse, GetAgentTransactionHistoryResponse, GetLocationActivityResponse, GetLocationAgentResponse, GetLocationDetailsResponse, GetLocationInventoryResponse, GetLocationsResponse, GetLocationTypesResponse, GetOrganizationFarmerDetailResponse, GetOrganizationFarmerFinancePaymentHistoryResponse, GetOrganizationFarmerFinancePaymentOverviewResponse, GetOrganizationFarmerFinancingDetailResponse, GetOrganizationFarmerFinancingHistoryResponse, GetOrganizationFarmerFinancingOverviewResponse, GetOrganizationFarmerOverviewResponse, GetOrganizationFarmerSalesHistoryResponse, GetOrganizationFarmerSalesOverviewResponse, GetOrganizationFarmersResponse, GetOrganizationMembershipOverviewResponse, GetOrganizationMembershipsResponse, GetOrganizationRolesResponse, OrganizationAssignAgentToFarmerResponse, OrganizationFarmerFarmsResponse, OrganizationProfilePayload } from './type';
+import { AgentManagementOverviewResponse, AssignAgentLocationPayload, AssignAgentRolePayload, AssignAgentToLocationPayload, CreateAgentPayload, CreateAgentResponse, CreateLocationPayload, CreateLocationResponse, CreateOrganizationFarmerPayload, CreateOrganizationMembershipPayload, CreateOrganizationRolePayload, CreateOrganizationRoleResponse, GetAgentActivityLogResponse, GetAgentDetailsResponse, GetAgentInputAllocationResponse, GetAgentLocationAssignmentResponse, GetAgentPerformanceSummaryResponse, GetAgentsResponse, GetAgentSubscribersResponse, GetAgentTransactionHistoryResponse, GetLocationActivityResponse, GetLocationAgentResponse, GetLocationDetailsResponse, GetLocationInventoryResponse, GetLocationsResponse, GetLocationTypesResponse, GetOrganizationFarmerDetailResponse, GetOrganizationFarmerFinancePaymentHistoryResponse, GetOrganizationFarmerFinancePaymentOverviewResponse, GetOrganizationFarmerFinancingDetailResponse, GetOrganizationFarmerFinancingHistoryResponse, GetOrganizationFarmerFinancingOverviewResponse, GetOrganizationFarmerOverviewResponse, GetOrganizationFarmerSalesHistoryResponse, GetOrganizationFarmerSalesOverviewResponse, GetOrganizationFarmersResponse, GetOrganizationMembershipOverviewResponse, GetOrganizationMembershipsResponse, GetOrganizationRolesResponse, OrganizationAssignAgentToFarmerResponse, OrganizationFarmerFarmsResponse, OrganizationMembershipDetailResponse, OrganizationMembershipFarmersResponse, OrganizationProfilePayload } from './type';
 
 import { API } from '@/config';
 import { getFarmDetails } from '@/services/agent';
@@ -357,19 +357,14 @@ export const createOrganizationFarmerBulkUpload = async (params: {
 
 export const OrganizationAssignMembershipToFarmer = async (params: {
   businessCode: string;
-  /** Cooperative / membership ids to assign (comma-separated in query). */
-  cooperativeIds: string[];
-  /** Farmer numeric id (same as account `assign-cooperatives-to-farmer` `id` param). */
-  farmerId: number;
+  membershipIds: number[];
+  farmerUserId: string;
 }): Promise<ApiResponse<unknown>> => {
-  const cooperativeIdsParam = params.cooperativeIds.map((id) => String(id)).filter(Boolean).join(',');
-  const searchParams = new URLSearchParams({
-    businessCode: params.businessCode,
-    cooperativeIds: cooperativeIdsParam,
-    id: String(params.farmerId),
-  });
+  const payload = {
+    membershipIds: params.membershipIds,
+  };
   const response = await API.put<ApiResponse<unknown>>(
-    `/api/v2/organization/assign-cooperatives-to-farmer?${searchParams.toString()}`,
+    `/api/v2/organization/assign-cooperatives-to-farmer?farmerUserId=${params.farmerUserId}&businessCode=${params.businessCode}`, payload
   );
   return response.data;
 };
@@ -377,15 +372,17 @@ export const OrganizationAssignMembershipToFarmer = async (params: {
 export const OrganizationRemoveMembershipFromFarmer = async (params: {
   businessCode: string;
   farmerUserId: string;
-  membershipIds: number;
+  membershipIds: number[];
 }): Promise<ApiResponse<unknown>> => {
   const searchParams = new URLSearchParams({
     businessCode: params.businessCode,
-    id: String(params.membershipIds),
-    userId: params.farmerUserId,
+    farmerUserId: params.farmerUserId,
   });
   const response = await API.put<ApiResponse<unknown>>(
     `/api/v2/organization/remove-farmer-from-cooperative?${searchParams.toString()}`,
+    {
+      membershipIds: params.membershipIds,
+    },
   );
   return response.data;
 };
@@ -520,14 +517,14 @@ export const OrganizationChangeFarmerAgents = async (params: {
 
 export const OrganizationRemoveFarmerFromAgent = async (params: {
   businessCode: string;
-  farmerUserId: string;
+  FarmerUserId: string;
   agentIds: number[];
 }): Promise<ApiResponse<OrganizationAssignAgentToFarmerResponse>> => {
   const payload = {
     agentIds: params.agentIds,
   };
   const response = await API.put<ApiResponse<OrganizationAssignAgentToFarmerResponse>>(
-    `/api/v2/organization/remove-farmer-from-agent?farmerUserId=${params.farmerUserId}&businessCode=${params.businessCode}`, payload
+    `/api/v2/organization/remove-farmer-from-agent?FarmerUserId=${params.FarmerUserId}&businessCode=${params.businessCode}`, payload
   );
   return response.data;
 };
@@ -572,6 +569,55 @@ export const getOrganizationMembershipOverview = async (params: {
 }): Promise<GetOrganizationMembershipOverviewResponse> => {
   const response = await API.get<GetOrganizationMembershipOverviewResponse>(
     `/api/v2/organization/membership-mgt-overview?businessCode=${params.businessCode}`,
+  );
+  return response.data;
+};
+
+export const OrganizationMembershipCreateFarmer = async (params: {
+  businessCode: string;
+  userType: string;
+  userId: string;
+  payload: CreateOrganizationFarmerPayload;
+}): Promise<ApiResponse<unknown>> => {
+  const response = await API.post<ApiResponse<unknown>>(
+    `/api/v2/organization/membership/create-farmer?businessCode=${params.businessCode}&userType=${params.userType}&userId=${params.userId}`, {
+    ...params.payload,
+  }
+  );
+  return response.data;
+};
+
+export const OrganizationMembershipDetail = async (params: {
+  businessCode: string;
+  userId: string;
+}): Promise<OrganizationMembershipDetailResponse> => {
+  const response = await API.get<OrganizationMembershipDetailResponse>(
+    `/api/v2/organization/membership-detail?businessCode=${params.businessCode}&userId=${params.userId}`,
+  );
+  return response.data;
+};
+
+
+export const OrganizationMembershipFarmerFaceCapture = async (params: {
+  businessCode: string;
+  userId: string;
+  payload: FormData;
+}): Promise<ApiResponse<unknown>> => {
+  const response = await API.post<ApiResponse<unknown>>(
+    `/api/v2/profile/farmer-face-capture?businessCode=${params.businessCode}&userId=${params.userId}`, {
+    ...params.payload,
+  }
+  );
+  return response.data;
+};
+
+
+export const OrganizationMembershipFarmers = async (params: {
+  businessCode: string;
+  userId: string;
+}): Promise<OrganizationMembershipFarmersResponse> => {
+  const response = await API.get<OrganizationMembershipFarmersResponse>(
+    `/api/v2/organization/membership/farmers?businessCode=${params.businessCode}&userId=${params.userId}`,
   );
   return response.data;
 };
