@@ -40,6 +40,51 @@ export interface MembershipFarmerListItem {
   landSize: number;
 }
 
+/** Single input obligation row from `farmer-details` wallet payload (API field names may vary). */
+export interface MembershipFarmerWalletInputObligation {
+  inputName?: string;
+  name?: string;
+  totalCost?: number;
+  total?: number;
+  amountPaid?: number;
+  paid?: number;
+  remainingBalance?: number;
+  remaining?: number;
+  percentRepaid?: number;
+  repaymentProgress?: number;
+  [key: string]: unknown;
+}
+
+/** Wallet block on `MembershipFarmerDetailsResponse` (`/api/v2/memberships/farmer-details`). */
+export interface MembershipFarmerWallet {
+  outStandingInputDebt: number;
+  nextDuePaymentAmount: number;
+  nextDuePaymentDate: string;
+  totalWalletBalance: number;
+  transactions: unknown[];
+  inputObligations: MembershipFarmerWalletInputObligation[];
+}
+
+export interface MembershipWalletInputObligationRow {
+  inputName: string;
+  totalCost: number;
+  amountPaid: number;
+  remainingBalance: number;
+  percentRepaid: number;
+}
+
+/** Normalized wallet model for membership farmer wallet UI. */
+export interface MembershipWalletViewData {
+  accountBalance?: number;
+  walletProvider?: string;
+  outstandingInputDebt?: number;
+  nextRepaymentAmount?: number;
+  nextRepaymentDueInDays?: number;
+  nextDuePaymentDate?: string;
+  inputObligations?: MembershipWalletInputObligationRow[];
+  transactions?: unknown[];
+}
+
 export interface MembershipFarmerDetailsResponse {
   location: {
     state: string;
@@ -74,8 +119,21 @@ export interface MembershipFarmerDetailsResponse {
     dateAdded?: string;
     [key: string]: unknown;
   }>;
-  wallet?: unknown;
+  wallet?: MembershipFarmerWallet;
   activityLogs?: unknown[];
+  agents: Array<{
+    agentId: number;
+    agentName: string;
+    agentUserId: string;
+    assignedOn: string;
+    active: boolean;
+  }>;
+  memberships: Array<{
+    membershipId: number;
+    membershipName: string;
+    joinedOn: string;
+    isActive: boolean;
+  }>;
   cooperativeInformation: unknown[];
 }
 

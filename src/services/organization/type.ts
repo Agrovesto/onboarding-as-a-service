@@ -508,6 +508,10 @@ export interface GetOrganizationFarmerDetailResponse {
         phoneNumber: string;
         email: string | null;
         gender: string;
+        dateOfBirth?: string | null;
+        farmerImage?: string | null;
+        bvn?: string | null;
+        nin?: string | null;
         state: string;
         lga: string;
         ward: string;
@@ -783,4 +787,87 @@ export interface GetOrganizationMembershipOverviewResponse {
         totalRecoveryAmount: number;
         totalInputDisbursed: number;
     }
+}
+
+export interface OrganizationMembershipDetailResponse {
+    code: string;
+    succeeded: boolean;
+    message: string;
+    data: {
+        membership: {
+            userId: string;
+            membershipId: number;
+            name: string;
+            membershipType: string;
+            status: string;
+            dateCreated: string;
+            location: string;
+            leaderName: string;
+        },
+        summary: {
+            totalFarmers: number;
+            totalAgents: number;
+            totalFarmSize: number;
+            totalFarms: number;
+            farmsMapped: number;
+            mappingProgressPercentage: number;
+            totalVerifiedFarmers: number;
+            totalUnverifiedFarmers: number;
+        },
+        mappingProgress: {
+            totalFarms: number;
+            completed: number;
+            inProgress: number;
+            notStarted: number;
+        },
+        farmerLinkHistogram: [
+            {
+                year: number;
+                month: number;
+                farmerCount: number;
+            }
+        ],
+        farmerInputDisbursedLinkHistogram: [],
+        recentActivities: [],
+        canAddFarmer: boolean;
+    }
+}
+
+export interface OrganizationMembershipFarmersResponse {
+    
+        code: string;
+        succeeded: boolean;
+        message: string | null;
+        data: {
+            state: string;
+            lga: string;
+            mappingStatus: string;
+            id: number;
+            farmerUserId: string;
+            fullName: string;
+            level: string;
+            dateAdded: string;
+            totalFarms: number;
+            landSize: number;
+            cooperativeId: number;
+            cooperativeName: string | null;
+            dateJoined: string;
+            onboardedBy: string | null;
+            isLeaderAFarmer: boolean;
+            memberShipTypeId: number;
+            name: string | null;
+            membershipType: string | null;
+            location: string | null;
+            ward: string | null;   
+            contactPerson: string | null;
+            email: string | null;
+            phoneNumber: string | null;
+            userId: string | null;
+            tier: string | null;
+        }[];
+        count: number;
+        pageSize: number;
+        pageNumber: number;
+        totalPages: number;
+    
 }

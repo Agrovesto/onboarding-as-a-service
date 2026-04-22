@@ -13,7 +13,7 @@ interface LinkOrganizationMembershipModalProps {
   isOpen: boolean;
   onClose: () => void;
   businessCode: string | null;
-  farmerId: number;
+  farmerUserId: string;
   /** Numeric cooperative / membership ids already assigned to this farmer. */
   existingMembershipIds: number[];
   onSuccess?: () => void | Promise<void>;
@@ -23,7 +23,7 @@ const LinkOrganizationMembershipModal = ({
   isOpen,
   onClose,
   businessCode,
-  farmerId,
+  farmerUserId,
   existingMembershipIds,
   onSuccess,
 }: LinkOrganizationMembershipModalProps) => {
@@ -131,7 +131,7 @@ const LinkOrganizationMembershipModal = ({
       toast.error('Business code is required.');
       return;
     }
-    if (!Number.isFinite(farmerId) || farmerId <= 0) {
+    if (!farmerUserId) {
       toast.error('Farmer id is missing.');
       return;
     }
@@ -140,8 +140,8 @@ const LinkOrganizationMembershipModal = ({
     try {
       const result = await OrganizationAssignMembershipToFarmer({
         businessCode,
-        cooperativeIds: [String(selectedId)],
-        farmerId,
+        membershipIds: [selectedId],
+        farmerUserId,
       });
       if (!result.succeeded) {
         toast.error(result.message);

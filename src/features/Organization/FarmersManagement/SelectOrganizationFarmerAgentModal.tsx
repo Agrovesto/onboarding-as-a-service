@@ -56,13 +56,20 @@ const SelectOrganizationFarmerAgentModal = ({
     setListError(null);
     try {
       const response = await getAgents({ businessCode });
+      const chunk = Array.isArray(response.data) ? response.data : [];
+      // Some environments return succeeded=false while still returning valid data.
+      // Prefer rendering returned rows whenever present.
+      if (chunk.length > 0) {
+        setRows(chunk);
+        setListError(null);
+        return;
+      }
       if (!response.succeeded) {
-        setListError(response.message);
+        setListError(response.message ?? 'Failed to load agents.');
         setRows([]);
         return;
       }
-      const chunk = Array.isArray(response.data) ? response.data : [];
-      setRows(chunk);
+      setRows([]);
     } catch (error: unknown) {
       console.error('getAgents failed', error);
       setListError('Failed to load agents.');

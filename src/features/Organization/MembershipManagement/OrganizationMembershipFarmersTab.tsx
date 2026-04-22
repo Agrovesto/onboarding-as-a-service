@@ -1,9 +1,12 @@
-import { Eye } from 'lucide-react';
+import { Eye, Plus, Upload } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 
-import { getFarmersByMembership } from '@/services/agent';
-import type { GetOrganizationMembershipsResponse } from '@/services/organization/type';
+import BulkUploadModal from '@/components/membership/BulkUploadModal';
+import AddOrganizationFarmerDrawer from '@/features/Organization/FarmersManagement/AddOrganizationFarmerDrawer';
+import { OrganizationMembershipCreateFarmer, OrganizationMembershipFarmers } from '@/services/organization';
+import type { GetOrganizationMembershipsResponse, OrganizationMembershipFarmersResponse } from '@/services/organization/type';
+import { UserType } from '@/utils/functions/Enums';
 
 interface MembershipFarmerRow {
   id: string;
@@ -12,19 +15,6 @@ interface MembershipFarmerRow {
   level: string;
   totalFarms: number;
   landSize: number;
-}
-
-interface ApiMembershipFarmerRow {
-  id?: string;
-  farmerUserId?: string;
-  fullName?: string;
-  name?: string;
-  level?: string;
-  farmerLevel?: string;
-  totalFarms?: number;
-  totalMappedFarms?: number;
-  landSize?: number;
-  totalFarmSizeHectares?: number;
 }
 
 interface OrganizationMembershipFarmersTabProps {
@@ -41,29 +31,27 @@ const OrganizationMembershipFarmersTab = ({
   const [loading, setLoading] = useState<boolean>(true);
   const [error, setError] = useState<string | null>(null);
   const [pageNumber, setPageNumber] = useState<number>(1);
+  const [isBulkUploadOpen, setIsBulkUploadOpen] = useState<boolean>(false);
+  const [isAddFarmerOpen, setIsAddFarmerOpen] = useState<boolean>(false);
   const pageSize = 10;
 
   const fetchRows = useCallback(async (): Promise<void> => {
     setLoading(true);
     setError(null);
     try {
-      const response = await getFarmersByMembership({
+      const response = await OrganizationMembershipFarmers({
         businessCode,
         userId: membership.userId,
-        pageNumber: 1,
-        pageSize: 1000,
       });
-      const data: ApiMembershipFarmerRow[] = Array.isArray(response.data)
-        ? (response.data as ApiMembershipFarmerRow[])
-        : ((response.data as unknown as { farmers?: ApiMembershipFarmerRow[] }).farmers ?? []);
+      const { data }: { data: OrganizationMembershipFarmersResponse['data'] } = response;
       setRows(
         data.map((row) => ({
-          id: String(row.id ?? row.farmerUserId ?? ''),
-          fullName: String(row.fullName ?? row.name ?? 'N/A'),
-          farmerUserId: String(row.farmerUserId ?? ''),
-          level: String(row.level ?? row.farmerLevel ?? 'N/A'),
-          totalFarms: Number(row.totalFarms ?? row.totalMappedFarms ?? 0),
-          landSize: Number(row.landSize ?? row.totalFarmSizeHectares ?? 0),
+          id: String(row.id),
+          fullName: row.fullName,
+          farmerUserId: row.farmerUserId,
+          level: row.level,
+          totalFarms: row.totalFarms,
+          landSize: row.landSize,
         })),
       );
     } catch (err) {
@@ -84,6 +72,24 @@ const OrganizationMembershipFarmersTab = ({
 
   return (
     <div className="space-y-4 p-4">
+      <div className="flex items-center justify-end gap-3">
+        <button
+          type="button"
+          onClick={() => setIsBulkUploadOpen(true)}
+          className="inline-flex items-center gap-2 rounded-[14px] border border-[#e4e4e6] bg-white px-4 py-2 text-[14px] text-[#686868] hover:bg-[#f9fafb]"
+        >
+          <Upload className="h-4 w-4" />
+          Bulk upload
+        </button>
+        <button
+          type="button"
+          onClick={() => setIsAddFarmerOpen(true)}
+          className="inline-flex items-center gap-2 rounded-[14px] border border-[#059669] bg-[#059669] px-4 py-2 text-[14px] text-white shadow-[0px_1px_2px_0px_rgba(12,156,111,0.48)] hover:bg-[#047857]"
+        >
+          <Plus className="h-4 w-4" />
+          Add farmer
+        </button>
+      </div>
       <div className="overflow-x-auto rounded-[12px] border border-[#efeff3] bg-white">
         <table className="min-w-full">
           <thead className="bg-[#fafafa]">
@@ -139,6 +145,33 @@ const OrganizationMembershipFarmersTab = ({
           <button type="button" disabled={pageNumber === totalPages} onClick={() => setPageNumber((prev) => prev + 1)} className="rounded-[10px] border border-[#059669] bg-[#059669] px-3 py-2 text-[13px] text-white disabled:opacity-50">Next</button>
         </div>
       )}
+
+      <BulkUploadModal
+        isOpen={isBulkUploadOpen}
+        onClose={() => setIsBulkUploadOpen(false)}
+        onSuccess={() => {
+          void fetchRows();
+        }}
+        businessCode={businessCode}
+        membershipIds={[String(membership.id)]}
+      />
+
+      <AddOrganizationFarmerDrawer
+        isOpen={isAddFarmerOpen}
+        onClose={() => setIsAddFarmerOpen(false)}
+        onSuccess={() => {
+          setIsAddFarmerOpen(false);
+          void fetchRows();
+        }}
+        businessCode={businessCode}
+        submitFarmer={(payload) =>
+          OrganizationMembershipCreateFarmer({
+            businessCode,
+            userType: UserType.FARMER,
+            userId: membership.userId,
+            payload,
+          })}
+      />
     </div>
   );
 };

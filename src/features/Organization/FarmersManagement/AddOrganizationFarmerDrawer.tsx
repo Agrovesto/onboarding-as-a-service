@@ -35,6 +35,9 @@ interface AddOrganizationFarmerDrawerProps {
   onClose: () => void;
   onSuccess: () => void;
   businessCode: string;
+  submitFarmer?: (
+    payload: CreateOrganizationFarmerPayload,
+  ) => Promise<{ succeeded?: boolean; message?: string | null }>;
 }
 
 const AddOrganizationFarmerDrawer = ({
@@ -42,6 +45,7 @@ const AddOrganizationFarmerDrawer = ({
   onClose,
   onSuccess,
   businessCode,
+  submitFarmer,
 }: AddOrganizationFarmerDrawerProps) => {
   const [isSubmitting, setIsSubmitting] = useState(false);
 
@@ -303,10 +307,12 @@ const AddOrganizationFarmerDrawer = ({
 
     setIsSubmitting(true);
     try {
-      const response = await createOrganizationFarmer(
-        { businessCode, userType: UserType.FARMER },
-        payload,
-      );
+      const response = submitFarmer
+        ? await submitFarmer(payload)
+        : await createOrganizationFarmer(
+          { businessCode, userType: UserType.FARMER },
+          payload,
+        );
       if (!response.succeeded) {
         toast.error(response.message || 'Failed to add farmer');
         return;

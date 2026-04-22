@@ -1,8 +1,12 @@
+import { ArrowLeft } from 'lucide-react';
 import { useCallback, useMemo, useState } from 'react';
 import toast from 'react-hot-toast';
-import { Link, useParams } from 'react-router-dom';
+import { useNavigate, useParams } from 'react-router-dom';
 
+import EditLocationModal from '@/components/farmer/EditLocationModal';
+import EditPersonalInformationModal from '@/components/farmer/EditPersonalInformationModal';
 import RemoveMembershipModal from '@/components/farmer/RemoveMembershipModal';
+import UploadLiveImageModal from '@/components/farmer/UploadLiveImageModal';
 import LinkOrganizationMembershipModal from '@/features/Organization/FarmersManagement/LinkOrganizationMembershipModal';
 import OrganizationFarmerFarmsTab from '@/features/Organization/FarmersManagement/OrganizationFarmerFarmsTab';
 import OrganizationFarmerFinancePaymentTab from '@/features/Organization/FarmersManagement/OrganizationFarmerFinancePaymentTab';
@@ -11,6 +15,7 @@ import OrganizationFarmerOverviewTab from '@/features/Organization/FarmersManage
 import OrganizationFarmerSalesHistoryTab from '@/features/Organization/FarmersManagement/OrganizationFarmerSalesHistoryTab';
 import RemoveOrganizationFarmerAgentModal from '@/features/Organization/FarmersManagement/RemoveOrganizationFarmerAgentModal';
 import SelectOrganizationFarmerAgentModal from '@/features/Organization/FarmersManagement/SelectOrganizationFarmerAgentModal';
+import { updateFarmerProfile } from '@/services/agent';
 import {
   OrganizationRemoveFarmerFromAgent,
   OrganizationRemoveMembershipFromFarmer,
@@ -43,8 +48,14 @@ const OrganizationFarmerDetailsPage = ({
   businessCode,
   onFarmerUpdated,
 }: OrganizationFarmerDetailsPageProps) => {
+  const navigate = useNavigate();
   const { farmerUserId } = useParams<{ farmerUserId: string }>();
+  const farmerIdForUpdate: string | undefined = farmerDetailRaw?.userId;
+
   const [activeTab, setActiveTab] = useState<OrganizationFarmerTab>('overview');
+  const [isUploadImageModalOpen, setIsUploadImageModalOpen] = useState<boolean>(false);
+  const [isEditLocationModalOpen, setIsEditLocationModalOpen] = useState<boolean>(false);
+  const [isEditPersonalInfoModalOpen, setIsEditPersonalInfoModalOpen] = useState<boolean>(false);
   const [isLinkMembershipModalOpen, setIsLinkMembershipModalOpen] = useState<boolean>(false);
   const [removeMembershipTarget, setRemoveMembershipTarget] = useState<{
     membershipId: number;
@@ -55,6 +66,8 @@ const OrganizationFarmerDetailsPage = ({
     { open: false } | { open: true; mode: 'assign' | 'change' }
   >({ open: false });
   const [isRemovingAgent, setIsRemovingAgent] = useState<boolean>(false);
+  const [isUpdatingLocation, setIsUpdatingLocation] = useState<boolean>(false);
+  const [isUpdatingPersonalInfo, setIsUpdatingPersonalInfo] = useState<boolean>(false);
   const [removeAgentTarget, setRemoveAgentTarget] = useState<{
     agentId: number;
     agentName: string;
@@ -75,7 +88,7 @@ const OrganizationFarmerDetailsPage = ({
     try {
       const result = await OrganizationRemoveFarmerFromAgent({
         businessCode,
-        farmerUserId,
+        FarmerUserId: farmerUserId,
         agentIds: [removeAgentTarget.agentId],
       });
       if (!result.succeeded) {
@@ -124,6 +137,85 @@ const OrganizationFarmerDetailsPage = ({
   const farmerDetail = farmerDetailRaw;
   const personalInfo = farmerDetail;
 
+  const handleUpdateLocation = async (locationData: {
+    state: string;
+    lga: string;
+    ward: string;
+  }): Promise<void> => {
+    if (!businessCode || !farmerIdForUpdate) {
+      toast.error('Missing information to update location.');
+      return;
+    }
+    setIsUpdatingLocation(true);
+    try {
+      await updateFarmerProfile({
+        businessCode,
+        farmerId: farmerIdForUpdate,
+        payload: {
+          state: locationData.state,
+          lga: locationData.lga,
+          ward: locationData.ward,
+          location: locationData.ward,
+        },
+      });
+      toast.success('Farmer location updated successfully');
+      setIsEditLocationModalOpen(false);
+      if (onFarmerUpdated) {
+        await onFarmerUpdated();
+      }
+    } catch (error: unknown) {
+      console.error('updateFarmerProfile location failed', error);
+      const axiosError = error as { response?: { data?: { message?: string } } };
+      const message = axiosError.response?.data?.message;
+      toast.error(message ?? 'Failed to update farmer location.');
+    } finally {
+      setIsUpdatingLocation(false);
+    }
+  };
+
+  const handleUpdatePersonalInfo = async (info: {
+    name: string;
+    gender: string;
+    dateOfBirth: string;
+    phoneNumber: string;
+    email: string | null;
+    bvn: string | null;
+    nin: string | null;
+  }): Promise<void> => {
+    if (!businessCode || !farmerIdForUpdate) {
+      toast.error('Missing information to update personal details.');
+      return;
+    }
+    setIsUpdatingPersonalInfo(true);
+    try {
+      await updateFarmerProfile({
+        businessCode,
+        farmerId: farmerIdForUpdate,
+        payload: {
+          name: info.name,
+          gender: info.gender,
+          dateOfBirth: info.dateOfBirth,
+          phoneNumber: info.phoneNumber,
+          email: info.email,
+          bvn: info.bvn,
+          nin: info.nin,
+        },
+      });
+      toast.success('Personal information updated successfully');
+      setIsEditPersonalInfoModalOpen(false);
+      if (onFarmerUpdated) {
+        await onFarmerUpdated();
+      }
+    } catch (error: unknown) {
+      console.error('updateFarmerProfile personal info failed', error);
+      const axiosError = error as { response?: { data?: { message?: string } } };
+      const message = axiosError.response?.data?.message;
+      toast.error(message ?? 'Failed to update personal information.');
+    } finally {
+      setIsUpdatingPersonalInfo(false);
+    }
+  };
+
   const handleConfirmRemoveMembership = async (): Promise<void> => {
     if (!removeMembershipTarget || !businessCode || !farmerDetail.userId) {
       toast.error('Missing information to remove membership.');
@@ -134,7 +226,7 @@ const OrganizationFarmerDetailsPage = ({
       const result = await OrganizationRemoveMembershipFromFarmer({
         businessCode,
         farmerUserId: farmerDetail.userId,
-        membershipIds: removeMembershipTarget.membershipId,
+        membershipIds: [removeMembershipTarget.membershipId],
       });
       if (!result.succeeded) {
         toast.error(result.message);
@@ -159,11 +251,19 @@ const OrganizationFarmerDetailsPage = ({
     <div className="w-full">
       <div className="mb-4 border-b border-[#e4e4e6] p-4">
         <div className="flex items-center gap-2 text-[16px]">
-          <Link to={`${basePath}/farmers`} className="text-[#686868] hover:text-[#059669]">
-            {pageTitle}
-          </Link>
-          <span className="text-[#686868] font-medium">&gt;</span>
-          <span className="text-[#059669] font-medium">{personalInfo.name}</span>
+          <button
+            type="button"
+            onClick={() => {
+              void navigate(-1);
+            }}
+            className="flex shrink-0 items-center justify-center rounded-[10px] p-1.5 text-[#686868] transition-colors hover:bg-[#f5f5f5] hover:text-[#059669]"
+            aria-label={`Back to ${pageTitle}`}
+          >
+            <ArrowLeft className="h-5 w-5" strokeWidth={2} aria-hidden />
+          </button>
+          <span className="text-[#686868]">{pageTitle}</span>
+          <span className="font-medium text-[#686868]">&gt;</span>
+          <span className="font-medium text-[#059669]">{personalInfo.name}</span>
         </div>
       </div>
 
@@ -204,6 +304,9 @@ const OrganizationFarmerDetailsPage = ({
           onOpenChangeAgent={() => setAgentPicker({ open: true, mode: 'change' })}
           onRemoveAgentClick={setRemoveAgentTarget}
           isRemovingAgent={isRemovingAgent}
+          onOpenUploadLiveImage={() => setIsUploadImageModalOpen(true)}
+          onOpenEditPersonalInfo={() => setIsEditPersonalInfoModalOpen(true)}
+          onOpenEditLocation={() => setIsEditLocationModalOpen(true)}
         />
       )}
 
@@ -242,7 +345,7 @@ const OrganizationFarmerDetailsPage = ({
         isOpen={isLinkMembershipModalOpen}
         onClose={() => setIsLinkMembershipModalOpen(false)}
         businessCode={businessCode}
-        farmerId={farmerDetail.farmerId}
+        farmerUserId={farmerUserId ?? ''}
         existingMembershipIds={farmerDetail.memberships.map((m) => m.membershipId)}
         onSuccess={onFarmerUpdated}
       />
@@ -276,6 +379,41 @@ const OrganizationFarmerDetailsPage = ({
         onConfirm={() => void handleConfirmRemoveAgent()}
         agentName={removeAgentTarget?.agentName}
         isRemoving={isRemovingAgent}
+      />
+      <UploadLiveImageModal
+        isOpen={isUploadImageModalOpen}
+        onClose={() => setIsUploadImageModalOpen(false)}
+        businessCode={businessCode}
+        farmerId={farmerDetail.userId}
+        onSuccess={() => {
+          void onFarmerUpdated?.();
+        }}
+      />
+      <EditLocationModal
+        isOpen={isEditLocationModalOpen}
+        onClose={() => setIsEditLocationModalOpen(false)}
+        currentLocation={{
+          state: farmerDetail.state,
+          lga: farmerDetail.lga,
+          ward: farmerDetail.ward,
+        }}
+        onSave={(locationData) => void handleUpdateLocation(locationData)}
+        isSaving={isUpdatingLocation}
+      />
+      <EditPersonalInformationModal
+        isOpen={isEditPersonalInfoModalOpen}
+        onClose={() => setIsEditPersonalInfoModalOpen(false)}
+        currentInfo={{
+          name: farmerDetail.name,
+          gender: farmerDetail.gender,
+          dateOfBirth: farmerDetail.dateOfBirth ?? '',
+          phoneNumber: farmerDetail.phoneNumber,
+          email: farmerDetail.email ?? null,
+          bvn: farmerDetail.bvn ?? null,
+          nin: farmerDetail.nin ?? null,
+        }}
+        onSave={(info) => void handleUpdatePersonalInfo(info)}
+        isSaving={isUpdatingPersonalInfo}
       />
     </div>
   );
