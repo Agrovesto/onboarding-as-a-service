@@ -1,6 +1,7 @@
-import { Auth_Image, Splash_Icon } from "@/assets/images";
-import { Link, useNavigate } from "react-router-dom";
 import { motion } from "framer-motion";
+import { Link, useNavigate } from "react-router-dom";
+
+import { Auth_Image, Splash_Icon } from "@/assets/images";
 
 const SplashScreen = () => {
   const navigate = useNavigate();
@@ -55,7 +56,7 @@ const SplashScreen = () => {
       y: 0,
       transition: {
         duration: 0.5,
-        delay: 1.1, 
+        delay: 1.1,
       },
     },
   };
@@ -64,11 +65,11 @@ const SplashScreen = () => {
     <section className="h-screen">
       <div className="h-[5vh] w-full px-6 flex items-start ">
         <Link to="/" className="w-full flex items-start pt-5 lg:pt-4">
-        <img
-          src={Auth_Image}
-          alt="splash"
-          className=" h-full w-[120px]"
-        />
+          <img
+            src={Auth_Image}
+            alt="splash"
+            className=" h-full w-[120px]"
+          />
         </Link>
       </div>
       <div className="flex flex-col items-center justify-center h-[95vh] px-6 lg:px-0">

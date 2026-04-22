@@ -1,4 +1,4 @@
-import { Building2, CircleDot, Filter, MapPinPlus, MoreHorizontal, Plus, Search } from 'lucide-react';
+import { Building2, Filter, MoreHorizontal, Plus, Search } from 'lucide-react';
 import { type ReactNode, useCallback, useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 
@@ -485,6 +485,7 @@ const OrganizationAgentsManagement = () => {
             onSuccess={() => {
               void fetchOverview();
               void fetchAgents();
+              setActiveTab('agents');
             }}
             businessCode={businessCode}
           />
@@ -492,6 +493,7 @@ const OrganizationAgentsManagement = () => {
             isOpen={isCreateLocationDrawerOpen}
             onClose={() => setIsCreateLocationDrawerOpen(false)}
             onSuccess={() => {
+              setActiveTab('locations');
               void fetchOverview();
               void fetchLocations();
             }}

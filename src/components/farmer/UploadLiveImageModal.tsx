@@ -1,10 +1,36 @@
 import { Dialog, Transition } from '@headlessui/react';
 import { Camera, X, RefreshCw } from 'lucide-react';
-import { useState, useEffect, useRef, Fragment, useCallback } from 'react';
+import { useState, useEffect, useRef, Fragment, useCallback, useMemo } from 'react';
 import toast from 'react-hot-toast';
 import Webcam from 'react-webcam';
 
 import { uploadFarmerLiveImage } from '@/services/agent';
+
+const isLikelyMobileHandset = (): boolean => {
+  if (typeof navigator === 'undefined') {
+    return false;
+  }
+  return /Android|iPhone|iPad|iPod|webOS|BlackBerry|IEMobile|Opera Mini/i.test(navigator.userAgent);
+};
+
+const orderVideoDeviceIdsForSelfieFirst = (videoInputs: MediaDeviceInfo[]): string[] => {
+  const withIds = videoInputs.filter((d) => Boolean(d.deviceId));
+  const seen = new Set<string>();
+  const ordered: MediaDeviceInfo[] = [];
+  for (const d of withIds) {
+    if (seen.has(d.deviceId)) continue;
+    seen.add(d.deviceId);
+    ordered.push(d);
+  }
+  const frontScore = (label: string): number => {
+    const l = label.toLowerCase();
+    if (/front|user|selfie|face|inward|前置|前/i.test(l)) return 2;
+    if (/back|rear|environment|outward|world|后置|后/i.test(l)) return 0;
+    return 1;
+  };
+  ordered.sort((a, b) => frontScore(b.label) - frontScore(a.label));
+  return ordered.map((d) => d.deviceId);
+};
 
 interface UploadLiveImageModalProps {
   isOpen: boolean;
@@ -26,43 +52,102 @@ const UploadLiveImageModal = ({
   const [isUploading, setIsUploading] = useState(false);
   const [facingMode, setFacingMode] = useState<'user' | 'environment'>('user');
   const [availableCameras, setAvailableCameras] = useState<MediaDeviceInfo[]>([]);
+  /** After getUserMedia, mobile browsers expose distinct deviceIds — use these for reliable front/back switch */
+  const [videoDeviceIds, setVideoDeviceIds] = useState<string[]>([]);
+  const [activeDeviceIndex, setActiveDeviceIndex] = useState<number>(0);
+  const [useDeviceIdMode, setUseDeviceIdMode] = useState<boolean>(false);
   const webcamRef = useRef<Webcam | null>(null);
+
+  const refreshVideoDevices = useCallback(async (): Promise<void> => {
+    try {
+      const devices = await navigator.mediaDevices.enumerateDevices();
+      const videoInputs = devices.filter((d) => d.kind === 'videoinput');
+      setAvailableCameras(videoInputs);
+      const orderedIds = orderVideoDeviceIdsForSelfieFirst(videoInputs);
+      setVideoDeviceIds(orderedIds);
+      if (orderedIds.length >= 2) {
+        setUseDeviceIdMode(true);
+        setActiveDeviceIndex((prev) => Math.min(prev, orderedIds.length - 1));
+      } else {
+        setUseDeviceIdMode(false);
+        setActiveDeviceIndex(0);
+      }
+    } catch (error) {
+      console.error('Error detecting cameras:', error);
+    }
+  }, []);
 
   // Reset modal state when it closes
   useEffect(() => {
     if (!isOpen) {
       setCapturedImage(null);
       setIsCameraOpen(true);
+      setFacingMode('user');
+      setVideoDeviceIds([]);
+      setActiveDeviceIndex(0);
+      setUseDeviceIdMode(false);
     }
   }, [isOpen]);
 
-  // Detect available cameras
-  const detectCameras = useCallback(async () => {
-    try {
-      const devices = await navigator.mediaDevices.enumerateDevices();
-      const videoDevices = devices.filter(device => device.kind === 'videoinput');
-      setAvailableCameras(videoDevices);
-    } catch (error) {
-      console.error('Error detecting cameras:', error);
-    }
-  }, []);
-
-  // Detect cameras when modal opens
+  // Detect cameras when modal opens (labels/deviceIds may be empty until a stream exists)
   useEffect(() => {
     if (isOpen) {
-      void detectCameras();
+      void refreshVideoDevices();
     }
-  }, [isOpen, detectCameras]);
+  }, [isOpen, refreshVideoDevices]);
+
+  const showCameraSwitch = useMemo((): boolean => {
+    if (videoDeviceIds.length > 1) return true;
+    if (availableCameras.length > 1) return true;
+    return isLikelyMobileHandset();
+  }, [videoDeviceIds.length, availableCameras.length]);
+
+  const videoConstraints = useMemo(() => {
+    if (useDeviceIdMode && videoDeviceIds.length >= 2 && videoDeviceIds[activeDeviceIndex]) {
+      return { deviceId: { exact: videoDeviceIds[activeDeviceIndex] } };
+    }
+    return { facingMode };
+  }, [useDeviceIdMode, videoDeviceIds, activeDeviceIndex, facingMode]);
+
+  const webcamKey = useMemo((): string => {
+    if (useDeviceIdMode && videoDeviceIds[activeDeviceIndex]) {
+      return `device-${videoDeviceIds[activeDeviceIndex]}`;
+    }
+    return `facing-${facingMode}`;
+  }, [useDeviceIdMode, videoDeviceIds, activeDeviceIndex, facingMode]);
+
+  const mirrorPreview = useMemo((): boolean => {
+    if (useDeviceIdMode && videoDeviceIds[activeDeviceIndex]) {
+      const label =
+        availableCameras.find((d) => d.deviceId === videoDeviceIds[activeDeviceIndex])?.label ?? '';
+      const l = label.toLowerCase();
+      return /front|user|selfie|face|inward|前置|前/i.test(l);
+    }
+    return facingMode === 'user';
+  }, [useDeviceIdMode, videoDeviceIds, activeDeviceIndex, availableCameras, facingMode]);
 
   // Switch camera function
   const switchCamera = useCallback(() => {
-    setFacingMode(prevMode => prevMode === 'user' ? 'environment' : 'user');
-    // Reset captured image when switching cameras
     if (capturedImage) {
       setCapturedImage(null);
       setIsCameraOpen(true);
     }
-  }, [capturedImage]);
+    if (useDeviceIdMode && videoDeviceIds.length >= 2) {
+      setActiveDeviceIndex((i) => (i + 1) % videoDeviceIds.length);
+      return;
+    }
+    setFacingMode((prev) => (prev === 'user' ? 'environment' : 'user'));
+  }, [capturedImage, useDeviceIdMode, videoDeviceIds.length]);
+
+  const handleUserMedia = useCallback(() => {
+    void refreshVideoDevices();
+  }, [refreshVideoDevices]);
+
+  const handleUserMediaError = useCallback((error: string | DOMException) => {
+    console.error('Webcam user media error:', error);
+    toast.error('Could not access the camera. Check permissions and try again.');
+    setIsCameraOpen(false);
+  }, []);
 
   // Capture image from webcam
   const captureImage = () => {
@@ -189,22 +274,26 @@ const UploadLiveImageModal = ({
                         {isCameraOpen ? (
                           <>
                             <Webcam
+                              key={webcamKey}
                               audio={false}
                               ref={webcamRef}
+                              mirrored={mirrorPreview}
                               screenshotFormat="image/png"
                               className="w-full h-full object-cover"
-                              videoConstraints={{
-                                facingMode: facingMode,
-                              }}
+                              videoConstraints={videoConstraints}
+                              onUserMedia={handleUserMedia}
+                              onUserMediaError={handleUserMediaError}
                             />
-                            {/* Camera Switch Button */}
-                            {availableCameras.length > 1 && (
+                            {/* Camera switch: after stream starts, deviceIds populate on mobile; fallback uses facingMode */}
+                            {showCameraSwitch && (
                               <button
+                                type="button"
                                 onClick={switchCamera}
-                                className="absolute top-4 right-4 bg-white bg-opacity-80 hover:bg-opacity-100 rounded-full p-2 transition-all duration-200 shadow-lg"
+                                className="absolute top-4 right-4 z-10 min-h-[44px] min-w-[44px] flex items-center justify-center bg-white/90 hover:bg-white rounded-full transition-all duration-200 shadow-lg active:scale-95"
                                 title="Switch camera"
+                                aria-label="Switch between front and back camera"
                               >
-                                <RefreshCw className="w-5 h-5 text-gray-700" />
+                                <RefreshCw className="w-5 h-5 text-gray-700" strokeWidth={2} />
                               </button>
                             )}
                             {/* Face Silhouette Guide - Black outline of head and shoulders */}

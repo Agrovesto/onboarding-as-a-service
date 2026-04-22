@@ -1,6 +1,6 @@
 /* eslint-disable jsx-a11y/no-static-element-interactions */
 /* eslint-disable jsx-a11y/click-events-have-key-events */
-import { ChevronDown, HousePlus, Loader2, Pencil, Search } from 'lucide-react';
+import { ChevronDown, House, Loader2, Pencil, Search } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import toast from 'react-hot-toast';
 
@@ -253,7 +253,7 @@ const CreateOrganizationLocationDrawer = ({
       <div className="flex h-full flex-col px-6 pb-8">
         <div className="mb-4 flex flex-col items-center gap-2 text-center">
           <div className="flex h-14 w-14 items-center justify-center rounded-[12px] border-2 border-[#059669]/35 bg-[#ecfdf5]">
-            <HousePlus className="h-8 w-8 text-[#059669]" strokeWidth={1.5} />
+            <House className="h-8 w-8 text-[#059669]" strokeWidth={1.5} />
           </div>
           <h2 className="text-[20px] font-semibold text-[#1e1e1e]">Create Location</h2>
           <p className="text-[14px] text-[#686868]">

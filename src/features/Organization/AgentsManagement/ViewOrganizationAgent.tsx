@@ -1,4 +1,4 @@
-import { Warehouse } from 'lucide-react';
+import { House } from 'lucide-react';
 import moment from 'moment';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import toast from 'react-hot-toast';
@@ -9,6 +9,7 @@ import Modal from '@/components/ui/modal';
 import { useAppSelector } from '@/hooks';
 import {
   assignAgentLocation,
+  changeAgentLocation,
   getAgentActivityLog,
   getAgentDetails,
   getAgentInputAllocation,
@@ -102,7 +103,7 @@ const ViewOrganizationAgent = () => {
 
   const [tabLoading, setTabLoading] = useState<boolean>(false);
   const [tabError, setTabError] = useState<string | null>(null);
-  const [isAssignWarehouseModalOpen, setIsAssignWarehouseModalOpen] = useState<boolean>(false);
+  const [isAgentLocationModalOpen, setIsAgentLocationModalOpen] = useState<boolean>(false);
 
   const fetchDetails = useCallback(async (): Promise<void> => {
     if (!businessCode || !agentUserId) return;
@@ -220,6 +221,9 @@ const ViewOrganizationAgent = () => {
     [agentDetails],
   );
 
+  const agentLocationModalMode: 'assign' | 'change' =
+    assignedLocationIds.length > 0 ? 'change' : 'assign';
+
   if (detailsLoading) {
     return <PageState text="Loading agent details..." />;
   }
@@ -267,10 +271,10 @@ const ViewOrganizationAgent = () => {
               </button>
               <button
                 type="button"
-                onClick={() => setIsAssignWarehouseModalOpen(true)}
+                onClick={() => setIsAgentLocationModalOpen(true)}
                 className="rounded-[12px] border border-[#e4e4e6] px-4 py-2 text-[13px] text-[#1e1e1e] transition-colors hover:bg-[#f9f9f9]"
               >
-                Assign Warehouse
+                {agentLocationModalMode === 'change' ? 'Change location' : 'Assign location'}
               </button>
             </div>
           </div>
@@ -443,14 +447,15 @@ const ViewOrganizationAgent = () => {
       </div>
 
       {businessCode && agentUserId && (
-        <AssignWarehouseToAgentModal
-          isOpen={isAssignWarehouseModalOpen}
-          onClose={() => setIsAssignWarehouseModalOpen(false)}
+        <AgentLocationAssignOrChangeModal
+          isOpen={isAgentLocationModalOpen}
+          mode={agentLocationModalMode}
+          onClose={() => setIsAgentLocationModalOpen(false)}
           businessCode={businessCode}
           agentUserId={agentUserId}
           assignedLocationIds={assignedLocationIds}
           onSuccess={async () => {
-            setIsAssignWarehouseModalOpen(false);
+            setIsAgentLocationModalOpen(false);
             await fetchDetails();
             if (activeTab === 'locationAssignment') {
               await fetchActiveTabData();
@@ -462,8 +467,9 @@ const ViewOrganizationAgent = () => {
   );
 };
 
-interface AssignWarehouseToAgentModalProps {
+interface AgentLocationAssignOrChangeModalProps {
   isOpen: boolean;
+  mode: 'assign' | 'change';
   onClose: () => void;
   businessCode: string;
   agentUserId: string;
@@ -471,15 +477,15 @@ interface AssignWarehouseToAgentModalProps {
   onSuccess: () => void | Promise<void>;
 }
 
-// modal for assigning a warehouse to an agent
-const AssignWarehouseToAgentModal = ({
+const AgentLocationAssignOrChangeModal = ({
   isOpen,
+  mode,
   onClose,
   businessCode,
   agentUserId,
   assignedLocationIds,
   onSuccess,
-}: AssignWarehouseToAgentModalProps) => {
+}: AgentLocationAssignOrChangeModalProps) => {
   const [locations, setLocations] = useState<OrganizationLocationRow[]>([]);
   const [listLoading, setListLoading] = useState<boolean>(false);
   const [listError, setListError] = useState<string | null>(null);
@@ -503,9 +509,9 @@ const AssignWarehouseToAgentModal = ({
           setLocations(selectable);
         }
       } catch (error) {
-        console.error('Failed to load locations for assign warehouse', error);
+        console.error('Failed to load locations for agent location modal', error);
         if (!cancelled) {
-          setListError('Could not load warehouses. Try again.');
+          setListError('Could not load locations. Try again.');
           setLocations([]);
         }
       } finally {
@@ -523,58 +529,79 @@ const AssignWarehouseToAgentModal = ({
   const handleConfirm = async (): Promise<void> => {
     const locationId = Number.parseInt(selectedLocationId, 10);
     if (!Number.isFinite(locationId) || locationId <= 0) {
-      toast.error('Please select a warehouse.');
+      toast.error('Please select a location.');
       return;
     }
     setIsSubmitting(true);
     try {
-      const result = await assignAgentLocation(
-        { businessCode, userId: agentUserId },
-        { locationId },
-      );
+      const params = { businessCode, userId: agentUserId };
+      const payload = { locationId };
+      const result =
+        mode === 'change'
+          ? await changeAgentLocation(params, payload)
+          : await assignAgentLocation(params, payload);
       if (result.succeeded === false) {
-        toast.error(result.message || 'Assignment failed.');
+        toast.error(result.message || (mode === 'change' ? 'Update failed.' : 'Assignment failed.'));
         return;
       }
-      toast.success(result.message || 'Warehouse assigned successfully.');
+      toast.success(
+        result.message ||
+          (mode === 'change' ? 'Location updated successfully.' : 'Location assigned successfully.'),
+      );
       await onSuccess();
     } catch (error) {
-      console.error('assignAgentLocation failed', error);
-      toast.error('Could not assign warehouse. Please try again.');
+      console.error(mode === 'change' ? 'changeAgentLocation failed' : 'assignAgentLocation failed', error);
+      toast.error(
+        mode === 'change'
+          ? 'Could not change location. Please try again.'
+          : 'Could not assign location. Please try again.',
+      );
     } finally {
       setIsSubmitting(false);
     }
   };
 
+  const title = mode === 'change' ? 'Change location' : 'Assign location';
+  const description =
+    mode === 'change'
+      ? 'Pick a new location for this agent. Their current assignment will be replaced with your selection.'
+      : 'Select a location this agent will manage and draw inventory from.';
+  let confirmLabel: string;
+  if (isSubmitting) {
+    confirmLabel = mode === 'change' ? 'Updating...' : 'Assigning...';
+  } else {
+    confirmLabel = mode === 'change' ? 'Update location' : 'Confirm assignment';
+  }
+
   return (
     <Modal isOpen={isOpen} onClose={onClose} width="539px">
       <div className="px-8 pb-6 pt-2">
         <div className="flex flex-col items-center text-center">
-          <div className="mb-4 flex h-14 w-14 items-center justify-center rounded-[12px] border-2 border-[#059669]/30 bg-[#ecfdf5]">
-            <Warehouse className="h-7 w-7 text-[#059669]" strokeWidth={1.5} />
+          <div className="mb-4 flex h-14 w-14 items-center justify-center rounded-[12px] border-2 border-[#059669]/35 bg-[#ecfdf5]">
+            <House className="h-8 w-8 text-[#059669]" strokeWidth={1.5} />
           </div>
-          <h2 className="text-[18px] font-semibold text-[#1e1e1e]">Assign Warehouse to Agent</h2>
+          <h2 className="text-[18px] font-semibold text-[#1e1e1e]">{title}</h2>
           <p className="mt-2 max-w-[420px] text-[13px] leading-relaxed text-[#686868]">
-            Select a warehouse that this agent will manage and draw inventory from.
+            {description}
           </p>
         </div>
 
         <div className="mt-6 border-t border-[#efeff3] pt-6">
-          <label htmlFor="assign-warehouse-select" className="mb-2 block text-left text-[13px] font-medium text-[#1e1e1e]">
-            Select Warehouse
+          <label htmlFor="agent-location-select" className="mb-2 block text-left text-[13px] font-medium text-[#1e1e1e]">
+            Select location
           </label>
           {listLoading && (
-            <p className="text-[13px] text-[#686868]">Loading warehouses...</p>
+            <p className="text-[13px] text-[#686868]">Loading locations...</p>
           )}
           {!listLoading && listError && (
             <p className="text-[13px] text-[#D14343]">{listError}</p>
           )}
           {!listLoading && !listError && (
             <select
-              id="assign-warehouse-select"
+              id="agent-location-select"
               value={selectedLocationId}
               onChange={(e) => setSelectedLocationId(e.target.value)}
-              className="w-full appearance-none rounded-[12px] border border-[#e4e4e6] bg-white px-4 py-3 text-[14px] text-[#1e1e1e] outline-none focus:border-[#059669] focus:ring-1 focus:ring-[#059669]"
+              className="w-full appearance-none rounded-[12px] border border-[#E4E4E6] bg-white px-4 py-3 text-[14px] text-[#1e1e1e] outline-none focus:border-transparent focus:ring-2 focus:ring-[#059669]"
             >
               <option value="">Select</option>
               {locations.map((loc) => (
@@ -587,7 +614,7 @@ const AssignWarehouseToAgentModal = ({
           )}
           {!listLoading && !listError && locations.length === 0 && (
             <p className="mt-2 text-[12px] text-[#686868]">
-              No available warehouses to assign. All active locations may already be assigned to this agent.
+              No other active locations are available. Add a location or deactivate assignments elsewhere if needed.
             </p>
           )}
         </div>
@@ -597,7 +624,7 @@ const AssignWarehouseToAgentModal = ({
             type="button"
             onClick={onClose}
             disabled={isSubmitting}
-            className="flex-1 rounded-[12px] border border-[#e4e4e6] bg-white py-3 text-[14px] font-medium text-[#1e1e1e] transition-colors hover:bg-[#fafafa] disabled:opacity-50"
+            className="flex-1 rounded-[12px] border border-[#e4e4e6] bg-white py-3 text-[14px] font-medium text-[#686868] transition-colors hover:bg-[#fafafa] disabled:opacity-50"
           >
             Cancel
           </button>
@@ -605,9 +632,9 @@ const AssignWarehouseToAgentModal = ({
             type="button"
             onClick={() => void handleConfirm()}
             disabled={isSubmitting || !selectedLocationId || listLoading || Boolean(listError)}
-            className="flex-1 rounded-[12px] bg-[#059669] py-3 text-[14px] font-medium text-white transition-colors hover:bg-[#047857] disabled:cursor-not-allowed disabled:opacity-50"
+            className="flex-1 rounded-[12px] bg-[#059669] py-3 text-[14px] font-medium text-white shadow-[0px_1px_2px_0px_rgba(12,156,111,0.48)] transition-colors hover:bg-[#047857] disabled:cursor-not-allowed disabled:opacity-50"
           >
-            {isSubmitting ? 'Assigning...' : 'Confirm Assignment'}
+            {confirmLabel}
           </button>
         </div>
       </div>
