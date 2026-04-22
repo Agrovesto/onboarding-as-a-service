@@ -224,7 +224,7 @@ const MembershipAgentsList = () => {
         </div>
       </div>
 
-      <div className="bg-white overflow-hidden px-4">
+      <div className="bg-white overflow-x-auto px-4">
         <div className="hidden lg:block">
           <div className="bg-[#fafafa] border rounded-[12px] border-[#e4e4e6] grid grid-cols-8 items-center">
             <div className="px-4 py-[10px] text-left"><span className="text-[#686868] text-[13px]">S/n</span></div>

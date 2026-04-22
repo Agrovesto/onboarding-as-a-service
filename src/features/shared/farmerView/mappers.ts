@@ -19,6 +19,16 @@ export const mapMembershipFarmerDetailsToProfile = (
   location: response.location,
   personalInformation: response.personalInformation,
   cooperativeInformation: (response.cooperativeInformation ?? []) as CooperativeInformation[],
+  agents: response.agents,
+  memberships: response.memberships,
+  wallet: {
+    outStandingInputDebt: 0,
+    nextDuePaymentAmount: 0,
+    nextDuePaymentDate: '',
+    totalWalletBalance: 0,
+    transactions: [],
+    inputObligations: []
+  }
 });
 
 export const mapMembershipFarms = (

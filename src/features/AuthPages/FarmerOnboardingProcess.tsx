@@ -18,7 +18,7 @@ import {
   Edit_Icon,
 } from "@/assets/images";
 import { AuthWrapper } from "@/components/auth";
-import { emailRegex, phoneNumberRegex } from "@/helperFunction/utils";
+import { emailRegex, sanitizePhoneNumber, validatePhoneNumber } from "@/helperFunction/utils";
 import { useAppDispatch } from "@/hooks";
 import {
   Cities,
@@ -147,7 +147,7 @@ const FarmerOnboardingProcess = ({ onGoBack }: FarmerOnboardingProcessProps) => 
 
   // Validation computed values (only for button disable, not for showing errors)
   const isEmailValid = emailRegex.test(formData.email ?? "");
-  const isPhoneNumberValid = phoneNumberRegex.test(formData.phoneNumber ?? "");
+  const isPhoneNumberValid = validatePhoneNumber(formData.phoneNumber ?? "");
 
   const getStates = async () => {
     try {
@@ -239,11 +239,19 @@ const FarmerOnboardingProcess = ({ onGoBack }: FarmerOnboardingProcessProps) => 
   // ---------- Value chain logic ----------
   const handleChange = (
     e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>
-  ) => setFormData({ ...formData, [e.target.name]: e.target.value });
+  ) => {
+    const { name, value } = e.target;
+    const nextValue = name === "phoneNumber" ? sanitizePhoneNumber(value) : value;
+    setFormData({ ...formData, [name]: nextValue });
+  };
 
   const handleUpdateProfileChange = (
     e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>
-  ) => setUpdateProfileFormData({ ...UpdateProfileFormData, [e.target.name]: e.target.value });
+  ) => {
+    const { name, value } = e.target;
+    const nextValue = name === "phoneNumber" ? sanitizePhoneNumber(value) : value;
+    setUpdateProfileFormData({ ...UpdateProfileFormData, [name]: nextValue });
+  };
 
   // Handle PIN input (for phone registration)
   const handlePinChange = (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -314,7 +322,7 @@ const FarmerOnboardingProcess = ({ onGoBack }: FarmerOnboardingProcessProps) => 
   // Handle phone number blur validation
   const handlePhoneNumberBlur = () => {
     setPhoneNumberTouched(true);
-    const isValid = phoneNumberRegex.test(formData.phoneNumber ?? "");
+    const isValid = validatePhoneNumber(formData.phoneNumber ?? "");
     setPhoneNumberError(!isValid);
     if (!isValid && formData.phoneNumber) {
       toast.error("Please enter a valid phone number (11 digits)");
@@ -347,6 +355,13 @@ const FarmerOnboardingProcess = ({ onGoBack }: FarmerOnboardingProcessProps) => 
       return;
     }
 
+    const profilePhoneNumber =
+      UpdateProfileFormData.phoneNumber || formData.phoneNumber || "";
+    if (!validatePhoneNumber(profilePhoneNumber)) {
+      toast.error("Please enter a valid phone number (11 digits)");
+      return;
+    }
+
     try {
       setIsLoading(true);
       const params = {
@@ -366,8 +381,7 @@ const FarmerOnboardingProcess = ({ onGoBack }: FarmerOnboardingProcessProps) => 
       const payload: CreateProfilePayloadTypes = {
         onboardedByUserId: userId || "",
         id: createdUserId,
-        phoneNumber:
-          UpdateProfileFormData.phoneNumber || formData.phoneNumber || "",
+        phoneNumber: profilePhoneNumber,
         email: UpdateProfileFormData.email || formData.email || "",
         createdOn: new Date().toISOString(),
         createdBy: createdUserId,
@@ -506,10 +520,11 @@ const FarmerOnboardingProcess = ({ onGoBack }: FarmerOnboardingProcessProps) => 
         !UpdateProfileFormData.firstName ||
         !UpdateProfileFormData.lastName ||
         !UpdateProfileFormData.phoneNumber ||
+        !validatePhoneNumber(UpdateProfileFormData.phoneNumber) ||
         !UpdateProfileFormData.gender ||
         !UpdateProfileFormData.dateOfBirth
       ) {
-        toast.error("Please complete your personal information");
+        toast.error("Please complete your personal information with a valid phone number");
         return;
       }
       setStep(3);
