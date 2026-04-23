@@ -16,7 +16,7 @@ import {
   Edit_Icon,
 } from "@/assets/images";
 import { AuthWrapper } from "@/components/auth";
-import { emailRegex, phoneNumberRegex } from "@/helperFunction/utils";
+import { emailRegex, sanitizePhoneNumber, validatePhoneNumber } from "@/helperFunction/utils";
 import { useAppDispatch } from "@/hooks";
 import {
   Cities,
@@ -135,7 +135,7 @@ const CooperativeOnboardingProcess = ({ onGoBack }: CooperativeOnboardingProcess
 
   // Validation computed values (only for button disable, not for showing errors)
   const isEmailValid = emailRegex.test(formData.email || "");
-  const isPhoneNumberValid = phoneNumberRegex.test(formData.phoneNumber || "");
+  const isPhoneNumberValid = validatePhoneNumber(formData.phoneNumber || "");
 
   const getStates = async () => {
     try {
@@ -227,11 +227,19 @@ const CooperativeOnboardingProcess = ({ onGoBack }: CooperativeOnboardingProcess
   // ---------- Value chain logic ----------
   const handleChange = (
     e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>
-  ) => setFormData({ ...formData, [e.target.name]: e.target.value });
+  ) => {
+    const { name, value } = e.target;
+    const nextValue = name === "phoneNumber" ? sanitizePhoneNumber(value) : value;
+    setFormData({ ...formData, [name]: nextValue });
+  };
 
   const handleUpdateProfileChange = (
     e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>
-  ) => setUpdateProfileFormData({ ...UpdateProfileFormData, [e.target.name]: e.target.value });
+  ) => {
+    const { name, value } = e.target;
+    const nextValue = name === "phoneNumber" ? sanitizePhoneNumber(value) : value;
+    setUpdateProfileFormData({ ...UpdateProfileFormData, [name]: nextValue });
+  };
 
   // Handle PIN input (for phone registration)
   const handlePinChange = (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -302,7 +310,7 @@ const CooperativeOnboardingProcess = ({ onGoBack }: CooperativeOnboardingProcess
   // Handle phone number blur validation
   const handlePhoneNumberBlur = () => {
     setPhoneNumberTouched(true);
-    const isValid = phoneNumberRegex.test(formData.phoneNumber || "");
+    const isValid = validatePhoneNumber(formData.phoneNumber || "");
     setPhoneNumberError(!isValid);
     if (!isValid && formData.phoneNumber) {
       toast.error("Please enter a valid phone number (11 digits)");
@@ -331,6 +339,12 @@ const CooperativeOnboardingProcess = ({ onGoBack }: CooperativeOnboardingProcess
       return;
     }
 
+    const profilePhoneNumber = UpdateProfileFormData.phoneNumber || formData.phoneNumber || "";
+    if (!validatePhoneNumber(profilePhoneNumber)) {
+      toast.error("Please enter a valid phone number (11 digits)");
+      return;
+    }
+
     try {
       setIsLoading(true);
       const params = {
@@ -350,7 +364,7 @@ const CooperativeOnboardingProcess = ({ onGoBack }: CooperativeOnboardingProcess
       const payload: any = {
         onboardedByUserId: userId || "",
         id: createdUserId,
-        phoneNumber: UpdateProfileFormData.phoneNumber || "",
+        phoneNumber: profilePhoneNumber,
         email: UpdateProfileFormData.email || "",
         createdOn: new Date().toISOString(),
         createdBy: createdUserId,
@@ -472,8 +486,28 @@ const CooperativeOnboardingProcess = ({ onGoBack }: CooperativeOnboardingProcess
       // handle account creation
       handleCreateAccount();
     } else if (step === 2) {
+      if (
+        !UpdateProfileFormData.firstName ||
+        !UpdateProfileFormData.lastName ||
+        !UpdateProfileFormData.phoneNumber ||
+        !validatePhoneNumber(UpdateProfileFormData.phoneNumber) ||
+        !UpdateProfileFormData.gender ||
+        !UpdateProfileFormData.dateOfBirth
+      ) {
+        toast.error("Please complete your personal information with a valid phone number");
+        return;
+      }
       setStep(3);
     } else if (step === 3) {
+      if (
+        !UpdateProfileFormData.state ||
+        !UpdateProfileFormData.lga ||
+        !UpdateProfileFormData.ward ||
+        !UpdateProfileFormData.location
+      ) {
+        toast.error("Please complete your coverage area");
+        return;
+      }
       setStep(4);
     } else if (step === 4) {
       setStep(5);

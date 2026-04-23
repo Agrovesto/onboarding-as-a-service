@@ -17,6 +17,8 @@ import { UserType } from '@/utils/functions/Enums';
 import { getNinBvnValidationMessage, normalizeNinBvnInput, NIN_BVN_DIGIT_LENGTH, sanitizeNinBvnDigits } from '@/utils/ninBvn';
 
 const GENDER_OPTIONS = ['Male', 'Female', 'Other'] as const;
+const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+const PHONE_NUMBER_DIGIT_LENGTH = 11;
 
 type LocationOption = GetLocationsResponse['data'][number];
 type OrganizationRoleRow = GetOrganizationRolesResponse['data'][number];
@@ -27,6 +29,14 @@ interface AddOrganizationAgentDrawerProps {
   onSuccess: () => void;
   businessCode: string;
 }
+
+const sanitizePhoneNumber = (value: string): string => {
+  return value.replace(/\D/g, '').slice(0, PHONE_NUMBER_DIGIT_LENGTH);
+};
+
+const isValidPhoneNumber = (value: string): boolean => {
+  return value.length === PHONE_NUMBER_DIGIT_LENGTH;
+};
 
 const AddOrganizationAgentDrawer = ({
   isOpen,
@@ -239,6 +249,14 @@ const AddOrganizationAgentDrawer = ({
       toast.error('Phone number is required');
       return false;
     }
+    if (!isValidPhoneNumber(phoneNumber.trim())) {
+      toast.error('Phone number must be exactly 11 digits');
+      return false;
+    }
+    if (email.trim() && !EMAIL_PATTERN.test(email.trim())) {
+      toast.error('Enter a valid email address');
+      return false;
+    }
     if (!selectedState?.state) {
       toast.error('Please select state');
       return false;
@@ -266,6 +284,14 @@ const AddOrganizationAgentDrawer = ({
   const validateStep2 = (): boolean => {
     if (!phoneNumber.trim()) {
       toast.error('Phone number is required');
+      return false;
+    }
+    if (!isValidPhoneNumber(phoneNumber.trim())) {
+      toast.error('Phone number must be exactly 11 digits');
+      return false;
+    }
+    if (email.trim() && !EMAIL_PATTERN.test(email.trim())) {
+      toast.error('Enter a valid email address');
       return false;
     }
     if (roleId === '') {
@@ -455,8 +481,8 @@ const AddOrganizationAgentDrawer = ({
                 <input
                   type="tel"
                   value={phoneNumber}
-                  onChange={(e) => setPhoneNumber(e.target.value)}
-                  placeholder="+234..."
+                  onChange={(e) => setPhoneNumber(sanitizePhoneNumber(e.target.value))}
+                  placeholder="08012345678"
                   className="w-full rounded-[12px] border border-[#E4E4E6] px-3 py-2.5 text-[14px] outline-none focus:border-transparent focus:ring-2 focus:ring-[#059669]"
                 />
               </div>
@@ -696,7 +722,7 @@ const AddOrganizationAgentDrawer = ({
                       <input
                         type="tel"
                         value={phoneNumber}
-                        onChange={(e) => setPhoneNumber(e.target.value)}
+                        onChange={(e) => setPhoneNumber(sanitizePhoneNumber(e.target.value))}
                         className="w-full rounded-[10px] border border-[#E4E4E6] px-3 py-2 text-[13px] outline-none focus:ring-1 focus:ring-[#059669]"
                       />
                     </div>

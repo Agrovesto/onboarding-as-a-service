@@ -136,9 +136,22 @@ export interface FarmerDetailDto {
   valueChainItems: ValueChainItems[];
 }
 
+export interface MembershipInformation {
+  membershipId: number,
+  membershipName: string,
+  joinedOn: string,
+  isActive: boolean
+}
+
+export interface AgentInformation {
+  agentId: number,
+  agentName: string,
+  agentUserId: string,
+  assignedOn: string,
+  active: boolean
+}
+
 export interface FarmerProfileDto {
-
-
   location: {
     state: string;
     lga: string;
@@ -160,6 +173,16 @@ export interface FarmerProfileDto {
     isActive: boolean;
     dateRegistered: string;
   },
+  wallet: {
+    outStandingInputDebt: number,
+    nextDuePaymentAmount: number,
+    nextDuePaymentDate: string,
+    totalWalletBalance: number,
+    transactions: unknown[],
+    inputObligations: unknown[]
+},
+  agents: AgentInformation[]
+  memberships: MembershipInformation[]
   cooperativeInformation: CooperativeInformation[]
 
 }
