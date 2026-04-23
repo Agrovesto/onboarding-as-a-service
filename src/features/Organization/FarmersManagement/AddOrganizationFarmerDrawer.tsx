@@ -1,11 +1,12 @@
 /* eslint-disable jsx-a11y/no-static-element-interactions */
 /* eslint-disable jsx-a11y/click-events-have-key-events */
-import { ChevronDown, Loader2, Search, UserRound } from 'lucide-react';
+import { ChevronDown, Loader2, Search } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import toast from 'react-hot-toast';
 
 import { Add_Farmer_Icon } from '@/components/iconSvgs';
 import Drawer from '@/components/ui/Drawer';
+import { sanitizePhoneNumber, validateEmail, validatePhoneNumber } from '@/helperFunction/utils';
 import { Cities, States, Wards } from '@/services/admin/agents/types';
 import { createOrganizationFarmer } from '@/services/organization';
 import type { CreateOrganizationFarmerPayload } from '@/services/organization/type';
@@ -222,6 +223,14 @@ const AddOrganizationFarmerDrawer = ({
       toast.error('Phone number is required');
       return false;
     }
+    if (!validatePhoneNumber(phoneNumber.trim())) {
+      toast.error('Phone number must be exactly 11 digits');
+      return false;
+    }
+    if (email.trim() && !validateEmail(email.trim())) {
+      toast.error('Enter a valid email address');
+      return false;
+    }
     if (!gender) {
       toast.error('Please select gender');
       return false;
@@ -425,8 +434,8 @@ const AddOrganizationFarmerDrawer = ({
             <input
               type="tel"
               value={phoneNumber}
-              onChange={(e) => setPhoneNumber(e.target.value)}
-              placeholder="+234..."
+              onChange={(e) => setPhoneNumber(sanitizePhoneNumber(e.target.value))}
+              placeholder="08012345678"
               className="w-full rounded-[12px] border border-[#E4E4E6] px-3 py-2.5 text-[14px] outline-none focus:border-transparent focus:ring-2 focus:ring-[#059669]"
             />
           </div>

@@ -55,22 +55,27 @@ const FarmDetailsPage = ({
       }
       const docId = doc.documentUrl ?? doc.documentName ?? '';
       setDownloadingDocId(docId);
+      const isAbsolute = url.startsWith('http://') || url.startsWith('https://');
       try {
-        const isAbsolute = url.startsWith('http://') || url.startsWith('https://');
-        let blob: Blob;
         if (isAbsolute) {
-          const res = await fetch(url, { credentials: 'same-origin' });
+          const res = await fetch(url);
           if (!res.ok) throw new Error(res.statusText || 'Download failed');
-          blob = await res.blob();
-        } else {
-          const res = await API.get<Blob>(url, { responseType: 'blob' });
-          blob = res.data;
+          const blob = await res.blob();
+          const filename = getDownloadFilename(doc, url);
+          saveAs(blob, filename);
+          return;
         }
+        const res = await API.get<Blob>(url, { responseType: 'blob' });
+        const blob = res.data;
         const filename = getDownloadFilename(doc, url);
-
         saveAs(blob, filename);
       } catch (_err) {
-        toast.error('Failed to download document');
+        if (isAbsolute) {
+          window.open(url, '_blank', 'noopener,noreferrer');
+          toast('Could not force download due to storage policy. Opened document instead.');
+        } else {
+          toast.error('Failed to download document');
+        }
       } finally {
         setDownloadingDocId(null);
       }

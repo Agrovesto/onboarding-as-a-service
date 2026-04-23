@@ -581,11 +581,11 @@ const FarmerDetailsPage = ({ basePath }: FarmerDetailsPageProps) => {
               </button>
             </div>
 
-            {farmerData.cooperativeInformation.length > 0 ? (
+            {farmerData.memberships.length > 0 ? (
               <div className="space-y-4">
-                {farmerData.cooperativeInformation.map((membership, index) => (
+                {farmerData.memberships.map((membership, index) => (
                   <div
-                    key={membership.memberShipTypeId || index}
+                    key={membership.membershipId || index}
                     className=" border border-[#e4e4e6] rounded-[12px] m-6 p-6 flex items-center justify-between"
                   >
                     <div className="flex flex-col gap-6 w-[318px] ">
@@ -593,13 +593,13 @@ const FarmerDetailsPage = ({ basePath }: FarmerDetailsPageProps) => {
                         <div className="flex items-start gap-2 flex-col">
                           <p className="text-[#686868] text-[16px]">Assigned Membership</p>
                           <p className="text-[#1e1e1e] text-[14px] font-semibold mb-1">
-                            {membership.name}
+                            {membership.membershipName}
                           </p>
                         </div>
                         <div className="flex items-start gap-2 flex-col">
                           <p className="text-[#686868] text-[16px]"> Membership ID</p>
                           <p className="text-[#1e1e1e] text-[14px] font-semibold mb-1">
-                            {formatMembershipId(membership.memberShipTypeId)}
+                            {formatMembershipId(membership.membershipId)}
                           </p>
                         </div>
                       </div>
@@ -608,7 +608,7 @@ const FarmerDetailsPage = ({ basePath }: FarmerDetailsPageProps) => {
                         <div className="flex items-start gap-2 flex-col">
                           <p className="text-[#686868] text-[16px]"> Membership Type</p>
                           <p className="text-[#1e1e1e] text-[14px] font-semibold mb-1">
-                            {membership.membershipType || 'N/A'}
+                            {membership.membershipName || 'N/A'}
                           </p>
                         </div>
                         <div className="flex items-start gap-2 flex-col">
@@ -620,7 +620,7 @@ const FarmerDetailsPage = ({ basePath }: FarmerDetailsPageProps) => {
 
                     </div>
                     <button
-                      onClick={() => handleRemoveMembershipClick(membership.id, membership.name)}
+                      onClick={() => handleRemoveMembershipClick(membership.membershipId, membership.membershipName)}
                       className="flex items-center gap-1 text-[#dc2626] text-[13px] font-medium hover:text-[#b91c1c] transition-colors"
                     >
                       <Trash2 className="w-4 h-4" />

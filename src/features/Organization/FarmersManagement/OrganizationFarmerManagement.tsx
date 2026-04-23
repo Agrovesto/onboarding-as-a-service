@@ -133,11 +133,11 @@ const OrganizationFarmerManagement = () => {
         q.length === 0
           ? true
           : String(farmer.name).toLowerCase().includes(q) ||
-            String(farmer.userId).toLowerCase().includes(q) ||
-            String(farmer.phoneNumber).toLowerCase().includes(q) ||
-            String(farmer.state).toLowerCase().includes(q) ||
-            String(farmer.lga).toLowerCase().includes(q) ||
-            levelText.includes(q);
+          String(farmer.userId).toLowerCase().includes(q) ||
+          String(farmer.phoneNumber).toLowerCase().includes(q) ||
+          String(farmer.state).toLowerCase().includes(q) ||
+          String(farmer.lga).toLowerCase().includes(q) ||
+          levelText.includes(q);
 
       return matchesStatus && matchesSearch;
     });
@@ -184,6 +184,7 @@ const OrganizationFarmerManagement = () => {
     setDeactivateReason('');
   };
 
+  // Function to deactivate a farmer
   const handleDeactivateFarmer = async (): Promise<void> => {
     if (!deactivateTarget) return;
     if (!deactivateReason.trim()) {
@@ -297,9 +298,8 @@ const OrganizationFarmerManagement = () => {
                         onClick={() => {
                           setDateFilter((prev) => (prev === 'newest' ? 'oldest' : 'newest'));
                         }}
-                        className={`flex w-full items-center justify-between rounded-[8px] px-2 py-2 text-left text-[13px] ${
-                          active ? 'bg-[#f6f6f6]' : ''
-                        }`}
+                        className={`flex w-full items-center justify-between rounded-[8px] px-2 py-2 text-left text-[13px] ${active ? 'bg-[#f6f6f6]' : ''
+                          }`}
                       >
                         <span className="inline-flex items-center gap-2 text-[#686868]">
                           <CalendarDays className="h-4 w-4" />
@@ -318,9 +318,8 @@ const OrganizationFarmerManagement = () => {
                       onMouseEnter={() => setIsStatusSubmenuOpen(true)}
                       onFocus={() => setIsStatusSubmenuOpen(true)}
                       onClick={() => setIsStatusSubmenuOpen((prev) => !prev)}
-                      className={`flex w-full items-center justify-between rounded-[8px] px-2 py-2 text-left text-[13px] ${
-                        isStatusSubmenuOpen ? 'bg-[#f6f6f6]' : ''
-                      }`}
+                      className={`flex w-full items-center justify-between rounded-[8px] px-2 py-2 text-left text-[13px] ${isStatusSubmenuOpen ? 'bg-[#f6f6f6]' : ''
+                        }`}
                     >
                       <span className="inline-flex items-center gap-2 text-[#686868]">
                         <Zap className="h-4 w-4" />
@@ -360,9 +359,8 @@ const OrganizationFarmerManagement = () => {
                           setStatusFilter('all');
                           setIsStatusSubmenuOpen(false);
                         }}
-                        className={`w-full rounded-[8px] px-2 py-2 text-left text-[13px] ${
-                          active ? 'bg-[#f6f6f6]' : ''
-                        } text-[#686868]`}
+                        className={`w-full rounded-[8px] px-2 py-2 text-left text-[13px] ${active ? 'bg-[#f6f6f6]' : ''
+                          } text-[#686868]`}
                       >
                         Clear filters
                       </button>

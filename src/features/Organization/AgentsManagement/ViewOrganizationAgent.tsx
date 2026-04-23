@@ -491,6 +491,7 @@ const AgentLocationAssignOrChangeModal = ({
   const [listError, setListError] = useState<string | null>(null);
   const [selectedLocationId, setSelectedLocationId] = useState<string>('');
   const [isSubmitting, setIsSubmitting] = useState<boolean>(false);
+  const assignedSet = useMemo(() => new Set(assignedLocationIds), [assignedLocationIds]);
 
   useEffect(() => {
     if (!isOpen || !businessCode) return;
@@ -503,10 +504,8 @@ const AgentLocationAssignOrChangeModal = ({
         const response = await getLocations({ businessCode });
         const rows = Array.isArray(response.data) ? response.data : [];
         const active = rows.filter((row) => row.isActive);
-        const assignedSet = new Set(assignedLocationIds);
-        const selectable = active.filter((row) => !assignedSet.has(row.id));
         if (!cancelled) {
-          setLocations(selectable);
+          setLocations(active);
         }
       } catch (error) {
         console.error('Failed to load locations for agent location modal', error);
@@ -525,6 +524,11 @@ const AgentLocationAssignOrChangeModal = ({
       cancelled = true;
     };
   }, [isOpen, businessCode, assignedLocationIds]);
+
+  const assignedLocationNames = useMemo(
+    () => locations.filter((loc) => assignedSet.has(loc.id)).map((loc) => loc.locationName),
+    [locations, assignedSet],
+  );
 
   const handleConfirm = async (): Promise<void> => {
     const locationId = Number.parseInt(selectedLocationId, 10);
@@ -605,16 +609,22 @@ const AgentLocationAssignOrChangeModal = ({
             >
               <option value="">Select</option>
               {locations.map((loc) => (
-                <option key={loc.id} value={String(loc.id)}>
+                <option key={loc.id} value={String(loc.id)} disabled={assignedSet.has(loc.id)}>
                   {loc.locationName}
                   {loc.locationType ? ` — ${loc.locationType}` : ''}
+                  {assignedSet.has(loc.id) ? ' (Already assigned to this agent)' : ''}
                 </option>
               ))}
             </select>
           )}
+          {!listLoading && !listError && assignedLocationNames.length > 0 && (
+            <p className="mt-2 text-[12px] text-[#059669]">
+              Already assigned: {assignedLocationNames.join(', ')}
+            </p>
+          )}
           {!listLoading && !listError && locations.length === 0 && (
             <p className="mt-2 text-[12px] text-[#686868]">
-              No other active locations are available. Add a location or deactivate assignments elsewhere if needed.
+              No active locations are available. Add a location and try again.
             </p>
           )}
         </div>
