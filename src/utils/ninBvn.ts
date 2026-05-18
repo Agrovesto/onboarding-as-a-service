@@ -52,3 +52,21 @@ export function getNinBvnValidationMessage(
   const required = mode === 'required';
   return getNinValidationMessage(ninValue, required) ?? getBvnValidationMessage(bvnValue, required);
 }
+
+export interface NinRemoteValidationResponse {
+  isValid: boolean;
+  message: string;
+}
+
+export const createNinRemoteValidator = (
+  verifyNinRequest: (params: { nin: string }) => Promise<NinRemoteValidationResponse>,
+) => {
+  return (ninValue: string): Promise<NinRemoteValidationResponse> => {
+    const normalizedNin = normalizeNinBvnInput(ninValue);
+    const localValidationError = getNinValidationMessage(normalizedNin, true);
+    if (localValidationError) {
+      return Promise.resolve({ isValid: false, message: localValidationError });
+    }
+    return verifyNinRequest({ nin: normalizedNin });
+  };
+};

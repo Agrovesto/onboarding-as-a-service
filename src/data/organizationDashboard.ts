@@ -12,6 +12,7 @@ import OrganizationProfile from "@/features/Organization/Profile/OrganizationPro
 import OrganizationReports from "@/features/Organization/Reports/OrganizationReports";
 import OrganizationSettings from "@/features/Organization/Settings/OrganizationSettings";
 import OrganizationWallet from "@/features/Organization/Wallet/OrganizationWallet";
+import WarehouseLocationDetailPage from "@/features/Organization/WarehouseManagement/locationDetail/WarehouseLocationDetailPage";
 import OrganizationWarehouseManagement from "@/features/Organization/WarehouseManagement/OrganizationWarehouseManagement";
 
 
@@ -64,6 +65,12 @@ export const organizationDashboardRoutes = [
     name: 'View Membership Farmer',
     path: 'organization/membership/:membershipUserId/farmers/:farmerUserId',
     element: ViewOrganizationMembershipFarmer,
+  },
+  {
+    id: 19,
+    name: 'Warehouse Location',
+    path: 'organization/warehouse/location/:locationId',
+    element: WarehouseLocationDetailPage,
   },
   {
     id: 12,

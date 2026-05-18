@@ -14,7 +14,13 @@ import type {
 } from '@/services/organization/type';
 import { sharedApis } from '@/services/shared';
 import { UserType } from '@/utils/functions/Enums';
-import { getNinBvnValidationMessage, normalizeNinBvnInput, NIN_BVN_DIGIT_LENGTH, sanitizeNinBvnDigits } from '@/utils/ninBvn';
+import {
+  createNinRemoteValidator,
+  getNinBvnValidationMessage,
+  normalizeNinBvnInput,
+  NIN_BVN_DIGIT_LENGTH,
+  sanitizeNinBvnDigits,
+} from '@/utils/ninBvn';
 
 const GENDER_OPTIONS = ['Male', 'Female', 'Other'] as const;
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -86,6 +92,8 @@ const AddOrganizationAgentDrawer = ({
 
   const [editContact, setEditContact] = useState(false);
   const [editAgentMeta, setEditAgentMeta] = useState(false);
+  const [verifiedNinValue, setVerifiedNinValue] = useState<string | null>(null);
+  const [isNinValidating, setIsNinValidating] = useState(false);
 
   const resetForm = useCallback(() => {
     setStep(1);
@@ -309,6 +317,30 @@ const AddOrganizationAgentDrawer = ({
     return true;
   };
 
+  const validateNinRemotely = useCallback(async (): Promise<boolean> => {
+    const normalizedNin = normalizeNinBvnInput(nin);
+    if (!normalizedNin) return false;
+    if (verifiedNinValue === normalizedNin) return true;
+    setIsNinValidating(true);
+    try {
+      const validateNin = createNinRemoteValidator(sharedApis.verifyNin);
+      const result = await validateNin(nin);
+      if (!result.isValid) {
+        toast.error(result.message || 'NIN is invalid');
+        setVerifiedNinValue(null);
+        return false;
+      }
+      setVerifiedNinValue(normalizedNin);
+      return true;
+    } catch (_error) {
+      toast.error('Unable to validate NIN at this time. Please try again.');
+      setVerifiedNinValue(null);
+      return false;
+    } finally {
+      setIsNinValidating(false);
+    }
+  }, [nin, verifiedNinValue]);
+
   const handleContinue = (): void => {
     if (!validateStep1()) return;
     setStep(2);
@@ -320,6 +352,7 @@ const AddOrganizationAgentDrawer = ({
   // handle create agent
   const handleCreateAgent = async (): Promise<void> => {
     if (!validateStep2()) return;
+    if (!(await validateNinRemotely())) return;
     if (!businessCode) {
       toast.error('Business code is missing');
       return;
@@ -520,10 +553,17 @@ const AddOrganizationAgentDrawer = ({
                     autoComplete="off"
                     maxLength={NIN_BVN_DIGIT_LENGTH}
                     value={nin}
-                    onChange={(e) => setNin(sanitizeNinBvnDigits(e.target.value))}
+                    onChange={(e) => {
+                      setNin(sanitizeNinBvnDigits(e.target.value));
+                      setVerifiedNinValue(null);
+                    }}
+                    onBlur={() => {
+                      void validateNinRemotely();
+                    }}
                     className="w-full rounded-[12px] border border-[#E4E4E6] px-3 py-2.5 text-[14px] outline-none focus:border-transparent focus:ring-2 focus:ring-[#059669]"
                     placeholder={`Up to ${NIN_BVN_DIGIT_LENGTH} digits`}
                   />
+                  {isNinValidating && <p className="mt-1 text-[12px] text-[#686868]">Validating NIN...</p>}
                 </div>
               </div>
 
