@@ -1,5 +1,4 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
-import { API } from "@/config";
 import {
   BankResponse,
   CitiesResponse,
@@ -7,7 +6,10 @@ import {
   WardResponse,
 } from "../admin/agents/types";
 import { ApiResponse } from "../admin/warehouses/types";
-import { FarmerCredit, FarmerDetailDto } from "./type";
+
+import { FarmerCredit, FarmerDetailDto, NINVerificationResponse, NinValidationResult } from "./type";
+
+import { API } from "@/config";
 
 export const sharedApis = {
   // get banks
@@ -32,10 +34,39 @@ export const sharedApis = {
   },
 
   nin: async (params: { nin: string }) => {
-    const response = await API.get<ApiResponse<any>>(
+    const response = await API.get<ApiResponse<NINVerificationResponse>>(
       `api/lov/nin/${params.nin}`
     );
     return response.data;
+  },
+  verifyNin: async (params: { nin: string }): Promise<NinValidationResult> => {
+    const response = await API.get<ApiResponse<any>>(`api/lov/nin/${params.nin}`);
+    const payload = response.data as {
+      succeeded?: boolean;
+      message?: string;
+      detail?: string;
+      status?: boolean | string;
+      response_code?: string;
+      data?: unknown;
+      isValid?: boolean;
+      valid?: boolean;
+    };
+    const data = payload.data as { isValid?: boolean; valid?: boolean; status?: boolean | string } | undefined;
+    const succeeded = payload.succeeded !== false;
+    const statusValue = data?.status ?? payload.status;
+    const statusIsInvalid = statusValue === false || statusValue === "false" || statusValue === "invalid";
+    const explicitValidity = data?.isValid ?? data?.valid ?? payload.isValid ?? payload.valid;
+    const responseCode = payload.response_code;
+    const isValid =
+      typeof explicitValidity === "boolean"
+        ? explicitValidity
+        : succeeded && !statusIsInvalid && responseCode !== "01" && responseCode !== "99";
+    const message = String(payload.message ?? payload.detail ?? (isValid ? "NIN verified." : "NIN is invalid."));
+    return {
+      isValid,
+      message,
+      rawResponse: payload,
+    };
   },
   userProfile: async (params: { userId: string }) => {
     const response = await API.get<ApiResponse<any>>(

@@ -503,9 +503,26 @@ const AgentLocationAssignOrChangeModal = ({
       try {
         const response = await getLocations({ businessCode });
         const rows = Array.isArray(response.data) ? response.data : [];
-        const active = rows.filter((row) => row.isActive);
+        /** List API often omits `isActive`; treat missing as eligible (only drop explicit `false`). */
+        const eligible = rows.filter((row) => {
+          if (row.isActive === false) {
+            return false;
+          }
+          if (row.isActive === true) {
+            return true;
+          }
+          const status = row.locationStatus.trim().toLowerCase();
+          if (
+            status.includes('inactive') ||
+            status.includes('suspended') ||
+            status.includes('disabled')
+          ) {
+            return false;
+          }
+          return true;
+        });
         if (!cancelled) {
-          setLocations(active);
+          setLocations(eligible);
         }
       } catch (error) {
         console.error('Failed to load locations for agent location modal', error);
@@ -608,13 +625,19 @@ const AgentLocationAssignOrChangeModal = ({
               className="w-full appearance-none rounded-[12px] border border-[#E4E4E6] bg-white px-4 py-3 text-[14px] text-[#1e1e1e] outline-none focus:border-transparent focus:ring-2 focus:ring-[#059669]"
             >
               <option value="">Select</option>
-              {locations.map((loc) => (
+              {locations.map((loc) => {
+                const typeLabel =
+                  typeof loc.locationType === 'string' && loc.locationType.trim() !== ''
+                    ? loc.locationType.trim()
+                    : loc.locationTypeName.trim();
+                return (
                 <option key={loc.id} value={String(loc.id)} disabled={assignedSet.has(loc.id)}>
                   {loc.locationName}
-                  {loc.locationType ? ` — ${loc.locationType}` : ''}
+                  {typeLabel !== '' ? ` — ${typeLabel}` : ''}
                   {assignedSet.has(loc.id) ? ' (Already assigned to this agent)' : ''}
                 </option>
-              ))}
+                );
+              })}
             </select>
           )}
           {!listLoading && !listError && assignedLocationNames.length > 0 && (
@@ -624,7 +647,7 @@ const AgentLocationAssignOrChangeModal = ({
           )}
           {!listLoading && !listError && locations.length === 0 && (
             <p className="mt-2 text-[12px] text-[#686868]">
-              No active locations are available. Add a location and try again.
+              No locations are available to assign. Add a location or check that locations are active, then try again.
             </p>
           )}
         </div>

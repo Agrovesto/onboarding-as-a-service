@@ -11,7 +11,7 @@ import type { CreateMembershipAgentPayload } from '@/services/membership/type';
 import { sharedApis } from '@/services/shared';
 import { selectBusinessCode } from '@/states/slices/businessReducer';
 import { UserType } from '@/utils/functions/Enums';
-import { getNinBvnValidationMessage, normalizeNinBvnInput } from '@/utils/ninBvn';
+import { createNinRemoteValidator, getNinBvnValidationMessage, normalizeNinBvnInput } from '@/utils/ninBvn';
 
 const GENDER_OPTIONS = ['Male', 'Female', 'Other'];
 const PHONE_NUMBER_DIGIT_LENGTH = 11;
@@ -59,6 +59,8 @@ const AddAgentDrawer = ({ isOpen, onClose, onSuccess, businessCode }: AddAgentDr
   const [isLgaDropdownOpen, setIsLgaDropdownOpen] = useState(false);
   const [isWardDropdownOpen, setIsWardDropdownOpen] = useState(false);
   const [isGenderDropdownOpen, setIsGenderDropdownOpen] = useState(false);
+  const [verifiedNinValue, setVerifiedNinValue] = useState<string | null>(null);
+  const [isNinValidating, setIsNinValidating] = useState(false);
 
   const resetForm = useCallback(() => {
     setStep(1);
@@ -204,6 +206,26 @@ const AddAgentDrawer = ({ isOpen, onClose, onSuccess, businessCode }: AddAgentDr
     if (ninBvnError) {
       toast.error(ninBvnError);
       return;
+    }
+    const normalizedNin = normalizeNinBvnInput(nin);
+    if (verifiedNinValue !== normalizedNin) {
+      setIsNinValidating(true);
+      try {
+        const validateNin = createNinRemoteValidator(sharedApis.verifyNin);
+        const result = await validateNin(nin);
+        if (!result.isValid) {
+          toast.error(result.message || 'NIN is invalid');
+          setVerifiedNinValue(null);
+          return;
+        }
+        setVerifiedNinValue(normalizedNin);
+      } catch (_error) {
+        toast.error('Unable to validate NIN at this time. Please try again.');
+        setVerifiedNinValue(null);
+        return;
+      } finally {
+        setIsNinValidating(false);
+      }
     }
     if (!isValidPhoneNumber(phoneNumber.trim())) {
       toast.error('Phone number must be exactly 11 digits');
@@ -363,9 +385,35 @@ const AddAgentDrawer = ({ isOpen, onClose, onSuccess, businessCode }: AddAgentDr
                     type="text"
                     placeholder="Enter NIN"
                     value={nin}
-                    onChange={(e) => setNin(e.target.value)}
+                    onChange={(e) => {
+                      setNin(e.target.value);
+                      setVerifiedNinValue(null);
+                    }}
+                    onBlur={() => {
+                      void (async () => {
+                        const normalizedNin = normalizeNinBvnInput(nin);
+                        if (!normalizedNin || normalizedNin === verifiedNinValue) return;
+                        setIsNinValidating(true);
+                        try {
+                          const validateNin = createNinRemoteValidator(sharedApis.verifyNin);
+                          const result = await validateNin(nin);
+                          if (!result.isValid) {
+                            toast.error(result.message || 'NIN is invalid');
+                            setVerifiedNinValue(null);
+                            return;
+                          }
+                          setVerifiedNinValue(normalizedNin);
+                        } catch (_error) {
+                          toast.error('Unable to validate NIN at this time. Please try again.');
+                          setVerifiedNinValue(null);
+                        } finally {
+                          setIsNinValidating(false);
+                        }
+                      })();
+                    }}
                     className="w-full border border-[#E4E4E6] rounded-[12px] px-3 py-2.5 text-[14px] focus:outline-none focus:ring-2 focus:ring-[#059669] focus:border-transparent"
                   />
+                  {isNinValidating && <p className="mt-1 text-[12px] text-[#686868]">Validating NIN...</p>}
                 </div>
               </div>
 
