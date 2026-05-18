@@ -5,7 +5,9 @@ import toast from 'react-hot-toast';
 
 import { Link_Farmer_To_Coop_Icon } from '@/assets/images';
 import { validatePhoneNumber, validateEmail } from '@/helperFunction/utils';
+import { sharedApis } from '@/services/shared';
 import {
+  createNinRemoteValidator,
   getNinBvnValidationMessage,
   normalizeNinBvnInput,
   sanitizeNinBvnDigits,
@@ -57,6 +59,8 @@ const EditPersonalInformationModal = ({
   const [emailError, setEmailError] = useState('');
   const [phoneTouched, setPhoneTouched] = useState(false);
   const [emailTouched, setEmailTouched] = useState(false);
+  const [verifiedNinValue, setVerifiedNinValue] = useState<string | null>(null);
+  const [isNinValidating, setIsNinValidating] = useState(false);
 
   const genderDropdownRef = useRef<HTMLDivElement>(null);
 
@@ -78,8 +82,33 @@ const EditPersonalInformationModal = ({
       setEmailError('');
       setPhoneTouched(false);
       setEmailTouched(false);
+      setVerifiedNinValue(null);
     }
   }, [isOpen, currentInfo]);
+
+  const validateNinRemotely = async (): Promise<boolean> => {
+    const normalizedNin = normalizeNinBvnInput(nin);
+    if (!normalizedNin) return true;
+    if (verifiedNinValue === normalizedNin) return true;
+    setIsNinValidating(true);
+    try {
+      const validateNin = createNinRemoteValidator(sharedApis.verifyNin);
+      const result = await validateNin(nin);
+      if (!result.isValid) {
+        toast.error(result.message || 'NIN is invalid');
+        setVerifiedNinValue(null);
+        return false;
+      }
+      setVerifiedNinValue(normalizedNin);
+      return true;
+    } catch (_error) {
+      toast.error('Unable to validate NIN at this time. Please try again.');
+      setVerifiedNinValue(null);
+      return false;
+    } finally {
+      setIsNinValidating(false);
+    }
+  };
 
   // Close dropdowns when clicking outside
   useEffect(() => {
@@ -133,7 +162,7 @@ const EditPersonalInformationModal = ({
     }
   };
 
-  const handleSave = () => {
+  const handleSave = async () => {
     // Validate required fields
     if (!name.trim()) {
       toast.error('Name is required');
@@ -174,6 +203,7 @@ const EditPersonalInformationModal = ({
       toast.error(ninBvnError);
       return;
     }
+    if (!(await validateNinRemotely())) return;
 
     const nBvn = normalizeNinBvnInput(bvn);
     const nNin = normalizeNinBvnInput(nin);
@@ -390,11 +420,18 @@ const EditPersonalInformationModal = ({
                     <input
                       type="text"
                       value={nin}
-                      onChange={(e) => setNin(sanitizeNinBvnDigits(e.target.value))}
+                    onChange={(e) => {
+                      setNin(sanitizeNinBvnDigits(e.target.value));
+                      setVerifiedNinValue(null);
+                    }}
+                    onBlur={() => {
+                      void validateNinRemotely();
+                    }}
                       placeholder="Enter NIN"
                       maxLength={11}
                       className="w-full bg-white border border-[#e4e4e6] rounded-[12px] px-4 py-3 text-[13px] text-[#1e1e1e] focus:outline-none focus:border-[#059669]"
                     />
+                    {isNinValidating && <p className="mt-1 text-[12px] text-[#686868]">Validating NIN...</p>}
                   </div>
                 </div>
                 </div>
@@ -411,7 +448,7 @@ const EditPersonalInformationModal = ({
                   </button>
                   <button
                     type="button"
-                    onClick={handleSave}
+                  onClick={() => void handleSave()}
                     disabled={isSaving}
                     className="flex-1  px-4 py-2 bg-[#059669] rounded-[16px] text-white text-[14px] font-medium shadow-[0px_1px_2px_0px_rgba(12,156,111,0.48),0px_0px_0px_1px_#10d194]  hover:bg-[#047857] transition-colors disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-2"
                   >

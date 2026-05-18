@@ -1,13 +1,16 @@
-import { Building2, Filter, MoreHorizontal, Plus, Search } from 'lucide-react';
-import { type ReactNode, useCallback, useEffect, useMemo, useState } from 'react';
+import { Menu, Transition } from '@headlessui/react';
+import { Building2, Filter, MoreHorizontal, PencilLine, Plus, Search, Trash2 } from 'lucide-react';
+import { Fragment, type ReactNode, useCallback, useEffect, useMemo, useState } from 'react';
+import toast from 'react-hot-toast';
 import { Link } from 'react-router-dom';
 
 import { Active_Locations, Total_Agents, Total_Equity_Paid, Total_Input_Disbursement, Total_Product_Sold } from '@/components/iconSvgs';
+import ConfirmDeleteModal from '@/components/ui/ConfirmDeleteModal';
 import AddOrganizationAgentDrawer from '@/features/Organization/AgentsManagement/AddOrganizationAgentDrawer';
-import CreateOrganizationLocationDrawer from '@/features/Organization/AgentsManagement/CreateOrganizationLocationDrawer';
 import CreateOrganizationRoleModal from '@/features/Organization/AgentsManagement/CreateOrganizationRoleModal';
+import CreateOrganizationLocationDrawer from '@/features/Organization/WarehouseManagement/CreateOrganizationLocationDrawer';
 import { useAppSelector } from '@/hooks';
-import { agentManagementOverview, getAgents, getLocations } from '@/services/organization';
+import { agentManagementOverview, deleteLocation, getAgents, getLocations } from '@/services/organization';
 import type {
   AgentManagementOverviewResponse,
   GetAgentsResponse,
@@ -18,6 +21,9 @@ import { selectBusinessCode } from '@/states/slices/businessReducer';
 type LocationRow = GetLocationsResponse['data'][number];
 
 type MainTab = 'agents' | 'locations';
+type AgentSortOption = 'name_asc' | 'name_desc' | 'subscribers_desc';
+type LocationStatusFilter = 'all' | 'active' | 'inactive';
+type LocationSortOption = 'name_asc' | 'name_desc' | 'stock_desc';
 
 interface AgentRow {
   agentId: number;
@@ -38,6 +44,8 @@ const currencyFormatter: Intl.NumberFormat = new Intl.NumberFormat('en-NG', {
 });
 
 const numberFormatter: Intl.NumberFormat = new Intl.NumberFormat('en-NG');
+const normalizeText = (value: unknown): string =>
+  typeof value === 'string' ? value.toLowerCase() : '';
 
 const OrganizationAgentsManagement = () => {
   const businessCode = useAppSelector(selectBusinessCode);
@@ -51,12 +59,20 @@ const OrganizationAgentsManagement = () => {
   const [locations, setLocations] = useState<LocationRow[]>([]);
   const [locationsLoading, setLocationsLoading] = useState<boolean>(false);
   const [locationsError, setLocationsError] = useState<string | null>(null);
-  const [searchText, setSearchText] = useState<string>('');
+  const [agentSearchText, setAgentSearchText] = useState<string>('');
+  const [locationSearchText, setLocationSearchText] = useState<string>('');
+  const [agentSort, setAgentSort] = useState<AgentSortOption>('name_asc');
+  const [locationStatusFilter, setLocationStatusFilter] = useState<LocationStatusFilter>('all');
+  const [locationTypeFilter, setLocationTypeFilter] = useState<string>('all');
+  const [locationSort, setLocationSort] = useState<LocationSortOption>('name_asc');
   const [pageNumber, setPageNumber] = useState<number>(1);
   const pageSize = 10;
   const [isAddAgentDrawerOpen, setIsAddAgentDrawerOpen] = useState<boolean>(false);
   const [isCreateLocationDrawerOpen, setIsCreateLocationDrawerOpen] = useState<boolean>(false);
   const [isCreateRoleModalOpen, setIsCreateRoleModalOpen] = useState<boolean>(false);
+  const [editingLocation, setEditingLocation] = useState<LocationRow | null>(null);
+  const [deleteTargetLocation, setDeleteTargetLocation] = useState<LocationRow | null>(null);
+  const [isDeletingLocation, setIsDeletingLocation] = useState(false);
 
 
   // fetch agent management overview
@@ -137,30 +153,71 @@ const OrganizationAgentsManagement = () => {
   // reset page number on search text change or active tab change
   useEffect(() => {
     setPageNumber(1);
-  }, [searchText, activeTab]);
+  }, [agentSearchText, locationSearchText, activeTab, agentSort, locationSort, locationStatusFilter, locationTypeFilter]);
 
   // filter agents based on search text
   const filteredAgents = useMemo(() => {
-    const normalizedSearch = searchText.trim().toLowerCase();
-    if (!normalizedSearch) return agents;
-    return agents.filter((agent) => (
-      agent.name.toLowerCase().includes(normalizedSearch) ||
-      agent.userId.toLowerCase().includes(normalizedSearch)
-    ));
-  }, [agents, searchText]);
+    const normalizedSearch = agentSearchText.trim().toLowerCase();
+    const searchedRows = !normalizedSearch
+      ? agents
+      : agents.filter((agent) => (
+        agent.name.toLowerCase().includes(normalizedSearch) ||
+        agent.userId.toLowerCase().includes(normalizedSearch)
+      ));
+    const rows = [...searchedRows];
+    if (agentSort === 'name_desc') {
+      rows.sort((a, b) => b.name.localeCompare(a.name, 'en'));
+      return rows;
+    }
+    if (agentSort === 'subscribers_desc') {
+      rows.sort((a, b) => b.subscribers - a.subscribers);
+      return rows;
+    }
+    rows.sort((a, b) => a.name.localeCompare(b.name, 'en'));
+    return rows;
+  }, [agentSearchText, agents, agentSort]);
 
   // filter locations based on search text
   const filteredLocations = useMemo(() => {
-    const normalizedSearch = searchText.trim().toLowerCase();
-    if (!normalizedSearch) return locations;
-    return locations.filter((loc) => (
-      loc.locationName.toLowerCase().includes(normalizedSearch) ||
-      loc.state.toLowerCase().includes(normalizedSearch) ||
-      loc.lga.toLowerCase().includes(normalizedSearch) ||
-      loc.locationType.toLowerCase().includes(normalizedSearch) ||
-      loc.address.toLowerCase().includes(normalizedSearch)
-    ));
-  }, [locations, searchText]);
+    const normalizedSearch = locationSearchText.trim().toLowerCase();
+    const searchedRows = !normalizedSearch
+      ? locations
+      : locations.filter((loc) => (
+        normalizeText(loc.locationName).includes(normalizedSearch) ||
+        normalizeText(loc.state).includes(normalizedSearch) ||
+        normalizeText(loc.lga).includes(normalizedSearch) ||
+        normalizeText(loc.locationType).includes(normalizedSearch) ||
+        normalizeText(loc.address).includes(normalizedSearch)
+      ));
+    const statusRows = locationStatusFilter === 'all'
+      ? searchedRows
+      : searchedRows.filter((loc) => (
+        locationStatusFilter === 'active' ? loc.isActive : !loc.isActive
+      ));
+    const typeRows = locationTypeFilter === 'all'
+      ? statusRows
+      : statusRows.filter((loc) => loc.locationType === locationTypeFilter);
+
+    const rows = [...typeRows];
+    if (locationSort === 'name_desc') {
+      rows.sort((a, b) => b.locationName.localeCompare(a.locationName, 'en'));
+      return rows;
+    }
+    if (locationSort === 'stock_desc') {
+      rows.sort((a, b) => (b.totalStock ?? 0) - (a.totalStock ?? 0));
+      return rows;
+    }
+    rows.sort((a, b) => a.locationName.localeCompare(b.locationName, 'en'));
+    return rows;
+  }, [locationSearchText, locations, locationSort, locationStatusFilter, locationTypeFilter]);
+
+  const locationTypeOptions = useMemo(() => {
+    const unique = new Set<string>();
+    locations.forEach((loc) => {
+      if (loc.locationType) unique.add(loc.locationType);
+    });
+    return Array.from(unique).sort((a, b) => a.localeCompare(b, 'en'));
+  }, [locations]);
 
   // calculate total pages based on active tab and filtered data length
   const totalPages = useMemo(() => {
@@ -180,6 +237,46 @@ const OrganizationAgentsManagement = () => {
     setPageNumber(nextPage);
   };
 
+  const openCreateLocation = (): void => {
+    setEditingLocation(null);
+    setIsCreateLocationDrawerOpen(true);
+  };
+
+  const openEditLocation = (location: LocationRow): void => {
+    setEditingLocation(location);
+    setIsCreateLocationDrawerOpen(true);
+  };
+
+  const handleDeleteLocation = async (): Promise<void> => {
+    if (!businessCode) return;
+    if (!deleteTargetLocation) return;
+    setIsDeletingLocation(true);
+    try {
+      const response = await deleteLocation({ businessCode, id: deleteTargetLocation.id });
+      if (!response.succeeded) {
+        toast.error(response.message || 'Failed to delete location');
+        return;
+      }
+      toast.success(response.message || 'Location deleted successfully.');
+      setDeleteTargetLocation(null);
+      await Promise.all([fetchLocations(), fetchOverview()]);
+    } catch (error) {
+      console.error('Failed to delete location', error);
+      toast.error('Failed to delete location');
+    } finally {
+      setIsDeletingLocation(false);
+    }
+  };
+
+  const activeSearchText = activeTab === 'agents' ? agentSearchText : locationSearchText;
+  const setActiveSearchText = (value: string): void => {
+    if (activeTab === 'agents') {
+      setAgentSearchText(value);
+      return;
+    }
+    setLocationSearchText(value);
+  };
+
   return (
     <div className="w-full p-4 lg:p-6">
       <div className="mb-6 flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
@@ -192,7 +289,7 @@ const OrganizationAgentsManagement = () => {
         <div className="flex flex-wrap items-center gap-3">
           <button
             type="button"
-            onClick={() => setIsCreateLocationDrawerOpen(true)}
+            onClick={openCreateLocation}
             disabled={!businessCode}
             className="inline-flex items-center gap-2 rounded-[14px] border border-[#e4e4e6] bg-white px-4 py-2 text-[14px] text-[#1e1e1e] hover:bg-[#f9fafb] disabled:cursor-not-allowed disabled:text-[#b0b0b0]"
           >
@@ -281,19 +378,127 @@ const OrganizationAgentsManagement = () => {
             <div className="flex items-center gap-2 rounded-[12px] border border-[#e4e4e6] px-3 py-2">
               <Search className="h-4 w-4 text-[#b0b0b0]" />
               <input
-                value={searchText}
-                onChange={(event) => setSearchText(event.target.value)}
+                value={activeSearchText}
+                onChange={(event) => setActiveSearchText(event.target.value)}
                 placeholder={activeTab === 'agents' ? 'Search agents' : 'Search locations'}
                 className="text-[13px] text-[#686868] outline-none"
               />
             </div>
-            <button
-              type="button"
-              className="inline-flex items-center gap-2 rounded-[12px] border border-[#e4e4e6] px-3 py-2 text-[13px] text-[#686868]"
-            >
-              <Filter className="h-4 w-4" />
-              Filter
-            </button>
+            <Menu as="div" className="relative inline-block text-left">
+              <Menu.Button
+                type="button"
+                className="inline-flex items-center gap-2 rounded-[12px] border border-[#e4e4e6] px-3 py-2 text-[13px] text-[#686868]"
+              >
+                <Filter className="h-4 w-4" />
+                Filter
+              </Menu.Button>
+              <Transition
+                as={Fragment}
+                enter="transition ease-out duration-100"
+                enterFrom="transform opacity-0 scale-95"
+                enterTo="transform opacity-100 scale-100"
+                leave="transition ease-in duration-75"
+                leaveFrom="transform opacity-100 scale-100"
+                leaveTo="transform opacity-0 scale-95"
+              >
+                <Menu.Items className="absolute right-0 z-20 mt-2 w-[220px] origin-top-right rounded-[12px] border border-[#e8e8e8] bg-white p-2 shadow-lg focus:outline-none">
+                  {activeTab === 'agents' ? (
+                    <>
+                      <p className="px-2 py-1 text-[11px] uppercase tracking-wide text-[#9ca3af]">Sort agents</p>
+                      <Menu.Item>
+                        {({ focus }) => (
+                          <button
+                            type="button"
+                            onClick={() => setAgentSort('name_asc')}
+                            className={`block w-full rounded-[8px] px-2 py-2 text-left text-[13px] text-[#686868] ${focus ? 'bg-[#f6f6f6]' : ''}`}
+                          >
+                            Name (A-Z)
+                          </button>
+                        )}
+                      </Menu.Item>
+                      <Menu.Item>
+                        {({ focus }) => (
+                          <button
+                            type="button"
+                            onClick={() => setAgentSort('name_desc')}
+                            className={`block w-full rounded-[8px] px-2 py-2 text-left text-[13px] text-[#686868] ${focus ? 'bg-[#f6f6f6]' : ''}`}
+                          >
+                            Name (Z-A)
+                          </button>
+                        )}
+                      </Menu.Item>
+                      <Menu.Item>
+                        {({ focus }) => (
+                          <button
+                            type="button"
+                            onClick={() => setAgentSort('subscribers_desc')}
+                            className={`block w-full rounded-[8px] px-2 py-2 text-left text-[13px] text-[#686868] ${focus ? 'bg-[#f6f6f6]' : ''}`}
+                          >
+                            Subscribers (high first)
+                          </button>
+                        )}
+                      </Menu.Item>
+                    </>
+                  ) : (
+                    <>
+                      <p className="px-2 py-1 text-[11px] uppercase tracking-wide text-[#9ca3af]">Status</p>
+                      <div className="grid grid-cols-3 gap-1 px-1 pb-2">
+                        <button type="button" onClick={() => setLocationStatusFilter('all')} className={`rounded-[8px] px-2 py-1 text-[12px] ${locationStatusFilter === 'all' ? 'bg-[#e8f6ed] text-[#059669]' : 'text-[#686868] hover:bg-[#f6f6f6]'}`}>All</button>
+                        <button type="button" onClick={() => setLocationStatusFilter('active')} className={`rounded-[8px] px-2 py-1 text-[12px] ${locationStatusFilter === 'active' ? 'bg-[#e8f6ed] text-[#059669]' : 'text-[#686868] hover:bg-[#f6f6f6]'}`}>Active</button>
+                        <button type="button" onClick={() => setLocationStatusFilter('inactive')} className={`rounded-[8px] px-2 py-1 text-[12px] ${locationStatusFilter === 'inactive' ? 'bg-[#f3f4f6] text-[#6A6A6A]' : 'text-[#686868] hover:bg-[#f6f6f6]'}`}>Inactive</button>
+                      </div>
+
+                      <p className="px-2 py-1 text-[11px] uppercase tracking-wide text-[#9ca3af]">Type</p>
+                      <select
+                        value={locationTypeFilter}
+                        onChange={(event) => setLocationTypeFilter(event.target.value)}
+                        className="mb-2 w-full rounded-[8px] border border-[#e4e4e6] px-2 py-2 text-[13px] text-[#686868] outline-none"
+                      >
+                        <option value="all">All types</option>
+                        {locationTypeOptions.map((type) => (
+                          <option key={type} value={type}>{type}</option>
+                        ))}
+                      </select>
+
+                      <p className="px-2 py-1 text-[11px] uppercase tracking-wide text-[#9ca3af]">Sort locations</p>
+                      <Menu.Item>
+                        {({ focus }) => (
+                          <button
+                            type="button"
+                            onClick={() => setLocationSort('name_asc')}
+                            className={`block w-full rounded-[8px] px-2 py-2 text-left text-[13px] text-[#686868] ${focus ? 'bg-[#f6f6f6]' : ''}`}
+                          >
+                            Name (A-Z)
+                          </button>
+                        )}
+                      </Menu.Item>
+                      <Menu.Item>
+                        {({ focus }) => (
+                          <button
+                            type="button"
+                            onClick={() => setLocationSort('name_desc')}
+                            className={`block w-full rounded-[8px] px-2 py-2 text-left text-[13px] text-[#686868] ${focus ? 'bg-[#f6f6f6]' : ''}`}
+                          >
+                            Name (Z-A)
+                          </button>
+                        )}
+                      </Menu.Item>
+                      <Menu.Item>
+                        {({ focus }) => (
+                          <button
+                            type="button"
+                            onClick={() => setLocationSort('stock_desc')}
+                            className={`block w-full rounded-[8px] px-2 py-2 text-left text-[13px] text-[#686868] ${focus ? 'bg-[#f6f6f6]' : ''}`}
+                          >
+                            Total stock (high first)
+                          </button>
+                        )}
+                      </Menu.Item>
+                    </>
+                  )}
+                </Menu.Items>
+              </Transition>
+            </Menu>
           </div>
         </div>
 
@@ -439,13 +644,51 @@ const OrganizationAgentsManagement = () => {
                         </span>
                       </td>
                       <td className="px-4 py-3 text-[13px]">
-                        <button
-                          type="button"
-                          className="rounded-[10px] border border-[#e8e8e8] p-2 text-[#686868] hover:bg-[#f6f6f6]"
-                          aria-label="Row actions"
-                        >
-                          <MoreHorizontal className="h-4 w-4" />
-                        </button>
+                        <Menu as="div" className="relative inline-block text-left">
+                          <Menu.Button
+                            type="button"
+                            className="rounded-[10px] border border-[#e8e8e8] p-2 text-[#686868] hover:bg-[#f6f6f6]"
+                            aria-label="Row actions"
+                          >
+                            <MoreHorizontal className="h-4 w-4" />
+                          </Menu.Button>
+                          <Transition
+                            as={Fragment}
+                            enter="transition ease-out duration-100"
+                            enterFrom="transform opacity-0 scale-95"
+                            enterTo="transform opacity-100 scale-100"
+                            leave="transition ease-in duration-75"
+                            leaveFrom="transform opacity-100 scale-100"
+                            leaveTo="transform opacity-0 scale-95"
+                          >
+                            <Menu.Items className="absolute right-0 z-20 mt-2 w-[160px] origin-top-right rounded-[12px] border border-[#e8e8e8] bg-white py-1 shadow-lg focus:outline-none">
+                              <Menu.Item>
+                                {({ focus }) => (
+                                  <button
+                                    type="button"
+                                    onClick={() => openEditLocation(loc)}
+                                    className={` w-full px-3 py-2 text-left text-[13px] text-[#686868] flex items-center gap-2 ${focus ? 'bg-[#f6f6f6]' : ''}`}
+                                  >
+                                    <PencilLine className="h-4 w-4" />
+                                    Edit
+                                  </button>
+                                )}
+                              </Menu.Item>
+                              <Menu.Item>
+                                {({ focus }) => (
+                                  <button
+                                    type="button"
+                                    onClick={() => setDeleteTargetLocation(loc)}
+                                    className={` w-full px-3 py-2 text-left text-[13px] text-[#D14343] flex items-center gap-2 ${focus ? 'bg-[#fef2f2]' : ''}`}
+                                  >
+                                    <Trash2 className="h-4 w-4" />
+                                    Remove
+                                  </button>
+                                )}
+                              </Menu.Item>
+                            </Menu.Items>
+                          </Transition>
+                        </Menu>
                       </td>
                     </tr>
                   ))}
@@ -491,13 +734,29 @@ const OrganizationAgentsManagement = () => {
           />
           <CreateOrganizationLocationDrawer
             isOpen={isCreateLocationDrawerOpen}
-            onClose={() => setIsCreateLocationDrawerOpen(false)}
+            onClose={() => {
+              setIsCreateLocationDrawerOpen(false);
+              setEditingLocation(null);
+            }}
             onSuccess={() => {
               setActiveTab('locations');
               void fetchOverview();
               void fetchLocations();
             }}
             businessCode={businessCode}
+            mode={editingLocation ? 'edit' : 'create'}
+            locationId={editingLocation?.id}
+            initialLocation={editingLocation ? {
+              locationName: editingLocation.locationName,
+              locationTypeId: editingLocation.locationTypeId,
+              stateId: editingLocation.stateId ?? 0,
+              lgaId: editingLocation.lgaId ?? 0,
+              state: editingLocation.state,
+              lga: editingLocation.lga,
+              address: editingLocation.address,
+              capacity: editingLocation.capacity,
+              capacityType: editingLocation.capacityType,
+            } : undefined}
           />
           <CreateOrganizationRoleModal
             isOpen={isCreateRoleModalOpen}
@@ -506,6 +765,18 @@ const OrganizationAgentsManagement = () => {
             onSuccess={() => {
               void fetchOverview();
             }}
+          />
+          <ConfirmDeleteModal
+            isOpen={Boolean(deleteTargetLocation)}
+            title="Remove location"
+            description={`Are you sure you want to remove "${deleteTargetLocation?.locationName ?? ''}"? This action cannot be undone.`}
+            onCancel={() => {
+              if (isDeletingLocation) return;
+              setDeleteTargetLocation(null);
+            }}
+            onConfirm={() => void handleDeleteLocation()}
+            isSubmitting={isDeletingLocation}
+            confirmText="Remove"
           />
         </>
       )}

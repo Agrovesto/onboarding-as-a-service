@@ -244,6 +244,12 @@ export interface NINVerificationResponse {
   photo: string;
 }
 
+export interface NinValidationResult {
+  isValid: boolean;
+  message: string;
+  rawResponse: unknown;
+}
+
 export interface FarmPlotDetails {
   areaInDegrees: string;
   areaInHectare: string;
@@ -405,3 +411,63 @@ export interface UserModel {
   highestLevelOfEducation?: string;
   valueChainDto: ValueChainSelectionDto[];
 }
+
+export interface NINVerificationResponse {
+  status: boolean;
+  detail: string;
+  response_code: string;
+  nin_data: {
+    birthcountry: string;
+    birthdate: string;
+    birthlga: string;
+    centralID: string;
+    educationallevel: string;
+    email: string;
+    detail: string;
+    response_code: string;
+    nin_data: {
+      birthcountry: string;
+      birthdate: string;
+      birthlga: string;
+      centralID: string;
+      educationallevel: string;
+      email: string;
+      middlename: string;
+      emplymentstatus: string;
+      firstname: string;
+      nok_address2: string;
+      nok_firstname: string;
+      nok_lga: string;
+      nok_middlename: string;
+      nok_postalcode: string;
+      nok_state: string;
+      nok_surname: string;  
+      nok_town: string;
+      nspokenlang: string;
+      ospokenlang: string;
+      pfirstname: string;
+      photo: string;
+      pmiddlename: string;
+      profession: string;
+      psurname: string;
+      religion: string;
+      residence_address: string;
+      residence_Town: string;
+      residence_lga: string;
+      residence_state: string;
+      residencestatus: string;
+      self_origin_lga: string;
+      self_origin_place: string;
+      self_origin_state: string;
+      signature: string;
+      surname: string;
+      telephoneno: string;
+      title: string;
+    },
+    verification: {
+      status: string;
+      reference: string;
+    }
+  }
+}
+

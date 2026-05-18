@@ -1,6 +1,6 @@
 import { ApiResponse } from '../admin/warehouses/types';
 
-import { AgentManagementOverviewResponse, AssignAgentLocationPayload, AssignAgentRolePayload, AssignAgentToLocationPayload, CreateAgentPayload, CreateAgentResponse, CreateLocationPayload, CreateLocationResponse, CreateOrganizationFarmerPayload, CreateOrganizationMembershipPayload, CreateOrganizationRolePayload, CreateOrganizationRoleResponse, GetAgentActivityLogResponse, GetAgentDetailsResponse, GetAgentInputAllocationResponse, GetAgentLocationAssignmentResponse, GetAgentPerformanceSummaryResponse, GetAgentsResponse, GetAgentSubscribersResponse, GetAgentTransactionHistoryResponse, GetLocationActivityResponse, GetLocationAgentResponse, GetLocationDetailsResponse, GetLocationInventoryResponse, GetLocationsResponse, GetLocationTypesResponse, GetOrganizationFarmerDetailResponse, GetOrganizationFarmerFinancePaymentHistoryResponse, GetOrganizationFarmerFinancePaymentOverviewResponse, GetOrganizationFarmerFinancingDetailResponse, GetOrganizationFarmerFinancingHistoryResponse, GetOrganizationFarmerFinancingOverviewResponse, GetOrganizationFarmerOverviewResponse, GetOrganizationFarmerSalesHistoryResponse, GetOrganizationFarmerSalesOverviewResponse, GetOrganizationFarmersResponse, GetOrganizationMembershipOverviewResponse, GetOrganizationMembershipsResponse, GetOrganizationRolesResponse, OrganizationAssignAgentToFarmerResponse, OrganizationFarmerFarmsResponse, OrganizationMembershipDetailResponse, OrganizationMembershipFarmersResponse, OrganizationProfilePayload } from './type';
+import { AddLocationInventoryPayload, AgentManagementOverviewResponse, AssignAgentLocationPayload, AssignAgentRolePayload, AssignAgentToLocationPayload, CreateAgentPayload, CreateAgentResponse, CreateLocationPayload, CreateLocationResponse, CreateOrganizationFarmerPayload, CreateOrganizationMembershipPayload, CreateOrganizationRolePayload, CreateOrganizationRoleResponse, CreateProductPayload, GetAgentActivityLogResponse, GetAgentDetailsResponse, GetAgentInputAllocationResponse, GetAgentLocationAssignmentResponse, GetAgentPerformanceSummaryResponse, GetAgentsResponse, GetAgentSubscribersResponse, GetAgentTransactionHistoryResponse, GetLocationActivityResponse, GetLocationAgentResponse, GetLocationAgentsResponse, GetLocationDashboardResponse, GetLocationDetailsResponse, GetLocationFormLovListResponse, GetLocationInventoryResponse, GetLocationsResponse, GetLocationTypesResponse, GetOrganizationFarmerDetailResponse, GetOrganizationFarmerFinancePaymentHistoryResponse, GetOrganizationFarmerFinancePaymentOverviewResponse, GetOrganizationFarmerFinancingDetailResponse, GetOrganizationFarmerFinancingHistoryResponse, GetOrganizationFarmerFinancingOverviewResponse, GetOrganizationFarmerOverviewResponse, GetOrganizationFarmerSalesHistoryResponse, GetOrganizationFarmerSalesOverviewResponse, GetOrganizationFarmersResponse, GetOrganizationMembershipOverviewResponse, GetOrganizationMembershipsResponse, GetOrganizationRolesResponse, GetProductDetailsResponse, GetProductsResponse, GetSubWarehousesResponse, OrganizationAssignAgentToFarmerResponse, OrganizationFarmerFarmsResponse, OrganizationMembershipDetailResponse, OrganizationMembershipFarmersResponse, OrganizationProfilePayload, ReassignPrimaryAgentPayload } from './type';
 
 import { API } from '@/config';
 import { getFarmDetails } from '@/services/agent';
@@ -12,6 +12,40 @@ export const getLocationTypes = async (params: {
 }): Promise<GetLocationTypesResponse> => {
   const response = await API.get<GetLocationTypesResponse>(
     `/api/lov/location-types?businessCode=${params.businessCode}`,
+  );
+  return response.data;
+};
+
+/**
+ * LOV: modules assignable to a location (`moduleIds` on create/edit payload).
+ * Path aligns with other organization LOVs; update if backend differs.
+ */
+export const getLocationModulesLov = async (params: {
+  businessCode: string;
+}): Promise<GetLocationFormLovListResponse> => {
+  const response = await API.get<GetLocationFormLovListResponse>(
+    `/api/lov/system-modules?businessCode=${encodeURIComponent(params.businessCode)}`,
+  );
+  return response.data;
+};
+
+export const getLocationStorageCategoriesLov = async (params: {
+  businessCode: string;
+}): Promise<GetLocationFormLovListResponse> => {
+  const response = await API.get<GetLocationFormLovListResponse>(
+    `/api/lov/storage-categories?businessCode=${encodeURIComponent(params.businessCode)}`,
+  );
+  return response.data;
+};
+
+/**
+ * LOV: temperature control types (`temperatureControlTypeId` on create/edit payload).
+ */
+export const getLocationTemperatureControlTypesLov = async (params: {
+  businessCode: string;
+}): Promise<GetLocationFormLovListResponse> => {
+  const response = await API.get<GetLocationFormLovListResponse>(
+    `/api/lov/temperature-control-types?businessCode=${encodeURIComponent(params.businessCode)}`,
   );
   return response.data;
 };
@@ -187,88 +221,8 @@ export const agentManagementOverview = async (params: {
   return response.data;
 };
 
-// Apis for Organization Location Features 
-export const createLocation = async (params: {
-  businessCode: string;
-}, payload: CreateLocationPayload): Promise<ApiResponse<unknown>> => {
-  const response = await API.post<ApiResponse<unknown>>(
-    `/api/v2/organization/create-location?businessCode=${params.businessCode}`,
-    payload
-  );
-  return response.data;
-};
 
-export const editLocation = async (params: {
-  businessCode: string;
-  id: number;
-}, payload: CreateLocationPayload): Promise<CreateLocationResponse> => {
-  const response = await API.post<CreateLocationResponse>(
-    `/api/v2/organization/edit-location?businessCode=${params.businessCode}&id=${params.id}`,
-    payload
-  );
-  return response.data;
-};
-
-export const getLocations = async (params: {
-  businessCode: string;
-}): Promise<GetLocationsResponse> => {
-  const response = await API.get<GetLocationsResponse>(
-    `/api/v2/organization/locations?businessCode=${params.businessCode}`,
-  );
-  return response.data;
-};
-
-export const getLocationDetails = async (params: {
-  businessCode: string;
-  id: number;
-}): Promise<GetLocationDetailsResponse> => {
-  const response = await API.get<GetLocationDetailsResponse>(
-    `/api/v2/organization/location-details?businessCode=${params.businessCode}&id=${params.id}`,
-  );
-  return response.data;
-};
-
-export const getLocationAgent = async (params: {
-  businessCode: string;
-  agentId: number;
-}): Promise<GetLocationAgentResponse> => {
-  const response = await API.get<GetLocationAgentResponse>(
-    `/api/v2/organization/location-agents?id=10002&businessCode=${params.businessCode}`,
-  );
-  return response.data;
-};
-
-export const getLocationInventory = async (params: {
-  businessCode: string;
-  id: number;
-}): Promise<GetLocationInventoryResponse> => {
-  const response = await API.get<GetLocationInventoryResponse>(
-    `/api/v2/organization/location-inventory?businessCode=${params.businessCode}&id=${params.id}`,
-  );
-  return response.data;
-};
-
-export const getLocationActivity = async (params: {
-  businessCode: string;
-  id: number;
-}): Promise<GetLocationActivityResponse> => {
-  const response = await API.get<GetLocationActivityResponse>(
-    `/api/v2/organization/location-activity?businessCode=${params.businessCode}&id=${params.id}`,
-  );
-  return response.data;
-};
-
-export const assignAgentToLocation = async (params: {
-  businessCode: string;
-  id: number;
-}, payload: AssignAgentToLocationPayload): Promise<ApiResponse<unknown>> => {
-  const response = await API.post<ApiResponse<unknown>>(
-    `/api/v2/organization/assign-agent?businessCode=${params.businessCode}&id=${params.id}`,
-    payload
-  );
-  return response.data;
-};
-
+// Apis for Organization Farmer Management Features
 export const getOrganizationFarmerDetails = async (params: {
   userId: string;
   businessCode: string;
@@ -618,6 +572,284 @@ export const OrganizationMembershipFarmers = async (params: {
 }): Promise<OrganizationMembershipFarmersResponse> => {
   const response = await API.get<OrganizationMembershipFarmersResponse>(
     `/api/v2/organization/membership/farmers?businessCode=${params.businessCode}&userId=${params.userId}`,
+  );
+  return response.data;
+};
+
+// Endpoints for organization warehouse management
+export const getLocations = async (params: {
+  businessCode: string;
+}): Promise<GetLocationsResponse> => {
+  const response = await API.get<GetLocationsResponse>(
+    `/api/v2/organization/locations?businessCode=${params.businessCode}`,
+  );
+  return response.data;
+};
+
+export const getLocationDetails = async (params: {
+  businessCode: string;
+  id: number;
+}): Promise<GetLocationDetailsResponse> => {
+  const response = await API.get<GetLocationDetailsResponse>(
+    `/api/v2/organization/location?businessCode=${params.businessCode}&id=${params.id}`,
+  );
+  return response.data;
+};
+
+export const getLocationAgent = async (params: {
+  businessCode: string;
+  id: number;
+}): Promise<GetLocationAgentResponse> => {
+  const response = await API.get<GetLocationAgentResponse>(
+    `/api/v2/organization/location-agents?id=${params.id}&businessCode=${params.businessCode}`,
+  );
+  return response.data;
+};
+
+
+export const getLocationActivity = async (params: {
+  businessCode: string;
+  id: number;
+}): Promise<GetLocationActivityResponse> => {
+  const response = await API.get<GetLocationActivityResponse>(
+    `/api/v2/organization/location-activity?businessCode=${params.businessCode}&id=${params.id}`,
+  );
+  return response.data;
+};
+
+export const assignAgentToLocation = async (params: {
+  businessCode: string;
+  id: number;
+}, payload: AssignAgentToLocationPayload): Promise<ApiResponse<unknown>> => {
+  const response = await API.post<ApiResponse<unknown>>(
+    `/api/v2/organization/assign-agent?businessCode=${params.businessCode}&id=${params.id}`,
+    payload
+  );
+  return response.data;
+};
+
+export const createLocation = async (params: {
+  businessCode: string;
+}, payload: CreateLocationPayload): Promise<ApiResponse<unknown>> => {
+  const response = await API.post<ApiResponse<unknown>>(
+    `/api/v2/organization/create-location?businessCode=${params.businessCode}`,
+    payload
+  );
+  return response.data;
+};
+
+export const editLocation = async (params: {
+  businessCode: string;
+  id: number;
+}, payload: CreateLocationPayload): Promise<CreateLocationResponse> => {
+  const response = await API.post<CreateLocationResponse>(
+    `/api/v2/organization/edit-location?businessCode=${params.businessCode}&id=${params.id}`,
+    payload
+  );
+  return response.data;
+};
+
+export const deleteLocation = async (params: {
+  businessCode: string;
+  id: number;
+}): Promise<ApiResponse<unknown>> => {
+  const response = await API.delete<ApiResponse<unknown>>(
+    `/api/v2/organization/delete-location?businessCode=${params.businessCode}&Id=${params.id}`,
+  );
+  return response.data;
+};
+
+export const getLocationDashboard = async (params: {
+  businessCode: string;
+}): Promise<GetLocationDashboardResponse> => {
+  const response = await API.get<GetLocationDashboardResponse>(
+    `/api/v2/organization/location-overview?businessCode=${params.businessCode}`,
+  );
+  return response.data;
+};
+
+export const getLocationInventory = async (params: {
+  businessCode: string;
+  id: number;
+  pageNumber?: number;
+  pageSize?: number;
+}): Promise<GetLocationInventoryResponse> => {
+  const query = new URLSearchParams({
+    businessCode: params.businessCode,
+    id: String(params.id),
+  });
+  if (params.pageNumber != null) {
+    query.set('pageNumber', String(params.pageNumber));
+  }
+  if (params.pageSize != null) {
+    query.set('pageSize', String(params.pageSize));
+  }
+  const response = await API.get<GetLocationInventoryResponse>(
+    `/api/v2/organization/location-inventory?${query.toString()}`,
+  );
+  return response.data;
+};
+
+
+export const addLocationInventory = async (params: {
+  businessCode: string;
+  id: number;
+}, payload: AddLocationInventoryPayload): Promise<ApiResponse<unknown>> => {
+  const response = await API.post<ApiResponse<unknown>>(
+    `/api/v2/organization/add-inventory?businessCode=${params.businessCode}&id=${params.id}`,
+    payload
+  );
+  return response.data;
+};
+
+export const updateLocationInventory = async (params: {
+  businessCode: string;
+  id: number;
+}, payload: AddLocationInventoryPayload): Promise<ApiResponse<unknown>> => {
+  const response = await API.post<ApiResponse<unknown>>(
+    `/api/v2/organization/update-inventory?businessCode=${params.businessCode}&id=${params.id}`,
+    payload
+  );
+  return response.data;
+};
+
+export const getSubWarehouses = async (params: {
+  businessCode: string;
+  id: number;
+  pageNumber?: number;
+  pageSize?: number;
+}): Promise<GetSubWarehousesResponse> => {
+  const query = new URLSearchParams({
+    businessCode: params.businessCode,
+    id: String(params.id),
+  });
+  if (params.pageNumber != null) {
+    query.set('pageNumber', String(params.pageNumber));
+  }
+  if (params.pageSize != null) {
+    query.set('pageSize', String(params.pageSize));
+  }
+  const response = await API.get<GetSubWarehousesResponse>(
+    `/api/v2/organization/sublocations/by-parent?${query.toString()}`,
+  );
+  return response.data;
+};
+
+export const createSubWarehouse = async (params: {
+  businessCode: string;
+}, payload: CreateLocationPayload): Promise<ApiResponse<unknown>> => {
+  const response = await API.post<ApiResponse<unknown>>(
+    `/api/v2/organization/create-sublocation?businessCode=${params.businessCode}`,
+    payload
+  );
+  return response.data;
+};
+
+export const editSubWarehouse = async (params: {
+  businessCode: string;
+  id: number;
+}, payload: CreateLocationPayload): Promise<ApiResponse<unknown>> => {
+  const response = await API.patch<ApiResponse<unknown>>(
+    `/api/v2/organization/edit-sublocation?businessCode=${params.businessCode}&id=${params.id}`,
+    payload
+  );
+  return response.data;
+};
+
+
+
+// Endpoints for Product Catalog Management
+export const getProducts = async (params: {
+  businessCode: string;
+  pageNumber?: number;
+  pageSize?: number;
+}): Promise<GetProductsResponse> => {
+  const query = new URLSearchParams({
+    businessCode: params.businessCode,
+  });
+  if (params.pageNumber != null) {
+    query.set('pageNumber', String(params.pageNumber));
+  }
+  if (params.pageSize != null) {
+    query.set('pageSize', String(params.pageSize));
+  }
+  const response = await API.get<GetProductsResponse>(
+    `/api/v2/organization/products?${query.toString()}`,
+  );
+  return response.data;
+};
+
+
+export const createProduct = async (params: {
+  businessCode: string;
+}, payload: CreateProductPayload): Promise<ApiResponse<unknown>> => {
+  const response = await API.post<ApiResponse<unknown>>(
+    `/api/v2/organization/create-product?businessCode=${params.businessCode}`,
+    payload
+  );
+  return response.data;
+};
+
+export const getProductDetails = async (params: {
+  businessCode: string;
+  id: number;
+}): Promise<GetProductDetailsResponse> => {
+  const response = await API.get<GetProductDetailsResponse>(
+    `/api/v2/organization/product?businessCode=${params.businessCode}&id=${params.id}`,
+  );
+  return response.data;
+};
+
+export const editProduct = async (params: {
+  businessCode: string;
+  id: number;
+}, payload: CreateProductPayload): Promise<ApiResponse<unknown>> => {
+  const response = await API.patch<ApiResponse<unknown>>(
+    `/api/v2/organization/update-product?businessCode=${params.businessCode}&id=${params.id}`,
+    payload
+  );
+  return response.data;
+};
+
+
+export const deactivateProduct = async (params: {
+  businessCode: string;
+  id: number;
+}): Promise<ApiResponse<unknown>> => {
+  const response = await API.put<ApiResponse<unknown>>(
+    `/api/v2/organization/deactivate-product?businessCode=${params.businessCode}&id=${params.id}`,
+  );
+  return response.data;
+};
+
+export const reassignPrimaryAgent = async (params: {
+  businessCode: string;
+  id: number;
+}, payload: ReassignPrimaryAgentPayload): Promise<ApiResponse<unknown>> => {
+  const response = await API.put<ApiResponse<unknown>>(
+    `/api/v2/organization/reassign-primary-agent?businessCode=${params.businessCode}&id=${params.id}`,
+    payload
+  );
+  return response.data;
+};
+
+export const removeAgentFromLocation = async (params: {
+  businessCode: string;
+  id: number;
+
+}): Promise<ApiResponse<unknown>> => {
+  const response = await API.put<ApiResponse<unknown>>(
+    `/api/v2/organization/remove-agent-from-location?businessCode=${params.businessCode}&id=${params.id}`,
+  );
+  return response.data;
+};
+
+export const getLocationAgents = async (params: {
+  businessCode: string;
+  id: number;
+}): Promise<GetLocationAgentsResponse> => {
+  const response = await API.get<GetLocationAgentsResponse>(
+    `/api/v2/organization/location-agents?Id=${params.id}&businessCode=${params.businessCode}`,
   );
   return response.data;
 };
