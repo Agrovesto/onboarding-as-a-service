@@ -26,6 +26,10 @@ export interface LocationDetailOverviewTabProps {
   onEditModules: () => void;
   onViewMap: () => void;
   onEditLocation: () => void;
+  /** When false, hides Add Subwarehouse (sub-warehouse detail page). */
+  showAddSubWarehouse?: boolean;
+  /** Label for the location id field in the detail grid. */
+  locationIdLabel?: string;
 }
 
 const outlineBtn =
@@ -57,6 +61,8 @@ const LocationDetailOverviewTab = ({
   onEditModules,
   onViewMap,
   onEditLocation,
+  showAddSubWarehouse = true,
+  locationIdLabel = 'Warehouse ID',
 }: LocationDetailOverviewTabProps) => {
   const activeKey = resolveDetailLocationActiveKey(data.locationStatus);
   const usagePercent = computeDetailUsagePercent(data.capacity, data.stockLevel);
@@ -117,10 +123,12 @@ const LocationDetailOverviewTab = ({
               <SquarePen className="h-4 w-4" />
               Edit details
             </button>
-            <button type="button" className={outlineBtn} onClick={onAddSubWarehouse}>
-              <CirclePlus className="h-4 w-4" />
-              Add Subwarehouse
-            </button>
+            {showAddSubWarehouse ? (
+              <button type="button" className={outlineBtn} onClick={onAddSubWarehouse}>
+                <CirclePlus className="h-4 w-4" />
+                Add Subwarehouse
+              </button>
+            ) : null}
             <button type="button" className={outlineBtn} onClick={onAssignAgent}>
               <UserRound className="h-4 w-4" />
               Assign Agent
@@ -129,7 +137,7 @@ const LocationDetailOverviewTab = ({
         </div>
         <DetailGrid
           items={[
-            { label: 'Warehouse ID', value: formatWarehouseDisplayCode(locationId) },
+            { label: locationIdLabel, value: formatWarehouseDisplayCode(locationId) },
             { label: 'Date Created', value: formatWarehouseDetailDate(data.dateOfCommissioning) },
             { label: 'Location Type', value: data.locationTypeName || '—' },
             { label: 'Ownership', value: ownershipLabel !== '' ? ownershipLabel : '—' },

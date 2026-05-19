@@ -14,9 +14,13 @@ export interface LocationDetailAgentsTabProps {
   /** Increment after assign / change / remove so this tab refetches agents. */
   agentsRefreshKey?: number;
   onChangePrimaryAgent: () => void;
+  /** Opens assign-agent modal to set the location primary (when none exists). */
+  onAssignPrimaryAgent: () => void;
   onAddSupportingAgent: () => void;
   /** Called after a supporting agent is removed (e.g. refresh location details). */
   onAgentsChanged?: () => void;
+  /** Label for the change-primary action button. */
+  changePrimaryAgentButtonLabel?: string;
 }
 
 const outlineBtn =
@@ -67,8 +71,10 @@ const LocationDetailAgentsTab = ({
   locationId,
   agentsRefreshKey = 0,
   onChangePrimaryAgent,
+  onAssignPrimaryAgent,
   onAddSupportingAgent,
   onAgentsChanged,
+  changePrimaryAgentButtonLabel = 'Change Primary Agent',
 }: LocationDetailAgentsTabProps) => {
   const [primaryAgent, setPrimaryAgent] = useState<LocationAgentAssignmentRow | null>(null);
   const [otherAgents, setOtherAgents] = useState<LocationAgentAssignmentRow[]>([]);
@@ -158,6 +164,7 @@ const LocationDetailAgentsTab = ({
       ? primaryAgent.userId.trim()
       : null;
   const primaryHasProfile = primaryUserId != null;
+  const hasPrimaryAgent = primaryAgent != null;
 
   if (loading) {
     return (
@@ -181,57 +188,63 @@ const LocationDetailAgentsTab = ({
       <section className="rounded-[16px] border border-[#efeff3] bg-white shadow-[0px_1px_2px_0px_rgba(229,229,229,0.38)]">
         <div className="mb-4 flex flex-wrap items-center justify-between gap-2 bg-[#F8F8F8] px-[24px] py-[14px] rounded-t-[16px]">
           <h3 className="text-[14px] font-medium text-[#989898]">Primary Agent</h3>
-          <div className="flex flex-wrap gap-2">
-            <button type="button" onClick={onChangePrimaryAgent} className={outlineBtn}>
-              <RefreshCw className="h-4 w-4" />
-              Change Primary Agent
-            </button>
-            {primaryHasProfile ? (
-              <Link
-                to={`/organization/agents/view-agent/${encodeURIComponent(primaryUserId)}`}
-                className={outlineBtn}
-              >
-                <Eye className="h-4 w-4" />
-                View Profile
-              </Link>
-            ) : null}
-          </div>
-        </div>
-        <div className="flex flex-col gap-4 sm:flex-row sm:items-start px-[24px] py-[14px]">
-          <div className="flex h-16 w-16 shrink-0 items-center justify-center rounded-full bg-[#efeff3] text-[20px] font-semibold text-[#686868]">
-            {primaryName.charAt(0).toUpperCase()}
-          </div>
-          <div className="flex-1">
-            <p className="text-[13px] text-[#9a9a9a]">
-              {primaryAgent != null ? formatAgentDisplayId(primaryAgent.agentId) : '—'}
-            </p>
-            <h4 className="text-[20px] font-semibold text-[#1e1e1e]">{primaryName}</h4>
-            {primaryAgent != null ? (
-              <AgentStatusBadge status={primaryAgent.status} />
-            ) : (
-              <span className="mt-2 inline-flex items-center gap-1 rounded-full bg-[#E9E9E9] px-2 py-0.5 text-[12px] font-medium text-[#6A6A6A]">
-                <span className="text-[8px]">●</span>
-                —
-              </span>
-            )}
-            <div className="mt-4 grid gap-4 sm:grid-cols-2">
-              <div>
-                <p className="text-[12px] text-[#9ca3af]">Assigned Since</p>
-                <p className="text-[14px] font-medium text-[#1e1e1e]">
-                  {primaryAgent != null
-                    ? formatWarehouseDetailDate(primaryAgent.assignedOn)
-                    : '—'}
-                </p>
-              </div>
-              {primaryUserId != null ? (
-                <div>
-                  <p className="text-[12px] text-[#9ca3af]">User ID</p>
-                  <p className="text-[14px] font-medium text-[#1e1e1e]">{primaryUserId}</p>
-                </div>
+          {hasPrimaryAgent ? (
+            <div className="flex flex-wrap gap-2">
+              <button type="button" onClick={onChangePrimaryAgent} className={outlineBtn}>
+                <RefreshCw className="h-4 w-4" />
+                {changePrimaryAgentButtonLabel}
+              </button>
+              {primaryHasProfile ? (
+                <Link
+                  to={`/organization/agents/view-agent/${encodeURIComponent(primaryUserId)}`}
+                  className={outlineBtn}
+                >
+                  <Eye className="h-4 w-4" />
+                  View Profile
+                </Link>
               ) : null}
             </div>
-          </div>
+          ) : null}
         </div>
+        {!hasPrimaryAgent ? (
+          <div className="flex flex-col justify-center items-center gap-4 px-[24px] py-[20px]">
+            <p className="text-center text-[14px] leading-relaxed text-[#686868]">
+              This location does not have a primary agent available at the moment. Click on Assign
+              Agent to set one.
+            </p>
+            <button type="button" onClick={onAssignPrimaryAgent} className={outlineBtn}>
+              <UserPlus className="h-4 w-4" />
+              Assign Agent
+            </button>
+          </div>
+        ) : (
+          <div className="flex flex-col gap-4 sm:flex-row sm:items-start px-[24px] py-[14px]">
+            <div className="flex h-16 w-16 shrink-0 items-center justify-center rounded-full bg-[#efeff3] text-[20px] font-semibold text-[#686868]">
+              {primaryName.charAt(0).toUpperCase()}
+            </div>
+            <div className="flex-1">
+              <p className="text-[13px] text-[#9a9a9a]">
+                {formatAgentDisplayId(primaryAgent.agentId)}
+              </p>
+              <h4 className="text-[20px] font-semibold text-[#1e1e1e]">{primaryName}</h4>
+              <AgentStatusBadge status={primaryAgent.status} />
+              <div className="mt-4 grid gap-4 sm:grid-cols-2">
+                <div>
+                  <p className="text-[12px] text-[#9ca3af]">Assigned Since</p>
+                  <p className="text-[14px] font-medium text-[#1e1e1e]">
+                    {formatWarehouseDetailDate(primaryAgent.assignedOn)}
+                  </p>
+                </div>
+                {primaryUserId != null ? (
+                  <div>
+                    <p className="text-[12px] text-[#9ca3af]">User ID</p>
+                    <p className="text-[14px] font-medium text-[#1e1e1e]">{primaryUserId}</p>
+                  </div>
+                ) : null}
+              </div>
+            </div>
+          </div>
+        )}
       </section>
 
       <section className="rounded-[16px] border border-[#efeff3] bg-white shadow-[0px_1px_2px_0px_rgba(229,229,229,0.38)]">

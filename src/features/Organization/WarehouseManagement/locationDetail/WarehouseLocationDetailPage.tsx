@@ -259,6 +259,7 @@ const WarehouseLocationDetailPage = () => {
               <LocationDetailSubWarehousesTab
                 businessCode={businessCode ?? ''}
                 parentLocationId={resolvedParentLocationId ?? locationId}
+                parentLocationName={breadcrumbTitle}
                 onAddSubWarehouse={() => setDrawer({ kind: 'createSub' })}
                 onEditSubWarehouse={(row) => setDrawer({ kind: 'editSub', subId: row.id })}
                 onRefreshParentDetails={() => {
@@ -273,6 +274,13 @@ const WarehouseLocationDetailPage = () => {
                 agentsRefreshKey={agentsRefreshKey}
                 onChangePrimaryAgent={() => {
                   setAssignAgentModal({ open: true, intent: 'changePrimaryAtLocation' });
+                }}
+                onAssignPrimaryAgent={() => {
+                  setAssignAgentModal({
+                    open: true,
+                    intent: 'assignToLocation',
+                    defaultLocationRole: 'primary',
+                  });
                 }}
                 onAddSupportingAgent={() => {
                   setAssignAgentModal({

@@ -2,6 +2,8 @@ import type { GetLocationDetailsResponse } from '@/services/organization/type';
 
 export type WarehouseLocationDetailTab = 'overview' | 'inventory' | 'subwarehouses' | 'agents';
 
+export type SubWarehouseLocationDetailTab = 'overview' | 'inventory' | 'agents';
+
 /**
  * Parses the warehouse location detail tab from URL search params.
  *
@@ -15,6 +17,21 @@ export function parseWarehouseLocationDetailTab(raw: string | null): WarehouseLo
     raw === 'subwarehouses' ||
     raw === 'agents'
   ) {
+    return raw;
+  }
+  return 'overview';
+}
+
+/**
+ * Parses the sub-warehouse location detail tab from URL search params.
+ *
+ * @param raw - Value of `detailTab` query param.
+ * @returns A valid tab key; defaults to `overview`.
+ */
+export function parseSubWarehouseLocationDetailTab(
+  raw: string | null,
+): SubWarehouseLocationDetailTab {
+  if (raw === 'overview' || raw === 'inventory' || raw === 'agents') {
     return raw;
   }
   return 'overview';

@@ -1,6 +1,6 @@
 /* eslint-disable jsx-a11y/role-supports-aria-props */
 import { Dialog, Transition } from '@headlessui/react';
-import { Loader2, Search, UserRound, X } from 'lucide-react';
+import { Loader2, Search, X } from 'lucide-react';
 import { Fragment, useCallback, useEffect, useMemo, useState } from 'react';
 import toast from 'react-hot-toast';
 

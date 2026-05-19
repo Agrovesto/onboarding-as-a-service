@@ -9,7 +9,7 @@ export function createInitialWizardForm(): CreateLocationWizardFormInput {
     locationName: '',
     locationStatus: DEFAULT_LOCATION_STATUS,
     locationTypeId: 0,
-    ownerShip: '',
+    ownerShipType: '',
     moduleIds: [],
     stateId: 0,
     lgaId: 0,
