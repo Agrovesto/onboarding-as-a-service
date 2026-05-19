@@ -32,7 +32,7 @@ export function validateCreateLocationWizardStep(step: WizardStep, ctx: WizardVa
       toast.error('Please select location type');
       return false;
     }
-    if (requireOwnership && !form.ownerShip.trim()) {
+    if (requireOwnership && !form.ownerShipType.trim()) {
       toast.error('Please select warehouse ownership type');
       return false;
     }

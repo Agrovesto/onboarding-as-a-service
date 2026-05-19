@@ -489,7 +489,7 @@ const CreateOrganizationLocationDrawer = ({
             coalesceTrimmedWarehouseDetailString(d.locationStatus),
           ),
           locationTypeId: d.locationTypeId,
-          ownerShip: coalesceTrimmedWarehouseDetailString(d.ownerShip),
+          ownerShipType: coalesceTrimmedWarehouseDetailString(d.ownerShip),
           moduleIds,
           stateId,
           lgaId,
@@ -695,14 +695,14 @@ const CreateOrganizationLocationDrawer = ({
         ),
       );
       onSuccess();
-      // if warehouse is successful, navigate to warehouse tab 
-      if (isWarehouseVariant) {
-        void navigate(`/organization/warehouse?tab=warehouses`);
-      }
-
-      // if subwarehouse is successful, navigate to sub-warehouse tab 
-      if (isSubWarehouseSubmit) {
-        void navigate(`/organization/warehouse?tab=sub-warehouses`);
+      if (!isEditMode) {
+        if (isSubWarehouseSubmit && parentLocationId != null) {
+          void navigate(
+            `/organization/warehouse/location/${parentLocationId}?detailTab=subwarehouses`,
+          );
+        } else if (isWarehouseVariant) {
+          void navigate('/organization/warehouse?tab=warehouses');
+        }
       }
       onClose();
     } catch (error: unknown) {
@@ -783,8 +783,8 @@ const CreateOrganizationLocationDrawer = ({
               typesLoading={locationMetaLoad === 'loading'}
               isLocationTypeOpen={isLocationTypeOpen}
               setLocationTypeOpen={setIsLocationTypeOpen}
-              ownerShip={form.ownerShip}
-              onOwnerShipChange={(v) => patchForm({ ownerShip: v })}
+              ownerShip={form.ownerShipType}
+              onOwnerShipChange={(v) => patchForm({ ownerShipType: v })}
               ownershipOptions={WAREHOUSE_OWNERSHIP_OPTIONS}
             />
           ) : null}
@@ -885,7 +885,7 @@ const CreateOrganizationLocationDrawer = ({
               requireOwnership={requireOwnership}
               locationName={form.locationName}
               locationTypeLabel={locationTypeLabel}
-              ownerShip={form.ownerShip}
+              ownerShip={form.ownerShipType}
               moduleLabelsJoined={moduleLabelsJoined}
               stateLabel={stateLabel}
               lgaLabel={lgaLabel}

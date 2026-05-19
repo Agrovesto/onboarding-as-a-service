@@ -4,7 +4,7 @@ export interface CreateLocationWizardFormInput {
   locationName: string;
   locationStatus: string;
   locationTypeId: number;
-  ownerShip: string;
+  ownerShipType: string;
   moduleIds: number[];
   stateId: number;
   lgaId: number;
@@ -50,11 +50,11 @@ export function buildCreateLocationPayload(form: CreateLocationWizardFormInput):
     lgaId: form.lgaId,
     wardId: form.wardId,
     address: form.addressLine.trim(),
-    ownerShip: form.ownerShip.trim(),
+    ownerShipType: form.ownerShipType.trim(),
     dateOfCommissioning: form.dateOfCommissioning.trim(),
     hasTemperatureControl: form.hasTemperatureControl,
     temperatureControlTypeId,
     moduleIds: [...form.moduleIds],
-    storageCategoryIds: [...form.storageCategoryIds],   
+    storageCategoryIds: [...form.storageCategoryIds],
   };
 }

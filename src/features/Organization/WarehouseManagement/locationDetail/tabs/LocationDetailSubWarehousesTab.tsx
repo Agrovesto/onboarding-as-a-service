@@ -5,7 +5,7 @@ import toast from 'react-hot-toast';
 import { useNavigate } from 'react-router-dom';
 
 import ConfirmDeleteModal from '@/components/ui/ConfirmDeleteModal';
-import { deleteLocation, getSubWarehouses } from '@/services/organization';
+import { deleteSubWarehouse, getSubWarehouses } from '@/services/organization';
 import {
   computeDetailUsagePercent,
   mapSubWarehouseApiItemToRow,
@@ -89,7 +89,7 @@ const LocationDetailSubWarehousesTab = ({
     if (!deleteTarget || !businessCode) return;
     setIsDeleting(true);
     try {
-      const res = await deleteLocation({ businessCode, id: deleteTarget.id });
+      const res = await deleteSubWarehouse({ businessCode, id: deleteTarget.id });
       if (!res.succeeded) {
         toast.error(res.message || 'Failed to remove sub-warehouse.');
         return;

@@ -313,7 +313,7 @@ export interface CreateLocationPayload {
     lgaId: number,
     wardId: number,
     address: string,
-    ownerShip: string,
+    ownerShipType: string,
     dateOfCommissioning: string,
     hasTemperatureControl: boolean,
     temperatureControlTypeId: number,

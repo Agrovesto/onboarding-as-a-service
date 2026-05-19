@@ -756,6 +756,16 @@ export const editSubWarehouse = async (params: {
   return response.data;
 };
 
+export const deleteSubWarehouse = async (params: {
+  businessCode: string;
+  id: number;
+}): Promise<ApiResponse<unknown>> => {
+  const response = await API.delete<ApiResponse<unknown>>(
+    `/api/v2/organization/delete-sublocation?businessCode=${params.businessCode}&id=${params.id}`,
+  );
+  return response.data;
+};
+
 
 
 
