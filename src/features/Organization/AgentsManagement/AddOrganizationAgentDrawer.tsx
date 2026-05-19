@@ -21,6 +21,10 @@ import {
   NIN_BVN_DIGIT_LENGTH,
   sanitizeNinBvnDigits,
 } from '@/utils/ninBvn';
+import {
+  normalizeLocationListRows,
+  resolveLocationActiveStatus,
+} from '@/utils/organizationWarehouse';
 
 const GENDER_OPTIONS = ['Male', 'Female', 'Other'] as const;
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -166,8 +170,8 @@ const AddOrganizationAgentDrawer = ({
           toast.error(locationsResponse.message || 'Could not load locations');
           setLocationOptions([]);
         } else {
-          const locRows = Array.isArray(locationsResponse.data) ? locationsResponse.data : [];
-          setLocationOptions(locRows.filter((row) => row.isActive));
+          const locRows = normalizeLocationListRows(locationsResponse.data);
+          setLocationOptions(locRows.filter((row) => resolveLocationActiveStatus(row)));
         }
       } catch (error) {
         console.error('Error fetching roles or locations:', error);
@@ -861,7 +865,7 @@ const AddOrganizationAgentDrawer = ({
                               className="block w-full px-4 py-2 text-left text-[14px] hover:bg-[#f7f7f7]"
                             >
                               {loc.locationName}
-                              {loc.locationType ? ` — ${loc.locationType}` : ''}
+                              {loc.locationTypeName ? ` — ${loc.locationTypeName}` : ''}
                             </button>
                           ))}
                         </div>

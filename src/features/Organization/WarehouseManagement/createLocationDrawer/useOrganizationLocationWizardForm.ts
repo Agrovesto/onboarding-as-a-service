@@ -9,10 +9,11 @@ export function createInitialWizardForm(): CreateLocationWizardFormInput {
     locationName: '',
     locationStatus: DEFAULT_LOCATION_STATUS,
     locationTypeId: 0,
-    ownerShip: '',
+    ownerShipType: '',
     moduleIds: [],
     stateId: 0,
     lgaId: 0,
+    wardId: 0,
     wardName: '',
     addressLine: '',
     latitude: 0,
@@ -23,8 +24,6 @@ export function createInitialWizardForm(): CreateLocationWizardFormInput {
     hasTemperatureControl: true,
     temperatureControlTypeId: 0,
     dateOfCommissioning: '',
-    mainAgentUserId: '',
-    supportinAgentUserId: '',
   };
 }
 

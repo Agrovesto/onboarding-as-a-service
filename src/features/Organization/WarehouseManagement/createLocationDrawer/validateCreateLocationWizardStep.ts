@@ -32,7 +32,7 @@ export function validateCreateLocationWizardStep(step: WizardStep, ctx: WizardVa
       toast.error('Please select location type');
       return false;
     }
-    if (requireOwnership && !form.ownerShip.trim()) {
+    if (requireOwnership && !form.ownerShipType.trim()) {
       toast.error('Please select warehouse ownership type');
       return false;
     }
@@ -52,6 +52,10 @@ export function validateCreateLocationWizardStep(step: WizardStep, ctx: WizardVa
     }
     if (!form.lgaId) {
       toast.error('Please select LGA');
+      return false;
+    }
+    if (!form.wardId || form.wardId <= 0) {
+      toast.error('Please select ward');
       return false;
     }
     if (!form.addressLine.trim()) {

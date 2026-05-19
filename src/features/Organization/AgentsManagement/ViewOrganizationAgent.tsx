@@ -30,7 +30,11 @@ import type {
   GetLocationsResponse,
 } from '@/services/organization/type';
 import { selectBusinessCode } from '@/states/slices/businessReducer';
-
+import {
+  coalesceTrimmedLocationString,
+  normalizeLocationListRows,
+  resolveLocationActiveStatus,
+} from '@/utils/organizationWarehouse';
 
 type OrganizationLocationRow = GetLocationsResponse['data'][number];
 
@@ -490,37 +494,22 @@ const AgentLocationAssignOrChangeModal = ({
   const [listLoading, setListLoading] = useState<boolean>(false);
   const [listError, setListError] = useState<string | null>(null);
   const [selectedLocationId, setSelectedLocationId] = useState<string>('');
+  const [selectedLocationRole, setSelectedLocationRole] = useState<'primary' | 'supporting' | ''>('');
   const [isSubmitting, setIsSubmitting] = useState<boolean>(false);
   const assignedSet = useMemo(() => new Set(assignedLocationIds), [assignedLocationIds]);
 
   useEffect(() => {
     if (!isOpen || !businessCode) return;
     setSelectedLocationId('');
+    setSelectedLocationRole('');
     setListError(null);
     let cancelled = false;
     const loadLocations = async (): Promise<void> => {
       setListLoading(true);
       try {
         const response = await getLocations({ businessCode });
-        const rows = Array.isArray(response.data) ? response.data : [];
-        /** List API often omits `isActive`; treat missing as eligible (only drop explicit `false`). */
-        const eligible = rows.filter((row) => {
-          if (row.isActive === false) {
-            return false;
-          }
-          if (row.isActive === true) {
-            return true;
-          }
-          const status = row.locationStatus.trim().toLowerCase();
-          if (
-            status.includes('inactive') ||
-            status.includes('suspended') ||
-            status.includes('disabled')
-          ) {
-            return false;
-          }
-          return true;
-        });
+        const rows = normalizeLocationListRows(response.data);
+        const eligible = rows.filter((row) => resolveLocationActiveStatus(row));
         if (!cancelled) {
           setLocations(eligible);
         }
@@ -553,14 +542,23 @@ const AgentLocationAssignOrChangeModal = ({
       toast.error('Please select a location.');
       return;
     }
+    if (selectedLocationRole === '') {
+      toast.error('Please select a role.');
+      return;
+    }
+    const isPrimary = selectedLocationRole === 'primary';
     setIsSubmitting(true);
     try {
-      const params = { businessCode, userId: agentUserId };
-      const payload = { locationId };
       const result =
         mode === 'change'
-          ? await changeAgentLocation(params, payload)
-          : await assignAgentLocation(params, payload);
+          ? await changeAgentLocation(
+              { businessCode, userId: agentUserId },
+              { locationId, isPrimary },
+            )
+          : await assignAgentLocation(
+              { businessCode, id: String(locationId) },
+              { agentUserId: agentUserId.trim(), isPrimary },
+            );
       if (result.succeeded === false) {
         toast.error(result.message || (mode === 'change' ? 'Update failed.' : 'Assignment failed.'));
         return;
@@ -626,16 +624,13 @@ const AgentLocationAssignOrChangeModal = ({
             >
               <option value="">Select</option>
               {locations.map((loc) => {
-                const typeLabel =
-                  typeof loc.locationType === 'string' && loc.locationType.trim() !== ''
-                    ? loc.locationType.trim()
-                    : loc.locationTypeName.trim();
+                const typeLabel = coalesceTrimmedLocationString(loc.locationTypeName);
                 return (
-                <option key={loc.id} value={String(loc.id)} disabled={assignedSet.has(loc.id)}>
-                  {loc.locationName}
-                  {typeLabel !== '' ? ` — ${typeLabel}` : ''}
-                  {assignedSet.has(loc.id) ? ' (Already assigned to this agent)' : ''}
-                </option>
+                  <option key={loc.id} value={String(loc.id)} disabled={assignedSet.has(loc.id)}>
+                    {loc.locationName}
+                    {typeLabel !== '' ? ` — ${typeLabel}` : ''}
+                    {assignedSet.has(loc.id) ? ' (Already assigned to this agent)' : ''}
+                  </option>
                 );
               })}
             </select>
@@ -650,6 +645,23 @@ const AgentLocationAssignOrChangeModal = ({
               No locations are available to assign. Add a location or check that locations are active, then try again.
             </p>
           )}
+
+          <label
+            htmlFor="agent-location-role"
+            className="mb-2 mt-4 block text-left text-[13px] font-medium text-[#1e1e1e]"
+          >
+            Role
+          </label>
+          <select
+            id="agent-location-role"
+            value={selectedLocationRole}
+            onChange={(e) => setSelectedLocationRole(e.target.value as 'primary' | 'supporting' | '')}
+            className="w-full appearance-none rounded-[12px] border border-[#E4E4E6] bg-white px-4 py-3 text-[14px] text-[#1e1e1e] outline-none focus:border-transparent focus:ring-2 focus:ring-[#059669]"
+          >
+            <option value="">Select</option>
+            <option value="primary">Primary Agent</option>
+            <option value="supporting">Supporting Agent</option>
+          </select>
         </div>
 
         <div className="mt-8 flex gap-3 border-t border-[#efeff3] pt-6">
@@ -664,7 +676,13 @@ const AgentLocationAssignOrChangeModal = ({
           <button
             type="button"
             onClick={() => void handleConfirm()}
-            disabled={isSubmitting || !selectedLocationId || listLoading || Boolean(listError)}
+            disabled={
+              isSubmitting ||
+              !selectedLocationId ||
+              selectedLocationRole === '' ||
+              listLoading ||
+              Boolean(listError)
+            }
             className="flex-1 rounded-[12px] bg-[#059669] py-3 text-[14px] font-medium text-white shadow-[0px_1px_2px_0px_rgba(12,156,111,0.48)] transition-colors hover:bg-[#047857] disabled:cursor-not-allowed disabled:opacity-50"
           >
             {confirmLabel}

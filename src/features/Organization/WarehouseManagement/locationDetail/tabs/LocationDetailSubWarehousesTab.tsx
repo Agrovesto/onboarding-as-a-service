@@ -1,11 +1,11 @@
 import { Menu, Transition } from '@headlessui/react';
-import { CirclePlus, Eye, Loader2, MoreHorizontal, PencilLine, Plus, Trash2 } from 'lucide-react';
+import { CirclePlus, Eye, Loader2, MoreHorizontal, PencilLine, Trash2 } from 'lucide-react';
 import { Fragment, useCallback, useEffect, useMemo, useState } from 'react';
 import toast from 'react-hot-toast';
 import { useNavigate } from 'react-router-dom';
 
 import ConfirmDeleteModal from '@/components/ui/ConfirmDeleteModal';
-import { deleteLocation, getSubWarehouses } from '@/services/organization';
+import { deleteSubWarehouse, getSubWarehouses } from '@/services/organization';
 import {
   computeDetailUsagePercent,
   mapSubWarehouseApiItemToRow,
@@ -16,6 +16,7 @@ import {
 export interface LocationDetailSubWarehousesTabProps {
   businessCode: string;
   parentLocationId: number;
+  parentLocationName?: string;
   onAddSubWarehouse: () => void;
   onEditSubWarehouse: (row: SubWarehouseTableRow) => void;
   onRefreshParentDetails: () => void;
@@ -26,6 +27,7 @@ const PAGE_SIZE = 10;
 const LocationDetailSubWarehousesTab = ({
   businessCode,
   parentLocationId,
+  parentLocationName = 'Parent warehouse',
   onAddSubWarehouse,
   onEditSubWarehouse,
   onRefreshParentDetails,
@@ -89,7 +91,7 @@ const LocationDetailSubWarehousesTab = ({
     if (!deleteTarget || !businessCode) return;
     setIsDeleting(true);
     try {
-      const res = await deleteLocation({ businessCode, id: deleteTarget.id });
+      const res = await deleteSubWarehouse({ businessCode, id: deleteTarget.id });
       if (!res.succeeded) {
         toast.error(res.message || 'Failed to remove sub-warehouse.');
         return;
@@ -221,7 +223,14 @@ const LocationDetailSubWarehousesTab = ({
                                       type="button"
                                       onClick={() => {
                                         void navigate(
-                                          `/organization/warehouse/location/${row.id}?detailTab=overview`,
+                                          `/organization/warehouse/sub-location/${row.id}?detailTab=overview`,
+                                          {
+                                            state: {
+                                              locationName: row.locationName,
+                                              parentLocationId,
+                                              parentLocationName,
+                                            },
+                                          },
                                         );
                                       }}
                                       className={`flex w-full items-center gap-2 px-3 py-2 text-left text-[13px] text-[#1e1e1e] ${focus ? 'bg-[#f6f6f6]' : ''}`}

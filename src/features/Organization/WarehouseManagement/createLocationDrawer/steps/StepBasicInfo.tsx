@@ -4,6 +4,8 @@ import type { NormalizedLovOption } from '../locationLovNormalize';
 
 export interface StepBasicInfoProps {
   isWarehouseVariant: boolean;
+  isSubWarehouse: boolean;
+  parentWarehouseName?: string;
   requireOwnership: boolean;
   locationName: string;
   onLocationNameChange: (value: string) => void;
@@ -20,6 +22,8 @@ export interface StepBasicInfoProps {
 
 const StepBasicInfo = ({
   isWarehouseVariant,
+  isSubWarehouse,
+  parentWarehouseName = '',
   requireOwnership,
   locationName,
   onLocationNameChange,
@@ -36,6 +40,21 @@ const StepBasicInfo = ({
   const selectedLabel =
     locationTypeOptions.find((o) => o.id === locationTypeId)?.label ?? '';
 
+  const trimmedParentName = parentWarehouseName.trim();
+  const showParentWarehouse = isSubWarehouse && trimmedParentName !== '';
+
+  const locationNameLabel = isSubWarehouse
+    ? 'Sub-warehouse Name'
+    : isWarehouseVariant
+      ? 'Warehouse Name'
+      : 'Location Name';
+
+  const locationNamePlaceholder = isSubWarehouse
+    ? 'Enter Sub-warehouse Name'
+    : isWarehouseVariant
+      ? 'Enter Warehouse Name'
+      : 'Enter location name';
+
   return (
     <div className="space-y-5">
       <div>
@@ -48,15 +67,25 @@ const StepBasicInfo = ({
         </p>
       </div>
 
+      {showParentWarehouse ? (
+        <div>
+          <label className="mb-1 block text-[13px] text-[#686868]">Parent Warehouse</label>
+          <input
+            type="text"
+            readOnly
+            value={trimmedParentName}
+            className="w-full rounded-[12px] border border-[#E4E4E6] bg-[#fafafa] px-3 py-2.5 text-[14px] text-[#686868] outline-none"
+          />
+        </div>
+      ) : null}
+
       <div>
-        <label className="mb-1 block text-[13px] text-[#686868]">
-          {isWarehouseVariant ? 'Warehouse Name' : 'Location Name'}
-        </label>
+        <label className="mb-1 block text-[13px] text-[#686868]">{locationNameLabel}</label>
         <input
           type="text"
           value={locationName}
           onChange={(e) => onLocationNameChange(e.target.value)}
-          placeholder={isWarehouseVariant ? 'Enter Warehouse Name' : 'Enter location name'}
+          placeholder={locationNamePlaceholder}
           className="w-full rounded-[12px] border border-[#E4E4E6] px-3 py-2.5 text-[14px] outline-none focus:border-transparent focus:ring-2 focus:ring-[#059669]"
         />
       </div>
