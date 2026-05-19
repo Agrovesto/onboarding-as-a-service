@@ -638,3 +638,77 @@ export const Location_Inventory_Icon = () => {
 
     )
 }
+
+export const Product_Detail_Icon = () => {
+    return (
+        <svg width="67" height="67" viewBox="0 0 67 67" fill="none" xmlns="http://www.w3.org/2000/svg">
+            <circle cx="33.5" cy="33.5" r="33.5" fill="#EFEFF3" />
+            <path d="M32.25 45.6562V34.2188L22.25 28.4375V38.4688C22.25 38.9271 22.3594 39.3438 22.5781 39.7188C22.7969 40.0938 23.1042 40.3958 23.5 40.625L32.25 45.6562ZM34.75 45.6562L43.5 40.625C43.8958 40.3958 44.2031 40.0938 44.4219 39.7188C44.6406 39.3438 44.75 38.9271 44.75 38.4688V28.4375L34.75 34.2188V45.6562ZM39.7188 28.4688L43.4062 26.3125L34.75 21.3438C34.3542 21.1146 33.9375 21 33.5 21C33.0625 21 32.6458 21.1146 32.25 21.3438L29.7812 22.75L39.7188 28.4688ZM33.5 32.0625L37.2188 29.9375L27.3125 24.1875L23.5625 26.3438L33.5 32.0625Z" fill="#686868" />
+        </svg>
+
+    )
+}
+
+
+export const Create_Product_Icon = () => {
+    return (
+        <svg width="71" height="71" viewBox="0 0 71 71" fill="none" xmlns="http://www.w3.org/2000/svg">
+            <g filter="url(#filter0_dd_2262_97031)">
+                <rect x="7.5332" y="7.5332" width="55" height="55" rx="16" fill="white" />
+                <rect x="8.0332" y="8.0332" width="54" height="54" rx="15.5" stroke="#008F62" />
+                <path d="M34.0332 45.2582V36.1082L26.0332 31.4832V39.5082C26.0332 39.8749 26.1207 40.2082 26.2957 40.5082C26.4707 40.8082 26.7165 41.0499 27.0332 41.2332L34.0332 45.2582ZM36.0332 45.2582L43.0332 41.2332C43.3499 41.0499 43.5957 40.8082 43.7707 40.5082C43.9457 40.2082 44.0332 39.8749 44.0332 39.5082V31.4832L36.0332 36.1082V45.2582ZM40.0082 31.5082L42.9582 29.7832L36.0332 25.8082C35.7165 25.6249 35.3832 25.5332 35.0332 25.5332C34.6832 25.5332 34.3499 25.6249 34.0332 25.8082L32.0582 26.9332L40.0082 31.5082ZM35.0332 34.3832L38.0082 32.6832L30.0832 28.0832L27.0832 29.8082L35.0332 34.3832Z" fill="#059669" />
+            </g>
+            <defs>
+                <filter id="filter0_dd_2262_97031" x="0.000867844" y="0.000867844" width="70.0647" height="70.0647" filterUnits="userSpaceOnUse" colorInterpolationFilters="sRGB">
+                    <feFlood floodOpacity="0" result="BackgroundImageFix" />
+                    <feColorMatrix in="SourceAlpha" type="matrix" values="0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 127 0" result="hardAlpha" />
+                    <feMorphology radius="7.53234" operator="dilate" in="SourceAlpha" result="effect1_dropShadow_2262_97031" />
+                    <feOffset />
+                    <feComposite in2="hardAlpha" operator="out" />
+                    <feColorMatrix type="matrix" values="0 0 0 0 0.133333 0 0 0 0 1 0 0 0 0 0.725556 0 0 0 0.05 0" />
+                    <feBlend mode="normal" in2="BackgroundImageFix" result="effect1_dropShadow_2262_97031" />
+                    <feColorMatrix in="SourceAlpha" type="matrix" values="0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 127 0" result="hardAlpha" />
+                    <feOffset />
+                    <feGaussianBlur stdDeviation="2" />
+                    <feComposite in2="hardAlpha" operator="out" />
+                    <feColorMatrix type="matrix" values="0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0.1 0" />
+                    <feBlend mode="normal" in2="effect1_dropShadow_2262_97031" result="effect2_dropShadow_2262_97031" />
+                    <feBlend mode="normal" in="SourceGraphic" in2="effect2_dropShadow_2262_97031" result="shape" />
+                </filter>
+            </defs>
+        </svg>
+
+    )
+}
+
+export const Assign_Agent_To_Location_Icon = () => {
+    return (
+        <svg width="71" height="71" viewBox="0 0 71 71" fill="none" xmlns="http://www.w3.org/2000/svg">
+            <g filter="url(#filter0_dd_1769_84875)">
+                <rect x="7.53223" y="7.5332" width="55" height="55" rx="16" fill="white" />
+                <rect x="8.03223" y="8.0332" width="54" height="54" rx="15.5" stroke="#008F62" />
+                <path d="M31.7377 33.6637C30.8238 32.7498 30.3669 31.6512 30.3669 30.3678C30.3669 29.0845 30.8238 27.9859 31.7377 27.072C32.6516 26.1581 33.7502 25.7012 35.0335 25.7012C36.3169 25.7012 37.4155 26.1581 38.3294 27.072C39.2432 27.9859 39.7002 29.0845 39.7002 30.3678C39.7002 31.6512 39.2432 32.7498 38.3294 33.6637C37.4155 34.5776 36.3169 35.0345 35.0335 35.0345C33.7502 35.0345 32.6516 34.5776 31.7377 33.6637ZM25.7002 44.3678V41.1012C25.7002 40.4401 25.8703 39.8324 26.2106 39.2783C26.5509 38.7241 27.003 38.3012 27.5669 38.0095C28.7724 37.4067 29.9974 36.9546 31.2419 36.6533C32.4863 36.3519 33.7502 36.2012 35.0335 36.2012C36.3169 36.2012 37.5808 36.3519 38.8252 36.6533C40.0696 36.9546 41.2946 37.4067 42.5002 38.0095C43.0641 38.3012 43.5162 38.7241 43.8564 39.2783C44.1967 39.8324 44.3669 40.4401 44.3669 41.1012V44.3678H25.7002Z" fill="#059669" />
+            </g>
+            <defs>
+                <filter id="filter0_dd_1769_84875" x="-0.000108719" y="0.000867844" width="70.0647" height="70.0647" filterUnits="userSpaceOnUse" colorInterpolationFilters="sRGB">
+                    <feFlood floodOpacity="0" result="BackgroundImageFix" />
+                    <feColorMatrix in="SourceAlpha" type="matrix" values="0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 127 0" result="hardAlpha" />
+                    <feMorphology radius="7.53234" operator="dilate" in="SourceAlpha" result="effect1_dropShadow_1769_84875" />
+                    <feOffset />
+                    <feComposite in2="hardAlpha" operator="out" />
+                    <feColorMatrix type="matrix" values="0 0 0 0 0.133333 0 0 0 0 1 0 0 0 0 0.725556 0 0 0 0.05 0" />
+                    <feBlend mode="normal" in2="BackgroundImageFix" result="effect1_dropShadow_1769_84875" />
+                    <feColorMatrix in="SourceAlpha" type="matrix" values="0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 127 0" result="hardAlpha" />
+                    <feOffset />
+                    <feGaussianBlur stdDeviation="2" />
+                    <feComposite in2="hardAlpha" operator="out" />
+                    <feColorMatrix type="matrix" values="0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0.1 0" />
+                    <feBlend mode="normal" in2="effect1_dropShadow_1769_84875" result="effect2_dropShadow_1769_84875" />
+                    <feBlend mode="normal" in="SourceGraphic" in2="effect2_dropShadow_1769_84875" result="shape" />
+                </filter>
+            </defs>
+        </svg>
+
+
+    )
+}

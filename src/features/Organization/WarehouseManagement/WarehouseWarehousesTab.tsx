@@ -45,12 +45,13 @@ const WarehouseWarehousesTab = ({
     return warehouseRows.filter((row) => {
       const haystack = [
         row.locationName,
-        row.state,
-        row.lga,
-        row.address,
-        row.locationType ?? row.locationTypeName,
+        row.address ?? '',
+        row.locationTypeName ?? '',
+        row.locationStatus ?? '',
+        row.primaryAgent?.name ?? '',
       ]
-        .filter(Boolean)
+        .map((part) => (typeof part === 'string' ? part.trim() : ''))
+        .filter((part) => part !== '')
         .join(' ')
         .toLowerCase();
       return haystack.includes(q);
@@ -90,7 +91,7 @@ const WarehouseWarehousesTab = ({
   }, [searchFiltered, statusTab, sortOption]);
 
   const capacityLabel = (row: LocationListRow): string => {
-    const unit = row.capacityType.trim();
+    const unit = typeof row.capacityType === 'string' ? row.capacityType.trim() : '';
     const cap = Number.isFinite(row.capacity) ? row.capacity.toLocaleString('en-NG') : '0';
     return unit ? `${cap} ${unit}` : cap;
   };

@@ -34,8 +34,8 @@ export const INVENTORY_FIELD_INPUT_CLASS =
  * @param raw - Raw `inventoryOwner` from API or user history.
  * @returns A value from `INVENTORY_OWNER_OPTIONS`; defaults to `Organization` when unknown.
  */
-export function mapInventoryOwnerToSelectValue(raw: string): InventoryOwnerSelectValue {
-  const o = raw.trim().toLowerCase();
+export function mapInventoryOwnerToSelectValue(raw: string | null | undefined): InventoryOwnerSelectValue {
+  const o = typeof raw === 'string' ? raw.trim().toLowerCase() : '';
   if (o.includes('org')) return 'Organization';
   if (o.includes('farm')) return 'Farmer';
   if (o.includes('member')) return 'Membership';

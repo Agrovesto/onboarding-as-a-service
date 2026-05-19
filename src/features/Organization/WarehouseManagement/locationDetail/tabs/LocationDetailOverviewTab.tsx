@@ -1,6 +1,5 @@
 import {
   CirclePlus,
-  Dot,
   SquarePen,
   UserRound,
   Map,
@@ -9,6 +8,7 @@ import {
 import { Warehouse_Detail_Icon } from '@/components/iconSvgs';
 import type { LocationDetailsData } from '@/utils/warehouseLocationDetail';
 import {
+  coalesceTrimmedWarehouseDetailString,
   computeDetailUsagePercent,
   formatWarehouseDetailDate,
   formatWarehouseDisplayCode,
@@ -26,6 +26,10 @@ export interface LocationDetailOverviewTabProps {
   onEditModules: () => void;
   onViewMap: () => void;
   onEditLocation: () => void;
+  /** When false, hides Add Subwarehouse (sub-warehouse detail page). */
+  showAddSubWarehouse?: boolean;
+  /** Label for the location id field in the detail grid. */
+  locationIdLabel?: string;
 }
 
 const outlineBtn =
@@ -57,24 +61,31 @@ const LocationDetailOverviewTab = ({
   onEditModules,
   onViewMap,
   onEditLocation,
+  showAddSubWarehouse = true,
+  locationIdLabel = 'Warehouse ID',
 }: LocationDetailOverviewTabProps) => {
   const activeKey = resolveDetailLocationActiveKey(data.locationStatus);
   const usagePercent = computeDetailUsagePercent(data.capacity, data.stockLevel);
+  const capacityTypeLabel = coalesceTrimmedWarehouseDetailString(data.capacityType);
   const capacityLabel =
-    data.capacityType.trim() !== ''
-      ? `${data.capacity.toLocaleString('en-NG')} ${data.capacityType}`
+    capacityTypeLabel !== ''
+      ? `${data.capacity.toLocaleString('en-NG')} ${capacityTypeLabel}`
       : `${data.capacity.toLocaleString('en-NG')} MT`;
 
   const primaryAgentName =
-    data.primaryAgent != null && data.primaryAgent.name.trim() !== ''
-      ? data.primaryAgent.name
+    data.primaryAgent != null &&
+    coalesceTrimmedWarehouseDetailString(data.primaryAgent.name) !== ''
+      ? coalesceTrimmedWarehouseDetailString(data.primaryAgent.name)
       : '—';
 
+  const temperatureControlLabel = coalesceTrimmedWarehouseDetailString(data.temperatureControlType);
+  const ownershipLabel = coalesceTrimmedWarehouseDetailString(data.ownerShip);
+  const addressLabel = coalesceTrimmedWarehouseDetailString(data.address);
   let tempLabel: string;
   if (!data.hasTemperatureControl) {
     tempLabel = 'Disabled';
-  } else if (data.temperatureControlType.trim() !== '') {
-    tempLabel = data.temperatureControlType;
+  } else if (temperatureControlLabel !== '') {
+    tempLabel = temperatureControlLabel;
   } else {
     tempLabel = 'Enabled';
   }
@@ -112,10 +123,12 @@ const LocationDetailOverviewTab = ({
               <SquarePen className="h-4 w-4" />
               Edit details
             </button>
-            <button type="button" className={outlineBtn} onClick={onAddSubWarehouse}>
-              <CirclePlus className="h-4 w-4" />
-              Add Subwarehouse
-            </button>
+            {showAddSubWarehouse ? (
+              <button type="button" className={outlineBtn} onClick={onAddSubWarehouse}>
+                <CirclePlus className="h-4 w-4" />
+                Add Subwarehouse
+              </button>
+            ) : null}
             <button type="button" className={outlineBtn} onClick={onAssignAgent}>
               <UserRound className="h-4 w-4" />
               Assign Agent
@@ -124,10 +137,10 @@ const LocationDetailOverviewTab = ({
         </div>
         <DetailGrid
           items={[
-            { label: 'Warehouse ID', value: formatWarehouseDisplayCode(locationId) },
+            { label: locationIdLabel, value: formatWarehouseDisplayCode(locationId) },
             { label: 'Date Created', value: formatWarehouseDetailDate(data.dateOfCommissioning) },
             { label: 'Location Type', value: data.locationTypeName || '—' },
-            { label: 'Ownership', value: data.ownerShip.trim() !== '' ? data.ownerShip : '—' },
+            { label: 'Ownership', value: ownershipLabel !== '' ? ownershipLabel : '—' },
             { label: 'Primary Agent', value: primaryAgentName },
           ]}
         />
@@ -210,7 +223,7 @@ const LocationDetailOverviewTab = ({
           <div className="sm:col-span-2">
             <p className="mb-1 text-[12px] text-[#9ca3af]">Address</p>
             <p className="text-[14px] font-medium text-[#1e1e1e]">
-              {data.address.trim() !== '' ? data.address : '—'}
+              {addressLabel !== '' ? addressLabel : '—'}
             </p>
           </div>
           <div>

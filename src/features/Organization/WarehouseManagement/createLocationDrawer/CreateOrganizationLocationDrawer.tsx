@@ -1,6 +1,7 @@
 import { Loader2 } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import toast from 'react-hot-toast';
+import { useNavigate } from 'react-router-dom';
 
 import { buildCreateLocationPayload } from './buildCreateLocationPayload';
 import { WAREHOUSE_OWNERSHIP_OPTIONS, type WizardStep, resolveWarehouseLocationStatusForForm } from './createLocationWizardTypes';
@@ -32,6 +33,7 @@ import {
 import type { GetLocationTypesResponse } from '@/services/organization/type';
 import { sharedApis } from '@/services/shared';
 import { resolveWarehouseLocationTypeId } from '@/utils/organizationWarehouse';
+import { coalesceTrimmedWarehouseDetailString } from '@/utils/warehouseLocationDetail';
 
 type LocationTypeRow = GetLocationTypesResponse['data'][number];
 
@@ -56,6 +58,8 @@ export interface CreateOrganizationLocationDrawerProps {
   };
   /** Parent hub id when creating a sub-warehouse via create-sublocation. */
   parentLocationId?: number | null;
+  /** Display name of the parent hub on sub-warehouse step 1. */
+  parentWarehouseName?: string | null;
   /** Sub-warehouses use dedicated create/edit endpoints. */
   submitVariant?: 'standard' | 'subWarehouse';
 }
@@ -156,6 +160,7 @@ const CreateOrganizationLocationDrawer = ({
   locationId,
   initialLocation,
   parentLocationId = null,
+  parentWarehouseName = null,
   submitVariant = 'standard',
 }: CreateOrganizationLocationDrawerProps) => {
   const isWarehouseVariant = variant === 'warehouse';
@@ -172,6 +177,7 @@ const CreateOrganizationLocationDrawer = ({
   } = useOrganizationLocationWizardForm();
 
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const navigate = useNavigate();
   const [locationMetaLoad, setLocationMetaLoad] = useState<'idle' | 'loading' | 'ready'>('idle');
 
   const [locationTypeRows, setLocationTypeRows] = useState<LocationTypeRow[]>([]);
@@ -417,8 +423,11 @@ const CreateOrganizationLocationDrawer = ({
     const hit = wards.find((w) => w.name.trim().toLowerCase() === wn);
     if (hit) {
       setSelectedWard(hit);
+      if (form.wardId !== hit.wardId) {
+        patchForm({ wardId: hit.wardId });
+      }
     }
-  }, [form.wardName, wards]);
+  }, [form.wardId, form.wardName, patchForm, wards]);
 
   useEffect(() => {
     if (!isOpen || !isEditMode || !locationId || !businessCode || locationMetaLoad !== 'ready') return;
@@ -446,7 +455,10 @@ const CreateOrganizationLocationDrawer = ({
           d.hasTemperatureControl &&
           (temperatureControlTypeId == null || temperatureControlTypeId <= 0)
         ) {
-          const resolved = resolveLovIdByLabel(d.temperatureControlType, temperatureOptions);
+          const resolved = resolveLovIdByLabel(
+            coalesceTrimmedWarehouseDetailString(d.temperatureControlType),
+            temperatureOptions,
+          );
           temperatureControlTypeId = resolved ?? 0;
         }
         if (!d.hasTemperatureControl) {
@@ -460,9 +472,11 @@ const CreateOrganizationLocationDrawer = ({
         const lgaId =
           typeof d.lgaId === 'number' && d.lgaId > 0 ? d.lgaId : (initialLocation?.lgaId ?? 0);
 
-        let addressLine = d.address.trim();
+        let addressLine = coalesceTrimmedWarehouseDetailString(d.address);
         if (addressLine === '') {
-          addressLine = initialLocation ? initialLocation.address.trim() : '';
+          addressLine = initialLocation
+            ? coalesceTrimmedWarehouseDetailString(initialLocation.address)
+            : '';
         }
 
         setLatStr(String(d.latitude));
@@ -471,24 +485,31 @@ const CreateOrganizationLocationDrawer = ({
 
         patchForm({
           locationName: d.locationName,
-          locationStatus: resolveWarehouseLocationStatusForForm(d.locationStatus),
+          locationStatus: resolveWarehouseLocationStatusForForm(
+            coalesceTrimmedWarehouseDetailString(d.locationStatus),
+          ),
           locationTypeId: d.locationTypeId,
-          ownerShip: d.ownerShip.trim(),
+          ownerShipType: coalesceTrimmedWarehouseDetailString(d.ownerShip),
           moduleIds,
           stateId,
           lgaId,
+          wardId:
+            typeof d.wardId === 'number' && Number.isFinite(d.wardId) && d.wardId > 0
+              ? d.wardId
+              : 0,
           wardName: d.ward?.trim() ?? '',
           addressLine,
           latitude: Number.isFinite(d.latitude) ? d.latitude : 0,
           longitude: Number.isFinite(d.longitude) ? d.longitude : 0,
           storageCategoryIds,
           capacity: d.capacity,
-          capacityType: d.capacityType.trim() !== '' ? d.capacityType.trim() : 'MT',
+          capacityType:
+            coalesceTrimmedWarehouseDetailString(d.capacityType) !== ''
+              ? coalesceTrimmedWarehouseDetailString(d.capacityType)
+              : 'MT',
           hasTemperatureControl: d.hasTemperatureControl,
           temperatureControlTypeId,
           dateOfCommissioning: formatCommissioningDateForWizardInput(d.dateOfCommissioning),
-          mainAgentUserId: d.primaryAgent?.userId?.trim() ?? '',
-          supportinAgentUserId: supporting ? supporting.userId : '',
         });
         editHydratedRef.current = true;
         setStep(1);
@@ -547,7 +568,7 @@ const CreateOrganizationLocationDrawer = ({
       setSelectedWard(null);
       setLgaSearchTerm('');
       setWardSearchTerm('');
-      patchForm({ stateId: Number(s.stateId), lgaId: 0, wardName: '' });
+      patchForm({ stateId: Number(s.stateId), lgaId: 0, wardId: 0, wardName: '' });
     },
     [patchForm],
   );
@@ -559,7 +580,7 @@ const CreateOrganizationLocationDrawer = ({
       setIsLgaOpen(false);
       setSelectedWard(null);
       setWardSearchTerm('');
-      patchForm({ lgaId: Number(lga.lgaId), wardName: '' });
+      patchForm({ lgaId: Number(lga.lgaId), wardId: 0, wardName: '' });
     },
     [patchForm],
   );
@@ -569,7 +590,10 @@ const CreateOrganizationLocationDrawer = ({
       setSelectedWard(w);
       setWardSearchTerm('');
       setIsWardOpen(false);
-      patchForm({ wardName: w ? w.name.trim() : '' });
+      patchForm({
+        wardId: w != null && Number.isFinite(w.wardId) ? w.wardId : 0,
+        wardName: w ? w.name.trim() : '',
+      });
     },
     [patchForm],
   );
@@ -671,6 +695,15 @@ const CreateOrganizationLocationDrawer = ({
         ),
       );
       onSuccess();
+      if (!isEditMode) {
+        if (isSubWarehouseSubmit && parentLocationId != null) {
+          void navigate(
+            `/organization/warehouse/location/${parentLocationId}?detailTab=subwarehouses`,
+          );
+        } else if (isWarehouseVariant) {
+          void navigate('/organization/warehouse?tab=warehouses');
+        }
+      }
       onClose();
     } catch (error: unknown) {
       const serverMessage =
@@ -739,6 +772,8 @@ const CreateOrganizationLocationDrawer = ({
           {step === 1 ? (
             <StepBasicInfo
               isWarehouseVariant={isWarehouseVariant}
+              isSubWarehouse={isSubWarehouseSubmit}
+              parentWarehouseName={parentWarehouseName?.trim() ?? ''}
               requireOwnership={requireOwnership}
               locationName={form.locationName}
               onLocationNameChange={(v) => patchForm({ locationName: v })}
@@ -748,8 +783,8 @@ const CreateOrganizationLocationDrawer = ({
               typesLoading={locationMetaLoad === 'loading'}
               isLocationTypeOpen={isLocationTypeOpen}
               setLocationTypeOpen={setIsLocationTypeOpen}
-              ownerShip={form.ownerShip}
-              onOwnerShipChange={(v) => patchForm({ ownerShip: v })}
+              ownerShip={form.ownerShipType}
+              onOwnerShipChange={(v) => patchForm({ ownerShipType: v })}
               ownershipOptions={WAREHOUSE_OWNERSHIP_OPTIONS}
             />
           ) : null}
@@ -776,16 +811,17 @@ const CreateOrganizationLocationDrawer = ({
               onStateSearchTermChange={(v) => {
                 setStateSearchTerm(v);
                 setSelectedState(null);
-                patchForm({ stateId: 0, lgaId: 0, wardName: '' });
+                patchForm({ stateId: 0, lgaId: 0, wardId: 0, wardName: '' });
               }}
               onLgaSearchTermChange={(v) => {
                 setLgaSearchTerm(v);
                 setSelectedLga(null);
-                patchForm({ lgaId: 0, wardName: '' });
+                patchForm({ lgaId: 0, wardId: 0, wardName: '' });
               }}
               onWardSearchTermChange={(v) => {
                 setWardSearchTerm(v);
                 setSelectedWard(null);
+                patchForm({ wardId: 0, wardName: v });
               }}
               onSelectState={onSelectState}
               onSelectLga={onSelectLga}
@@ -849,7 +885,7 @@ const CreateOrganizationLocationDrawer = ({
               requireOwnership={requireOwnership}
               locationName={form.locationName}
               locationTypeLabel={locationTypeLabel}
-              ownerShip={form.ownerShip}
+              ownerShip={form.ownerShipType}
               moduleLabelsJoined={moduleLabelsJoined}
               stateLabel={stateLabel}
               lgaLabel={lgaLabel}

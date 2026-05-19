@@ -17,6 +17,13 @@ import type {
   GetLocationsResponse,
 } from '@/services/organization/type';
 import { selectBusinessCode } from '@/states/slices/businessReducer';
+import {
+  coalesceTrimmedLocationString,
+  normalizeLocationListRows,
+  resolveAssignedAgentCount,
+  resolveLocationActiveStatus,
+  resolveLocationUsageStock,
+} from '@/utils/organizationWarehouse';
 
 type LocationRow = GetLocationsResponse['data'][number];
 
@@ -127,8 +134,7 @@ const OrganizationAgentsManagement = () => {
     setLocationsError(null);
     try {
       const response: GetLocationsResponse = await getLocations({ businessCode });
-      const rows = Array.isArray(response.data) ? response.data : [];
-      setLocations(rows);
+      setLocations(normalizeLocationListRows(response.data));
     } catch (error) {
       console.error('Failed to fetch organization locations', error);
       setLocationsError('Unable to load locations.');
@@ -184,19 +190,20 @@ const OrganizationAgentsManagement = () => {
       ? locations
       : locations.filter((loc) => (
         normalizeText(loc.locationName).includes(normalizedSearch) ||
-        normalizeText(loc.state).includes(normalizedSearch) ||
-        normalizeText(loc.lga).includes(normalizedSearch) ||
-        normalizeText(loc.locationType).includes(normalizedSearch) ||
-        normalizeText(loc.address).includes(normalizedSearch)
+        normalizeText(loc.address).includes(normalizedSearch) ||
+        normalizeText(loc.locationTypeName).includes(normalizedSearch) ||
+        normalizeText(loc.locationStatus).includes(normalizedSearch)
       ));
     const statusRows = locationStatusFilter === 'all'
       ? searchedRows
       : searchedRows.filter((loc) => (
-        locationStatusFilter === 'active' ? loc.isActive : !loc.isActive
+        locationStatusFilter === 'active'
+          ? resolveLocationActiveStatus(loc)
+          : !resolveLocationActiveStatus(loc)
       ));
     const typeRows = locationTypeFilter === 'all'
       ? statusRows
-      : statusRows.filter((loc) => loc.locationType === locationTypeFilter);
+      : statusRows.filter((loc) => loc.locationTypeName === locationTypeFilter);
 
     const rows = [...typeRows];
     if (locationSort === 'name_desc') {
@@ -204,7 +211,7 @@ const OrganizationAgentsManagement = () => {
       return rows;
     }
     if (locationSort === 'stock_desc') {
-      rows.sort((a, b) => (b.totalStock ?? 0) - (a.totalStock ?? 0));
+      rows.sort((a, b) => resolveLocationUsageStock(b) - resolveLocationUsageStock(a));
       return rows;
     }
     rows.sort((a, b) => a.locationName.localeCompare(b.locationName, 'en'));
@@ -214,7 +221,8 @@ const OrganizationAgentsManagement = () => {
   const locationTypeOptions = useMemo(() => {
     const unique = new Set<string>();
     locations.forEach((loc) => {
-      if (loc.locationType) unique.add(loc.locationType);
+      const typeName = coalesceTrimmedLocationString(loc.locationTypeName);
+      if (typeName) unique.add(typeName);
     });
     return Array.from(unique).sort((a, b) => a.localeCompare(b, 'en'));
   }, [locations]);
@@ -591,8 +599,7 @@ const OrganizationAgentsManagement = () => {
                     <th className="px-4 py-3 text-left text-[12px] font-medium text-[#686868]">S/n</th>
                     <th className="px-4 py-3 text-left text-[12px] font-medium text-[#686868]">Location Name</th>
                     <th className="px-4 py-3 text-left text-[12px] font-medium text-[#686868]">Location Type</th>
-                    <th className="px-4 py-3 text-left text-[12px] font-medium text-[#686868]">State</th>
-                    <th className="px-4 py-3 text-left text-[12px] font-medium text-[#686868]">LGA</th>
+                    <th className="px-4 py-3 text-left text-[12px] font-medium text-[#686868]">Address</th>
                     <th className="px-4 py-3 text-left text-[12px] font-medium text-[#686868]">Capacity</th>
                     <th className="px-4 py-3 text-left text-[12px] font-medium text-[#686868]">Current Usage</th>
                     <th className="px-4 py-3 text-left text-[12px] font-medium text-[#686868]">Assigned Agents</th>
@@ -604,17 +611,17 @@ const OrganizationAgentsManagement = () => {
                 <tbody className="divide-y divide-[#efeff3]">
                   {locationsLoading && (
                     <tr>
-                      <td className="p-6 text-center text-[13px] text-[#686868]" colSpan={11}>Loading locations...</td>
+                      <td className="p-6 text-center text-[13px] text-[#686868]" colSpan={10}>Loading locations...</td>
                     </tr>
                   )}
                   {!locationsLoading && locationsError && (
                     <tr>
-                      <td className="p-6 text-center text-[13px] text-[#D14343]" colSpan={11}>{locationsError}</td>
+                      <td className="p-6 text-center text-[13px] text-[#D14343]" colSpan={10}>{locationsError}</td>
                     </tr>
                   )}
                   {!locationsLoading && !locationsError && paginatedLocations.length === 0 && (
                     <tr>
-                      <td className="p-6 text-center text-[13px] text-[#686868]" colSpan={11}>No locations found.</td>
+                      <td className="p-6 text-center text-[13px] text-[#686868]" colSpan={10}>No locations found.</td>
                     </tr>
                   )}
                   {!locationsLoading && !locationsError && paginatedLocations.map((loc, index) => (
@@ -623,24 +630,31 @@ const OrganizationAgentsManagement = () => {
                       <td className="max-w-[140px] truncate px-4 py-3 text-[13px] text-[#686868]" title={loc.locationName}>
                         {loc.locationName}
                       </td>
-                      <td className="max-w-[120px] truncate px-4 py-3 text-[13px] text-[#686868]" title={loc.locationType}>
-                        {loc.locationType}
+                      <td className="max-w-[120px] truncate px-4 py-3 text-[13px] text-[#686868]" title={coalesceTrimmedLocationString(loc.locationTypeName) || undefined}>
+                        {coalesceTrimmedLocationString(loc.locationTypeName) || '—'}
                       </td>
-                      <td className="px-4 py-3 text-[13px] text-[#686868]">{loc.state}</td>
-                      <td className="px-4 py-3 text-[13px] text-[#686868]">{loc.lga}</td>
+                      <td className="max-w-[200px] truncate px-4 py-3 text-[13px] text-[#686868]" title={coalesceTrimmedLocationString(loc.address) || undefined}>
+                        {coalesceTrimmedLocationString(loc.address) || '—'}
+                      </td>
                       <td className="px-4 py-3 text-[13px] text-[#686868]">{formatCount(loc.capacity)}</td>
-                      <td className="px-4 py-3 text-[13px] text-[#686868]">{formatCount(loc.currentUsage)}</td>
-                      <td className="px-4 py-3 text-[13px] text-[#686868]">{loc.assignedAgentCount}</td>
-                      <td className="px-4 py-3 text-[13px] text-[#686868]">{formatCount(loc.totalStock)}</td>
+                      <td className="px-4 py-3 text-[13px] text-[#686868]">
+                        {formatCount(resolveLocationUsageStock(loc))}
+                      </td>
+                      <td className="px-4 py-3 text-[13px] text-[#686868]">
+                        {formatCount(resolveAssignedAgentCount(loc))}
+                      </td>
+                      <td className="px-4 py-3 text-[13px] text-[#686868]">
+                        {formatCount(loc.stockLevel)}
+                      </td>
                       <td className="px-4 py-3 text-[13px]">
                         <span
-                          className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[12px] font-medium ${loc.isActive
+                          className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[12px] font-medium ${resolveLocationActiveStatus(loc)
                             ? 'bg-[#d1fae5] text-[#059669]'
                             : 'bg-[#E9E9E9] text-[#6A6A6A]'
                             }`}
                         >
                           <span className="h-1.5 w-1.5 rounded-full bg-current" />
-                          {loc.isActive ? 'Active' : 'Inactive'}
+                          {resolveLocationActiveStatus(loc) ? 'Active' : 'Inactive'}
                         </span>
                       </td>
                       <td className="px-4 py-3 text-[13px]">
@@ -749,11 +763,9 @@ const OrganizationAgentsManagement = () => {
             initialLocation={editingLocation ? {
               locationName: editingLocation.locationName,
               locationTypeId: editingLocation.locationTypeId,
-              stateId: editingLocation.stateId ?? 0,
-              lgaId: editingLocation.lgaId ?? 0,
-              state: editingLocation.state,
-              lga: editingLocation.lga,
-              address: editingLocation.address,
+              stateId: 0,
+              lgaId: 0,
+              address: coalesceTrimmedLocationString(editingLocation.address),
               capacity: editingLocation.capacity,
               capacityType: editingLocation.capacityType,
             } : undefined}

@@ -20,13 +20,24 @@ type InventoryDrawerState = { mode: 'add' } | { mode: 'edit'; row: InventoryRow 
 
 const PAGE_SIZE = 10;
 
-function inferOwnerType(owner: string): string {
-  const o = owner.trim().toLowerCase();
+/**
+ * @param owner - Raw inventory owner from the API (and will be null if not set).
+ */
+function inferOwnerType(owner: string | null | undefined): string {
+  const o = typeof owner === 'string' ? owner.trim().toLowerCase() : '';
   if (o === '') return '—';
   if (o.includes('org')) return 'Organization';
   if (o.includes('member')) return 'Membership';
   if (o.includes('farm')) return 'Farmer';
   return '—';
+}
+
+/**
+ * @param owner - Raw inventory owner from the API (and will be null if not set).
+ */
+function formatInventoryOwnerLabel(owner: string | null | undefined): string {
+  const trimmed = typeof owner === 'string' ? owner.trim() : '';
+  return trimmed !== '' ? trimmed : '—';
 }
 
 
@@ -46,7 +57,7 @@ function exportInventoryCsv(rows: InventoryRow[], locationName: string): void {
     [
       r.productCode,
       r.batchNumber,
-      r.inventoryOwner,
+      formatInventoryOwnerLabel(r.inventoryOwner),
       inferOwnerType(r.inventoryOwner),
       `${r.quantity} ${r.quantityType}`.trim(),
       r.storageDate,
@@ -195,8 +206,10 @@ const LocationDetailInventoryTab = ({
                       </td>
                       <td className="px-3 py-3 font-medium text-[#686868]">{row.productCode}</td>
                       <td className="px-3 py-3 text-[#686868]">{row.batchNumber}</td>
-                      <td className="px-3 py-3 text-[#686868]">{row.inventoryOwner}</td>
-                      <td className="px-3 py-3 text-[#686868]">{inferOwnerType(row.inventoryOwner)}</td>
+                      <td className="px-3 py-3 text-[#686868]">
+                        {formatInventoryOwnerLabel(row.inventoryOwner)}
+                      </td>
+                      <td className="px-3 py-3 text-[#686868]">{row.quantityType}</td>
                       <td className="px-3 py-3 text-[#686868]">
                         {row.quantity.toLocaleString('en-NG')} {row.quantityType}
                       </td>

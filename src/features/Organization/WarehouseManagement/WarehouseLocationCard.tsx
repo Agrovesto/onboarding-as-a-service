@@ -4,6 +4,7 @@ import { Fragment } from 'react';
 
 import { Warehouse_List_Icon } from '@/components/iconSvgs';
 import {
+  resolveAssignedAgentCount,
   resolveLocationActiveStatus,
   type LocationListRow,
 } from '@/utils/organizationWarehouse';
@@ -18,16 +19,6 @@ export interface WarehouseLocationCardProps {
   onDelete: () => void;
 }
 
-function resolveAssignedAgentDisplayCount(row: LocationListRow): number {
-  if (typeof row.assignedAgentCount === 'number') {
-    return row.assignedAgentCount;
-  }
-  if (Array.isArray(row.agents)) {
-    return row.agents.length;
-  }
-  return 0;
-}
-
 const WarehouseLocationCard = ({
   row,
   locationLine,
@@ -38,7 +29,7 @@ const WarehouseLocationCard = ({
   onDelete,
 }: WarehouseLocationCardProps) => {
   const isActive = resolveLocationActiveStatus(row);
-  const assignedAgentCount = resolveAssignedAgentDisplayCount(row);
+  const assignedAgentCount = resolveAssignedAgentCount(row);
 
   return (
     <div className="flex flex-col rounded-[14px] border border-[#efeff3] bg-white p-4 shadow-[0px_1px_2px_0px_rgba(229,229,229,0.38)]">

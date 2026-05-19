@@ -1,12 +1,24 @@
-import type { GetLocationsResponse, GetLocationTypesResponse } from '@/services/organization/type';
+import type {
+  GetLocationTypesResponse,
+  LocationListItem,
+} from '@/services/organization/type';
 
-export type LocationListRow = GetLocationsResponse['data'][number];
+export type LocationListRow = LocationListItem;
 export type LocationTypeRow = GetLocationTypesResponse['data'][number];
 
 /**
+ * @param value - Raw string field from the API (may be null or undefined).
+ */
+export function coalesceTrimmedLocationString(value: string | null | undefined): string {
+  return typeof value === 'string' ? value.trim() : '';
+}
+
+function coalesceTrimmedString(value: string | null | undefined): string {
+  return coalesceTrimmedLocationString(value);
+}
+
+/**
  * Finds the API id for the Warehouse location type.
- * Matching: case-insensitive exact `type === 'warehouse'` first; else first row whose normalized
- * `type` equals `warehouse` or includes the substring `warehouse`.
  *
  * @param rows - Rows from `getLocationTypes`.
  * @returns The `id` to pass as `locationTypeId`, or null if not found.
@@ -35,8 +47,8 @@ export function resolveWarehouseLocationTypeId(
 }
 
 /**
- * @param capacity - Total capacity from the location row (same units as current usage).
- * @param currentUsage - Current usage from the location row.
+ * @param capacity - Total capacity from the location row.
+ * @param currentUsage - Current usage (`stockLevel`) from the location row.
  * @returns Integer 0–100 for UI; 0 when capacity is not positive.
  */
 export function computeUsagePercent(capacity: number, currentUsage: number): number {
@@ -48,42 +60,34 @@ export function computeUsagePercent(capacity: number, currentUsage: number): num
 }
 
 /**
- * Resolves usage from a location row: prefers API `currentUsage` when present, else `stockLevel`.
- *
- * @param row - Location list row from `getLocations`.
- * @returns Non-negative usage value for capacity calculations.
- */
-/**
- * Whether the location is treated as active in the UI when `isActive` is omitted.
+ * Whether the location is active for list cards and filters.
  *
  * @param row - Location list row from `getLocations`.
  */
 export function resolveLocationActiveStatus(row: LocationListRow): boolean {
-  if (typeof row.isActive === 'boolean') {
-    return row.isActive;
-  }
-  const status = row.locationStatus.trim().toLowerCase();
-  if (status) {
-    if (status.includes('inactive') || status.includes('disabled')) {
-      return false;
-    }
-    if (status.includes('active')) {
-      return true;
-    }
-  }
-  return true;
+  return typeof row.isActive === 'boolean' ? row.isActive : true;
 }
 
+/**
+ * Usage stock for capacity bar; list API exposes `stockLevel`.
+ *
+ * @param row - Location list row from `getLocations`.
+ */
 export function resolveLocationUsageStock(row: LocationListRow): number {
-  const extended = row as LocationListRow & {
-    currentUsage?: number;
-    stockLevel?: number;
-  };
-  if (typeof extended.currentUsage === 'number' && Number.isFinite(extended.currentUsage)) {
-    return extended.currentUsage;
+  if (typeof row.stockLevel === 'number' && Number.isFinite(row.stockLevel)) {
+    return Math.max(0, row.stockLevel);
   }
-  if (typeof extended.stockLevel === 'number' && Number.isFinite(extended.stockLevel)) {
-    return extended.stockLevel;
+  return 0;
+}
+
+/**
+ * Assigned agent count from list payload.
+ *
+ * @param row - Location list row from `getLocations`.
+ */
+export function resolveAssignedAgentCount(row: LocationListRow): number {
+  if (Array.isArray(row.agents) && row.agents.length > 0) {
+    return row.agents.length;
   }
   return 0;
 }
@@ -102,12 +106,20 @@ export function filterWarehouseLocations(
 }
 
 /**
- * Display line for map-style location (LGA, State) with optional address fallback.
+ * Display line for warehouse cards (address from list API).
+ *
+ * @param row - Location list row from `getLocations`.
  */
 export function formatWarehouseLocationLine(row: LocationListRow): string {
-  const lgaState = [row.lga, row.state].filter(Boolean).join(', ').trim();
-  if (lgaState) {
-    return lgaState;
-  }
-  return row.address.trim() || '—';
+  const address = coalesceTrimmedString(row.address);
+  return address !== '' ? address : '—';
+}
+
+/**
+ * Normalizes list API rows; returns empty array when payload is not an array.
+ *
+ * @param data - `GetLocationsResponse.data` from the API.
+ */
+export function normalizeLocationListRows(data: unknown): LocationListRow[] {
+  return Array.isArray(data) ? (data as LocationListRow[]) : [];
 }
