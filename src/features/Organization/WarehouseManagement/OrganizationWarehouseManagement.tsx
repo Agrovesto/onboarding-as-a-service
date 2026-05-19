@@ -9,16 +9,24 @@ import WarehouseProductsTab, { type ProductStatusFilter } from './WarehouseProdu
 import WarehouseWarehousesTab, { type WarehouseSortOption } from './WarehouseWarehousesTab';
 
 import ConfirmDeleteModal from '@/components/ui/ConfirmDeleteModal';
-import Drawer from '@/components/ui/Drawer';
 import CreateOrganizationLocationDrawer from '@/features/Organization/WarehouseManagement/CreateOrganizationLocationDrawer';
+import CreateProductModal from '@/features/Organization/WarehouseManagement/createProductModal/CreateProductModal';
 import { useAppSelector } from '@/hooks';
-import { deleteLocation, getLocationTypes, getLocations } from '@/services/organization';
+import {
+  deleteLocation,
+  getLocationTypes,
+  getLocations,
+  getOrganizationProductCategories,
+} from '@/services/organization';
 import { selectBusinessCode } from '@/states/slices/businessReducer';
 import {
   filterWarehouseLocations,
+  coalesceTrimmedLocationString,
+  normalizeLocationListRows,
   resolveWarehouseLocationTypeId,
   type LocationListRow,
 } from '@/utils/organizationWarehouse';
+import { normalizeProductCategoryLovRows } from '@/utils/warehouseProducts';
 
 type MainTab = 'overview' | 'warehouses' | 'products';
 
@@ -28,8 +36,7 @@ const MAIN_TABS: Array<{ key: MainTab; label: string }> = [
   { key: 'products', label: 'Products' },
 ];
 
-const PRODUCT_CATEGORIES = ['Seed', 'Fertilizer', 'Chemical', 'Equipment'] as const;
-const PRODUCT_SEASONS = ['2026 Wet', 'All Season'] as const;
+const FALLBACK_PRODUCT_CATEGORIES = ['Seed', 'Fertilizer', 'Chemical', 'Equipment', 'Other'] as const;
 
 function parseMainTab(raw: string | null): MainTab {
   if (raw === 'overview' || raw === 'warehouses' || raw === 'products') {
@@ -70,6 +77,11 @@ const OrganizationWarehouseManagement = () => {
   const [productCategory, setProductCategory] = useState<string>('all');
   const [productStatus, setProductStatus] = useState<ProductStatusFilter>('all');
   const [productSeason, setProductSeason] = useState<string>('all');
+  const [productSeasonOptions, setProductSeasonOptions] = useState<string[]>([]);
+  const [productCategoryOptions, setProductCategoryOptions] = useState<string[]>([
+    ...FALLBACK_PRODUCT_CATEGORIES,
+  ]);
+  const [productsRefreshKey, setProductsRefreshKey] = useState(0);
 
   const [isCreateOpen, setIsCreateOpen] = useState(false);
   const [isAddProductOpen, setIsAddProductOpen] = useState(false);
@@ -94,8 +106,7 @@ const OrganizationWarehouseManagement = () => {
         return;
       }
 
-      const rows = Array.isArray(locationsResponse.data) ? locationsResponse.data : [];
-      setAllLocationRows(rows);
+      setAllLocationRows(normalizeLocationListRows(locationsResponse.data));
 
       if (!typesResponse.succeeded || !Array.isArray(typesResponse.data)) {
         setTypeConfigError(typesResponse.message || 'Unable to load location types.');
@@ -124,6 +135,37 @@ const OrganizationWarehouseManagement = () => {
     void fetchWarehouses();
   }, [fetchWarehouses]);
 
+  const loadProductCategoryOptions = useCallback(async (): Promise<void> => {
+    if (!businessCode) return;
+    try {
+      const res = await getOrganizationProductCategories({ businessCode });
+      const rows = Array.isArray(res.data) ? res.data : [];
+      const labels = normalizeProductCategoryLovRows(rows).map((o) => o.label);
+      if (labels.length > 0) {
+        setProductCategoryOptions(labels);
+      }
+    } catch (e) {
+      console.error('getOrganizationProductCategories failed', e);
+    }
+  }, [businessCode]);
+
+  useEffect(() => {
+    if (mainTab === 'products') {
+      void loadProductCategoryOptions();
+    }
+  }, [mainTab, loadProductCategoryOptions]);
+
+  const handleAvailableSeasonsDiscovered = useCallback((seasons: string[]) => {
+    setProductSeasonOptions(seasons);
+  }, []);
+
+  const openProductDetail = useCallback(
+    (productId: number): void => {
+      navigate(`/organization/warehouse/product/${productId}`);
+    },
+    [navigate],
+  );
+
   const warehouseRows = useMemo(() => {
     if (warehouseTypeId == null) return [];
     return filterWarehouseLocations(allLocationRows, warehouseTypeId);
@@ -145,7 +187,7 @@ const OrganizationWarehouseManagement = () => {
     const row = warehouseRows.find((r) => r.id === id);
     void navigate(`/organization/warehouse/location/${id}?detailTab=overview`, {
       state: row
-        ? { locationName: row.locationName, state: row.state, lga: row.lga }
+        ? { locationName: row.locationName, address: row.address }
         : undefined,
     });
   };
@@ -231,7 +273,7 @@ const OrganizationWarehouseManagement = () => {
                         className="mb-3 w-full rounded-[8px] border border-[#e4e4e6] px-2 py-2 text-[13px] text-[#686868] outline-none"
                       >
                         <option value="all">All categories</option>
-                        {PRODUCT_CATEGORIES.map((c) => (
+                        {productCategoryOptions.map((c) => (
                           <option key={c} value={c}>
                             {c}
                           </option>
@@ -258,7 +300,7 @@ const OrganizationWarehouseManagement = () => {
                         className="w-full rounded-[8px] border border-[#e4e4e6] px-2 py-2 text-[13px] text-[#686868] outline-none"
                       >
                         <option value="all">All seasons</option>
-                        {PRODUCT_SEASONS.map((s) => (
+                        {productSeasonOptions.map((s) => (
                           <option key={s} value={s}>
                             {s}
                           </option>
@@ -423,11 +465,15 @@ const OrganizationWarehouseManagement = () => {
           />
         )}
 
-        {mainTab === 'products' && (
+        {mainTab === 'products' && businessCode && (
           <WarehouseProductsTab
+            businessCode={businessCode}
             productCategory={productCategory}
             productStatus={productStatus}
             productSeason={productSeason}
+            productsRefreshKey={productsRefreshKey}
+            onViewProduct={openProductDetail}
+            onAvailableSeasonsDiscovered={handleAvailableSeasonsDiscovered}
           />
         )}
       </div>
@@ -452,11 +498,9 @@ const OrganizationWarehouseManagement = () => {
             initialLocation={editingLocation ? {
               locationName: editingLocation.locationName,
               locationTypeId: editingLocation.locationTypeId,
-              stateId: editingLocation.stateId ?? 0,
-              lgaId: editingLocation.lgaId ?? 0,
-              state: editingLocation.state,
-              lga: editingLocation.lga,
-              address: editingLocation.address,
+              stateId: 0,
+              lgaId: 0,
+              address: coalesceTrimmedLocationString(editingLocation.address),
               capacity: editingLocation.capacity,
               capacityType: editingLocation.capacityType,
             } : undefined}
@@ -473,23 +517,14 @@ const OrganizationWarehouseManagement = () => {
             isSubmitting={isDeletingLocation}
             confirmText="Remove"
           />
-          <Drawer isOpen={isAddProductOpen} onClose={() => setIsAddProductOpen(false)}>
-            <div className="flex h-full flex-col px-5 pb-8 pt-4">
-              <div className="mb-6 flex items-center justify-between border-b border-[#e4e4e6] pb-3">
-                <h2 className="text-[18px] font-semibold text-[#1e1e1e]">Add New Product</h2>
-              </div>
-              <p className="text-[14px] leading-relaxed text-[#686868]">
-                Product catalog creation will be available once the organization product API is connected.
-              </p>
-              <button
-                type="button"
-                onClick={() => setIsAddProductOpen(false)}
-                className="mt-8 inline-flex w-full items-center justify-center rounded-[14px] bg-[#059669] px-4 py-3 text-[14px] font-medium text-white hover:bg-[#047857]"
-              >
-                Close
-              </button>
-            </div>
-          </Drawer>
+          <CreateProductModal
+            isOpen={isAddProductOpen}
+            onClose={() => setIsAddProductOpen(false)}
+            businessCode={businessCode}
+            onSuccess={() => {
+              setProductsRefreshKey((k) => k + 1);
+            }}
+          />
         </>
       )}
     </div>

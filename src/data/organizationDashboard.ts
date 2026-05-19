@@ -14,6 +14,7 @@ import OrganizationSettings from "@/features/Organization/Settings/OrganizationS
 import OrganizationWallet from "@/features/Organization/Wallet/OrganizationWallet";
 import WarehouseLocationDetailPage from "@/features/Organization/WarehouseManagement/locationDetail/WarehouseLocationDetailPage";
 import OrganizationWarehouseManagement from "@/features/Organization/WarehouseManagement/OrganizationWarehouseManagement";
+import WarehouseProductDetailPage from "@/features/Organization/WarehouseManagement/productDetail/WarehouseProductDetailPage";
 
 
 export const organizationDashboardRoutes = [
@@ -71,6 +72,12 @@ export const organizationDashboardRoutes = [
     name: 'Warehouse Location',
     path: 'organization/warehouse/location/:locationId',
     element: WarehouseLocationDetailPage,
+  },
+  {
+    id: 20,
+    name: 'Warehouse Product',
+    path: 'organization/warehouse/product/:productId',
+    element: WarehouseProductDetailPage,
   },
   {
     id: 12,

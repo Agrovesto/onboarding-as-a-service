@@ -3,6 +3,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Link, useLocation, useParams, useSearchParams } from 'react-router-dom';
 
 import AssignAgentToLocationModal, {
+  type AssignAgentLocationRole,
   type AssignAgentToLocationModalIntent,
 } from './AssignAgentToLocationModal';
 import LocationDetailAgentsTab from './tabs/LocationDetailAgentsTab';
@@ -17,6 +18,7 @@ import { selectUser } from '@/states/slices/authReducer';
 import { selectBusinessCode } from '@/states/slices/businessReducer';
 import {
   parseWarehouseLocationDetailTab,
+  resolveParentLocationIdForSubCreate,
   type LocationDetailsData,
   type WarehouseLocationDetailTab,
 } from '@/utils/warehouseLocationDetail';
@@ -42,7 +44,11 @@ type DetailDrawerState =
 
 type AssignAgentModalState =
   | { open: false }
-  | { open: true; intent: AssignAgentToLocationModalIntent };
+  | {
+      open: true;
+      intent: AssignAgentToLocationModalIntent;
+      defaultLocationRole?: AssignAgentLocationRole;
+    };
 
 const WarehouseLocationDetailPage = () => {
   const { locationId: locationIdParam } = useParams<{ locationId: string }>();
@@ -111,6 +117,11 @@ const WarehouseLocationDetailPage = () => {
     void loadDetails();
   }, [loadDetails]);
 
+  const resolvedParentLocationId = useMemo(
+    () => resolveParentLocationIdForSubCreate(details, locationId),
+    [details, locationId],
+  );
+
   const breadcrumbTitle = useMemo((): string => {
     if (details !== null && details.locationName.trim() !== '') {
       return details.locationName;
@@ -158,7 +169,10 @@ const WarehouseLocationDetailPage = () => {
         variant="warehouse"
         mode={drawer.kind === 'createSub' ? 'create' : 'edit'}
         locationId={resolveDrawerLocationId()}
-        parentLocationId={drawer.kind === 'createSub' ? locationId : null}
+        parentLocationId={
+          drawer.kind === 'createSub' ? resolvedParentLocationId : null
+        }
+        parentWarehouseName={breadcrumbTitle}
         submitVariant={
           drawer.kind === 'createSub' || drawer.kind === 'editSub' ? 'subWarehouse' : 'standard'
         }
@@ -244,7 +258,7 @@ const WarehouseLocationDetailPage = () => {
             {detailTab === 'subwarehouses' && (
               <LocationDetailSubWarehousesTab
                 businessCode={businessCode ?? ''}
-                parentLocationId={locationId}
+                parentLocationId={resolvedParentLocationId ?? locationId}
                 onAddSubWarehouse={() => setDrawer({ kind: 'createSub' })}
                 onEditSubWarehouse={(row) => setDrawer({ kind: 'editSub', subId: row.id })}
                 onRefreshParentDetails={() => {
@@ -261,8 +275,13 @@ const WarehouseLocationDetailPage = () => {
                   setAssignAgentModal({ open: true, intent: 'changePrimaryAtLocation' });
                 }}
                 onAddSupportingAgent={() => {
-                  setAssignAgentModal({ open: true, intent: 'assignToLocation' });
+                  setAssignAgentModal({
+                    open: true,
+                    intent: 'assignToLocation',
+                    defaultLocationRole: 'supporting',
+                  });
                 }}
+                onAgentsChanged={() => setAgentsRefreshKey((k) => k + 1)}
               />
             )}
           </>
@@ -278,6 +297,9 @@ const WarehouseLocationDetailPage = () => {
           businessCode={businessCode}
           locationId={locationId}
           intent={assignAgentModal.open ? assignAgentModal.intent : 'assignToLocation'}
+          defaultLocationRole={
+            assignAgentModal.open ? assignAgentModal.defaultLocationRole : undefined
+          }
           lockedAgentUserId={details?.primaryAgent?.userId}
           performedByUserId={currentUser?.id ?? ''}
           onSuccess={() => {

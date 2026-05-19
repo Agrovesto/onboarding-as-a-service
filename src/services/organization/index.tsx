@@ -1,6 +1,6 @@
 import { ApiResponse } from '../admin/warehouses/types';
 
-import { AddLocationInventoryPayload, AgentManagementOverviewResponse, AssignAgentLocationPayload, AssignAgentRolePayload, AssignAgentToLocationPayload, CreateAgentPayload, CreateAgentResponse, CreateLocationPayload, CreateLocationResponse, CreateOrganizationFarmerPayload, CreateOrganizationMembershipPayload, CreateOrganizationRolePayload, CreateOrganizationRoleResponse, CreateProductPayload, GetAgentActivityLogResponse, GetAgentDetailsResponse, GetAgentInputAllocationResponse, GetAgentLocationAssignmentResponse, GetAgentPerformanceSummaryResponse, GetAgentsResponse, GetAgentSubscribersResponse, GetAgentTransactionHistoryResponse, GetLocationActivityResponse, GetLocationAgentResponse, GetLocationAgentsResponse, GetLocationDashboardResponse, GetLocationDetailsResponse, GetLocationFormLovListResponse, GetLocationInventoryResponse, GetLocationsResponse, GetLocationTypesResponse, GetOrganizationFarmerDetailResponse, GetOrganizationFarmerFinancePaymentHistoryResponse, GetOrganizationFarmerFinancePaymentOverviewResponse, GetOrganizationFarmerFinancingDetailResponse, GetOrganizationFarmerFinancingHistoryResponse, GetOrganizationFarmerFinancingOverviewResponse, GetOrganizationFarmerOverviewResponse, GetOrganizationFarmerSalesHistoryResponse, GetOrganizationFarmerSalesOverviewResponse, GetOrganizationFarmersResponse, GetOrganizationMembershipOverviewResponse, GetOrganizationMembershipsResponse, GetOrganizationRolesResponse, GetProductDetailsResponse, GetProductsResponse, GetSubWarehousesResponse, OrganizationAssignAgentToFarmerResponse, OrganizationFarmerFarmsResponse, OrganizationMembershipDetailResponse, OrganizationMembershipFarmersResponse, OrganizationProfilePayload, ReassignPrimaryAgentPayload } from './type';
+import { AddLocationInventoryPayload, AgentManagementOverviewResponse, AssignAgentLocationPayload, AssignAgentRolePayload, AssignAgentToLocationPayload, ChangeAgentLocationPayload, CreateAgentPayload, CreateAgentResponse, CreateLocationPayload, CreateLocationResponse, CreateOrganizationFarmerPayload, CreateOrganizationMembershipPayload, CreateOrganizationRolePayload, CreateOrganizationRoleResponse, CreateProductPayload, GetAgentActivityLogResponse, GetAgentDetailsResponse, GetAgentInputAllocationResponse, GetAgentLocationAssignmentResponse, GetAgentPerformanceSummaryResponse, GetAgentsResponse, GetAgentSubscribersResponse, GetAgentTransactionHistoryResponse, GetLocationActivityResponse, GetLocationAgentResponse, GetLocationAgentsResponse, GetLocationDashboardResponse, GetLocationDetailsResponse, GetLocationFormLovListResponse, GetLocationInventoryResponse, GetLocationsResponse, GetLocationTypesResponse, GetOrganizationFarmerDetailResponse, GetOrganizationFarmerFinancePaymentHistoryResponse, GetOrganizationFarmerFinancePaymentOverviewResponse, GetOrganizationFarmerFinancingDetailResponse, GetOrganizationFarmerFinancingHistoryResponse, GetOrganizationFarmerFinancingOverviewResponse, GetOrganizationFarmerOverviewResponse, GetOrganizationFarmerSalesHistoryResponse, GetOrganizationFarmerSalesOverviewResponse, GetOrganizationFarmersResponse, GetOrganizationMembershipOverviewResponse, GetOrganizationMembershipsResponse, GetOrganizationProductCategoriesResponse, GetOrganizationRolesResponse, GetProductDetailsResponse, GetProductsResponse, GetSubWarehousesResponse, OrganizationAssignAgentToFarmerResponse, OrganizationFarmerFarmsResponse, OrganizationMembershipDetailResponse, OrganizationMembershipFarmersResponse, OrganizationProfilePayload, ReassignPrimaryAgentPayload, RemoveAgentFromLocationPayload } from './type';
 
 import { API } from '@/config';
 import { getFarmDetails } from '@/services/agent';
@@ -192,10 +192,10 @@ export const assignAgentRole = async (params: {
 
 export const assignAgentLocation = async (params: {
   businessCode: string;
-  userId: string;
+  id: string;
 }, payload: AssignAgentLocationPayload): Promise<ApiResponse<unknown>> => {
   const response = await API.post<ApiResponse<unknown>>(
-    `/api/v2/organization/assign-agent-location?businessCode=${params.businessCode}&userId=${params.userId}`,
+    `/api/v2/organization/assign-agent-location?businessCode=${params.businessCode}&id=${params.id}`,
     payload
   );
   return response.data;
@@ -204,7 +204,7 @@ export const assignAgentLocation = async (params: {
 export const changeAgentLocation = async (params: {
   businessCode: string;
   userId: string;
-}, payload: AssignAgentLocationPayload): Promise<ApiResponse<unknown>> => {
+}, payload: ChangeAgentLocationPayload): Promise<ApiResponse<unknown>> => {
   const response = await API.post<ApiResponse<unknown>>(
     `/api/v2/organization/change-agent-location?businessCode=${params.businessCode}&userId=${params.userId}`,
     payload
@@ -758,7 +758,19 @@ export const editSubWarehouse = async (params: {
 
 
 
+
+
+
 // Endpoints for Product Catalog Management
+export const getOrganizationProductCategories = async (params: {
+  businessCode: string;
+}): Promise<GetOrganizationProductCategoriesResponse> => {
+  const response = await API.get<GetOrganizationProductCategoriesResponse>(
+    `/api/lov/organization-product-categories?businessCode=${params.businessCode}`,
+  );
+  return response.data;
+};
+
 export const getProducts = async (params: {
   businessCode: string;
   pageNumber?: number;
@@ -833,13 +845,16 @@ export const reassignPrimaryAgent = async (params: {
   return response.data;
 };
 
-export const removeAgentFromLocation = async (params: {
-  businessCode: string;
-  id: number;
-
-}): Promise<ApiResponse<unknown>> => {
+export const removeAgentFromLocation = async (
+  params: {
+    businessCode: string;
+    id: number;
+  },
+  payload: RemoveAgentFromLocationPayload,
+): Promise<ApiResponse<unknown>> => {
   const response = await API.put<ApiResponse<unknown>>(
     `/api/v2/organization/remove-agent-from-location?businessCode=${params.businessCode}&id=${params.id}`,
+    payload,
   );
   return response.data;
 };

@@ -254,12 +254,24 @@ export interface AssignAgentRolePayload {
 }
 
 export interface AssignAgentLocationPayload {
+    agentUserId: string;
+    isPrimary: boolean;
+}
+
+/** Body for `changeAgentLocation` (agent-centric location reassignment). */
+export interface ChangeAgentLocationPayload {
     locationId: number;
+    isPrimary: boolean;
 }
 
 /** Body for `reassignPrimaryAgent` (warehouse location primary swap). */
 export interface ReassignPrimaryAgentPayload {
     newPrimaryAgentUserId: string;
+}
+
+/** Body for `removeAgentFromLocation`. */
+export interface RemoveAgentFromLocationPayload {
+    userId: string;
 }
 
 export interface AgentManagementOverviewResponse {
@@ -299,6 +311,7 @@ export interface CreateLocationPayload {
     capacityType: string,
     stateId: number,
     lgaId: number,
+    wardId: number,
     address: string,
     ownerShip: string,
     dateOfCommissioning: string,
@@ -306,8 +319,6 @@ export interface CreateLocationPayload {
     temperatureControlTypeId: number,
     moduleIds: number[],
     storageCategoryIds: number[],
-    mainAgentUserId: string,
-    supportinAgentUserId: string,
     /** Set when creating a sub-location via create-sublocation; omit for top-level locations. */
     parentLocationId?: number | null,
 }
@@ -362,61 +373,36 @@ export interface CreateLocationResponse {
     };
 }
 
+export interface LocationListAgentRow {
+    agentId: number;
+    userId: string;
+    name: string;
+    isPrimary: boolean;
+}
+
+/** Row from `GET /api/v2/organization/locations`. */
+export interface LocationListItem {
+    id: number;
+    locationName: string;
+    address: string | null;
+    locationTypeId: number;
+    locationTypeName: string | null;
+    capacity: number;
+    capacityType: string | null;
+    stockLevel: number;
+    agents: LocationListAgentRow[] | null;
+    primaryAgent: LocationListAgentRow | null;
+    locationStatus: string | null;
+    isActive: boolean | null;
+  
+    
+}
+
 export interface GetLocationsResponse {
     code: string;
     succeeded: boolean;
     message: string;
-    data: {
-        id: number,
-        locationName: string,
-        locationTypeId: number,
-        locationTypeName: string,
-        capacity: number,
-        capacityType: string,
-        stockLevel: number,
-        address: string,
-        hasTemperatureControl: boolean,
-        temperatureControlType: string,
-        dateOfCommissioning: string,
-        modules: string[],
-        storageCategories: string[],
-        agents: {
-                agentId: number,
-                userId: string,
-                name: string,
-                isPrimary: boolean,
-            }[],
-    primaryAgent: {
-        agentId: number,
-        userId: string,
-        name: string,
-        isPrimary: boolean,
-    },
-    locationStatus: string,
-    latitude: number,
-    longitude: number,
-    ownerShip: string,
-    parentLocationId: number | null,
-    children: {
-        id: number,
-        locationName: string,
-        locationTypeId: number,
-        locationTypeName: string,
-        capacity: number,
-        capacityType: string,
-        stockLevel: number,
-    }[],
-    /** Optional fields returned by list endpoints (names vary by API version). */
-    state?: string,
-    lga?: string,
-    locationType?: string,
-    isActive?: boolean,
-    currentUsage?: number,
-    assignedAgentCount?: number,
-    stateId?: number,
-    lgaId?: number,
-    totalStock?: number,
-    }[];
+    data: LocationListItem[];
     count: number;
     pageSize: number;
     pageNumber: number;
@@ -433,11 +419,11 @@ export interface GetLocationDetailsResponse {
         locationTypeId: number,
         locationTypeName: string,
         capacity: number,
-        capacityType: string,
+        capacityType: string | null,
         stockLevel: number,
-        address: string,
+        address: string | null,
         hasTemperatureControl: boolean,
-        temperatureControlType: string,
+        temperatureControlType: string | null,
         dateOfCommissioning: string,
         modules: string[],
         storageCategories: string[],
@@ -453,12 +439,13 @@ export interface GetLocationDetailsResponse {
         name: string,
         isPrimary: boolean,
     } | null,
-    locationStatus: string,
+    locationStatus: string | null,
     latitude: number,
     longitude: number,
-    ownerShip: string,
+    ownerShip: string | null,
     stateId?: number,
     lgaId?: number,
+    wardId?: number,
     ward?: string,
     temperatureControlTypeId?: number,
     parentLocationId: number | null,
@@ -501,7 +488,7 @@ export interface GetLocationInventoryResponse {
         id: number;
         productCode: string;
         batchNumber: string;
-        inventoryOwner: string;
+        inventoryOwner: string | null;
         quantity: number;
         quantityType: string;
         storageDate: string;
@@ -991,25 +978,18 @@ export interface GetLocationDashboardResponse {
     message: string;
     data: {
         totalWarehouses: number;
-        totalSubWarehouses: number;
-        totalCapacity: number;
-        totalStockLevel: number;
-        occupancyRate: number;
-        availableCapacity: number;
-        activeAgents: number;
-        inactiveAgents: number;
-        primaryAgents: number;
-        supportingAgents: number;
-        expiringSoonCount: number;
-        expiredCount: number;
-        overCapacityLocations: number;
-        topUtilizedLocations: Array<{
-            locationId: number;
-            locationName: string;
-            capacity: number;
-            stockLevel: number;
-            utilizationRate: number;
-        }>;
+        totalSubWarehouses: number,
+        totalInventory: number,
+        totalCapacity: number,
+        totalStockLevel: number,
+        occupancyRate: number,
+        availableCapacity: number,
+        activeAgents: number,
+        inactiveAgents: number,
+        totalIncomingInventory: number,
+        totalOutgoingInventory: number,
+        totalInventoryRecords: number,
+        totalInventoryQuantity: number
     }
 }
 
@@ -1041,6 +1021,20 @@ export interface GetSubWarehousesResponse {
 
 
 
+
+/** Row from `GET /api/lov/organization-product-categories`. */
+export interface OrganizationProductCategoryLovRow {
+    id: number;
+    categoryName: string;
+    businessCode: string;
+}
+
+export interface GetOrganizationProductCategoriesResponse {
+    code: string;
+    succeeded: boolean;
+    message: string;
+    data: OrganizationProductCategoryLovRow[];
+}
 
 export interface GetProductsResponse {
     code: string;

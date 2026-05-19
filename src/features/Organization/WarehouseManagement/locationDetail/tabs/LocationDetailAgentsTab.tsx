@@ -3,7 +3,8 @@ import { useCallback, useEffect, useState, type ReactElement } from 'react';
 import toast from 'react-hot-toast';
 import { Link } from 'react-router-dom';
 
-import { getLocationAgents } from '@/services/organization';
+import ConfirmDeleteModal from '@/components/ui/ConfirmDeleteModal';
+import { getLocationAgents, removeAgentFromLocation } from '@/services/organization';
 import type { LocationAgentAssignmentRow } from '@/services/organization/type';
 import { formatWarehouseDetailDate } from '@/utils/warehouseLocationDetail';
 
@@ -14,6 +15,8 @@ export interface LocationDetailAgentsTabProps {
   agentsRefreshKey?: number;
   onChangePrimaryAgent: () => void;
   onAddSupportingAgent: () => void;
+  /** Called after a supporting agent is removed (e.g. refresh location details). */
+  onAgentsChanged?: () => void;
 }
 
 const outlineBtn =
@@ -65,11 +68,14 @@ const LocationDetailAgentsTab = ({
   agentsRefreshKey = 0,
   onChangePrimaryAgent,
   onAddSupportingAgent,
+  onAgentsChanged,
 }: LocationDetailAgentsTabProps) => {
   const [primaryAgent, setPrimaryAgent] = useState<LocationAgentAssignmentRow | null>(null);
   const [otherAgents, setOtherAgents] = useState<LocationAgentAssignmentRow[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [removeTarget, setRemoveTarget] = useState<LocationAgentAssignmentRow | null>(null);
+  const [isRemoving, setIsRemoving] = useState(false);
 
   const loadAgents = useCallback(async (): Promise<void> => {
     if (!businessCode.trim() || !Number.isFinite(locationId) || locationId <= 0) {
@@ -107,6 +113,43 @@ const LocationDetailAgentsTab = ({
   useEffect(() => {
     void loadAgents();
   }, [loadAgents, agentsRefreshKey]);
+
+  const handleConfirmRemoveAgent = async (): Promise<void> => {
+    if (!removeTarget) return;
+    const agentUserId =
+      removeTarget.userId != null && removeTarget.userId.trim() !== ''
+        ? removeTarget.userId.trim()
+        : '';
+    if (agentUserId === '') {
+      toast.error('This agent cannot be removed because their user id is missing.');
+      return;
+    }
+
+    setIsRemoving(true);
+    try {
+      const response = await removeAgentFromLocation(
+        { businessCode, id: locationId },
+        { userId: agentUserId },
+      );
+      if (!response.succeeded) {
+        toast.error(
+          response.message.trim() !== '' ? response.message : 'Failed to remove agent.',
+        );
+        return;
+      }
+      toast.success(
+        response.message.trim() !== '' ? response.message : 'Agent removed from this location.',
+      );
+      setRemoveTarget(null);
+      await loadAgents();
+      onAgentsChanged?.();
+    } catch (e) {
+      console.error('removeAgentFromLocation failed', e);
+      toast.error('Failed to remove agent. Please try again.');
+    } finally {
+      setIsRemoving(false);
+    }
+  };
 
   const primaryName =
     primaryAgent != null && primaryAgent.name.trim() !== '' ? primaryAgent.name : '—';
@@ -199,7 +242,7 @@ const LocationDetailAgentsTab = ({
             Add Supporting Agent
           </button>
         </div>
-        <div className="overflow-x-auto">
+        <div className="overflow-x-auto px-[24px] py-[14px]">
           <table className="w-full min-w-[720px] border-collapse text-left text-[13px]">
             <thead>
               <tr className="border-b border-[#efeff3] bg-[#fafafa] text-[12px] font-semibold uppercase tracking-wide text-[#686868]">
@@ -235,25 +278,30 @@ const LocationDetailAgentsTab = ({
                       </td>
                       <td className="px-3 py-3 text-right">
                         <div className="flex justify-end gap-2">
+                          <button
+                            type="button"
+                            onClick={() => setRemoveTarget(agent)}
+                            disabled={agentUserId == null}
+                            title={
+                              agentUserId == null
+                                ? 'Cannot remove: agent user id is missing'
+                                : undefined
+                            }
+                            className="inline-flex items-center gap-1 rounded-[12px] border border-[#e4e4e6] px-4 py-2 text-[13px] text-[#FF383C] hover:underline disabled:cursor-not-allowed disabled:opacity-50"
+                          >
+                            <Trash2 className="h-4 w-4" />
+                            Remove
+                          </button>
                           {agentUserId != null ? (
                             <Link
                               to={`/organization/agents/view-agent/${encodeURIComponent(agentUserId)}`}
-                              className="inline-flex items-center gap-1 text-[13px] text-[#1e1e1e] hover:text-[#059669]"
+                              className="inline-flex items-center gap-1 text-[13px] text-[#1e1e1e] hover:text-[#059669] border border-[#e4e4e6] rounded-[12px] px-4 py-2"
                             >
                               <Eye className="h-4 w-4" />
                               View Profile
                             </Link>
                           ) : null}
-                          <button
-                            type="button"
-                            onClick={() =>
-                              toast('Remove supporting agent: wire API when available.')
-                            }
-                            className="inline-flex items-center gap-1 text-[13px] text-[#dc2626] hover:underline"
-                          >
-                            <Trash2 className="h-4 w-4" />
-                            Remove
-                          </button>
+
                         </div>
                       </td>
                     </tr>
@@ -264,6 +312,19 @@ const LocationDetailAgentsTab = ({
           </table>
         </div>
       </section>
+
+      <ConfirmDeleteModal
+        isOpen={removeTarget != null}
+        title="Remove supporting agent"
+        description={`Remove "${removeTarget?.name.trim() ?? 'this agent'}" from this warehouse? They will no longer be assigned to this location.`}
+        onCancel={() => {
+          if (isRemoving) return;
+          setRemoveTarget(null);
+        }}
+        onConfirm={() => void handleConfirmRemoveAgent()}
+        isSubmitting={isRemoving}
+        confirmText="Remove"
+      />
     </div>
   );
 };

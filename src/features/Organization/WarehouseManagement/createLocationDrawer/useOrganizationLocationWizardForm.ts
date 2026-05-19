@@ -13,6 +13,7 @@ export function createInitialWizardForm(): CreateLocationWizardFormInput {
     moduleIds: [],
     stateId: 0,
     lgaId: 0,
+    wardId: 0,
     wardName: '',
     addressLine: '',
     latitude: 0,
@@ -23,8 +24,6 @@ export function createInitialWizardForm(): CreateLocationWizardFormInput {
     hasTemperatureControl: true,
     temperatureControlTypeId: 0,
     dateOfCommissioning: '',
-    mainAgentUserId: '',
-    supportinAgentUserId: '',
   };
 }
 

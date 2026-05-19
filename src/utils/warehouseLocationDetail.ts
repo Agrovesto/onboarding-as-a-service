@@ -58,6 +58,39 @@ export function formatWarehouseDetailDate(raw: string | undefined): string {
 export type LocationDetailsData = GetLocationDetailsResponse['data'];
 
 /**
+ * @param id - Location id from API or route.
+ * @returns True when id is a positive finite number.
+ */
+function isPositiveLocationId(id: number | null | undefined): id is number {
+  return id != null && Number.isFinite(id) && id > 0;
+}
+
+/**
+ * Hub id for sub-warehouse create/list: API `parentLocationId` when set, else the location's own `id`.
+ *
+ * @param details - Loaded location details from `getLocationDetails`; null while loading.
+ * @param routeLocationId - Id from the detail route (`useParams`).
+ * @returns Parent hub id, or null when no valid id is available.
+ */
+export function resolveParentLocationIdForSubCreate(
+  details: LocationDetailsData | null,
+  routeLocationId: number,
+): number | null {
+  if (details != null) {
+    if (isPositiveLocationId(details.parentLocationId)) {
+      return details.parentLocationId;
+    }
+    if (isPositiveLocationId(details.id)) {
+      return details.id;
+    }
+  }
+  if (isPositiveLocationId(routeLocationId)) {
+    return routeLocationId;
+  }
+  return null;
+}
+
+/**
  * Computes capacity usage percent from stock vs capacity (same semantics as list cards).
  *
  * @param capacity - Total capacity.
@@ -73,13 +106,25 @@ export function computeDetailUsagePercent(capacity: number, stockLevel: number):
 }
 
 /**
+ * @param value - Raw string field from location detail API (may be null).
+ */
+export function coalesceTrimmedWarehouseDetailString(value: string | null | undefined): string {
+  return typeof value === 'string' ? value.trim() : '';
+}
+
+/**
  * Normalizes location status text for badge display.
  *
- * @param locationStatus - Raw status from API.
+ * @param locationStatus - Raw status from API (may be null).
  * @returns `'active' | 'inactive'` for styling.
  */
-export function resolveDetailLocationActiveKey(locationStatus: string): 'active' | 'inactive' {
-  const s = locationStatus.trim().toLowerCase();
+export function resolveDetailLocationActiveKey(
+  locationStatus: string | null | undefined,
+): 'active' | 'inactive' {
+  const s = coalesceTrimmedWarehouseDetailString(locationStatus).toLowerCase();
+  if (s === '') {
+    return 'active';
+  }
   if (s.includes('inactive') || s.includes('disabled')) {
     return 'inactive';
   }

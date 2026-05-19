@@ -54,6 +54,10 @@ export function validateCreateLocationWizardStep(step: WizardStep, ctx: WizardVa
       toast.error('Please select LGA');
       return false;
     }
+    if (!form.wardId || form.wardId <= 0) {
+      toast.error('Please select ward');
+      return false;
+    }
     if (!form.addressLine.trim()) {
       toast.error('Full address is required');
       return false;
