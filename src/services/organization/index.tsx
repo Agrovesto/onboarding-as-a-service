@@ -103,11 +103,11 @@ export const createAgent = async (params: {
  * @returns Standard API envelope.
  */
 export const editAgent = async (
-  params: { businessCode: string; userId: string },
+  params: { businessCode: string; userId: string, userType: string },
   payload: EditAgentPayload,
 ): Promise<ApiResponse<unknown>> => {
   const response = await API.post<ApiResponse<unknown>>(
-    `/api/v2/organization/edit-agent?businessCode=${encodeURIComponent(params.businessCode)}&userType=Agent&userId=${encodeURIComponent(params.userId)}`,
+    `/api/v2/organization/edit-agent?businessCode=${encodeURIComponent(params.businessCode)}&userType=${params.userType}&userId=${encodeURIComponent(params.userId)}`,
     payload,
   );
   return response.data;

@@ -1,4 +1,4 @@
-import { House } from 'lucide-react';
+import { House, Pencil } from 'lucide-react';
 import moment from 'moment';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import toast from 'react-hot-toast';
@@ -6,6 +6,9 @@ import { Link, useParams } from 'react-router-dom';
 
 import { Total_Agent_Product_Sold_Icon, Total_Agent_Equity_Paid_Icon, Total_Agent_Input_Disbursed_Icon, Total_Agent_Subscribers_Icon } from '@/components/iconSvgs';
 import Modal from '@/components/ui/modal';
+import AddOrganizationAgentDrawer, {
+  type InitialAgentValues,
+} from '@/features/Organization/AgentsManagement/AddOrganizationAgentDrawer';
 import { useAppSelector } from '@/hooks';
 import {
   assignAgentLocation,
@@ -30,6 +33,7 @@ import type {
   GetLocationsResponse,
 } from '@/services/organization/type';
 import { selectBusinessCode } from '@/states/slices/businessReducer';
+import { splitAgentDisplayName } from '@/utils/agentName';
 import {
   coalesceTrimmedLocationString,
   normalizeLocationListRows,
@@ -108,6 +112,7 @@ const ViewOrganizationAgent = () => {
   const [tabLoading, setTabLoading] = useState<boolean>(false);
   const [tabError, setTabError] = useState<string | null>(null);
   const [isAgentLocationModalOpen, setIsAgentLocationModalOpen] = useState<boolean>(false);
+  const [isEditDrawerOpen, setIsEditDrawerOpen] = useState<boolean>(false);
 
   const fetchDetails = useCallback(async (): Promise<void> => {
     if (!businessCode || !agentUserId) return;
@@ -228,6 +233,20 @@ const ViewOrganizationAgent = () => {
   const agentLocationModalMode: 'assign' | 'change' =
     assignedLocationIds.length > 0 ? 'change' : 'assign';
 
+  const editDrawerInitialValues = useMemo((): InitialAgentValues => {
+    const split = splitAgentDisplayName(agentDetails?.name ?? '');
+    return {
+      ...split,
+      email: agentDetails?.email ?? null,
+      phoneNumber: agentDetails?.phoneNumber ?? '',
+      stateName: agentDetails?.state ?? '',
+      lgaName: agentDetails?.lga ?? '',
+      wardName: agentDetails?.ward ?? '',
+      assignedRoleName: agentDetails?.roles[0]?.roleName ?? '',
+      assignedLocationName: agentDetails?.locations[0]?.locationName ?? '',
+    };
+  }, [agentDetails]);
+
   if (detailsLoading) {
     return <PageState text="Loading agent details..." />;
   }
@@ -246,59 +265,74 @@ const ViewOrganizationAgent = () => {
   }
 
   return (
-    <div className="w-full p-4 lg:p-6">
-      <div className="mb-4 flex items-center gap-2 text-[14px]">
+    <div className="w-full">
+      <div className="mb-4 flex items-center gap-2 text-[14px] p-4 px-6 border-b border-[#E8E8EC]">
         <Link to="/organization/agents" className="text-[#686868] hover:text-[#059669]">Agents</Link>
         <span className="text-[#686868]">{'>'}</span>
         <span className="font-medium text-[#059669]">{agentDetails.name}</span>
       </div>
 
-      <div className="rounded-[16px] border border-[#e4e4e6] bg-white">
-        <div className="border-b border-[#efeff3] p-5">
-          <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
-            <div className="flex items-center gap-4">
-              <div className="flex h-14 w-14 items-center justify-center rounded-full bg-[#efeff3] text-[22px] font-semibold text-[#686868]">
-                {agentDetails.name.charAt(0)}
+      <div className=" bg-white flex flex-col gap-6">
+        <div className=" gap-6 p-4 px-6">
+          <div className="p-4 px-6 border border-[#efeff3] rounded-[16px]">
+
+            <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
+              <div className="flex items-center gap-4">
+                <div className="flex h-14 w-14 items-center justify-center rounded-full bg-[#efeff3] text-[22px] font-semibold text-[#686868]">
+                  {agentDetails.name.charAt(0)}
+                </div>
+                <div>
+                  <p className="text-[13px] text-[#9a9a9a]">{agentDetails.userId}</p>
+                  <h2 className="text-[24px] font-semibold text-[#1e1e1e]">{agentDetails.name}</h2>
+                </div>
               </div>
-              <div>
-                <p className="text-[13px] text-[#9a9a9a]">{agentDetails.userId}</p>
-                <h2 className="text-[24px] font-semibold text-[#1e1e1e]">{agentDetails.name}</h2>
+              <div className="flex flex-wrap items-center gap-2">
+                <button
+                  type="button"
+                  disabled
+                  className="rounded-[12px] border border-[#e4e4e6] px-4 py-2 text-[13px] text-[#b0b0b0] cursor-not-allowed"
+                >
+                  Assign Inputs
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setIsAgentLocationModalOpen(true)}
+                  className="rounded-[12px] border border-[#e4e4e6] px-4 py-2 text-[13px] text-[#1e1e1e] transition-colors hover:bg-[#f9f9f9]"
+                >
+                  {agentLocationModalMode === 'change' ? 'Change location' : 'Assign location'}
+                </button>
               </div>
             </div>
-            <div className="flex flex-wrap items-center gap-2">
-              <button
-                type="button"
-                disabled
-                className="rounded-[12px] border border-[#e4e4e6] px-4 py-2 text-[13px] text-[#b0b0b0] cursor-not-allowed"
-              >
-                Assign Inputs
-              </button>
-              <button
-                type="button"
-                onClick={() => setIsAgentLocationModalOpen(true)}
-                className="rounded-[12px] border border-[#e4e4e6] px-4 py-2 text-[13px] text-[#1e1e1e] transition-colors hover:bg-[#f9f9f9]"
-              >
-                {agentLocationModalMode === 'change' ? 'Change location' : 'Assign location'}
-              </button>
+            <div className="mt-4 grid grid-cols-1 gap-3 md:grid-cols-3 lg:grid-cols-4">
+              {/* <InfoItem label="Status" value={headerStatus} /> */}
+              <InfoItem label="Role" value={agentDetails.roles[0]?.roleName ?? 'N/A'} />
+              <InfoItem label="Assigned Location" value={agentDetails.locations[0]?.locationName ?? 'N/A'} />
+              <InfoItem label="Phone Number" value={agentDetails.phoneNumber || 'N/A'} />
             </div>
-          </div>
-          <div className="mt-4 grid grid-cols-1 gap-3 md:grid-cols-3 lg:grid-cols-4">
-            <InfoItem label="Status" value={headerStatus} />
-            <InfoItem label="Role" value={agentDetails.roles[0]?.roleName ?? 'N/A'} />
-            <InfoItem label="Assigned Location" value={agentDetails.locations[0]?.locationName ?? 'N/A'} />
-            <InfoItem label="Phone Number" value={agentDetails.phoneNumber || 'N/A'} />
           </div>
         </div>
 
-        <div className="border-b border-[#efeff3] p-5">
-          <p className="mb-2 text-[13px] text-[#8f8f8f]">Contact Information</p>
-          <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
-            <InfoItem label="Email" value={agentDetails.email || 'N/A'} />
-            <InfoItem label="Phone Number" value={agentDetails.phoneNumber || 'N/A'} />
+        <div className="p-4 px-6 ">
+          <div className="border border-[#E8E8EC] rounded-[16px]">
+            <div className="mb-3 flex flex-wrap items-center justify-between gap-2 bg-[#F8F8F8] rounded-t-[12px] p-4 px-6 ">
+              <p className="text-[13px] text-[#8f8f8f]">Contact Information</p>
+              <button
+                type="button"
+                onClick={() => setIsEditDrawerOpen(true)}
+                className="inline-flex items-center gap-2 rounded-[12px] border border-[#e4e4e6] px-4 py-2 text-[13px] font-medium text-[#1e1e1e] transition-colors hover:bg-[#f9f9f9]"
+              >
+                <Pencil className="h-4 w-4" />
+                Edit details
+              </button>
+            </div>
+            <div className="grid grid-cols-1 gap-3 md:grid-cols-2 p-4 px-6">
+              <InfoItem label="Email" value={agentDetails.email || 'N/A'} />
+              <InfoItem label="Phone Number" value={agentDetails.phoneNumber || 'N/A'} />
+            </div>
           </div>
         </div>
 
-        <div className="border-b border-[#efeff3] px-5 pt-3">
+        <div className="border-y border-[#E8E8EC]  pt-3 px-6">
           <div className="flex flex-wrap gap-4">
             {tabs.map((tab) => (
               <button
@@ -316,7 +350,7 @@ const ViewOrganizationAgent = () => {
           </div>
         </div>
 
-        <div className="p-5">
+        <div className="px-6">
           {tabLoading && <PageState text="Loading tab data..." />}
           {!tabLoading && tabError && (
             <div className="rounded-[12px] border border-[#F0D2D2] bg-[#FFF7F7] p-4 text-[13px] text-[#D14343]">
@@ -451,6 +485,21 @@ const ViewOrganizationAgent = () => {
       </div>
 
       {businessCode && agentUserId && (
+        <AddOrganizationAgentDrawer
+          isOpen={isEditDrawerOpen}
+          onClose={() => setIsEditDrawerOpen(false)}
+          onSuccess={() => {
+            setIsEditDrawerOpen(false);
+            void fetchDetails();
+          }}
+          businessCode={businessCode}
+          mode="edit"
+          agentUserId={agentUserId}
+          initialValues={editDrawerInitialValues}
+        />
+      )}
+
+      {businessCode && agentUserId && (
         <AgentLocationAssignOrChangeModal
           isOpen={isAgentLocationModalOpen}
           mode={agentLocationModalMode}
@@ -552,20 +601,20 @@ const AgentLocationAssignOrChangeModal = ({
       const result =
         mode === 'change'
           ? await changeAgentLocation(
-              { businessCode, userId: agentUserId },
-              { locationId, isPrimary },
-            )
+            { businessCode, userId: agentUserId },
+            { locationId, isPrimary },
+          )
           : await assignAgentLocation(
-              { businessCode, id: String(locationId) },
-              { agentUserId: agentUserId.trim(), isPrimary },
-            );
+            { businessCode, id: String(locationId) },
+            { agentUserId: agentUserId.trim(), isPrimary },
+          );
       if (result.succeeded === false) {
         toast.error(result.message || (mode === 'change' ? 'Update failed.' : 'Assignment failed.'));
         return;
       }
       toast.success(
         result.message ||
-          (mode === 'change' ? 'Location updated successfully.' : 'Location assigned successfully.'),
+        (mode === 'change' ? 'Location updated successfully.' : 'Location assigned successfully.'),
       );
       await onSuccess();
     } catch (error) {
