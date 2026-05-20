@@ -4,8 +4,9 @@ import { Fragment, useCallback, useEffect, useMemo, useState } from 'react';
 import toast from 'react-hot-toast';
 import { useNavigate } from 'react-router-dom';
 
-import ConfirmDeleteModal from '@/components/ui/ConfirmDeleteModal';
+import RemoveWithReasonModal from '@/components/ui/RemoveWithReasonModal';
 import { deleteSubWarehouse, getSubWarehouses } from '@/services/organization';
+import type { DeleteSubWarehousePayload } from '@/services/organization/type';
 import {
   computeDetailUsagePercent,
   mapSubWarehouseApiItemToRow,
@@ -87,11 +88,16 @@ const LocationDetailSubWarehousesTab = ({
     return Array.from({ length: end - adjustedStart + 1 }, (_, i) => adjustedStart + i);
   }, [pageNumber, totalPages]);
 
-  const handleConfirmDelete = async (): Promise<void> => {
+  const handleConfirmDelete = async (
+    payload: DeleteSubWarehousePayload,
+  ): Promise<void> => {
     if (!deleteTarget || !businessCode) return;
     setIsDeleting(true);
     try {
-      const res = await deleteSubWarehouse({ businessCode, id: deleteTarget.id });
+      const res = await deleteSubWarehouse(
+        { businessCode, id: deleteTarget.id },
+        payload,
+      );
       if (!res.succeeded) {
         toast.error(res.message || 'Failed to remove sub-warehouse.');
         return;
@@ -312,17 +318,17 @@ const LocationDetailSubWarehousesTab = ({
         </>
       )}
 
-      <ConfirmDeleteModal
+      <RemoveWithReasonModal
         isOpen={deleteTarget != null}
         title="Remove sub-warehouse"
-        description={`Remove "${deleteTarget?.locationName ?? ''}"? This cannot be undone.`}
+        description={`Remove sub-warehouse "${deleteTarget?.locationName ?? ''}"? This action cannot be undone.`}
+        reasonPlaceholder="Why is this sub-warehouse being removed?"
+        isSubmitting={isDeleting}
         onCancel={() => {
           if (isDeleting) return;
           setDeleteTarget(null);
         }}
-        onConfirm={() => void handleConfirmDelete()}
-        isSubmitting={isDeleting}
-        confirmText="Remove"
+        onConfirm={(payload) => void handleConfirmDelete(payload)}
       />
     </div>
   );

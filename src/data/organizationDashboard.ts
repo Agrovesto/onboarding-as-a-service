@@ -12,10 +12,13 @@ import OrganizationProfile from "@/features/Organization/Profile/OrganizationPro
 import OrganizationReports from "@/features/Organization/Reports/OrganizationReports";
 import OrganizationSettings from "@/features/Organization/Settings/OrganizationSettings";
 import OrganizationWallet from "@/features/Organization/Wallet/OrganizationWallet";
+import AllWarehouseAgentsPage from "@/features/Organization/WarehouseManagement/agentsList/AllWarehouseAgentsPage";
+import AllInventoryPage from "@/features/Organization/WarehouseManagement/inventoryList/AllInventoryPage";
 import SubWarehouseLocationDetailPage from "@/features/Organization/WarehouseManagement/locationDetail/SubWarehouseLocationDetailPage";
 import WarehouseLocationDetailPage from "@/features/Organization/WarehouseManagement/locationDetail/WarehouseLocationDetailPage";
 import OrganizationWarehouseManagement from "@/features/Organization/WarehouseManagement/OrganizationWarehouseManagement";
 import WarehouseProductDetailPage from "@/features/Organization/WarehouseManagement/productDetail/WarehouseProductDetailPage";
+import AllSubWarehousesPage from "@/features/Organization/WarehouseManagement/subWarehousesList/AllSubWarehousesPage";
 
 
 export const organizationDashboardRoutes = [
@@ -85,6 +88,24 @@ export const organizationDashboardRoutes = [
     name: 'Warehouse Product',
     path: 'organization/warehouse/product/:productId',
     element: WarehouseProductDetailPage,
+  },
+  {
+    id: 22,
+    name: 'All Sub-warehouses',
+    path: 'organization/warehouse/sub-warehouses',
+    element: AllSubWarehousesPage,
+  },
+  {
+    id: 23,
+    name: 'Warehouse Agents',
+    path: 'organization/warehouse/agents',
+    element: AllWarehouseAgentsPage,
+  },
+  {
+    id: 24,
+    name: 'Warehouse Inventory',
+    path: 'organization/warehouse/inventory',
+    element: AllInventoryPage,
   },
   {
     id: 12,

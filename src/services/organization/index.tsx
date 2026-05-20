@@ -1,6 +1,6 @@
 import { ApiResponse } from '../admin/warehouses/types';
 
-import { AddLocationInventoryPayload, AgentManagementOverviewResponse, AssignAgentLocationPayload, AssignAgentRolePayload, AssignAgentToLocationPayload, ChangeAgentLocationPayload, CreateAgentPayload, CreateAgentResponse, CreateLocationPayload, CreateLocationResponse, CreateOrganizationFarmerPayload, CreateOrganizationMembershipPayload, CreateOrganizationRolePayload, CreateOrganizationRoleResponse, CreateProductPayload, GetAgentActivityLogResponse, GetAgentDetailsResponse, GetAgentInputAllocationResponse, GetAgentLocationAssignmentResponse, GetAgentPerformanceSummaryResponse, GetAgentsResponse, GetAgentSubscribersResponse, GetAgentTransactionHistoryResponse, GetLocationActivityResponse, GetLocationAgentResponse, GetLocationAgentsResponse, GetLocationDashboardResponse, GetLocationDetailsResponse, GetLocationFormLovListResponse, GetLocationInventoryResponse, GetLocationsResponse, GetLocationTypesResponse, GetOrganizationFarmerDetailResponse, GetOrganizationFarmerFinancePaymentHistoryResponse, GetOrganizationFarmerFinancePaymentOverviewResponse, GetOrganizationFarmerFinancingDetailResponse, GetOrganizationFarmerFinancingHistoryResponse, GetOrganizationFarmerFinancingOverviewResponse, GetOrganizationFarmerOverviewResponse, GetOrganizationFarmerSalesHistoryResponse, GetOrganizationFarmerSalesOverviewResponse, GetOrganizationFarmersResponse, GetOrganizationMembershipOverviewResponse, GetOrganizationMembershipsResponse, GetOrganizationProductCategoriesResponse, GetOrganizationRolesResponse, GetProductDetailsResponse, GetProductsResponse, GetSubWarehousesResponse, OrganizationAssignAgentToFarmerResponse, OrganizationFarmerFarmsResponse, OrganizationMembershipDetailResponse, OrganizationMembershipFarmersResponse, OrganizationProfilePayload, ReassignPrimaryAgentPayload, RemoveAgentFromLocationPayload } from './type';
+import { AddLocationInventoryPayload, AgentManagementOverviewResponse, AssignAgentLocationPayload, AssignAgentRolePayload, AssignAgentToLocationPayload, ChangeAgentLocationPayload, CreateAgentPayload, CreateAgentResponse, CreateLocationPayload, CreateLocationResponse, CreateOrganizationFarmerPayload, CreateOrganizationMembershipPayload, CreateOrganizationRolePayload, CreateOrganizationRoleResponse, CreateProductPayload, DeleteLocationInventoryPayload, DeleteSubWarehousePayload, EditAgentPayload, GetAgentActivityLogResponse, GetAgentDetailsResponse, GetAgentInputAllocationResponse, GetAgentLocationAssignmentResponse, GetAgentPerformanceSummaryResponse, GetAgentsResponse, GetAgentSubscribersResponse, GetAgentTransactionHistoryResponse, GetLocationActivityResponse, GetLocationAgentResponse, GetLocationAgentsResponse, GetLocationDashboardResponse, GetLocationDetailsResponse, GetLocationFormLovListResponse, GetLocationInventoryResponse, GetLocationsResponse, GetLocationTypesResponse, GetOrganizationFarmerDetailResponse, GetOrganizationFarmerFinancePaymentHistoryResponse, GetOrganizationFarmerFinancePaymentOverviewResponse, GetOrganizationFarmerFinancingDetailResponse, GetOrganizationFarmerFinancingHistoryResponse, GetOrganizationFarmerFinancingOverviewResponse, GetOrganizationFarmerOverviewResponse, GetOrganizationFarmerSalesHistoryResponse, GetOrganizationFarmerSalesOverviewResponse, GetOrganizationFarmersResponse, GetOrganizationMembershipOverviewResponse, GetOrganizationMembershipsResponse, GetOrganizationProductCategoriesResponse, GetOrganizationRolesResponse, GetProductDetailsResponse, GetProductsResponse, GetSubWarehousesResponse, OrganizationAssignAgentToFarmerResponse, OrganizationFarmerFarmsResponse, OrganizationMembershipDetailResponse, OrganizationMembershipFarmersResponse, OrganizationProfilePayload, ReassignPrimaryAgentPayload, RemoveAgentFromLocationPayload } from './type';
 
 import { API } from '@/config';
 import { getFarmDetails } from '@/services/agent';
@@ -91,6 +91,24 @@ export const createAgent = async (params: {
   const response = await API.post<CreateAgentResponse>(
     `/api/v2/organization/create-agent?businessCode=${params.businessCode}&userType=${params.userType}`,
     payload
+  );
+  return response.data;
+};
+
+/**
+ * Updates an existing organization agent's profile fields.
+ *
+ * @param params - `businessCode` and agent `userId` (query).
+ * @param payload - Identity, contact, and address fields (no role/location).
+ * @returns Standard API envelope.
+ */
+export const editAgent = async (
+  params: { businessCode: string; userId: string },
+  payload: EditAgentPayload,
+): Promise<ApiResponse<unknown>> => {
+  const response = await API.post<ApiResponse<unknown>>(
+    `/api/v2/organization/edit-agent?businessCode=${encodeURIComponent(params.businessCode)}&userType=Agent&userId=${encodeURIComponent(params.userId)}`,
+    payload,
   );
   return response.data;
 };
@@ -702,13 +720,40 @@ export const addLocationInventory = async (params: {
   return response.data;
 };
 
+/**
+ * Updates an existing inventory record.
+ *
+ * @param params.id - The inventory record id (NOT the parent warehouse location id).
+ */
 export const updateLocationInventory = async (params: {
   businessCode: string;
   id: number;
 }, payload: AddLocationInventoryPayload): Promise<ApiResponse<unknown>> => {
-  const response = await API.post<ApiResponse<unknown>>(
+  const response = await API.patch<ApiResponse<unknown>>(
     `/api/v2/organization/update-inventory?businessCode=${params.businessCode}&id=${params.id}`,
     payload
+  );
+  return response.data;
+};
+
+/**
+ * Permanently removes an inventory record by id.
+ *
+ * @param params - `businessCode` and the inventory record `id`.
+ * @param payload - Confirms intent with a free-text `reason` and optional `forceDelete`.
+ */
+export const deleteLocationInventory = async (
+  params: {
+    businessCode: string;
+    id: number;
+  },
+  payload: DeleteLocationInventoryPayload,
+): Promise<ApiResponse<unknown>> => {
+  const response = await API.delete<ApiResponse<unknown>>(
+    `/api/v2/organization/delete-inventory?businessCode=${params.businessCode}&Id=${params.id}`,
+    {
+      data: payload,
+    },
   );
   return response.data;
 };
@@ -735,6 +780,56 @@ export const getSubWarehouses = async (params: {
   return response.data;
 };
 
+/**
+ * Lists all sub-warehouses for the organization (no parent location id).
+ *
+ * @param params - `businessCode` and optional pagination.
+ */
+export const getAllSubWarehouses = async (params: {
+  businessCode: string;
+  pageNumber?: number;
+  pageSize?: number;
+}): Promise<GetSubWarehousesResponse> => {
+  const query = new URLSearchParams({
+    businessCode: params.businessCode,
+  });
+  if (params.pageNumber != null) {
+    query.set('pageNumber', String(params.pageNumber));
+  }
+  if (params.pageSize != null) {
+    query.set('pageSize', String(params.pageSize));
+  }
+  const response = await API.get<GetSubWarehousesResponse>(
+    `/api/v2/organization/sublocations?${query.toString()}`,
+  );
+  return response.data;
+};
+
+/**
+ * Lists all location inventory for the organization (no location id).
+ *
+ * @param params - `businessCode` and optional pagination.
+ */
+export const getAllOrganizationInventory = async (params: {
+  businessCode: string;
+  pageNumber?: number;
+  pageSize?: number;
+}): Promise<GetLocationInventoryResponse> => {
+  const query = new URLSearchParams({
+    businessCode: params.businessCode,
+  });
+  if (params.pageNumber != null) {
+    query.set('pageNumber', String(params.pageNumber));
+  }
+  if (params.pageSize != null) {
+    query.set('pageSize', String(params.pageSize));
+  }
+  const response = await API.get<GetLocationInventoryResponse>(
+    `/api/v2/organization/location-inventory?${query.toString()}`,
+  );
+  return response.data;
+};
+
 export const createSubWarehouse = async (params: {
   businessCode: string;
 }, payload: CreateLocationPayload): Promise<ApiResponse<unknown>> => {
@@ -756,12 +851,24 @@ export const editSubWarehouse = async (params: {
   return response.data;
 };
 
-export const deleteSubWarehouse = async (params: {
-  businessCode: string;
-  id: number;
-}): Promise<ApiResponse<unknown>> => {
+/**
+ * Permanently removes a sub-warehouse by id.
+ *
+ * @param params - `businessCode` and the sub-warehouse `id`.
+ * @param payload - Confirms intent with a free-text `reason` and optional `forceDelete`.
+ */
+export const deleteSubWarehouse = async (
+  params: {
+    businessCode: string;
+    id: number;
+  },
+  payload: DeleteSubWarehousePayload,
+): Promise<ApiResponse<unknown>> => {
   const response = await API.delete<ApiResponse<unknown>>(
     `/api/v2/organization/delete-sublocation?businessCode=${params.businessCode}&id=${params.id}`,
+    {
+      data: payload,
+    },
   );
   return response.data;
 };

@@ -23,10 +23,14 @@ import {
   type SubWarehouseLocationDetailTab,
 } from '@/utils/warehouseLocationDetail';
 
+export type SubWarehouseDetailEntrypoint = 'parentWarehouse' | 'subWarehousesList';
+
 export interface SubWarehouseDetailNavState {
   locationName?: string;
   parentLocationId?: number;
   parentLocationName?: string;
+  /** Identifies where the user navigated from; drives breadcrumb shape. */
+  from?: SubWarehouseDetailEntrypoint;
 }
 
 const DETAIL_TABS: Array<{ key: SubWarehouseLocationDetailTab; label: string }> = [
@@ -197,6 +201,35 @@ const SubWarehouseLocationDetailPage = () => {
       ? `/organization/warehouse/location/${parentLocationId}?detailTab=subwarehouses`
       : null;
 
+  const cameFromSubWarehousesList = navState.from === 'subWarehousesList';
+
+  const middleBreadcrumb = (() => {
+    if (cameFromSubWarehousesList) {
+      return (
+        <>
+          <Link
+            to="/organization/warehouse/sub-warehouses"
+            className="text-[#686868] hover:text-[#059669]"
+          >
+            All sub-warehouses
+          </Link>
+          <span className="text-[#686868]">{'>'}</span>
+        </>
+      );
+    }
+    if (parentDetailHref != null) {
+      return (
+        <>
+          <Link to={parentDetailHref} className="text-[#686868] hover:text-[#059669]">
+            {parentLocationName}
+          </Link>
+          <span className="text-[#686868]">{'>'}</span>
+        </>
+      );
+    }
+    return null;
+  })();
+
   return (
     <div className="w-full mb-10 lg:mb-0">
       <div className="border-b border-[#e4e4e6] pt-4">
@@ -205,14 +238,7 @@ const SubWarehouseLocationDetailPage = () => {
             Warehouse Management
           </Link>
           <span className="text-[#686868]">{'>'}</span>
-          {parentDetailHref != null ? (
-            <>
-              <Link to={parentDetailHref} className="text-[#686868] hover:text-[#059669]">
-                {parentLocationName}
-              </Link>
-              <span className="text-[#686868]">{'>'}</span>
-            </>
-          ) : null}
+          {middleBreadcrumb}
           <span className="font-medium text-[#059669]">{breadcrumbTitle}</span>
         </div>
         <div className="flex flex-wrap items-end justify-between gap-4 px-4">

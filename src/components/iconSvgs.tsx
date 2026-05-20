@@ -712,3 +712,35 @@ export const Assign_Agent_To_Location_Icon = () => {
 
     )
 }
+
+export const Remove_Icon = () => {
+    return (
+        <svg width="71" height="71" viewBox="0 0 71 71" fill="none" xmlns="http://www.w3.org/2000/svg">
+            <g filter="url(#filter0_dd_1766_92764)">
+                <rect x="7.53223" y="7.5332" width="55" height="55" rx="16" fill="white" />
+                <rect x="8.03223" y="8.0332" width="54" height="54" rx="15.5" stroke="#FF8D28" />
+                <path d="M24.0322 44.0332L35.0322 25.0332L46.0322 44.0332H24.0322ZM35.7447 40.7457C35.9364 40.554 36.0322 40.3165 36.0322 40.0332C36.0322 39.7499 35.9364 39.5124 35.7447 39.3207C35.5531 39.129 35.3156 39.0332 35.0322 39.0332C34.7489 39.0332 34.5114 39.129 34.3197 39.3207C34.1281 39.5124 34.0322 39.7499 34.0322 40.0332C34.0322 40.3165 34.1281 40.554 34.3197 40.7457C34.5114 40.9374 34.7489 41.0332 35.0322 41.0332C35.3156 41.0332 35.5531 40.9374 35.7447 40.7457ZM34.0322 38.0332H36.0322V33.0332H34.0322V38.0332Z" fill="#FF8D28" />
+            </g>
+            <defs>
+                <filter id="filter0_dd_1766_92764" x="-0.000108719" y="0.000867844" width="70.0647" height="70.0647" filterUnits="userSpaceOnUse" colorInterpolationFilters="sRGB">
+                    <feFlood floodOpacity="0" result="BackgroundImageFix" />
+                    <feColorMatrix in="SourceAlpha" type="matrix" values="0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 127 0" result="hardAlpha" />
+                    <feMorphology radius="7.53234" operator="dilate" in="SourceAlpha" result="effect1_dropShadow_1766_92764" />
+                    <feOffset />
+                    <feComposite in2="hardAlpha" operator="out" />
+                    <feColorMatrix type="matrix" values="0 0 0 0 1 0 0 0 0 0.552941 0 0 0 0 0.156863 0 0 0 0.05 0" />
+                    <feBlend mode="normal" in2="BackgroundImageFix" result="effect1_dropShadow_1766_92764" />
+                    <feColorMatrix in="SourceAlpha" type="matrix" values="0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 127 0" result="hardAlpha" />
+                    <feOffset />
+                    <feGaussianBlur stdDeviation="2" />
+                    <feComposite in2="hardAlpha" operator="out" />
+                    <feColorMatrix type="matrix" values="0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0.1 0" />
+                    <feBlend mode="normal" in2="effect1_dropShadow_1766_92764" result="effect2_dropShadow_1766_92764" />
+                    <feBlend mode="normal" in="SourceGraphic" in2="effect2_dropShadow_1766_92764" result="shape" />
+                </filter>
+            </defs>
+        </svg>
+
+
+    )
+}

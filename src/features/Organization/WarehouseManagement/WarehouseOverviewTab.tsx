@@ -300,14 +300,14 @@ const WarehouseOverviewTab = ({
           value={totalSubWarehousesDisplay}
           isLoading={metricsPending}
           icon={<Sub_Warehouse_Total_Icon />}
-          onSeeMore={onNavigateToWarehouses}
+          onSeeMore={() => void navigate('/organization/warehouse/sub-warehouses')}
         />
         <SummaryMetricCard
           title="Total storage capacity"
           value={totalCapacityDisplay}
           isLoading={metricsPending}
           icon={<Total_Storage_Capacity_Icon />}
-          onSeeMore={onNavigateToWarehouses}
+          showSeeMore={false}
         />
       </div>
 
@@ -315,7 +315,7 @@ const WarehouseOverviewTab = ({
 
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
         <div className="">
-          <div className="flex h-full flex-col justify-between rounded-[14px] border border-[#efeff3] bg-white  shadow-[0px_1px_2px_0px_rgba(229,229,229,0.38)]">
+          <div className="flex h-full flex-col rounded-[14px] border border-[#efeff3] bg-white shadow-[0px_1px_2px_0px_rgba(229,229,229,0.38)]">
             <div className="p-5">
               <div className="flex items-center gap-2">
                 <Inbound_Outbound_Icon />
@@ -369,23 +369,11 @@ const WarehouseOverviewTab = ({
                 </div>
               )}
             </div>
-
-            <div className="border-t border-[#e4e4e6] px-4 py-3">
-              <button
-                type="button"
-                onClick={() => void navigate('/organization/warehouses?tab=warehouses')}
-                className="flex items-center justify-between w-full gap-1 text-[13px] font-medium text-[#686868] disabled:opacity-40 "
-                disabled={false}
-              >
-                <span className="text-[13px] font-medium text-[#686868]">See more</span>
-                <ArrowUpRight className="h-4 w-4" />
-              </button>
-            </div>
           </div>
         </div>
 
         <div className="flex flex-col gap-4 ">
-          <div className="rounded-[14px] border border-[#efeff3] bg-white  shadow-[0px_1px_2px_0px_rgba(229,229,229,0.38)]">
+          <div className="rounded-[14px] border border-[#efeff3] bg-white shadow-[0px_1px_2px_0px_rgba(229,229,229,0.38)]">
             <div className="p-5">
               <div className="flex items-center gap-2 mb-3">
                 <Occupancy_Rate_Icon />
@@ -397,19 +385,8 @@ const WarehouseOverviewTab = ({
               </p>
               <p className="mt-1 text-[12px] text-[#9ca3af]">{occupancySubtitle}</p>
             </div>
-
-            <div className="mt-4 border-t border-[#e4e4e6] px-4 py-3">
-              <button
-                type="button"
-                onClick={onNavigateToWarehouses}
-                className="flex items-center justify-between w-full gap-1 text-[13px] font-medium text-[#686868] disabled:opacity-40 "
-              >
-                See more
-                <ArrowUpRight className="h-4 w-4" />
-              </button>
-            </div>
           </div>
-          <div className="rounded-[14px] border border-[#efeff3] bg-white  shadow-[0px_1px_2px_0px_rgba(229,229,229,0.38)]">
+          <div className="rounded-[14px] border border-[#efeff3] bg-white shadow-[0px_1px_2px_0px_rgba(229,229,229,0.38)]">
             <div className="p-5">
               <div className="flex items-center gap-2 mb-3">
                 <Inventory_By_Category_Icon />
@@ -422,11 +399,10 @@ const WarehouseOverviewTab = ({
               <p className="mt-1 text-[12px] text-[#9ca3af]">{inventorySubtitle}</p>
             </div>
 
-
             <div className="mt-4 border-t border-[#e4e4e6] px-4 py-3">
               <button
                 type="button"
-                onClick={onNavigateToWarehouses}
+                onClick={() => void navigate('/organization/warehouse/inventory')}
                 className="flex items-center justify-between w-full gap-1 text-[13px] font-medium text-[#686868] disabled:opacity-40 "
               >
                 See more
@@ -452,6 +428,7 @@ const WarehouseOverviewTab = ({
             />
             <button
               type="button"
+              onClick={() => void navigate('/organization/warehouse/agents')}
               className="mt-4 inline-flex items-center gap-1 text-[13px] font-medium text-[#059669]"
             >
               See all
@@ -470,9 +447,17 @@ interface SummaryMetricCardProps {
   isLoading?: boolean;
   icon: ReactNode;
   onSeeMore?: () => void;
+  showSeeMore?: boolean;
 }
 
-const SummaryMetricCard = ({ title, value, isLoading, icon, onSeeMore }: SummaryMetricCardProps) => (
+const SummaryMetricCard = ({
+  title,
+  value,
+  isLoading,
+  icon,
+  onSeeMore,
+  showSeeMore = true,
+}: SummaryMetricCardProps) => (
   <div className="flex flex-col rounded-[16px] border border-[#efeff3] bg-white shadow-[0px_1px_2px_0px_rgba(229,229,229,0.38)] ">
     <div className="flex items-center gap-2 px-4 py-3">
 
@@ -485,17 +470,19 @@ const SummaryMetricCard = ({ title, value, isLoading, icon, onSeeMore }: Summary
       {isLoading ? '…' : numberFormatter.format(value)}
     </p>
 
-    <div className="mt-4 border-t border-[#e4e4e6] px-4 py-3">
-      <button
-        type="button"
-        onClick={onSeeMore}
-        className="flex items-center justify-between w-full gap-1 text-[13px] font-medium text-[#686868] disabled:opacity-40 "
-        disabled={!onSeeMore}
-      >
-        <span className="text-[13px] font-medium text-[#686868]">See more</span>
-        <ArrowUpRight className="h-4 w-4" />
-      </button>
-    </div>
+    {showSeeMore ? (
+      <div className="mt-4 border-t border-[#e4e4e6] px-4 py-3">
+        <button
+          type="button"
+          onClick={onSeeMore}
+          className="flex items-center justify-between w-full gap-1 text-[13px] font-medium text-[#686868] disabled:opacity-40 "
+          disabled={!onSeeMore}
+        >
+          <span className="text-[13px] font-medium text-[#686868]">See more</span>
+          <ArrowUpRight className="h-4 w-4" />
+        </button>
+      </div>
+    ) : null}
   </div>
 );
 
