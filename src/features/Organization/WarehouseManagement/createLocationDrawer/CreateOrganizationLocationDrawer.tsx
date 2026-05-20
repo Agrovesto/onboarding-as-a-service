@@ -465,7 +465,6 @@ const CreateOrganizationLocationDrawer = ({
           temperatureControlTypeId = 0;
         }
 
-        const supporting = (d.agents ?? []).find((a) => !a.isPrimary);
 
         const stateId =
           typeof d.stateId === 'number' && d.stateId > 0 ? d.stateId : (initialLocation?.stateId ?? 0);

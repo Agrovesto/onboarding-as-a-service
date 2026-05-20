@@ -4,9 +4,13 @@ import { Fragment, useCallback, useEffect, useMemo, useState } from 'react';
 import toast from 'react-hot-toast';
 
 import { Export_Icon } from '@/components/iconSvgs';
+import RemoveWithReasonModal from '@/components/ui/RemoveWithReasonModal';
 import LocationInventoryDrawer from '@/features/Organization/WarehouseManagement/locationDetail/LocationInventoryDrawer';
-import { getLocationInventory } from '@/services/organization';
-import type { GetLocationInventoryResponse } from '@/services/organization/type';
+import { deleteLocationInventory, getLocationInventory } from '@/services/organization';
+import type {
+  DeleteLocationInventoryPayload,
+  GetLocationInventoryResponse,
+} from '@/services/organization/type';
 import { formatWarehouseDetailDate } from '@/utils/warehouseLocationDetail';
 
 export interface LocationDetailInventoryTabProps {
@@ -88,6 +92,8 @@ const LocationDetailInventoryTab = ({
   const [pageNumber, setPageNumber] = useState(1);
   const [totalPages, setTotalPages] = useState(1);
   const [inventoryDrawer, setInventoryDrawer] = useState<InventoryDrawerState | null>(null);
+  const [deleteTarget, setDeleteTarget] = useState<InventoryRow | null>(null);
+  const [isDeleting, setIsDeleting] = useState(false);
 
   const load = useCallback(async (): Promise<void> => {
     if (!businessCode) return;
@@ -137,6 +143,33 @@ const LocationDetailInventoryTab = ({
     }
     exportInventoryCsv(rows, String(locationId));
     toast.success('Export started.');
+  };
+
+  const handleConfirmDelete = async (
+    payload: DeleteLocationInventoryPayload,
+  ): Promise<void> => {
+    if (!businessCode || !deleteTarget) {
+      return;
+    }
+    setIsDeleting(true);
+    try {
+      const response = await deleteLocationInventory(
+        { businessCode, id: deleteTarget.id },
+        payload,
+      );
+      if (!response.succeeded) {
+        toast.error(response.message || 'Failed to remove inventory.');
+        return;
+      }
+      toast.success(response.message || 'Inventory removed.');
+      setDeleteTarget(null);
+      await load();
+    } catch (deleteError) {
+      console.error('deleteLocationInventory failed', deleteError);
+      toast.error('Failed to remove inventory.');
+    } finally {
+      setIsDeleting(false);
+    }
   };
 
   return (
@@ -255,9 +288,7 @@ const LocationDetailInventoryTab = ({
                                 {({ focus }) => (
                                   <button
                                     type="button"
-                                    onClick={() =>
-                                      toast('Remove inventory is not available for this location yet.')
-                                    }
+                                    onClick={() => setDeleteTarget(row)}
                                     className={`flex w-full items-center gap-2 px-3 py-2 text-left text-[13px] text-[#dc2626] ${focus ? 'bg-[#fef2f2]' : ''}`}
                                   >
                                     <Trash2 className="h-4 w-4" />
@@ -326,6 +357,23 @@ const LocationDetailInventoryTab = ({
           }}
         />
       ) : null}
+
+      <RemoveWithReasonModal
+        isOpen={deleteTarget != null}
+        title="Remove inventory"
+        description={`Remove inventory record "${deleteTarget?.productCode ?? ''}"${
+          deleteTarget?.batchNumber ? ` (batch ${deleteTarget.batchNumber})` : ''
+        }? This action cannot be undone.`}
+        reasonPlaceholder="Why is this inventory being removed?"
+        isSubmitting={isDeleting}
+        onCancel={() => {
+          if (isDeleting) {
+            return;
+          }
+          setDeleteTarget(null);
+        }}
+        onConfirm={(payload) => void handleConfirmDelete(payload)}
+      />
     </div>
   );
 };
