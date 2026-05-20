@@ -642,7 +642,7 @@ export const editLocation = async (params: {
   businessCode: string;
   id: number;
 }, payload: CreateLocationPayload): Promise<CreateLocationResponse> => {
-  const response = await API.post<CreateLocationResponse>(
+  const response = await API.patch<CreateLocationResponse>(
     `/api/v2/organization/edit-location?businessCode=${params.businessCode}&id=${params.id}`,
     payload
   );
