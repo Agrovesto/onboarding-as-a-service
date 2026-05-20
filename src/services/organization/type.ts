@@ -74,6 +74,24 @@ export interface CreateAgentResponse {
     
 }
 
+/** Payload for POST /api/v2/organization/edit-agent (identity + contact; no role/location). */
+export interface EditAgentPayload {
+  firstName: string;
+  middleName: string;
+  lastName: string;
+  phoneNumber: string;
+  gender: string;
+  /** DD-MM-YYYY per API contract. */
+  dateOfBirth: string;
+  location: string;
+  state: string;
+  lga: string;
+  ward: string;
+  bvn: string;
+  nin: string;
+  email?: string;
+}
+
 export interface GetAgentsResponse {
     code: string;
     succeeded: boolean;
@@ -1005,6 +1023,21 @@ export interface AddLocationInventoryPayload {
         qualityGrade: string
 
 }
+
+/**
+ * Shared payload shape for destructive endpoints that require a justification.
+ * Used by `DELETE /delete-inventory`, `DELETE /delete-sublocation`, etc.
+ */
+export interface DeleteWithReasonPayload {
+        forceDelete: boolean;
+        reason: string;
+}
+
+/** Payload for `DELETE /api/v2/organization/delete-inventory`. */
+export type DeleteLocationInventoryPayload = DeleteWithReasonPayload;
+
+/** Payload for `DELETE /api/v2/organization/delete-sublocation`. */
+export type DeleteSubWarehousePayload = DeleteWithReasonPayload;
 
 export interface GetSubWarehousesResponse {
     code: string;

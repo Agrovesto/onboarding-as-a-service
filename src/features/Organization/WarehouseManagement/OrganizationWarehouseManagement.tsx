@@ -320,7 +320,7 @@ const OrganizationWarehouseManagement = () => {
               </>
             ) : (
               <>
-                <Menu as="div" className="relative">
+                {/* <Menu as="div" className="relative">
                   <Menu.Button
                     type="button"
                     className="inline-flex items-center gap-2 rounded-[14px] border border-[#e4e4e6] bg-white px-4 py-2 text-[14px] text-[#686868] hover:bg-[#f9fafb]"
@@ -341,12 +341,8 @@ const OrganizationWarehouseManagement = () => {
                     <Menu.Items className="absolute right-0 z-20 mt-2 w-[240px] origin-top-right rounded-[12px] border border-[#e8e8e8] bg-white p-2 shadow-lg focus:outline-none">
                       {mainTab === 'overview' ? (
                         <>
-                          <p className="px-2 py-1 text-[11px] uppercase tracking-wide text-[#9ca3af]">
-                            Time range (UI only)
-                          </p>
-                          <p className="mb-2 px-2 text-[11px] leading-snug text-[#9ca3af]">
-                            Backend analytics not wired yet; selection is for future use.
-                          </p>
+
+
                           {(
                             [
                               ['all', 'All time'],
@@ -422,7 +418,7 @@ const OrganizationWarehouseManagement = () => {
                       )}
                     </Menu.Items>
                   </Transition>
-                </Menu>
+                </Menu> */}
                 <button
                   type="button"
                   disabled={noBusinessCode || warehouseTypeId == null}

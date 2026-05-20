@@ -287,10 +287,21 @@ const LocationInventoryDrawer = ({
     }
     setIsSubmitting(true);
     try {
-      const res =
-        mode === 'add'
-          ? await addLocationInventory({ businessCode, id: locationId }, payload)
-          : await updateLocationInventory({ businessCode, id: locationId }, payload);
+      let res;
+      if (mode === 'add') {
+        res = await addLocationInventory({ businessCode, id: locationId }, payload);
+      } else {
+        const inventoryId = initialRow?.id ?? 0;
+        if (!Number.isFinite(inventoryId) || inventoryId <= 0) {
+          toast.error('Missing inventory record id.');
+          setIsSubmitting(false);
+          return;
+        }
+        res = await updateLocationInventory(
+          { businessCode, id: inventoryId },
+          payload,
+        );
+      }
       if (!res.succeeded) {
         const errMsg = res.message.trim();
         toast.error(errMsg !== '' ? errMsg : 'Request failed.');
