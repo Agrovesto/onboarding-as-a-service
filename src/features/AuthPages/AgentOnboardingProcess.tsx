@@ -33,6 +33,7 @@ import {
 } from "@/services/auth/types";
 import { sharedApis } from "@/services/shared";
 import { setBusinessCode } from "@/states/slices/businessReducer";
+import { interpretCreateAccountResponse } from "@/utils/createAccountFlow";
 
 interface AgentOnboardingProcessProps {
   onGoBack?: () => void;
@@ -362,7 +363,7 @@ const AgentOnboardingProcess = ({ onGoBack }: AgentOnboardingProcessProps) => {
         .join(" ");
 
       const payload: any = {
-        onboardedByUserId: userId || "",
+        onboardedByUserId: userId ?? "",
         id: createdUserId,
         phoneNumber: profilePhoneNumber,
         email: UpdateProfileFormData.email || "",
@@ -392,7 +393,7 @@ const AgentOnboardingProcess = ({ onGoBack }: AgentOnboardingProcessProps) => {
       toast.success(response.message || "Profile created successfully");
       setIsSuccess(true);
     } catch (error: any) {
-      toast.error(error.response?.data?.message || "Profile creation failed");
+      toast.error(error.response?.data?.message ?? "Profile creation failed");
     } finally {
       setIsLoading(false);
     }
@@ -468,14 +469,19 @@ const AgentOnboardingProcess = ({ onGoBack }: AgentOnboardingProcessProps) => {
       }
 
       const response = await authApis.CreateAccount(params, payload);
+      const outcome = interpretCreateAccountResponse(response);
 
-      const userId = response.data.id;
-      setCreatedUserId(userId || "");
-      //setIsRegistered(true);
+      if (outcome.isExisting) {
+        toast.success(outcome.message);
+        void navigate("/login");
+        return;
+      }
+
+      setCreatedUserId(outcome.userId);
       setStep(2); // move to step 2 - Tell us about yourself
-      toast.success("Account created successfully. Please verify OTP.");
+      toast.success(outcome.message);
     } catch (error: any) {
-      toast.error(error.response?.data?.message || "Account creation failed");
+      toast.error(error.response?.data?.message ?? "Account creation failed");
     } finally {
       setIsCreatingAccount(false);
     }
@@ -484,7 +490,7 @@ const AgentOnboardingProcess = ({ onGoBack }: AgentOnboardingProcessProps) => {
   const nextStep = () => {
     if (step === 1) {
       // handle account creation
-    void handleCreateAccount();
+      void handleCreateAccount();
     } else if (step === 2) {
       if (
         !UpdateProfileFormData.firstName ||

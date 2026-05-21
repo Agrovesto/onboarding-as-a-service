@@ -30,6 +30,7 @@ import authApis from '@/services/auth/authApis';
 import { CreateAccountPayloadTypes } from '@/services/auth/types';
 import { sharedApis } from '@/services/shared';
 import { selectBusinessCode } from '@/states/slices/businessReducer';
+import { interpretCreateAccountResponse } from '@/utils/createAccountFlow';
 import { UserType } from '@/utils/functions/Enums';
 
 interface MembershipOnboardingProcessProps {
@@ -285,10 +286,17 @@ const MembershipOnboardingProcess = ({ onGoBack }: MembershipOnboardingProcessPr
         payload.pin = formData.pin;
       }
       const response = await authApis.CreateAccount(params, payload);
-      const userId = response.data.id;
-      setCreatedUserId(userId || '');
+      const outcome = interpretCreateAccountResponse(response);
+
+      if (outcome.isExisting) {
+        toast.success(outcome.message);
+        void navigate('/login');
+        return;
+      }
+
+      setCreatedUserId(outcome.userId);
       setStep(2);
-      toast.success('Account created successfully.');
+      toast.success(outcome.message);
     } catch (error: unknown) {
       const err = error as { response?: { data?: { message?: string } } };
       toast.error(err.response?.data?.message || 'Account creation failed');

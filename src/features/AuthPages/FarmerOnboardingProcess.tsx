@@ -35,6 +35,7 @@ import {
 } from "@/services/auth/types";
 import { sharedApis } from "@/services/shared";
 import { setBusinessCode } from "@/states/slices/businessReducer";
+import { interpretCreateAccountResponse } from "@/utils/createAccountFlow";
 
 interface FarmerOnboardingProcessProps {
   onGoBack?: () => void;
@@ -486,9 +487,15 @@ const FarmerOnboardingProcess = ({ onGoBack }: FarmerOnboardingProcessProps) => 
       }
 
       const response = await authApis.CreateAccount(params, payload);
+      const outcome = interpretCreateAccountResponse(response);
 
-      const userId = response.data.id;
-      setCreatedUserId(userId || "");
+      if (outcome.isExisting) {
+        toast.success(outcome.message);
+        void navigate("/login");
+        return;
+      }
+
+      setCreatedUserId(outcome.userId);
 
       setUpdateProfileFormData((prev) => ({
         ...prev,
@@ -503,7 +510,7 @@ const FarmerOnboardingProcess = ({ onGoBack }: FarmerOnboardingProcessProps) => 
       }));
 
       setStep(2); // move to step 2 - Tell us about yourself
-      toast.success("Account created successfully.");
+      toast.success(outcome.message);
     } catch (error: any) {
       toast.error(error.response?.data?.message || "Account creation failed");
     } finally {
