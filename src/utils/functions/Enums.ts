@@ -54,3 +54,18 @@ export enum UserType {
     [UserType.FINANCE]: '/',
   };
   
+
+  export enum SubscriberType {
+    ALL = 0,
+    PENDING_APPROVAL = 1,
+    PENDING_COMMITMENT = 2,
+    PENDING_DISBURSEMENT = 3,
+    ACTIVE = 4,
+    COMPLETED = 5,
+    DEFAULTED = 6
+  }
+
+  export enum ExportFormat {
+    EXCEL = 1,
+    PDF = 2
+  }
