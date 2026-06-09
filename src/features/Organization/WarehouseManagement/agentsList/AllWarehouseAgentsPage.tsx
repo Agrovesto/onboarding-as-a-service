@@ -3,6 +3,7 @@ import { Filter, Loader2, Search } from 'lucide-react';
 import { Fragment, useCallback, useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 
+import TablePagination from '@/components/ui/TablePagination';
 import { useAppSelector } from '@/hooks';
 import { getAgents } from '@/services/organization';
 import type { GetAgentsResponse } from '@/services/organization/type';
@@ -271,29 +272,13 @@ const AllWarehouseAgentsPage = () => {
           </table>
         </div>
 
-        {totalPages > 1 && (
-          <div className="mt-4 flex items-center justify-center gap-2">
-            <button
-              type="button"
-              onClick={() => handlePageChange(pageNumber - 1)}
-              disabled={pageNumber === 1}
-              className="rounded-[10px] border border-[#e4e4e6] px-3 py-2 text-[13px] text-[#686868] disabled:opacity-50"
-            >
-              Prev
-            </button>
-            <span className="text-[13px] text-[#686868]">
-              Page {pageNumber} of {totalPages}
-            </span>
-            <button
-              type="button"
-              onClick={() => handlePageChange(pageNumber + 1)}
-              disabled={pageNumber === totalPages}
-              className="rounded-[10px] border border-[#e4e4e6] px-3 py-2 text-[13px] text-[#686868] disabled:opacity-50"
-            >
-              Next
-            </button>
-          </div>
-        )}
+        <TablePagination
+          pageNumber={pageNumber}
+          totalPages={totalPages}
+          onPageChange={handlePageChange}
+          variant="simple"
+          className="mt-4"
+        />
       </div>
     </div>
   );

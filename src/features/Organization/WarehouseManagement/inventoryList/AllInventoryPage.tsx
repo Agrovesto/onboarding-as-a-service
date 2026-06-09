@@ -6,6 +6,7 @@ import { Link } from 'react-router-dom';
 
 import { Export_Icon } from '@/components/iconSvgs';
 import RemoveWithReasonModal from '@/components/ui/RemoveWithReasonModal';
+import TablePagination from '@/components/ui/TablePagination';
 import { useAppSelector } from '@/hooks';
 import { deleteLocationInventory, getAllOrganizationInventory } from '@/services/organization';
 import type {
@@ -95,14 +96,6 @@ const AllInventoryPage = () => {
       return haystack.includes(query);
     });
   }, [rows, searchText]);
-
-  const pageNumbers = useMemo(() => {
-    const maxButtons = 5;
-    const start = Math.max(1, pageNumber - Math.floor(maxButtons / 2));
-    const end = Math.min(totalPages, start + maxButtons - 1);
-    const adjustedStart = Math.max(1, end - maxButtons + 1);
-    return Array.from({ length: end - adjustedStart + 1 }, (_, index) => adjustedStart + index);
-  }, [pageNumber, totalPages]);
 
   const handleExport = (): void => {
     if (filteredRows.length === 0) {
@@ -303,39 +296,14 @@ const AllInventoryPage = () => {
                 </table>
               </div>
 
-              {totalPages > 1 && (
-                <div className="mt-4 flex flex-wrap items-center justify-center gap-2">
-                  <button
-                    type="button"
-                    disabled={pageNumber <= 1}
-                    onClick={() => setPageNumber((current) => Math.max(1, current - 1))}
-                    className="rounded-[10px] border border-[#e4e4e6] px-3 py-1.5 text-[13px] text-[#686868] disabled:opacity-40"
-                  >
-                    Prev
-                  </button>
-                  {pageNumbers.map((page) => (
-                    <button
-                      key={page}
-                      type="button"
-                      onClick={() => setPageNumber(page)}
-                      className={`min-w-[36px] rounded-[10px] px-2 py-1.5 text-[13px] ${page === pageNumber
-                        ? 'bg-[#059669] font-medium text-white'
-                        : 'border border-[#e4e4e6] text-[#686868] hover:bg-[#fafafa]'
-                        }`}
-                    >
-                      {page}
-                    </button>
-                  ))}
-                  <button
-                    type="button"
-                    disabled={pageNumber >= totalPages}
-                    onClick={() => setPageNumber((current) => Math.min(totalPages, current + 1))}
-                    className="rounded-[10px] border border-transparent bg-[#059669] px-3 py-1.5 text-[13px] font-medium text-white disabled:opacity-40"
-                  >
-                    Next
-                  </button>
-                </div>
-              )}
+              <TablePagination
+                pageNumber={pageNumber}
+                totalPages={totalPages}
+                onPageChange={setPageNumber}
+                variant="numbered"
+                showEllipsis={false}
+                className="mt-4"
+              />
             </>
           )}
         </div>

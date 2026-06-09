@@ -17,6 +17,7 @@ import { useNavigate } from 'react-router-dom';
 import OrganizationAddMembershipModal from './OrganizationAddMembershipModal';
 
 import { Total_Membership_Farmers_Icon, Total_Membership_Input_Disbursed_Icon, Total_Membership_Recovery_Amount_Icon, Total_Membership_UnVerified_Farmers_Icon, Total_Membership_Verified_Farmers_Icon, Total_Memberships_Icon } from '@/components/iconSvgs';
+import TablePagination from '@/components/ui/TablePagination';
 import { useAppSelector } from '@/hooks';
 import { getOrganizationMembershipOverview, getOrganizationMemberships } from '@/services/organization';
 import type {
@@ -458,27 +459,13 @@ const OrganizationMembershipManagement = () => {
             </table>
           </div>
 
-          {totalPages > 1 && (
-            <div className="mt-4 flex items-center justify-center gap-2">
-              <button
-                type="button"
-                onClick={() => handlePageChange(pageNumber - 1)}
-                disabled={pageNumber === 1}
-                className="rounded-[10px] border border-[#e4e4e6] px-3 py-2 text-[13px] text-[#686868] disabled:opacity-50"
-              >
-                Prev
-              </button>
-              <span className="text-[13px] text-[#686868]">Page {pageNumber} of {totalPages}</span>
-              <button
-                type="button"
-                onClick={() => handlePageChange(pageNumber + 1)}
-                disabled={pageNumber === totalPages}
-                className="rounded-[10px] border border-[#059669] bg-[#059669] px-3 py-2 text-[13px] text-white disabled:opacity-50"
-              >
-                Next
-              </button>
-            </div>
-          )}
+          <TablePagination
+            pageNumber={pageNumber}
+            totalPages={totalPages}
+            onPageChange={handlePageChange}
+            variant="simple"
+            className="mt-4"
+          />
         </div>
       </div>
 
