@@ -65,7 +65,71 @@ export enum UserType {
     DEFAULTED = 6
   }
 
+    
+
   export enum ExportFormat {
     EXCEL = 1,
     PDF = 2
   }
+
+  export enum RiskCategory {
+    LOW = 1,
+    MEDIUM = 2,
+    HIGH = 3
+  }
+
+  export enum InputSubScriptionType {
+    INDIVIDUAL = 1,
+    MEMBERSHIP = 2,
+    BOTH = 3
+  }
+  export enum RepaymentFrequency {
+    WEEKLY = 1,
+    BI_WEEKLY = 2,
+    MONTHLY = 3,
+    QUARTERLY = 4,
+    ANNUALLY = 5
+  }
+  export enum InputStructureType {
+    PHYSICAL = 1,
+    MONETARY = 2
+  }
+
+  export enum CommitmentType {
+    STATIC_FEE = 1,
+    PERCENTAGE_OF_TOTAL_VALUE = 2,
+    CUSTOM = 3
+  }
+
+
+  export enum InputPackageRepaymentMode {
+    CASH = 1,
+    PRODUCE = 2,
+    HYBRID = 3,
+    REVENUE_SHARE = 4
+  }
+
+  export enum AdditionalCostType {
+    LOGISTICS = 1,
+    LABOR = 2,
+    INSURANCE = 3,
+    SERVICE = 4,
+    OTHER = 5
+  }
+
+
+    //"commitmentValue": 10,
+  // If CommitmentType = PercentageOfTotalValue:
+  //   0.1 = 10%
+  // If StaticFee:
+  //   actual amount (e.g. 50000)
+
+
+
+    /*
+    Physical:
+      - Must match SUM(quantity * unitCost)
+      - If 0 → backend calculates automatically
+    Monetary:
+      - Must be provided explicitly
+  */
