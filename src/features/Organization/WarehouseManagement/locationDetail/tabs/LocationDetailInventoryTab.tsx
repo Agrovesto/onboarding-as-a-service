@@ -1,16 +1,25 @@
 import { Menu, Transition } from '@headlessui/react';
 import { CirclePlus, Loader2, MoreHorizontal, PencilLine, Trash2 } from 'lucide-react';
-import { Fragment, useCallback, useEffect, useMemo, useState } from 'react';
+import { Fragment, useCallback, useEffect, useState } from 'react';
 import toast from 'react-hot-toast';
 
-import { Export_Icon } from '@/components/iconSvgs';
 import RemoveWithReasonModal from '@/components/ui/RemoveWithReasonModal';
+import TableExportMenu from '@/components/ui/TableExportMenu';
+import TablePagination from '@/components/ui/TablePagination';
 import LocationInventoryDrawer from '@/features/Organization/WarehouseManagement/locationDetail/LocationInventoryDrawer';
 import { deleteLocationInventory, getLocationInventory } from '@/services/organization';
 import type {
   DeleteLocationInventoryPayload,
   GetLocationInventoryResponse,
 } from '@/services/organization/type';
+import {
+  CLIENT_TABLE_EXPORT_OPTIONS,
+  type ClientTableExportFormat,
+} from '@/utils/clientTableExportOptions';
+import {
+  exportInventoryRowsToCsv,
+  formatInventoryOwnerLabel,
+} from '@/utils/warehouseInventoryExport';
 import { formatWarehouseDetailDate } from '@/utils/warehouseLocationDetail';
 
 export interface LocationDetailInventoryTabProps {
@@ -24,64 +33,6 @@ type InventoryDrawerState = { mode: 'add' } | { mode: 'edit'; row: InventoryRow 
 
 const PAGE_SIZE = 10;
 
-/**
- * @param owner - Raw inventory owner from the API (and will be null if not set).
- */
-function inferOwnerType(owner: string | null | undefined): string {
-  const o = typeof owner === 'string' ? owner.trim().toLowerCase() : '';
-  if (o === '') return '—';
-  if (o.includes('org')) return 'Organization';
-  if (o.includes('member')) return 'Membership';
-  if (o.includes('farm')) return 'Farmer';
-  return '—';
-}
-
-/**
- * @param owner - Raw inventory owner from the API (and will be null if not set).
- */
-function formatInventoryOwnerLabel(owner: string | null | undefined): string {
-  const trimmed = typeof owner === 'string' ? owner.trim() : '';
-  return trimmed !== '' ? trimmed : '—';
-}
-
-
-// function to export inventory as csv
-function exportInventoryCsv(rows: InventoryRow[], locationName: string): void {
-  const headers = [
-    'SKU Code',
-    'Batch Number',
-    'Owner',
-    'Type',
-    'Quantity',
-    'Storage Date',
-    'Expiry Date',
-    'Quality Grade',
-  ];
-  const lines = rows.map((r) =>
-    [
-      r.productCode,
-      r.batchNumber,
-      formatInventoryOwnerLabel(r.inventoryOwner),
-      inferOwnerType(r.inventoryOwner),
-      `${r.quantity} ${r.quantityType}`.trim(),
-      r.storageDate,
-      r.expiryDate,
-      r.qualityGrade,
-    ]
-      .map((cell) => `"${String(cell).replace(/"/g, '""')}"`)
-      .join(','),
-  );
-  const blob = new Blob([[headers.join(','), ...lines].join('\n')], {
-    type: 'text/csv;charset=utf-8;',
-  });
-  const url = URL.createObjectURL(blob);
-  const a = document.createElement('a');
-  a.href = url;
-  a.download = `inventory-${locationName.replace(/\s+/g, '-') || 'location'}.csv`;
-  a.click();
-  URL.revokeObjectURL(url);
-}
-
 const LocationDetailInventoryTab = ({
   businessCode,
   locationId,
@@ -94,6 +45,7 @@ const LocationDetailInventoryTab = ({
   const [inventoryDrawer, setInventoryDrawer] = useState<InventoryDrawerState | null>(null);
   const [deleteTarget, setDeleteTarget] = useState<InventoryRow | null>(null);
   const [isDeleting, setIsDeleting] = useState(false);
+  const [exporting, setExporting] = useState(false);
 
   const load = useCallback(async (): Promise<void> => {
     if (!businessCode) return;
@@ -128,21 +80,31 @@ const LocationDetailInventoryTab = ({
     void load();
   }, [load]);
 
-  const pageNumbers = useMemo(() => {
-    const maxButtons = 5;
-    const start = Math.max(1, pageNumber - Math.floor(maxButtons / 2));
-    const end = Math.min(totalPages, start + maxButtons - 1);
-    const adjustedStart = Math.max(1, end - maxButtons + 1);
-    return Array.from({ length: end - adjustedStart + 1 }, (_, i) => adjustedStart + i);
-  }, [pageNumber, totalPages]);
-
-  const handleExport = (): void => {
+  const handleExport = async (format: ClientTableExportFormat): Promise<void> => {
     if (rows.length === 0) {
       toast.error('Nothing to export on this page.');
       return;
     }
-    exportInventoryCsv(rows, String(locationId));
-    toast.success('Export started.');
+
+    const fileLabel = String(locationId);
+
+    if (format === 'pdf') {
+      setExporting(true);
+      try {
+        const { exportInventoryRowsToPdf } = await import('@/utils/warehouseInventoryExport');
+        exportInventoryRowsToPdf(rows, fileLabel);
+        toast.success('Export downloaded.');
+      } catch (exportError) {
+        console.error('Failed to export inventory PDF', exportError);
+        toast.error('Failed to export inventory.');
+      } finally {
+        setExporting(false);
+      }
+      return;
+    }
+
+    exportInventoryRowsToCsv(rows, fileLabel);
+    toast.success('Export downloaded.');
   };
 
   const handleConfirmDelete = async (
@@ -175,14 +137,12 @@ const LocationDetailInventoryTab = ({
   return (
     <div className="rounded-[16px] border border-[#efeff3] bg-white p-4 shadow-[0px_1px_2px_0px_rgba(229,229,229,0.38)]">
       <div className="mb-4 flex flex-wrap items-center justify-end gap-2">
-        <button
-          type="button"
-          onClick={handleExport}
-          className="inline-flex items-center gap-2 rounded-[14px] border border-[#e4e4e6] bg-white px-4 py-2 text-[13px] font-medium text-[#686868] hover:bg-[#fafafa]"
-        >
-          <Export_Icon />
-          Export
-        </button>
+        <TableExportMenu
+          options={CLIENT_TABLE_EXPORT_OPTIONS}
+          onExport={(format) => void handleExport(format)}
+          exporting={exporting}
+          className="inline-flex items-center gap-2 rounded-[14px] border border-[#e4e4e6] bg-white px-4 py-2 text-[13px] font-medium text-[#686868] hover:bg-[#fafafa] disabled:opacity-50"
+        />
         <button
           type="button"
           onClick={() => setInventoryDrawer({ mode: 'add' })}
@@ -307,39 +267,14 @@ const LocationDetailInventoryTab = ({
             </table>
           </div>
 
-          {totalPages > 1 && (
-            <div className="mt-4 flex flex-wrap items-center justify-center gap-2">
-              <button
-                type="button"
-                disabled={pageNumber <= 1}
-                onClick={() => setPageNumber((p) => Math.max(1, p - 1))}
-                className="rounded-[10px] border border-[#e4e4e6] px-3 py-1.5 text-[13px] text-[#686868] disabled:opacity-40"
-              >
-                Prev
-              </button>
-              {pageNumbers.map((n) => (
-                <button
-                  key={n}
-                  type="button"
-                  onClick={() => setPageNumber(n)}
-                  className={`min-w-[36px] rounded-[10px] px-2 py-1.5 text-[13px] ${n === pageNumber
-                    ? 'bg-[#059669] font-medium text-white'
-                    : 'border border-[#e4e4e6] text-[#686868] hover:bg-[#fafafa]'
-                    }`}
-                >
-                  {n}
-                </button>
-              ))}
-              <button
-                type="button"
-                disabled={pageNumber >= totalPages}
-                onClick={() => setPageNumber((p) => Math.min(totalPages, p + 1))}
-                className="rounded-[10px] border border-transparent bg-[#059669] px-3 py-1.5 text-[13px] font-medium text-white disabled:opacity-40"
-              >
-                Next
-              </button>
-            </div>
-          )}
+          <TablePagination
+            pageNumber={pageNumber}
+            totalPages={totalPages}
+            onPageChange={setPageNumber}
+            variant="numbered"
+            showEllipsis={false}
+            className="mt-4"
+          />
         </>
       )}
 

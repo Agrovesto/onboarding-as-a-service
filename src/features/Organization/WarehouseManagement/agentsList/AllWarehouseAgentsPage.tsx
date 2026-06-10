@@ -3,6 +3,7 @@ import { Filter, Loader2, Search } from 'lucide-react';
 import { Fragment, useCallback, useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 
+import TablePagination from '@/components/ui/TablePagination';
 import { useAppSelector } from '@/hooks';
 import { getAgents } from '@/services/organization';
 import type { GetAgentsResponse } from '@/services/organization/type';
@@ -69,11 +70,11 @@ const AllWarehouseAgentsPage = () => {
     const searched = !query
       ? agents
       : agents.filter(
-          (agent) =>
-            agent.name.toLowerCase().includes(query) ||
-            agent.userId.toLowerCase().includes(query) ||
-            (agent.email ?? '').toLowerCase().includes(query),
-        );
+        (agent) =>
+          agent.name.toLowerCase().includes(query) ||
+          agent.userId.toLowerCase().includes(query) ||
+          (agent.email ?? '').toLowerCase().includes(query),
+      );
     const sorted = [...searched];
     if (agentSort === 'name_desc') {
       sorted.sort((left, right) => right.name.localeCompare(left.name, 'en'));
@@ -119,7 +120,7 @@ const AllWarehouseAgentsPage = () => {
           <p className="max-w-xl text-[14px] leading-relaxed text-[#686868]">
             View all agents assigned across warehouse locations.
           </p>
-          <div className="flex flex-wrap items-center gap-3">
+          <div className="flex  items-center gap-3">
             <div className="flex w-full min-w-0 items-center gap-2 rounded-[12px] border border-[#e4e4e6] bg-white px-3 py-2 sm:max-w-[280px]">
               <Search className="h-4 w-4 shrink-0 text-[#b0b0b0]" />
               <input
@@ -162,9 +163,8 @@ const AllWarehouseAgentsPage = () => {
                         <button
                           type="button"
                           onClick={() => setAgentSort(key)}
-                          className={`block w-full rounded-[8px] px-2 py-2 text-left text-[13px] text-[#686868] ${
-                            focus ? 'bg-[#f6f6f6]' : ''
-                          } ${agentSort === key ? 'font-medium text-[#059669]' : ''}`}
+                          className={`block w-full rounded-[8px] px-2 py-2 text-left text-[13px] text-[#686868] ${focus ? 'bg-[#f6f6f6]' : ''
+                            } ${agentSort === key ? 'font-medium text-[#059669]' : ''}`}
                         >
                           {label}
                         </button>
@@ -271,29 +271,13 @@ const AllWarehouseAgentsPage = () => {
           </table>
         </div>
 
-        {totalPages > 1 && (
-          <div className="mt-4 flex items-center justify-center gap-2">
-            <button
-              type="button"
-              onClick={() => handlePageChange(pageNumber - 1)}
-              disabled={pageNumber === 1}
-              className="rounded-[10px] border border-[#e4e4e6] px-3 py-2 text-[13px] text-[#686868] disabled:opacity-50"
-            >
-              Prev
-            </button>
-            <span className="text-[13px] text-[#686868]">
-              Page {pageNumber} of {totalPages}
-            </span>
-            <button
-              type="button"
-              onClick={() => handlePageChange(pageNumber + 1)}
-              disabled={pageNumber === totalPages}
-              className="rounded-[10px] border border-[#e4e4e6] px-3 py-2 text-[13px] text-[#686868] disabled:opacity-50"
-            >
-              Next
-            </button>
-          </div>
-        )}
+        <TablePagination
+          pageNumber={pageNumber}
+          totalPages={totalPages}
+          onPageChange={handlePageChange}
+          variant="simple"
+          className="mt-4"
+        />
       </div>
     </div>
   );

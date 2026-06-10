@@ -5,6 +5,7 @@ import OrganizationFarmerManagement from "@/features/Organization/FarmersManagem
 import OrganizationFarmLandMeasurementView from "@/features/Organization/FarmersManagement/OrganizationFarmLandMeasurementView";
 import ViewOrganizationFarmer from "@/features/Organization/FarmersManagement/ViewOrganizationFarmer";
 import OrganizationInputFinancing from "@/features/Organization/Financing/OrganizationInputFinancing";
+import InputFinancingPackageDetailPage from "@/features/Organization/Financing/PackageDetail/InputFinancingPackageDetailPage";
 import OrganizationMembershipManagement from "@/features/Organization/MembershipManagement/OrganizationMembershipManagement";
 import OrganizationMembershipProfilePage from "@/features/Organization/MembershipManagement/OrganizationMembershipProfilePage";
 import ViewOrganizationMembershipFarmer from "@/features/Organization/MembershipManagement/ViewOrganizationMembershipFarmer";
@@ -124,6 +125,12 @@ export const organizationDashboardRoutes = [
     name: 'Input Financing',
     path: 'organization/input-financing',
     element: OrganizationInputFinancing,
+  },
+  {
+    id: 25,
+    name: 'Input Financing Package',
+    path: 'organization/input-financing/package/:packageId',
+    element: InputFinancingPackageDetailPage,
   },
   {
     id: 15,

@@ -35,6 +35,7 @@ import { createOrganizationProfile } from '@/services/organization';
 import { OrganizationProfilePayload } from '@/services/organization/type';
 import { sharedApis } from '@/services/shared';
 import { setBusinessCode } from '@/states/slices/businessReducer';
+import { interpretCreateAccountResponse } from '@/utils/createAccountFlow';
 import { UserType } from '@/utils/functions/Enums';
 
 const ORGANIZATION_TYPES: OrganizationType[] = [
@@ -249,13 +250,20 @@ const OrganizationOnboardingProcess = ({ onGoBack }: OrganizationOnboardingProce
         payload.pin = formData.pin;
       }
       const response = await authApis.CreateAccount(params, payload);
-      const userId = response.data.id;
-      setCreatedUserId(userId || '');
+      const outcome = interpretCreateAccountResponse(response);
+
+      if (outcome.isExisting) {
+        toast.success(outcome.message);
+        void navigate('/login');
+        return;
+      }
+
+      setCreatedUserId(outcome.userId);
       if (selectedTab === 'email') {
         setContactEmail(formData.email || '');
       }
       setStep(2); // Next: Organization details (no Contact step per design)
-      toast.success('Account created successfully.');
+      toast.success(outcome.message);
     } catch (error: unknown) {
       const err = error as { response?: { data?: { message?: string } } };
       toast.error(err.response?.data?.message || 'Account creation failed');

@@ -2,6 +2,7 @@ import { Menu, Transition } from '@headlessui/react';
 import { Eye, Loader2, MoreHorizontal } from 'lucide-react';
 import { Fragment, useCallback, useEffect, useMemo, useState } from 'react';
 
+import TablePagination from '@/components/ui/TablePagination';
 import { getProducts } from '@/services/organization';
 import {
   mapApiProductToTableRow,
@@ -126,23 +127,6 @@ const WarehouseProductsTab = ({
     return filteredRows;
   }, [filteredRows, pageNumber, productCategory, productStatus, productSeason]);
 
-  const pageNumbers = useMemo(() => {
-    const maxButtons = 5;
-    const pages: number[] = [];
-    let start = Math.max(1, pageNumber - 2);
-    const end = Math.min(displayTotalPages, start + maxButtons - 1);
-    start = Math.max(1, end - maxButtons + 1);
-    for (let p = start; p <= end; p += 1) {
-      pages.push(p);
-    }
-    return pages;
-  }, [pageNumber, displayTotalPages]);
-
-  const handlePageChange = (next: number): void => {
-    const clamped = Math.min(Math.max(1, next), displayTotalPages);
-    setPageNumber(clamped);
-  };
-
   if (loading && rows.length === 0) {
     return (
       <div className="flex items-center justify-center gap-2 rounded-[14px] border border-[#e4e4e6] bg-white py-20 text-[14px] text-[#686868]">
@@ -252,40 +236,16 @@ const WarehouseProductsTab = ({
       </div>
 
       {(paginatedRows.length > 0 || pageNumber > 1) && (
-        <div className="flex flex-wrap items-center justify-center gap-2 border-t border-[#efeff3] px-4 py-4">
-          <button
-            type="button"
-            onClick={() => handlePageChange(pageNumber - 1)}
-            disabled={pageNumber === 1 || loading}
-            className="rounded-[10px] border border-[#e4e4e6] px-3 py-2 text-[13px] text-[#686868] disabled:cursor-not-allowed disabled:opacity-50"
-          >
-            Prev
-          </button>
-          <div className="flex flex-wrap items-center gap-1">
-            {pageNumbers.map((p) => (
-              <button
-                key={p}
-                type="button"
-                onClick={() => handlePageChange(p)}
-                disabled={loading}
-                className={`min-w-[36px] rounded-[10px] px-2 py-2 text-[13px] ${p === pageNumber
-                  ? 'border border-[#e4e4e6] bg-[#fafafa] font-medium text-[#1e1e1e]'
-                  : 'text-[#686868] hover:bg-[#fafafa]'
-                  }`}
-              >
-                {p}
-              </button>
-            ))}
-          </div>
-          <button
-            type="button"
-            onClick={() => handlePageChange(pageNumber + 1)}
-            disabled={pageNumber === displayTotalPages || loading}
-            className="rounded-[10px] bg-[#059669] px-4 py-2 text-[13px] font-medium text-white hover:bg-[#047857] disabled:cursor-not-allowed disabled:opacity-50"
-          >
-            Next
-          </button>
-        </div>
+        <TablePagination
+          pageNumber={pageNumber}
+          totalPages={displayTotalPages}
+          onPageChange={setPageNumber}
+          variant="numbered"
+          showEllipsis={false}
+          disabled={loading}
+          hideWhenSinglePage={false}
+          className="border-t border-[#efeff3] px-4 py-4"
+        />
       )}
     </div>
   );

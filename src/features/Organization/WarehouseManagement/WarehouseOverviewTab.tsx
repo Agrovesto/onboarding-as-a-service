@@ -493,7 +493,7 @@ interface LegendRowProps {
 }
 
 const LegendRow = ({ color, label, value }: LegendRowProps) => (
-  <div className="flex items-center justify-between w-[209px] rounded-[40px] border border-[#efeff3] bg-[#F1F1F3] px-3 py-2">
+  <div className="flex items-center justify-between w-fit rounded-[40px] border border-[#efeff3] bg-[#F1F1F3] px-3 py-2">
     <span className="inline-flex items-center gap-2 text-[13px] text-[#686868]">
       <span className="h-2.5 w-2.5 rounded-full" style={{ backgroundColor: color }} />
       {label}:

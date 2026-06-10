@@ -122,6 +122,9 @@ export interface OrganizationSignupResponsePayload {
         pin: string | null;
         password: string;
         email: string;
+        isExisting?: boolean;
+        /** @deprecated Backend previously emitted PascalCase; keep until rollout complete. */
+        IsExisting?: boolean;
       };
   } 
 

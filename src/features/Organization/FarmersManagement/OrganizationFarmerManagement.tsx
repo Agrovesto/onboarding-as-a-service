@@ -23,6 +23,7 @@ import { Link } from 'react-router-dom';
 
 import { Active_Farmers_Icon, Deactivate_Farmer_Icon, Farmers_with_Loans_Icon, Recovery_Rate_Icon, Total_Farmers_Icon } from '@/components/iconSvgs';
 import BulkUploadModal from '@/components/membership/BulkUploadModal';
+import TablePagination from '@/components/ui/TablePagination';
 import AddOrganizationFarmerDrawer from '@/features/Organization/FarmersManagement/AddOrganizationFarmerDrawer';
 import { useAppSelector } from '@/hooks';
 import {
@@ -515,29 +516,13 @@ const OrganizationFarmerManagement = () => {
             </table>
           </div>
 
-          {totalPages > 1 && (
-            <div className="mt-4 flex items-center justify-center gap-2">
-              <button
-                type="button"
-                onClick={() => handlePageChange(pageNumber - 1)}
-                disabled={pageNumber === 1}
-                className="rounded-[10px] border border-[#e4e4e6] px-3 py-2 text-[13px] text-[#686868] disabled:opacity-50"
-              >
-                Prev
-              </button>
-              <span className="text-[13px] text-[#686868]">
-                Page {pageNumber} of {totalPages}
-              </span>
-              <button
-                type="button"
-                onClick={() => handlePageChange(pageNumber + 1)}
-                disabled={pageNumber === totalPages}
-                className="rounded-[10px] border border-[#059669] bg-[#059669] px-3 py-2 text-[13px] text-white disabled:opacity-50"
-              >
-                Next
-              </button>
-            </div>
-          )}
+          <TablePagination
+            pageNumber={pageNumber}
+            totalPages={totalPages}
+            onPageChange={handlePageChange}
+            variant="simple"
+            className="mt-4"
+          />
         </div>
       </div>
 

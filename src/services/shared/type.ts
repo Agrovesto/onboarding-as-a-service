@@ -471,3 +471,28 @@ export interface NINVerificationResponse {
   }
 }
 
+export interface WalletProviderResponse {
+  code: string;
+  succeeded: boolean;
+  message: string;
+  data: WalletProvider[];
+}
+
+export interface WalletProvider {
+  providerId: number;
+  code: string;
+  name: string;
+  status: number;
+}
+
+export type GetInputFinancingCategoriesResponse = {
+  code: string;
+  succeeded: boolean;
+  message: string;
+  data: {
+      id: number;
+      categoryName: string;
+      description: string | null;
+      businessCode: string;
+  }[];
+}
