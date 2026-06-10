@@ -1,3 +1,4 @@
+/* eslint-disable @typescript-eslint/no-unsafe-assignment */
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import { motion } from "framer-motion";
 import { Loader2, CheckCircle2, Search, ChevronDown } from "lucide-react";
@@ -33,6 +34,7 @@ import {
 } from "@/services/auth/types";
 import { sharedApis } from "@/services/shared";
 import { setBusinessCode } from "@/states/slices/businessReducer";
+import { interpretCreateAccountResponse } from "@/utils/createAccountFlow";
 
 interface CooperativeOnboardingProcessProps {
   onGoBack?: () => void;
@@ -468,12 +470,17 @@ const CooperativeOnboardingProcess = ({ onGoBack }: CooperativeOnboardingProcess
       }
 
       const response = await authApis.CreateAccount(params, payload);
+      const outcome = interpretCreateAccountResponse(response);
 
-      const userId = response.data.id;
-      setCreatedUserId(userId || "");
-      //setIsRegistered(true);
+      if (outcome.isExisting) {
+        toast.success(outcome.message);
+        void navigate("/login");
+        return;
+      }
+
+      setCreatedUserId(outcome.userId);
       setStep(2); // move to step 2 - Tell us about yourself
-      toast.success("Account created successfully. Please verify OTP.");
+      toast.success(outcome.message);
     } catch (error: any) {
       toast.error(error.response?.data?.message || "Account creation failed");
     } finally {

@@ -1,11 +1,13 @@
+ 
 import { Menu, Transition } from '@headlessui/react';
 import { Loader2, MoreHorizontal, PencilLine, Search, Trash2 } from 'lucide-react';
 import { Fragment, useCallback, useEffect, useMemo, useState } from 'react';
 import toast from 'react-hot-toast';
 import { Link } from 'react-router-dom';
 
-import { Export_Icon } from '@/components/iconSvgs';
 import RemoveWithReasonModal from '@/components/ui/RemoveWithReasonModal';
+import TableExportMenu from '@/components/ui/TableExportMenu';
+import TablePagination from '@/components/ui/TablePagination';
 import { useAppSelector } from '@/hooks';
 import { deleteLocationInventory, getAllOrganizationInventory } from '@/services/organization';
 import type {
@@ -13,6 +15,10 @@ import type {
   GetLocationInventoryResponse,
 } from '@/services/organization/type';
 import { selectBusinessCode } from '@/states/slices/businessReducer';
+import {
+  CLIENT_TABLE_EXPORT_OPTIONS,
+  type ClientTableExportFormat,
+} from '@/utils/clientTableExportOptions';
 import {
   exportInventoryRowsToCsv,
   formatInventoryOwnerLabel,
@@ -32,6 +38,7 @@ const AllInventoryPage = () => {
   const [pageNumber, setPageNumber] = useState(1);
   const [totalPages, setTotalPages] = useState(1);
   const [searchText, setSearchText] = useState('');
+  const [exporting, setExporting] = useState(false);
   const [deleteTarget, setDeleteTarget] = useState<InventoryRow | null>(null);
   const [isDeleting, setIsDeleting] = useState(false);
 
@@ -96,21 +103,29 @@ const AllInventoryPage = () => {
     });
   }, [rows, searchText]);
 
-  const pageNumbers = useMemo(() => {
-    const maxButtons = 5;
-    const start = Math.max(1, pageNumber - Math.floor(maxButtons / 2));
-    const end = Math.min(totalPages, start + maxButtons - 1);
-    const adjustedStart = Math.max(1, end - maxButtons + 1);
-    return Array.from({ length: end - adjustedStart + 1 }, (_, index) => adjustedStart + index);
-  }, [pageNumber, totalPages]);
-
-  const handleExport = (): void => {
+  const handleExport = async (format: ClientTableExportFormat): Promise<void> => {
     if (filteredRows.length === 0) {
       toast.error('Nothing to export.');
       return;
     }
+
+    if (format === 'pdf') {
+      setExporting(true);
+      try {
+        const { exportInventoryRowsToPdf } = await import('@/utils/warehouseInventoryExport');
+        exportInventoryRowsToPdf(filteredRows, 'all-organization');
+        toast.success('Export downloaded.');
+      } catch (exportError) {
+        console.error('Failed to export inventory PDF', exportError);
+        toast.error('Failed to export inventory.');
+      } finally {
+        setExporting(false);
+      }
+      return;
+    }
+
     exportInventoryRowsToCsv(filteredRows, 'all-organization');
-    toast.success('Export started.');
+    toast.success('Export downloaded.');
   };
 
   const handleConfirmDelete = async (
@@ -161,14 +176,12 @@ const AllInventoryPage = () => {
             View inventory records across all warehouse locations.
           </p>
           <div className="flex items-center gap-3">
-            <button
-              type="button"
-              onClick={handleExport}
-              className="inline-flex items-center gap-2 rounded-[14px] border border-[#e4e4e6] bg-white px-4 py-2 text-[13px] font-medium text-[#686868] hover:bg-[#fafafa]"
-            >
-              <Export_Icon />
-              Export
-            </button>
+            <TableExportMenu
+              options={CLIENT_TABLE_EXPORT_OPTIONS}
+              onExport={(format) => void handleExport(format)}
+              exporting={exporting}
+              className="inline-flex items-center gap-2 rounded-[14px] border border-[#e4e4e6] bg-white px-4 py-2 text-[13px] font-medium text-[#686868] hover:bg-[#fafafa] disabled:opacity-50"
+            />
             <div className="flex w-full min-w-0 items-center gap-2 rounded-[12px] border border-[#e4e4e6] bg-white px-3 py-2 sm:max-w-[280px]">
               <Search className="h-4 w-4 shrink-0 text-[#b0b0b0]" />
               <input
@@ -303,39 +316,14 @@ const AllInventoryPage = () => {
                 </table>
               </div>
 
-              {totalPages > 1 && (
-                <div className="mt-4 flex flex-wrap items-center justify-center gap-2">
-                  <button
-                    type="button"
-                    disabled={pageNumber <= 1}
-                    onClick={() => setPageNumber((current) => Math.max(1, current - 1))}
-                    className="rounded-[10px] border border-[#e4e4e6] px-3 py-1.5 text-[13px] text-[#686868] disabled:opacity-40"
-                  >
-                    Prev
-                  </button>
-                  {pageNumbers.map((page) => (
-                    <button
-                      key={page}
-                      type="button"
-                      onClick={() => setPageNumber(page)}
-                      className={`min-w-[36px] rounded-[10px] px-2 py-1.5 text-[13px] ${page === pageNumber
-                        ? 'bg-[#059669] font-medium text-white'
-                        : 'border border-[#e4e4e6] text-[#686868] hover:bg-[#fafafa]'
-                        }`}
-                    >
-                      {page}
-                    </button>
-                  ))}
-                  <button
-                    type="button"
-                    disabled={pageNumber >= totalPages}
-                    onClick={() => setPageNumber((current) => Math.min(totalPages, current + 1))}
-                    className="rounded-[10px] border border-transparent bg-[#059669] px-3 py-1.5 text-[13px] font-medium text-white disabled:opacity-40"
-                  >
-                    Next
-                  </button>
-                </div>
-              )}
+              <TablePagination
+                pageNumber={pageNumber}
+                totalPages={totalPages}
+                onPageChange={setPageNumber}
+                variant="numbered"
+                showEllipsis={false}
+                className="mt-4"
+              />
             </>
           )}
         </div>
@@ -344,9 +332,8 @@ const AllInventoryPage = () => {
       <RemoveWithReasonModal
         isOpen={deleteTarget != null}
         title="Remove inventory"
-        description={`Remove inventory record "${deleteTarget?.productCode ?? ''}"${
-          deleteTarget?.batchNumber ? ` (batch ${deleteTarget.batchNumber})` : ''
-        }? This action cannot be undone.`}
+        description={`Remove inventory record "${deleteTarget?.productCode ?? ''}"${deleteTarget?.batchNumber ? ` (batch ${deleteTarget.batchNumber})` : ''
+          }? This action cannot be undone.`}
         reasonPlaceholder="Why is this inventory being removed?"
         isSubmitting={isDeleting}
         onCancel={() => {

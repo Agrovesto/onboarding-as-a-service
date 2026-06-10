@@ -1,6 +1,6 @@
 import moment from 'moment';
 import type { ReactNode } from 'react';
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 
 import {
   Active_Loans_Icon,
@@ -8,6 +8,7 @@ import {
   Total_Loan_Issued_Icon,
   Total_Loan_Repaid_Icon,
 } from '@/components/iconSvgs';
+import TablePagination from '@/components/ui/TablePagination';
 import { nairaFormatter } from '@/features/Organization/FarmersManagement/organizationFarmerFormatters';
 import {
   getOrganizationFarmerFinancePaymentHistory,
@@ -23,18 +24,6 @@ const FINANCE_PAYMENT_PAGE_SIZE = 10;
 const formatPaymentDate = (dateString: string | undefined): string => {
   if (!dateString) return 'N/A';
   return moment(dateString).format('D MMM, YYYY');
-};
-
-const getVisiblePageNumbers = (currentPage: number, totalPages: number): number[] => {
-  const maxButtons = 5;
-  if (totalPages <= maxButtons) {
-    return Array.from({ length: totalPages }, (_, index) => index + 1);
-  }
-  let end = Math.min(totalPages, Math.max(currentPage + 2, maxButtons));
-  let start = Math.max(1, end - maxButtons + 1);
-  end = Math.min(totalPages, start + maxButtons - 1);
-  start = Math.max(1, end - maxButtons + 1);
-  return Array.from({ length: end - start + 1 }, (_, index) => start + index);
 };
 
 interface OrganizationFarmerFinancePaymentTabProps {
@@ -120,11 +109,6 @@ const OrganizationFarmerFinancePaymentTab = ({
   useEffect(() => {
     void loadOverviewAndPayments();
   }, [loadOverviewAndPayments]);
-
-  const visiblePages = useMemo(
-    () => getVisiblePageNumbers(paymentPage, totalPages),
-    [paymentPage, totalPages],
-  );
 
   const renderOverviewMetric = (
     label: string,
@@ -277,73 +261,15 @@ const OrganizationFarmerFinancePaymentTab = ({
           </table>
         </div>
 
-        <div className="mt-4 mb-10 flex flex-wrap items-center justify-center gap-2">
-          <button
-            type="button"
-            onClick={() => setPaymentPage((prev) => Math.max(1, prev - 1))}
-            disabled={paymentPage <= 1 || loading}
-            className={`rounded-[12px] border px-4 py-2 text-[13px] ${paymentPage <= 1 || loading
-              ? 'cursor-not-allowed border-[#e4e4e6] text-[#c6c6c6]'
-              : 'border-[#e4e4e6] text-[#686868] hover:bg-[#f8f8f8]'
-              }`}
-          >
-            Prev
-          </button>
-
-          {visiblePages[0] > 1 && (
-            <>
-              <button
-                type="button"
-                onClick={() => setPaymentPage(1)}
-                className="rounded-[12px] border border-[#e4e4e6] px-3 py-2 text-[13px] text-[#686868] hover:bg-[#f8f8f8]"
-              >
-                1
-              </button>
-              {visiblePages[0] > 2 && <span className="px-1 text-[#989898]">...</span>}
-            </>
-          )}
-
-          {visiblePages.map((page) => (
-            <button
-              key={page}
-              type="button"
-              onClick={() => setPaymentPage(page)}
-              className={`min-w-[36px] rounded-[12px] border px-3 py-2 text-[13px] ${page === paymentPage
-                ? 'border-[#059669] bg-[#059669] text-white'
-                : 'border-[#e4e4e6] text-[#686868] hover:bg-[#f8f8f8]'
-                }`}
-            >
-              {page}
-            </button>
-          ))}
-
-          {visiblePages.length > 0 && visiblePages[visiblePages.length - 1] < totalPages && (
-            <>
-              {visiblePages[visiblePages.length - 1] < totalPages - 1 && (
-                <span className="px-1 text-[#989898]">...</span>
-              )}
-              <button
-                type="button"
-                onClick={() => setPaymentPage(totalPages)}
-                className="rounded-[12px] border border-[#e4e4e6] px-3 py-2 text-[13px] text-[#686868] hover:bg-[#f8f8f8]"
-              >
-                {totalPages}
-              </button>
-            </>
-          )}
-
-          <button
-            type="button"
-            onClick={() => setPaymentPage((prev) => Math.min(totalPages, prev + 1))}
-            disabled={paymentPage >= totalPages || loading}
-            className={`rounded-[12px] border px-4 py-2 text-[13px] ${paymentPage >= totalPages || loading
-              ? 'cursor-not-allowed border-[#e4e4e6] text-[#c6c6c6]'
-              : 'border-[#059669] bg-[#059669] text-white hover:opacity-90'
-              }`}
-          >
-            Next
-          </button>
-        </div>
+        <TablePagination
+          pageNumber={paymentPage}
+          totalPages={totalPages}
+          onPageChange={setPaymentPage}
+          variant="numbered"
+          showEllipsis
+          disabled={loading}
+          className="mt-4 mb-10"
+        />
       </div>
     </div>
   );

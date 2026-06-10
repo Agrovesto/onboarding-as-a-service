@@ -1,8 +1,9 @@
 import { Eye, Plus, Upload } from 'lucide-react';
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 
 import BulkUploadModal from '@/components/membership/BulkUploadModal';
+import TablePagination from '@/components/ui/TablePagination';
 import AddOrganizationFarmerDrawer from '@/features/Organization/FarmersManagement/AddOrganizationFarmerDrawer';
 import { OrganizationMembershipCreateFarmer, OrganizationMembershipFarmers } from '@/services/organization';
 import type { GetOrganizationMembershipsResponse, OrganizationMembershipFarmersResponse } from '@/services/organization/type';
@@ -31,6 +32,7 @@ const OrganizationMembershipFarmersTab = ({
   const [loading, setLoading] = useState<boolean>(true);
   const [error, setError] = useState<string | null>(null);
   const [pageNumber, setPageNumber] = useState<number>(1);
+  const [totalPages, setTotalPages] = useState<number>(1);
   const [isBulkUploadOpen, setIsBulkUploadOpen] = useState<boolean>(false);
   const [isAddFarmerOpen, setIsAddFarmerOpen] = useState<boolean>(false);
   const pageSize = 10;
@@ -42,8 +44,16 @@ const OrganizationMembershipFarmersTab = ({
       const response = await OrganizationMembershipFarmers({
         businessCode,
         userId: membership.userId,
+        pageNumber,
+        pageSize,
       });
       const { data }: { data: OrganizationMembershipFarmersResponse['data'] } = response;
+      if (!Array.isArray(data)) {
+        setError(response.message ?? 'Unable to load farmers.');
+        setRows([]);
+        setTotalPages(1);
+        return;
+      }
       setRows(
         data.map((row) => ({
           id: String(row.id),
@@ -54,21 +64,24 @@ const OrganizationMembershipFarmersTab = ({
           landSize: row.landSize,
         })),
       );
+      setTotalPages(Math.max(1, response.totalPages || 1));
     } catch (err) {
       console.error('Failed to fetch membership farmers', err);
       setError('Unable to load farmers.');
       setRows([]);
+      setTotalPages(1);
     } finally {
       setLoading(false);
     }
-  }, [businessCode, membership.userId]);
+  }, [businessCode, membership.userId, pageNumber, pageSize]);
+
+  useEffect(() => {
+    setPageNumber(1);
+  }, [membership.userId]);
 
   useEffect(() => {
     void fetchRows();
   }, [fetchRows]);
-
-  const totalPages = useMemo(() => Math.max(1, Math.ceil(rows.length / pageSize)), [rows.length]);
-  const paginated = rows.slice((pageNumber - 1) * pageSize, pageNumber * pageSize);
 
   return (
     <div className="space-y-4 p-4">
@@ -110,10 +123,10 @@ const OrganizationMembershipFarmersTab = ({
             {!loading && error && (
               <tr><td colSpan={7} className="p-6 text-center text-[13px] text-[#D14343]">{error}</td></tr>
             )}
-            {!loading && !error && paginated.length === 0 && (
+            {!loading && !error && rows.length === 0 && (
               <tr><td colSpan={7} className="p-6 text-center text-[13px] text-[#686868]">No farmers found.</td></tr>
             )}
-            {!loading && !error && paginated.map((row, index) => (
+            {!loading && !error && rows.map((row, index) => (
               <tr key={row.id}>
                 <td className="px-4 py-3 text-[13px] text-[#686868]">{(pageNumber - 1) * pageSize + index + 1}</td>
                 <td className="px-4 py-3 text-[13px] text-[#1e1e1e]">{row.fullName}</td>
@@ -138,13 +151,13 @@ const OrganizationMembershipFarmersTab = ({
           </tbody>
         </table>
       </div>
-      {totalPages > 1 && (
-        <div className="flex items-center justify-center gap-2">
-          <button type="button" disabled={pageNumber === 1} onClick={() => setPageNumber((prev) => prev - 1)} className="rounded-[10px] border border-[#e4e4e6] px-3 py-2 text-[13px] text-[#686868] disabled:opacity-50">Prev</button>
-          <span className="text-[13px] text-[#686868]">Page {pageNumber} of {totalPages}</span>
-          <button type="button" disabled={pageNumber === totalPages} onClick={() => setPageNumber((prev) => prev + 1)} className="rounded-[10px] border border-[#059669] bg-[#059669] px-3 py-2 text-[13px] text-white disabled:opacity-50">Next</button>
-        </div>
-      )}
+      <TablePagination
+        pageNumber={pageNumber}
+        totalPages={totalPages}
+        onPageChange={setPageNumber}
+        variant="simple"
+        disabled={loading}
+      />
 
       <BulkUploadModal
         isOpen={isBulkUploadOpen}

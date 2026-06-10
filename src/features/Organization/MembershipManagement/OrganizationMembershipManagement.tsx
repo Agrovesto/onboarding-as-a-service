@@ -16,7 +16,9 @@ import { useNavigate } from 'react-router-dom';
 
 import OrganizationAddMembershipModal from './OrganizationAddMembershipModal';
 
+import OverviewCard from '@/components/dashboard/OverviewCard';
 import { Total_Membership_Farmers_Icon, Total_Membership_Input_Disbursed_Icon, Total_Membership_Recovery_Amount_Icon, Total_Membership_UnVerified_Farmers_Icon, Total_Membership_Verified_Farmers_Icon, Total_Memberships_Icon } from '@/components/iconSvgs';
+import TablePagination from '@/components/ui/TablePagination';
 import { useAppSelector } from '@/hooks';
 import { getOrganizationMembershipOverview, getOrganizationMemberships } from '@/services/organization';
 import type {
@@ -165,39 +167,45 @@ const OrganizationMembershipManagement = () => {
       <div className="mb-6 grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">
         <OverviewCard
           title="Total Memberships"
-          value={overviewLoading ? '...' : numberFormatter.format(overview?.totalMemberships ?? totalCount)}
+          value={numberFormatter.format(overview?.totalMemberships ?? totalCount)}
           icon={<Total_Memberships_Icon />}
           error={overviewError}
+          loading={overviewLoading}
         />
         <OverviewCard
           title="Total Farmers"
-          value={overviewLoading ? '...' : numberFormatter.format(overview?.totalFarmers ?? 0)}
+          value={numberFormatter.format(overview?.totalFarmers ?? 0)}
           icon={<Total_Membership_Farmers_Icon />}
           error={overviewError}
+          loading={overviewLoading}
         />
         <OverviewCard
           title="Verified Farmers"
-          value={overviewLoading ? '...' : numberFormatter.format(overview?.totalVerifiedFarmers ?? 0)}
+          value={numberFormatter.format(overview?.totalVerifiedFarmers ?? 0)}
           icon={<Total_Membership_Verified_Farmers_Icon />}
           error={overviewError}
+          loading={overviewLoading}
         />
         <OverviewCard
           title="Unverified Farmers"
-          value={overviewLoading ? '...' : numberFormatter.format(overview?.totalUnverifiedFarmers ?? 0)}
+          value={numberFormatter.format(overview?.totalUnverifiedFarmers ?? 0)}
           icon={<Total_Membership_UnVerified_Farmers_Icon />}
           error={overviewError}
+          loading={overviewLoading}
         />
         <OverviewCard
           title="Total Recovery Amount"
-          value={overviewLoading ? '...' : nairaFormatter.format(overview?.totalRecoveryAmount ?? 0)}
+          value={nairaFormatter.format(overview?.totalRecoveryAmount ?? 0)}
           icon={<Total_Membership_Recovery_Amount_Icon />}
           error={overviewError}
+          loading={overviewLoading}
         />
         <OverviewCard
           title="Total Input Disbursed"
-          value={overviewLoading ? '...' : numberFormatter.format(overview?.totalInputDisbursed ?? 0)}
+          value={numberFormatter.format(overview?.totalInputDisbursed ?? 0)}
           icon={<Total_Membership_Input_Disbursed_Icon />}
           error={overviewError}
+          loading={overviewLoading}
         />
       </div>
 
@@ -458,27 +466,13 @@ const OrganizationMembershipManagement = () => {
             </table>
           </div>
 
-          {totalPages > 1 && (
-            <div className="mt-4 flex items-center justify-center gap-2">
-              <button
-                type="button"
-                onClick={() => handlePageChange(pageNumber - 1)}
-                disabled={pageNumber === 1}
-                className="rounded-[10px] border border-[#e4e4e6] px-3 py-2 text-[13px] text-[#686868] disabled:opacity-50"
-              >
-                Prev
-              </button>
-              <span className="text-[13px] text-[#686868]">Page {pageNumber} of {totalPages}</span>
-              <button
-                type="button"
-                onClick={() => handlePageChange(pageNumber + 1)}
-                disabled={pageNumber === totalPages}
-                className="rounded-[10px] border border-[#059669] bg-[#059669] px-3 py-2 text-[13px] text-white disabled:opacity-50"
-              >
-                Next
-              </button>
-            </div>
-          )}
+          <TablePagination
+            pageNumber={pageNumber}
+            totalPages={totalPages}
+            onPageChange={handlePageChange}
+            variant="simple"
+            className="mt-4"
+          />
         </div>
       </div>
 
@@ -495,21 +489,6 @@ const OrganizationMembershipManagement = () => {
     </div>
   );
 };
-
-interface OverviewCardProps {
-  title: string;
-  value: string;
-  icon: React.ReactNode;
-  error: string | null;
-}
-
-const OverviewCard = ({ title, value, icon, error }: OverviewCardProps) => (
-  <div className="rounded-[14px] border border-[#e4e4e6] bg-white p-4">
-    <div className="mb-3">{icon}</div>
-    <p className="text-[13px] text-[#7a7a7a]">{title}</p>
-    <p className="mt-1 text-[20px] font-semibold leading-none text-[#1e1e1e]">{error ? '--' : value}</p>
-  </div>
-);
 
 export default OrganizationMembershipManagement;
 

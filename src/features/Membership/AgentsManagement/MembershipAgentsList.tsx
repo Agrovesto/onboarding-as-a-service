@@ -7,6 +7,7 @@ import { useNavigate } from 'react-router-dom';
 import { Plus_Icon } from '@/assets/images';
 import AddAgentDrawer from '@/components/membership/AddAgentDrawer';
 import AssignAgentToFarmerModal from '@/components/membership/AssignAgentToFarmerModal';
+import TablePagination from '@/components/ui/TablePagination';
 import { useAppSelector } from '@/hooks';
 import { getMembershipAgents } from '@/services/membership';
 import { selectBusinessCode } from '@/states/slices/businessReducer';
@@ -360,27 +361,13 @@ const MembershipAgentsList = () => {
           )}
         </div>
 
-        {effectiveTotalPages > 1 && (
-          <div className="flex items-center justify-center gap-2 my-8">
-            <button
-              type="button"
-              onClick={() => setPageNumber((p) => Math.max(1, p - 1))}
-              disabled={pageNumber === 1}
-              className="px-3 py-[10px] rounded-[12px] border border-[#e8e8e8] text-[13px] disabled:opacity-50"
-            >
-              Prev
-            </button>
-            <span className="text-[13px] text-[#686868]">Page {pageNumber} of {effectiveTotalPages}</span>
-            <button
-              type="button"
-              onClick={() => setPageNumber((p) => Math.min(effectiveTotalPages, p + 1))}
-              disabled={pageNumber >= effectiveTotalPages}
-              className="px-3 py-[10px] rounded-[12px] border border-[#e8e8e8] text-[13px] disabled:opacity-50"
-            >
-              Next
-            </button>
-          </div>
-        )}
+        <TablePagination
+          pageNumber={pageNumber}
+          totalPages={effectiveTotalPages}
+          onPageChange={setPageNumber}
+          variant="simple"
+          className="my-8"
+        />
       </div>
 
       {businessCode && (

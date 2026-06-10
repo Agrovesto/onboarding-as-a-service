@@ -7,6 +7,7 @@ import { Link, useNavigate, useParams } from 'react-router-dom';
 import { Farms_Icon, People_Icon, Total_Farmers_Icon, Total_Farmsize_Icon } from '@/assets/images';
 import StatCard from '@/components/dashboard/StatCard';
 import AssignAgentToFarmerModal from '@/components/membership/AssignAgentToFarmerModal';
+import TablePagination from '@/components/ui/TablePagination';
 import { useAppSelector } from '@/hooks';
 import {
   getMembershipAgentDetails,
@@ -107,11 +108,6 @@ const ViewMembershipAgent = () => {
   const formatDate = (dateString: string | undefined): string => {
     if (!dateString) return 'N/A';
     return moment(dateString).format('DD MMM YYYY');
-  };
-
-  const handlePageChange = (page: number) => {
-    if (page < 1 || page > totalPages) return;
-    setPageNumber(page);
   };
 
   if (isLoading) {
@@ -346,27 +342,13 @@ const ViewMembershipAgent = () => {
                   </div>
                 ))}
               </div>
-              {totalPages > 1 && (
-                <div className="px-6 py-4 border-t border-[#e4e4e6] flex items-center justify-between">
-                  <button
-                    type="button"
-                    onClick={() => handlePageChange(pageNumber - 1)}
-                    disabled={pageNumber === 1}
-                    className="px-4 py-2 border border-[#e4e4e6] rounded-[8px] text-[#686868] text-[14px] font-medium hover:bg-[#f9f9f9] disabled:opacity-50 disabled:cursor-not-allowed"
-                  >
-                    Prev
-                  </button>
-                  <span className="text-[14px] text-[#686868]">Page {pageNumber} of {totalPages}</span>
-                  <button
-                    type="button"
-                    onClick={() => handlePageChange(pageNumber + 1)}
-                    disabled={pageNumber === totalPages}
-                    className="px-4 py-2 border border-[#e4e4e6] rounded-[8px] text-[#686868] text-[14px] font-medium hover:bg-[#f9f9f9] disabled:opacity-50 disabled:cursor-not-allowed"
-                  >
-                    Next
-                  </button>
-                </div>
-              )}
+              <TablePagination
+                pageNumber={pageNumber}
+                totalPages={totalPages}
+                onPageChange={setPageNumber}
+                variant="simple"
+                className="border-t border-[#e4e4e6] px-6 py-4"
+              />
             </div>
           )}
 

@@ -7,6 +7,7 @@ import { Link, useNavigate } from 'react-router-dom';
 import { Plus_Icon, Linked_Icon, Unlink_Icon } from '@/assets/images';
 import AddFarmDrawer from '@/components/farm/AddFarmDrawer';
 import AddFarmerDrawer from '@/components/farmer/AddFarmerDrawer';
+import TablePagination from '@/components/ui/TablePagination';
 import { agentManagementApis } from '@/services/agent';
 import { Farmers, FarmersResponse, FarmListItem } from '@/services/agent/type';
 import { selectUser } from '@/states/slices/authReducer';
@@ -378,11 +379,6 @@ const FarmersList = () => {
     setDropdownIndex((prev) => (prev === index ? null : index));
   };
 
-  const handlePageChange = (page: number) => {
-    if (page < 1 || page > totalPages) return;
-    setPageNumber(page);
-  };
-
   const handleDrawerClose = () => {
     setIsDrawerOpen(false);
     void getFarmers();
@@ -590,7 +586,7 @@ const FarmersList = () => {
                           onChange={(e) =>
                             handleFarmTabFilterChange(
                               'documentUploaded',
-                              e.target.value as FarmTabFilterState['documentUploaded'],
+                              e.target.value,
                             )
                           }
                           className="w-full border border-[#e4e4e6] rounded-[8px] px-3 py-2 text-[13px] focus:outline-none focus:border-[#059669]"
@@ -608,7 +604,7 @@ const FarmersList = () => {
                           onChange={(e) =>
                             handleFarmTabFilterChange(
                               'mappingBucket',
-                              e.target.value as FarmTabFilterState['mappingBucket'],
+                              e.target.value,
                             )
                           }
                           className="w-full border border-[#e4e4e6] rounded-[8px] px-3 py-2 text-[13px] focus:outline-none focus:border-[#059669]"
@@ -901,48 +897,14 @@ const FarmersList = () => {
           </div>
 
           {/* Pagination */}
-          {totalPages > 0 && (
-            <div className="flex items-center justify-center gap-2 my-8">
-              <button
-                onClick={() => handlePageChange(pageNumber - 1)}
-                disabled={pageNumber === 1}
-                className={`px-3 py-[10px] rounded-[12px] border border-[#e8e8e8] text-[13px] ${pageNumber === 1
-                  ? 'bg-[#f7f7f7] text-[#989898] cursor-not-allowed'
-                  : 'bg-white text-[#989898] hover:bg-[#f1f1f3]'
-                  }`}
-              >
-                Prev
-              </button>
-
-              {Array.from({ length: Math.min(5, totalPages) }, (_, i) => {
-                const page = i + 1;
-                const isActive = page === pageNumber;
-                return (
-                  <button
-                    key={page}
-                    onClick={() => handlePageChange(page)}
-                    className={`w-9 h-[36px] rounded-[12px] text-[13px] ${isActive
-                      ? 'bg-[#059669] text-white shadow-[0px_1px_2px_0px_rgba(16,24,40,0.05)]'
-                      : 'bg-white text-[#989898] hover:bg-[#f1f1f3]'
-                      }`}
-                  >
-                    {page}
-                  </button>
-                );
-              })}
-
-              <button
-                onClick={() => handlePageChange(pageNumber + 1)}
-                disabled={pageNumber >= totalPages}
-                className={`px-3 py-[10px] rounded-[12px] text-[13px] ${pageNumber >= totalPages
-                  ? 'bg-[#f7f7f7] text-[#989898] cursor-not-allowed'
-                  : 'bg-[#059669] text-white hover:bg-[#047857]'
-                  }`}
-              >
-                Next
-              </button>
-            </div>
-          )}
+          <TablePagination
+            pageNumber={pageNumber}
+            totalPages={totalPages}
+            onPageChange={setPageNumber}
+            variant="numbered"
+            showEllipsis={false}
+            className="my-8"
+          />
 
         </div>
       )}

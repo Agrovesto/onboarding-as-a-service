@@ -9,10 +9,11 @@ import {
 } from 'lucide-react';
 import moment from 'moment';
 import type { ReactNode } from 'react';
-import { Fragment, useCallback, useEffect, useMemo, useState } from 'react';
+import { Fragment, useCallback, useEffect, useState } from 'react';
 import toast from 'react-hot-toast';
 
 import { Active_Loans_Icon, Outstanding_Balance_Icon, Total_Loan_Issued_Icon, Total_Loan_Repaid_Icon } from '@/components/iconSvgs';
+import TablePagination from '@/components/ui/TablePagination';
 import { nairaFormatter } from '@/features/Organization/FarmersManagement/organizationFarmerFormatters';
 import {
   getOrganizationFarmerFinancingDetail,
@@ -30,18 +31,6 @@ const FINANCING_PAGE_SIZE = 10;
 const formatFinancingDate = (dateString: string | undefined): string => {
   if (!dateString) return 'N/A';
   return moment(dateString).format('D MMM, YYYY');
-};
-
-const getVisiblePageNumbers = (currentPage: number, totalPages: number): number[] => {
-  const maxButtons = 5;
-  if (totalPages <= maxButtons) {
-    return Array.from({ length: totalPages }, (_, i) => i + 1);
-  }
-  let end = Math.min(totalPages, Math.max(currentPage + 2, maxButtons));
-  let start = Math.max(1, end - maxButtons + 1);
-  end = Math.min(totalPages, start + maxButtons - 1);
-  start = Math.max(1, end - maxButtons + 1);
-  return Array.from({ length: end - start + 1 }, (_, i) => start + i);
 };
 
 const isFinancingStatusActive = (status: string): boolean =>
@@ -133,11 +122,6 @@ const OrganizationFarmerFinancingTab = ({
   useEffect(() => {
     void loadOverviewAndHistory();
   }, [loadOverviewAndHistory]);
-
-  const visiblePages = useMemo(
-    () => getVisiblePageNumbers(financingPage, totalPages),
-    [financingPage, totalPages],
-  );
 
   // open detail for row
   const openDetailForRow = useCallback(
@@ -356,40 +340,15 @@ const OrganizationFarmerFinancingTab = ({
           </table>
         </div>
 
-        {totalPages > 1 && (
-          <div className="mt-4 mb-10 flex flex-wrap items-center justify-center gap-2">
-            <button
-              type="button"
-              onClick={() => setFinancingPage((p) => Math.max(1, p - 1))}
-              disabled={financingPage <= 1 || loading}
-              className="rounded-[10px] border border-[#e4e4e6] px-3 py-2 text-[13px] text-[#686868] disabled:cursor-not-allowed disabled:opacity-50"
-            >
-              Prev
-            </button>
-            {visiblePages.map((p) => (
-              <button
-                key={p}
-                type="button"
-                onClick={() => setFinancingPage(p)}
-                disabled={loading}
-                className={`min-w-[36px] rounded-[10px] px-3 py-2 text-[13px] font-medium ${p === financingPage
-                  ? 'bg-[#059669] text-white'
-                  : 'border border-[#e4e4e6] text-[#686868] hover:bg-[#fafafa]'
-                  } disabled:opacity-50`}
-              >
-                {p}
-              </button>
-            ))}
-            <button
-              type="button"
-              onClick={() => setFinancingPage((p) => Math.min(totalPages, p + 1))}
-              disabled={financingPage >= totalPages || loading}
-              className="rounded-[10px] border border-[#059669] bg-[#059669] px-3 py-2 text-[13px] text-white disabled:cursor-not-allowed disabled:opacity-50"
-            >
-              Next
-            </button>
-          </div>
-        )}
+        <TablePagination
+          pageNumber={financingPage}
+          totalPages={totalPages}
+          onPageChange={setFinancingPage}
+          variant="numbered"
+          showEllipsis={false}
+          disabled={loading}
+          className="mt-4 mb-10"
+        />
       </div>
 
       <Transition appear show={detailOpen} as={Fragment}>

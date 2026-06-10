@@ -587,9 +587,11 @@ export const OrganizationMembershipFarmerFaceCapture = async (params: {
 export const OrganizationMembershipFarmers = async (params: {
   businessCode: string;
   userId: string;
+  pageNumber?: number;
+  pageSize?: number;
 }): Promise<OrganizationMembershipFarmersResponse> => {
   const response = await API.get<OrganizationMembershipFarmersResponse>(
-    `/api/v2/organization/membership/farmers?businessCode=${params.businessCode}&userId=${params.userId}`,
+    `/api/v2/organization/membership/farmers?businessCode=${params.businessCode}&userId=${params.userId}&pageNumber=${params.pageNumber}&pageSize=${params.pageSize}`,
   );
   return response.data;
 };

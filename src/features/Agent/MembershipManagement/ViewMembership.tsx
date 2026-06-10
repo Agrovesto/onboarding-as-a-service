@@ -10,6 +10,7 @@ import { Farm_Mapping_Progress_Icon, People_Icon, Total_Farmers_Icon, Farms_Icon
 import StatCard from '@/components/dashboard/StatCard';
 import AddFarmerDrawer from '@/components/farmer/AddFarmerDrawer';
 import BulkUploadModal from '@/components/membership/BulkUploadModal';
+import TablePagination from '@/components/ui/TablePagination';
 import { getMemberships, getFarmersByMembership } from '@/services/agent';
 import { Membership } from '@/services/agent/type';
 import { getMembershipDashboard } from '@/services/membership';
@@ -147,11 +148,6 @@ const ViewMembership = () => {
   const formatDate = (dateString: string | undefined): string => {
     if (!dateString) return 'N/A';
     return moment(dateString).format('MMM DD, YYYY');
-  };
-
-  const handlePageChange = (page: number) => {
-    if (page < 1 || page > totalPages) return;
-    setPageNumber(page);
   };
 
   useEffect(() => {
@@ -681,41 +677,16 @@ const ViewMembership = () => {
               </div>
 
               {/* Pagination */}
-              {!hasActiveFilters && totalPages > 1 && (
-                <div className="px-6 py-4 border-t border-[#e4e4e6] flex items-center justify-between">
-                  <button
-                    onClick={() => handlePageChange(pageNumber - 1)}
-                    disabled={pageNumber === 1}
-                    className="px-4 py-2 border border-[#e4e4e6] rounded-[8px] text-[#686868] text-[14px] font-medium hover:bg-[#f9f9f9] disabled:opacity-50 disabled:cursor-not-allowed"
-                  >
-                    Prev
-                  </button>
-                  <div className="flex items-center gap-2">
-                    {Array.from({ length: Math.min(5, totalPages) }, (_, i) => {
-                      const page = i + 1;
-                      return (
-                        <button
-                          key={page}
-                          onClick={() => handlePageChange(page)}
-                          className={`px-3 py-1 rounded-[8px] text-[14px] font-medium ${pageNumber === page
-                            ? 'bg-[#059669] text-white'
-                            : 'text-[#686868] hover:bg-[#f9f9f9]'
-                            }`}
-                        >
-                          {page}
-                        </button>
-                      );
-                    })}
-                  </div>
-                  <button
-                    onClick={() => handlePageChange(pageNumber + 1)}
-                    disabled={pageNumber === totalPages}
-                    className="px-4 py-2 border border-[#e4e4e6] rounded-[8px] text-[#686868] text-[14px] font-medium hover:bg-[#f9f9f9] disabled:opacity-50 disabled:cursor-not-allowed"
-                  >
-                    Next
-                  </button>
-                </div>
-              )}
+              {!hasActiveFilters ? (
+                <TablePagination
+                  pageNumber={pageNumber}
+                  totalPages={totalPages}
+                  onPageChange={setPageNumber}
+                  variant="numbered"
+                  showEllipsis={false}
+                  className="border-t border-[#e4e4e6] px-6 py-4"
+                />
+              ) : null}
             </div>
           )}
         </div>

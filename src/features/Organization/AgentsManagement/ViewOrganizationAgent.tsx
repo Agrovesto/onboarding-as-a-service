@@ -6,6 +6,7 @@ import { Link, useParams } from 'react-router-dom';
 
 import { Total_Agent_Product_Sold_Icon, Total_Agent_Equity_Paid_Icon, Total_Agent_Input_Disbursed_Icon, Total_Agent_Subscribers_Icon } from '@/components/iconSvgs';
 import Modal from '@/components/ui/modal';
+import TablePagination from '@/components/ui/TablePagination';
 import AddOrganizationAgentDrawer, {
   type InitialAgentValues,
 } from '@/features/Organization/AgentsManagement/AddOrganizationAgentDrawer';
@@ -452,31 +453,12 @@ const ViewOrganizationAgent = () => {
                       ))}
                     </div>
                   </div>
-                  {activityTotalPages > 1 && (
-                    <div className="flex flex-wrap items-center justify-center gap-2">
-                      <button
-                        type="button"
-                        onClick={() => setActivityPageNumber((p) => Math.max(1, p - 1))}
-                        disabled={activityPageNumber <= 1}
-                        className="rounded-[10px] border border-[#e4e4e6] px-3 py-2 text-[13px] text-[#686868] transition-colors hover:bg-[#fafafa] disabled:cursor-not-allowed disabled:opacity-50"
-                      >
-                        Prev
-                      </button>
-                      <span className="text-[13px] text-[#686868]">
-                        Page {activityPageNumber} of {activityTotalPages}
-                      </span>
-                      <button
-                        type="button"
-                        onClick={() =>
-                          setActivityPageNumber((p) => Math.min(activityTotalPages, p + 1))
-                        }
-                        disabled={activityPageNumber >= activityTotalPages}
-                        className="rounded-[10px] border border-[#059669] bg-[#059669] px-3 py-2 text-[13px] text-white transition-colors hover:bg-[#047857] disabled:cursor-not-allowed disabled:opacity-50"
-                      >
-                        Next
-                      </button>
-                    </div>
-                  )}
+                  <TablePagination
+                    pageNumber={activityPageNumber}
+                    totalPages={activityTotalPages}
+                    onPageChange={setActivityPageNumber}
+                    variant="simple"
+                  />
                 </>
               )}
             </div>
