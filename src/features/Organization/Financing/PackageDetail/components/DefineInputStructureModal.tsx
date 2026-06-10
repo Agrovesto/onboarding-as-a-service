@@ -47,6 +47,7 @@ const DefineInputStructureModal: React.FC<DefineInputStructureModalProps> = ({
   const [organizationProductId, setOrganizationProductId] = useState<number>(0);
   const [quantity, setQuantity] = useState<string>('');
   const [unitCost, setUnitCost] = useState<string>('');
+  const [amount, setAmount] = useState<string>('');
   const [isSubmitting, setIsSubmitting] = useState<boolean>(false);
 
   const loadProducts = useCallback(async (): Promise<void> => {
@@ -77,6 +78,7 @@ const DefineInputStructureModal: React.FC<DefineInputStructureModalProps> = ({
     setOrganizationProductId(inputRow.organizationProductId);
     setQuantity(String(inputRow.quantity));
     setUnitCost(String(inputRow.unitCost));
+    setAmount(String(inputRow.totalCost));
     setStructureMode(inputRow.inputType.toLowerCase().includes('monet') ? 'monetary' : 'physical');
   }, [isOpen, inputRow]);
 
@@ -95,6 +97,41 @@ const DefineInputStructureModal: React.FC<DefineInputStructureModalProps> = ({
 
     const parsedQuantity = Number(quantity);
     const parsedUnitCost = Number(unitCost);
+    const parsedAmount = Number(amount);
+
+    if (structureMode === 'monetary') {
+      if (!Number.isFinite(parsedAmount) || parsedAmount <= 0) {
+        toast.error('Please enter a valid amount.');
+        return;
+      }
+
+      setIsSubmitting(true);
+      try {
+        const response = await changeInputPackage(
+          { businessCode },
+          packageId,
+          inputRow.inputId,
+          {
+            organizationProductId: inputRow.organizationProductId,
+            quantity: 1,
+            unitCost: parsedAmount,
+          },
+        );
+        if (!response.succeeded) {
+          toast.error(response.message || 'Failed to save input structure.');
+          return;
+        }
+        toast.success(response.message || 'Input structure updated.');
+        onSuccess();
+        onClose();
+      } catch (error) {
+        console.error('Failed to change package input', error);
+        toast.error('Failed to save input structure.');
+      } finally {
+        setIsSubmitting(false);
+      }
+      return;
+    }
 
     if (!organizationProductId || organizationProductId <= 0) {
       toast.error('Please select an input type.');
@@ -178,63 +215,79 @@ const DefineInputStructureModal: React.FC<DefineInputStructureModalProps> = ({
             </button>
           </div>
 
-          <div>
-            <label className="mb-1 block text-[13px] text-[#686868]">Input Type</label>
-            {productsLoading ? (
-              <div className="flex items-center gap-2 text-[13px] text-[#686868]">
-                <Loader2 className="h-4 w-4 animate-spin" />
-                Loading products...
-              </div>
-            ) : (
-              <select
-                value={organizationProductId > 0 ? String(organizationProductId) : ''}
-                onChange={(event) => setOrganizationProductId(Number(event.target.value))}
-                className={FIELD_SELECT_CLASS}
-              >
-                <option value="">Select</option>
-                {products.map((product) => (
-                  <option key={product.id} value={product.id}>
-                    {product.productName}
-                  </option>
-                ))}
-              </select>
-            )}
-          </div>
-
-          <div className="grid grid-cols-2 gap-4">
+          {structureMode === 'monetary' ? (
             <div>
-              <label className="mb-1 block text-[13px] text-[#686868]">Quantity</label>
+              <label className="mb-1 block text-[13px] text-[#686868]">Amount</label>
               <input
                 type="number"
                 min={0}
-                value={quantity}
-                onChange={(event) => setQuantity(event.target.value)}
-                placeholder="Enter quantity"
+                value={amount}
+                onChange={(event) => setAmount(event.target.value)}
+                placeholder="Enter amount"
                 className={FIELD_INPUT_CLASS}
               />
             </div>
-            <div>
-              <label className="mb-1 block text-[13px] text-[#686868]">Unit</label>
-              <input
-                type="text"
-                value={unitLabel}
-                readOnly
-                className={`${FIELD_INPUT_CLASS} bg-[#f9fafb] text-[#686868]`}
-              />
-            </div>
-          </div>
+          ) : (
+            <>
+              <div>
+                <label className="mb-1 block text-[13px] text-[#686868]">Input Type</label>
+                {productsLoading ? (
+                  <div className="flex items-center gap-2 text-[13px] text-[#686868]">
+                    <Loader2 className="h-4 w-4 animate-spin" />
+                    Loading products...
+                  </div>
+                ) : (
+                  <select
+                    value={organizationProductId > 0 ? String(organizationProductId) : ''}
+                    onChange={(event) => setOrganizationProductId(Number(event.target.value))}
+                    className={FIELD_SELECT_CLASS}
+                  >
+                    <option value="">Select</option>
+                    {products.map((product) => (
+                      <option key={product.id} value={product.id}>
+                        {product.productName}
+                      </option>
+                    ))}
+                  </select>
+                )}
+              </div>
 
-          <div>
-            <label className="mb-1 block text-[13px] text-[#686868]">Unit Cost</label>
-            <input
-              type="number"
-              min={0}
-              value={unitCost}
-              onChange={(event) => setUnitCost(event.target.value)}
-              placeholder="Enter cost"
-              className={FIELD_INPUT_CLASS}
-            />
-          </div>
+              <div className="grid grid-cols-2 gap-4">
+                <div>
+                  <label className="mb-1 block text-[13px] text-[#686868]">Quantity</label>
+                  <input
+                    type="number"
+                    min={0}
+                    value={quantity}
+                    onChange={(event) => setQuantity(event.target.value)}
+                    placeholder="Enter quantity"
+                    className={FIELD_INPUT_CLASS}
+                  />
+                </div>
+                <div>
+                  <label className="mb-1 block text-[13px] text-[#686868]">Unit</label>
+                  <input
+                    type="text"
+                    value={unitLabel}
+                    readOnly
+                    className={`${FIELD_INPUT_CLASS} bg-[#f9fafb] text-[#686868]`}
+                  />
+                </div>
+              </div>
+
+              <div>
+                <label className="mb-1 block text-[13px] text-[#686868]">Unit Cost</label>
+                <input
+                  type="number"
+                  min={0}
+                  value={unitCost}
+                  onChange={(event) => setUnitCost(event.target.value)}
+                  placeholder="Enter cost"
+                  className={FIELD_INPUT_CLASS}
+                />
+              </div>
+            </>
+          )}
         </div>
 
         <div className="mt-6 flex gap-3">

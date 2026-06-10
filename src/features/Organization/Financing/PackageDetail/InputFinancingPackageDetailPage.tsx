@@ -5,13 +5,13 @@ import { Link, useNavigate, useParams } from 'react-router-dom';
 
 import InputFinancingTabBar from '../components/InputFinancingTabBar';
 
+import DeactivatePackageModal from './components/DeactivatePackageModal';
 import FinancialStructureTab from './tabs/FinancialStructureTab';
 import PackageInputsTab from './tabs/PackageInputsTab';
 import RepaymentBreakdownTab from './tabs/RepaymentBreakdownTab';
 
 import StatusBadge from '@/components/common/StatusBadge';
 import { Product_Detail_Icon } from '@/components/iconSvgs';
-import ConfirmDeleteModal from '@/components/ui/ConfirmDeleteModal';
 import { useAppSelector } from '@/hooks';
 import {
   deactivateInputPackage,
@@ -239,11 +239,9 @@ const InputFinancingPackageDetailPage: React.FC = () => {
         )}
       </div>
 
-      <ConfirmDeleteModal
+      <DeactivatePackageModal
         isOpen={isDeactivateOpen}
-        title="Deactivate package"
-        description="Are you sure you want to deactivate this financing package?"
-        confirmText="Deactivate"
+        packageName={detail?.name ?? 'this'}
         isSubmitting={isDeactivating}
         onCancel={() => setIsDeactivateOpen(false)}
         onConfirm={() => void handleDeactivate()}

@@ -29,7 +29,7 @@ export const updateInputPackage = async (params: { businessCode: string }, id: n
 }
 
 export const deactivateInputPackage = async (params: { businessCode: string }, packageId: number) => {
-    const response = await API.put<ActionResponse>(`/api/v2/input-financing/deactivate-package?businessCode=${params.businessCode}&packageId=${packageId}`);
+    const response = await API.delete<ActionResponse>(`/api/v2/input-financing/deactivate-package?businessCode=${params.businessCode}&packageId=${packageId}`);
     return response.data;
 }
 
@@ -45,7 +45,7 @@ export const removeInputFromPackage = async (params: { businessCode: string }, p
 
 // Endpoints for Subscirbers
 export const addSubscriberToInputFinancing = async (params: { businessCode: string }, packageId: number, payload: AddSubscriberToInputPackagePayload) => {
-    const response = await API.put<ActionResponse>(`/api/v2/input-financing/add-subscriber?businessCode=${params.businessCode}&packageId=${packageId}`, payload);
+    const response = await API.post<ActionResponse>(`/api/v2/input-financing/add-subscriber?businessCode=${params.businessCode}&packageId=${packageId}`, payload);
     return response.data;
 }
 
