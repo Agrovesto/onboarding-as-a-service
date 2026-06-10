@@ -60,8 +60,10 @@ export const approveSubscriberForInputFinancing = async (params: { businessCode:
 }
 
 export const exportSubscribersForInputFinancing = async (params: { businessCode: string }, viewType: SubscriberType, format: ExportFormat) => {
-    const response = await API.get<ActionResponse>(`/api/v2/input-financing/export-subscription?businessCode=${params.businessCode}&viewType=${viewType}&format=${format}`);
-    return response.data;
+    const response = await API.get<Blob>(`/api/v2/input-financing/export-subscription?businessCode=${params.businessCode}&viewType=${viewType}&format=${format}`, {
+        responseType: 'blob',
+    });
+    return response;
 }
 
 export const getInputFinancingDashboard = async (params: { businessCode: string }) => {

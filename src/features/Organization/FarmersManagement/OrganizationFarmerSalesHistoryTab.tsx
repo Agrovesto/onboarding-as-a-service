@@ -1,12 +1,21 @@
 import { Menu, Transition } from '@headlessui/react';
-import { Banknote, ChevronDown, Download, Filter, ShoppingBag, UserRound } from 'lucide-react';
-import moment from 'moment';
+import { ChevronDown, Filter } from 'lucide-react';
 import type { ReactNode } from 'react';
-import { Fragment, useCallback, useEffect, useMemo, useState } from 'react';
+import { Fragment, useEffect, useMemo, useState } from 'react';
 import toast from 'react-hot-toast';
 
 import { Average_Sale_Value_Icon, Revenue_Icon, Volume_Sold_Icon } from '@/assets/images';
+import TableExportMenu from '@/components/ui/TableExportMenu';
 import { nairaFormatter } from '@/features/Organization/FarmersManagement/organizationFarmerFormatters';
+import {
+  exportSalesHistoryToCsv,
+  formatSalesTableDate,
+  getDisplayProductSold,
+  getDisplayUnitPriceNumber,
+  getPaymentStatusLabel,
+  getSalesRowRawDate,
+  getTotalValueNumber,
+} from '@/features/Organization/FarmersManagement/utils/exportSalesHistory';
 import {
   getOrganizationFarmerSalesHistory,
   getOrganizationFarmerSalesOverview,
@@ -15,14 +24,10 @@ import type {
   GetOrganizationFarmerSalesOverviewResponse,
   OrganizationFarmerSalesHistoryItem,
 } from '@/services/organization/type';
-
-const formatSalesTableDate = (dateString: string | undefined): string => {
-  if (!dateString) return 'N/A';
-  return moment(dateString).format('D MMM, YYYY');
-};
-
-const getSalesRowRawDate = (row: OrganizationFarmerSalesHistoryItem): string | undefined =>
-  row.timeStamp ?? row.transactionDate ?? row.date;
+import {
+  CLIENT_TABLE_EXPORT_OPTIONS,
+  type ClientTableExportFormat,
+} from '@/utils/clientTableExportOptions';
 
 type SalesPaymentFilter = 'all' | 'paid' | 'pending' | 'cancelled';
 
@@ -34,35 +39,6 @@ const getPaymentFilterBucket = (row: OrganizationFarmerSalesHistoryItem): SalesP
   if (raw.includes('pending')) return 'pending';
   if (raw.includes('paid')) return 'paid';
   return 'other';
-};
-
-const getDisplayProductSold = (row: OrganizationFarmerSalesHistoryItem): string =>
-  row.productSold ?? row.inputType ?? row.transactionType ?? 'N/A';
-
-const getTotalValueNumber = (row: OrganizationFarmerSalesHistoryItem): number | undefined => {
-  if (typeof row.totalValue === 'number') return row.totalValue;
-  if (typeof row.amount === 'number') return row.amount;
-  return undefined;
-};
-
-const getDisplayUnitPriceNumber = (row: OrganizationFarmerSalesHistoryItem): number | undefined => {
-  if (typeof row.unitPrice === 'number') return row.unitPrice;
-  const total = getTotalValueNumber(row);
-  const qty = row.quantity;
-  if (typeof total === 'number' && typeof qty === 'number' && qty !== 0) {
-    return total / qty;
-  }
-  return undefined;
-};
-
-const getPaymentStatusLabel = (row: OrganizationFarmerSalesHistoryItem): string =>
-  row.paymentStatus ?? row.status ?? 'N/A';
-
-const escapeCsvCell = (value: string): string => {
-  if (/[",\n\r]/.test(value)) {
-    return `"${value.replace(/"/g, '""')}"`;
-  }
-  return value;
 };
 
 type SalesOverviewData = GetOrganizationFarmerSalesOverviewResponse['data'];
@@ -111,57 +87,39 @@ const OrganizationFarmerSalesHistoryTab = ({
   const [salesOverview, setSalesOverview] = useState<SalesOverviewData | null>(null);
   const [salesOverviewError, setSalesOverviewError] = useState<string | null>(null);
   const [salesPaymentFilter, setSalesPaymentFilter] = useState<SalesPaymentFilter>('all');
+  const [exporting, setExporting] = useState<boolean>(false);
 
   const salesRowsFiltered = useMemo(() => {
     if (salesPaymentFilter === 'all') return salesHistoryRows;
     return salesHistoryRows.filter((row) => getPaymentFilterBucket(row) === salesPaymentFilter);
   }, [salesHistoryRows, salesPaymentFilter]);
 
-  const handleExportSalesCsv = useCallback((): void => {
+  const handleExportSales = async (format: ClientTableExportFormat): Promise<void> => {
     if (salesRowsFiltered.length === 0) {
       toast.error('No rows to export.');
       return;
     }
-    const headers = [
-      'S/n',
-      'Date',
-      'Product Sold',
-      'Quantity',
-      'Unit Price',
-      'Total Value',
-      'Payment Status',
-    ];
-    const lines = salesRowsFiltered.map((row, index) => {
-      const dateRaw = getSalesRowRawDate(row);
-      const qty =
-        typeof row.quantity === 'number'
-          ? `${row.quantity.toLocaleString('en-NG')} Units`
-          : 'N/A';
-      const unit = getDisplayUnitPriceNumber(row);
-      const total = getTotalValueNumber(row);
-      const cells = [
-        String(index + 1),
-        formatSalesTableDate(dateRaw),
-        getDisplayProductSold(row),
-        qty,
-        typeof unit === 'number' ? nairaFormatter.format(unit) : 'N/A',
-        typeof total === 'number' ? nairaFormatter.format(total) : 'N/A',
-        getPaymentStatusLabel(row),
-      ];
-      return cells.map((c) => escapeCsvCell(c)).join(',');
-    });
-    const csvContent = [headers.map((h) => escapeCsvCell(h)).join(','), ...lines].join('\n');
-    const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
-    const url = URL.createObjectURL(blob);
-    const anchor = document.createElement('a');
-    anchor.href = url;
-    anchor.download = `sales-history-${farmerUserId || 'farmer'}.csv`;
-    document.body.appendChild(anchor);
-    anchor.click();
-    document.body.removeChild(anchor);
-    URL.revokeObjectURL(url);
-    toast.success('CSV downloaded.');
-  }, [salesRowsFiltered, farmerUserId]);
+
+    if (format === 'pdf') {
+      setExporting(true);
+      try {
+        const { exportSalesHistoryToPdf } = await import(
+          '@/features/Organization/FarmersManagement/utils/exportSalesHistory'
+        );
+        exportSalesHistoryToPdf(salesRowsFiltered, farmerUserId);
+        toast.success('Export downloaded.');
+      } catch (exportError) {
+        console.error('Failed to export sales history PDF', exportError);
+        toast.error('Failed to export sales history.');
+      } finally {
+        setExporting(false);
+      }
+      return;
+    }
+
+    exportSalesHistoryToCsv(salesRowsFiltered, farmerUserId);
+    toast.success('Export downloaded.');
+  };
 
 
   // fetch sales history
@@ -315,15 +273,13 @@ const OrganizationFarmerSalesHistoryTab = ({
               </Menu.Items>
             </Transition>
           </Menu>
-          <button
-            type="button"
-            onClick={handleExportSalesCsv}
+          <TableExportMenu
+            options={CLIENT_TABLE_EXPORT_OPTIONS}
+            onExport={(format) => void handleExportSales(format)}
             disabled={salesRowsFiltered.length === 0 || salesHistoryLoading}
-            className="inline-flex w-full items-center justify-center gap-2 rounded-[12px] bg-[#059669] px-4 py-2 text-[13px] font-medium text-white transition-colors hover:bg-[#047857] disabled:cursor-not-allowed disabled:opacity-50 sm:w-auto"
-          >
-            <Download className="h-4 w-4" aria-hidden />
-            Export CSV
-          </button>
+            exporting={exporting}
+            className="inline-flex w-full items-center justify-center gap-2 rounded-[12px] border border-[#e4e4e6] bg-white px-4 py-2 text-[13px] font-medium text-[#686868] hover:bg-[#fafafa] disabled:cursor-not-allowed disabled:opacity-50 sm:w-auto"
+          />
         </div>
 
         <div className="overflow-x-auto rounded-[12px] border border-[#efeff3]">

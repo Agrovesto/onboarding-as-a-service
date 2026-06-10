@@ -1,6 +1,5 @@
-import { Menu, Transition } from '@headlessui/react';
-import { ChevronDown, Plus } from 'lucide-react';
-import { Fragment, useCallback, useEffect, useMemo, useState } from 'react';
+import { Plus } from 'lucide-react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import toast from 'react-hot-toast';
 
 import InputFinancingTabBar from '../components/InputFinancingTabBar';
@@ -21,7 +20,7 @@ import {
 
 import StatusBadge from '@/components/common/StatusBadge';
 import TablePagination from '@/components/common/TablePagination';
-import { Export_Icon } from '@/components/iconSvgs';
+import TableExportMenu from '@/components/ui/TableExportMenu';
 import { useAppSelector } from '@/hooks';
 import {
   exportSubscribersForInputFinancing,
@@ -29,6 +28,7 @@ import {
 } from '@/services/organization/input-financing/inputfinancing.service';
 import type { GetSubscribersForInputFinancingResponse } from '@/services/organization/input-financing/inputfinancing.service.types';
 import { selectBusinessCode } from '@/states/slices/businessReducer';
+import { downloadFileFromResponse } from '@/utils/downloadFileFromResponse';
 import { ExportFormat } from '@/utils/functions/Enums';
 
 type SubscriberRow = GetSubscribersForInputFinancingResponse['data'][number];
@@ -103,6 +103,31 @@ const SubscribersTab: React.FC = () => {
 
   const handleExport = async (format: ExportFormat): Promise<void> => {
     if (!businessCode || exporting) return;
+
+    // PDF is generated client-side so column widths/orientation stay readable.
+    if (format === ExportFormat.PDF) {
+      if (subscribers.length === 0) {
+        toast.error('No subscribers to export.');
+        return;
+      }
+      setExporting(true);
+      try {
+        const { exportSubscribersToPdf } = await import('../utils/exportSubscribersToPdf');
+        exportSubscribersToPdf(
+          subscribers,
+          SUBSCRIBER_STATUS_LABELS[activeStatusTab],
+          `${activeStatusTab}_subscriptions`,
+        );
+        toast.success('Export downloaded.');
+      } catch (exportError) {
+        console.error('Failed to generate subscribers PDF', exportError);
+        toast.error('Failed to export subscribers.');
+      } finally {
+        setExporting(false);
+      }
+      return;
+    }
+
     setExporting(true);
     try {
       const response = await exportSubscribersForInputFinancing(
@@ -110,11 +135,8 @@ const SubscribersTab: React.FC = () => {
         SUBSCRIBER_STATUS_TO_VIEW_TYPE[activeStatusTab],
         format,
       );
-      if (!response.succeeded) {
-        toast.error(response.message || 'Failed to export subscribers.');
-        return;
-      }
-      toast.success(response.message || 'Export started.');
+      downloadFileFromResponse(response, `${activeStatusTab}_subscriptions.xlsx`);
+      toast.success('Export downloaded.');
     } catch (exportError) {
       console.error('Failed to export input financing subscribers', exportError);
       toast.error('Failed to export subscribers.');
@@ -142,43 +164,11 @@ const SubscribersTab: React.FC = () => {
           {SUBSCRIBER_STATUS_DESCRIPTIONS[activeStatusTab]}
         </p>
         <div className="flex flex-wrap items-center gap-3">
-          <Menu as="div" className="relative inline-block text-left">
-            <Menu.Button
-              disabled={exporting}
-              className="inline-flex items-center gap-2 rounded-[14px] border border-[#e4e4e6] bg-white px-4 py-2 text-[14px] text-[#686868] hover:bg-[#f9fafb] disabled:opacity-50"
-            >
-              <Export_Icon />
-              {exporting ? 'Exporting...' : 'Export'}
-              <ChevronDown className="h-4 w-4" />
-            </Menu.Button>
-            <Transition
-              as={Fragment}
-              enter="transition ease-out duration-100"
-              enterFrom="transform opacity-0 scale-95"
-              enterTo="transform opacity-100 scale-100"
-              leave="transition ease-in duration-75"
-              leaveFrom="transform opacity-100 scale-100"
-              leaveTo="transform opacity-0 scale-95"
-            >
-              <Menu.Items className="absolute right-0 z-20 mt-2 w-36 origin-top-right rounded-[12px] border border-[#e8e8e8] bg-white p-1 shadow-lg focus:outline-none">
-                {EXPORT_FORMAT_OPTIONS.map((option) => (
-                  <Menu.Item key={option.format}>
-                    {({ active }) => (
-                      <button
-                        type="button"
-                        onClick={() => void handleExport(option.format)}
-                        className={`flex w-full items-center rounded-[10px] px-3 py-2 text-left text-[13px] ${
-                          active ? 'bg-[#f6f6f6] text-[#1e1e1e]' : 'text-[#686868]'
-                        }`}
-                      >
-                        {option.label}
-                      </button>
-                    )}
-                  </Menu.Item>
-                ))}
-              </Menu.Items>
-            </Transition>
-          </Menu>
+          <TableExportMenu<ExportFormat>
+            options={EXPORT_FORMAT_OPTIONS}
+            onExport={(format) => void handleExport(format)}
+            exporting={exporting}
+          />
           <button
             type="button"
             className="inline-flex items-center gap-2 rounded-[14px] border border-[#059669] bg-[#059669] px-4 py-2 text-[14px] text-white shadow-[0px_1px_2px_0px_rgba(12,156,111,0.48)] hover:bg-[#047857]"
