@@ -7,7 +7,7 @@ import {
 } from "../admin/agents/types";
 import { ApiResponse } from "../admin/warehouses/types";
 
-import { FarmerCredit, FarmerDetailDto, NINVerificationResponse, NinValidationResult } from "./type";
+import { FarmerCredit, FarmerDetailDto, GetInputFinancingCategoriesResponse, NINVerificationResponse, NinValidationResult, WalletProviderResponse } from "./type";
 
 import { API } from "@/config";
 
@@ -158,5 +158,14 @@ export const sharedApis = {
     );
     return response.data;
   },
+  getWalletProviders: async () => {
+    const response = await API.get<WalletProviderResponse>(`/api/lov/wallet/provider`);
+    return response.data;
+  },
+
+  getInputFinancingCategories: async (params: { businessCode: string }) => {
+    const response = await API.get<GetInputFinancingCategoriesResponse>(`/api/lov/inputfinancing-categories?businessCode=${params.businessCode}`);
+    return response.data;
+  }
   //FarmerCredit
 };
