@@ -5,10 +5,17 @@ import toast from 'react-hot-toast';
 import Modal from '@/components/ui/modal';
 import { useAppSelector } from '@/hooks';
 import { getProducts } from '@/services/organization';
-import { changeInputPackage } from '@/services/organization/input-financing/inputfinancing.service';
-import type { GetPackagesDetailsResponse } from '@/services/organization/input-financing/inputfinancing.service.types';
+import {
+  addInputToPackage,
+  changeInputPackage,
+} from '@/services/organization/input-financing/inputfinancing.service';
+import type {
+  ChangePackageInputPayload,
+  GetPackagesDetailsResponse,
+} from '@/services/organization/input-financing/inputfinancing.service.types';
 import type { GetProductsResponse } from '@/services/organization/type';
 import { selectBusinessCode } from '@/states/slices/businessReducer';
+import { getApiErrorMessage } from '@/utils/getApiErrorMessage';
 
 type PackageInputRow = GetPackagesDetailsResponse['data']['packageInputs'][number];
 type ProductRow = GetProductsResponse['data'][number];
@@ -19,7 +26,7 @@ export interface DefineInputStructureModalProps {
   isOpen: boolean;
   onClose: () => void;
   packageId: number;
-  /** Existing package input being edited */
+  /** Existing package input being edited. When null, the modal adds a new input. */
   inputRow: PackageInputRow | null;
   onSuccess: () => void;
 }
@@ -41,6 +48,7 @@ const DefineInputStructureModal: React.FC<DefineInputStructureModalProps> = ({
   onSuccess,
 }) => {
   const businessCode = useAppSelector(selectBusinessCode);
+  const isAddMode = inputRow == null;
   const [structureMode, setStructureMode] = useState<InputStructureMode>('physical');
   const [products, setProducts] = useState<ProductRow[]>([]);
   const [productsLoading, setProductsLoading] = useState<boolean>(false);
@@ -74,7 +82,15 @@ const DefineInputStructureModal: React.FC<DefineInputStructureModalProps> = ({
   }, [isOpen, loadProducts]);
 
   useEffect(() => {
-    if (!isOpen || inputRow == null) return;
+    if (!isOpen) return;
+    if (inputRow == null) {
+      setStructureMode('physical');
+      setOrganizationProductId(0);
+      setQuantity('');
+      setUnitCost('');
+      setAmount('');
+      return;
+    }
     setOrganizationProductId(inputRow.organizationProductId);
     setQuantity(String(inputRow.quantity));
     setUnitCost(String(inputRow.unitCost));
@@ -92,82 +108,97 @@ const DefineInputStructureModal: React.FC<DefineInputStructureModalProps> = ({
       ? selectedProduct.unitType
       : '—';
 
+  const getSaveButtonLabel = (): string => {
+    if (isAddMode) {
+      return isSubmitting ? 'Adding...' : 'Add Input';
+    }
+    return isSubmitting ? 'Saving...' : 'Save Changes';
+  };
+
+  /**
+   * Persists the input structure, adding a new package input when no existing
+   * row is being edited and updating the existing input otherwise.
+   *
+   * @param payload - Product, quantity, and unit cost to persist.
+   * @returns The standard action response from the backend.
+   */
+  const persistInput = (payload: ChangePackageInputPayload) => {
+    if (inputRow == null) {
+      return addInputToPackage({ businessCode: businessCode as string }, packageId, payload);
+    }
+    return changeInputPackage(
+      { businessCode: businessCode as string },
+      packageId,
+      inputRow.inputId,
+      payload,
+    );
+  };
+
   const handleSave = async (): Promise<void> => {
-    if (!businessCode || inputRow == null) return;
+    if (!businessCode) return;
 
     const parsedQuantity = Number(quantity);
     const parsedUnitCost = Number(unitCost);
     const parsedAmount = Number(amount);
+    const unitOfMeasure = selectedProduct?.unitType.trim() ?? '';
 
-    if (structureMode === 'monetary') {
+    let payload: ChangePackageInputPayload;
+
+    if (inputRow != null && structureMode === 'monetary') {
       if (!Number.isFinite(parsedAmount) || parsedAmount <= 0) {
         toast.error('Please enter a valid amount.');
         return;
       }
-
-      setIsSubmitting(true);
-      try {
-        const response = await changeInputPackage(
-          { businessCode },
-          packageId,
-          inputRow.inputId,
-          {
-            organizationProductId: inputRow.organizationProductId,
-            quantity: 1,
-            unitCost: parsedAmount,
-          },
-        );
-        if (!response.succeeded) {
-          toast.error(response.message || 'Failed to save input structure.');
-          return;
-        }
-        toast.success(response.message || 'Input structure updated.');
-        onSuccess();
-        onClose();
-      } catch (error) {
-        console.error('Failed to change package input', error);
-        toast.error('Failed to save input structure.');
-      } finally {
-        setIsSubmitting(false);
+      payload = {
+        organizationProductId: inputRow.organizationProductId,
+        quantity: 1,
+        unitCost: parsedAmount,
+        unitOfMeasure,
+      };
+    } else {
+      if (!organizationProductId || organizationProductId <= 0) {
+        toast.error('Please select an input type.');
+        return;
       }
-      return;
-    }
-
-    if (!organizationProductId || organizationProductId <= 0) {
-      toast.error('Please select an input type.');
-      return;
-    }
-    if (!Number.isFinite(parsedQuantity) || parsedQuantity <= 0) {
-      toast.error('Please enter a valid quantity.');
-      return;
-    }
-    if (!Number.isFinite(parsedUnitCost) || parsedUnitCost < 0) {
-      toast.error('Please enter a valid unit cost.');
-      return;
+      if (!Number.isFinite(parsedQuantity) || parsedQuantity <= 0) {
+        toast.error('Please enter a valid quantity.');
+        return;
+      }
+      if (!Number.isFinite(parsedUnitCost) || parsedUnitCost < 0) {
+        toast.error('Please enter a valid unit cost.');
+        return;
+      }
+      payload = {
+        organizationProductId,
+        quantity: parsedQuantity,
+        unitCost: parsedUnitCost,
+        unitOfMeasure,
+      };
     }
 
     setIsSubmitting(true);
     try {
-      const response = await changeInputPackage(
-        { businessCode },
-        packageId,
-        inputRow.inputId,
-        {
-          organizationProductId,
-          quantity: parsedQuantity,
-          unitCost: parsedUnitCost,
-        },
-      );
+      const response = await persistInput(payload);
       if (!response.succeeded) {
-        toast.error(response.message || 'Failed to save input structure.');
+        toast.error(
+          response.message ||
+            (isAddMode ? 'Failed to add package input.' : 'Failed to save input structure.'),
+        );
         return;
       }
-      toast.success(response.message || 'Input structure updated.');
+      toast.success(
+        response.message || (isAddMode ? 'Input added to package.' : 'Input structure updated.'),
+      );
       onSuccess();
       onClose();
     } catch (error) {
-      console.error('Failed to change package input', error);
-      toast.error('Failed to save input structure.');
+      console.error('Failed to save package input', error);
+      toast.error(
+        getApiErrorMessage(
+          error,
+          isAddMode ? 'Failed to add package input.' : 'Failed to save input structure.',
+        ),
+      );
     } finally {
       setIsSubmitting(false);
     }
@@ -180,7 +211,9 @@ const DefineInputStructureModal: React.FC<DefineInputStructureModalProps> = ({
           <div className="flex h-12 w-12 items-center justify-center rounded-[12px] border border-[#d1fae5] bg-[#ecfdf5]">
             <Box className="h-6 w-6 text-[#059669]" />
           </div>
-          <h2 className="text-[18px] font-semibold text-[#1e1e1e]">Define Input Structure</h2>
+          <h2 className="text-[18px] font-semibold text-[#1e1e1e]">
+            {isAddMode ? 'Add Input to Package' : 'Define Input Structure'}
+          </h2>
           <p className="text-[13px] text-[#686868]">
             Select the agricultural inputs included in this financing package. Specify quantities
             and unit costs.
@@ -190,32 +223,34 @@ const DefineInputStructureModal: React.FC<DefineInputStructureModalProps> = ({
         <div className="space-y-4 border-y border-[#efeff3] bg-[#fcfcfc] py-6">
           <p className="text-[14px] font-medium text-[#1e1e1e]">Input Structure</p>
 
-          <div className="flex rounded-[12px] border border-[#E9E9E9] bg-[#f7f7f7] p-1">
-            <button
-              type="button"
-              onClick={() => setStructureMode('physical')}
-              className={`flex-1 rounded-[10px] px-4 py-2 text-[14px] font-medium ${
-                structureMode === 'physical'
-                  ? 'bg-white text-[#1e1e1e] shadow-sm'
-                  : 'text-[#686868]'
-              }`}
-            >
-              Physical
-            </button>
-            <button
-              type="button"
-              onClick={() => setStructureMode('monetary')}
-              className={`flex-1 rounded-[10px] px-4 py-2 text-[14px] font-medium ${
-                structureMode === 'monetary'
-                  ? 'bg-white text-[#1e1e1e] shadow-sm'
-                  : 'text-[#686868]'
-              }`}
-            >
-              Monetarily
-            </button>
-          </div>
+          {!isAddMode ? (
+            <div className="flex rounded-[12px] border border-[#E9E9E9] bg-[#f7f7f7] p-1">
+              <button
+                type="button"
+                onClick={() => setStructureMode('physical')}
+                className={`flex-1 rounded-[10px] px-4 py-2 text-[14px] font-medium ${
+                  structureMode === 'physical'
+                    ? 'bg-white text-[#1e1e1e] shadow-sm'
+                    : 'text-[#686868]'
+                }`}
+              >
+                Physical
+              </button>
+              <button
+                type="button"
+                onClick={() => setStructureMode('monetary')}
+                className={`flex-1 rounded-[10px] px-4 py-2 text-[14px] font-medium ${
+                  structureMode === 'monetary'
+                    ? 'bg-white text-[#1e1e1e] shadow-sm'
+                    : 'text-[#686868]'
+                }`}
+              >
+                Monetarily
+              </button>
+            </div>
+          ) : null}
 
-          {structureMode === 'monetary' ? (
+          {!isAddMode && structureMode === 'monetary' ? (
             <div>
               <label className="mb-1 block text-[13px] text-[#686868]">Amount</label>
               <input
@@ -302,10 +337,10 @@ const DefineInputStructureModal: React.FC<DefineInputStructureModalProps> = ({
           <button
             type="button"
             onClick={() => void handleSave()}
-            disabled={isSubmitting || inputRow == null}
+            disabled={isSubmitting}
             className="flex-1 rounded-[12px] border border-[#059669] bg-[#059669] px-4 py-2.5 text-[14px] font-medium text-white hover:bg-[#047857] disabled:opacity-50"
           >
-            {isSubmitting ? 'Saving...' : 'Save Changes'}
+            {getSaveButtonLabel()}
           </button>
         </div>
       </div>

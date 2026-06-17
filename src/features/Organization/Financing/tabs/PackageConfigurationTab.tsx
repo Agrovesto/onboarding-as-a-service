@@ -47,6 +47,7 @@ const PackageConfigurationTab: React.FC = () => {
   const [error, setError] = useState<string | null>(null);
   const [pageNumber, setPageNumber] = useState<number>(1);
   const [isCreateOpen, setIsCreateOpen] = useState<boolean>(false);
+  const [editPackageId, setEditPackageId] = useState<number | null>(null);
   const pageSize = 10;
 
   const fetchPackages = useCallback(async (): Promise<void> => {
@@ -102,7 +103,10 @@ const PackageConfigurationTab: React.FC = () => {
         </p>
         <button
           type="button"
-          onClick={() => setIsCreateOpen(true)}
+          onClick={() => {
+            setEditPackageId(null);
+            setIsCreateOpen(true);
+          }}
           className="inline-flex items-center gap-2 rounded-[14px] border border-[#059669] bg-[#059669] px-4 py-2 text-[14px] text-white shadow-[0px_1px_2px_0px_rgba(12,156,111,0.48)] hover:bg-[#047857]"
         >
           <Plus className="h-4 w-4" />
@@ -202,7 +206,7 @@ const PackageConfigurationTab: React.FC = () => {
                     <td className="px-4 py-3 text-[13px]">
                       <TableRowActionMenu
                         onView={() => openPackageDetail(row.id)}
-                        onEdit={() => openPackageDetail(row.id)}
+                        onEdit={() => setEditPackageId(row.id)}
                       />
                     </td>
                   </tr>
@@ -219,8 +223,13 @@ const PackageConfigurationTab: React.FC = () => {
       </div>
 
       <CreatePackageDrawer
-        isOpen={isCreateOpen}
-        onClose={() => setIsCreateOpen(false)}
+        isOpen={isCreateOpen || editPackageId != null}
+        mode={editPackageId != null ? 'edit' : 'create'}
+        packageId={editPackageId ?? undefined}
+        onClose={() => {
+          setIsCreateOpen(false);
+          setEditPackageId(null);
+        }}
         onSuccess={() => {
           void fetchPackages();
         }}

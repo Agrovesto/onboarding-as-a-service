@@ -1,9 +1,10 @@
-import { Ban, Loader2 } from 'lucide-react';
+import { Ban, Loader2, SquarePen } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import toast from 'react-hot-toast';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 
 import InputFinancingTabBar from '../components/InputFinancingTabBar';
+import CreatePackageDrawer from '../CreatePackage/CreatePackageDrawer';
 
 import DeactivatePackageModal from './components/DeactivatePackageModal';
 import FinancialStructureTab from './tabs/FinancialStructureTab';
@@ -32,6 +33,9 @@ const DETAIL_TABS: { id: PackageDetailTab; label: string }[] = [
 const deactivateBtn =
   'inline-flex items-center justify-center gap-2 rounded-[12px] border border-[#E5E5E5] bg-white px-4 py-2 text-[13px] font-medium text-[#FF383C] hover:bg-[#fef2f2]';
 
+const editBtn =
+  'inline-flex items-center justify-center gap-2 rounded-[12px] border border-[#E5E5E5] bg-white px-4 py-2 text-[13px] font-medium text-[#686868] hover:bg-[#f6f6f6]';
+
 /**
  * Package detail page for Input Financing package configuration.
  */
@@ -47,6 +51,7 @@ const InputFinancingPackageDetailPage: React.FC = () => {
   const [activeTab, setActiveTab] = useState<PackageDetailTab>('financial-structure');
   const [isDeactivateOpen, setIsDeactivateOpen] = useState<boolean>(false);
   const [isDeactivating, setIsDeactivating] = useState<boolean>(false);
+  const [isEditOpen, setIsEditOpen] = useState<boolean>(false);
 
   const loadDetail = useCallback(async (): Promise<void> => {
     if (!businessCode || !Number.isFinite(packageId) || packageId <= 0) {
@@ -182,16 +187,26 @@ const InputFinancingPackageDetailPage: React.FC = () => {
                   </div>
                 </div>
 
-                {detail.isActive && (
+                <div className="flex items-center gap-3">
+                  {detail.isActive && (
+                    <button
+                      type="button"
+                      className={deactivateBtn}
+                      onClick={() => setIsDeactivateOpen(true)}
+                    >
+                      <Ban className="h-4 w-4" />
+                      Deactivate
+                    </button>
+                  )}
                   <button
                     type="button"
-                    className={deactivateBtn}
-                    onClick={() => setIsDeactivateOpen(true)}
+                    className={editBtn}
+                    onClick={() => setIsEditOpen(true)}
                   >
-                    <Ban className="h-4 w-4" />
-                    Deactivate
+                    <SquarePen className="h-4 w-4" />
+                    Edit
                   </button>
-                )}
+                </div>
               </div>
 
               <div className="border-t border-[#efeff3] px-[24px] py-[20px]">
@@ -238,6 +253,16 @@ const InputFinancingPackageDetailPage: React.FC = () => {
           </div>
         )}
       </div>
+
+      <CreatePackageDrawer
+        isOpen={isEditOpen}
+        mode="edit"
+        packageId={packageId}
+        onClose={() => setIsEditOpen(false)}
+        onSuccess={() => {
+          void loadDetail();
+        }}
+      />
 
       <DeactivatePackageModal
         isOpen={isDeactivateOpen}

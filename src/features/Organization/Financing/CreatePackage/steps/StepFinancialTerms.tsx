@@ -17,6 +17,7 @@ import {
 import { Switch } from '@/components/ui/switch';
 import { formatInputFinancingCurrency } from '@/features/Organization/Financing/utils/inputFinancingHelpers';
 import type { WalletProvider } from '@/services/shared/type';
+import { CommitmentType } from '@/utils/functions/Enums';
 
 export interface StepFinancialTermsProps {
   form: CreatePackageFormState;
@@ -47,6 +48,11 @@ const StepFinancialTerms: React.FC<StepFinancialTermsProps> = ({
   const productValue = computeProductValue(form);
   const additionalCostTotal = computeAdditionalCostsTotal(form);
   const totalPackageValue = computeTotalPackageValue(form);
+
+  const isPercentageCommitment =
+    form.commitmentType === Number(CommitmentType.PERCENTAGE_OF_TOTAL_VALUE);
+  const commitmentPercentValue =
+    form.commitmentValue === '' ? 0 : Number(form.commitmentValue);
 
   const handleAddAdditionalCost = (): void => {
     const newCost: CreatePackageAdditionalCost = {
@@ -135,20 +141,47 @@ const StepFinancialTerms: React.FC<StepFinancialTermsProps> = ({
               ))}
             </select>
           </div>
-          <div>
-            <label className="mb-1 block text-[13px] text-[#686868]" htmlFor="commitment-value">
-              Commitment Value
-            </label>
-            <input
-              id="commitment-value"
-              type="number"
-              min={0}
-              value={form.commitmentValue}
-              onChange={(event) => onPatch({ commitmentValue: event.target.value })}
-              placeholder="0"
-              className={FIELD_CLASS}
-            />
-          </div>
+          {isPercentageCommitment ? (
+            <div>
+              <div className="mb-1 flex items-center justify-between">
+                <label className="block text-[13px] text-[#686868]" htmlFor="commitment-value">
+                  Commitment Value (%)
+                </label>
+                <span className="text-[13px] font-medium text-[#1e1e1e]">
+                  {commitmentPercentValue}%
+                </span>
+              </div>
+              <input
+                id="commitment-value"
+                type="range"
+                min={0}
+                max={100}
+                step={1}
+                value={commitmentPercentValue}
+                onChange={(event) => onPatch({ commitmentValue: event.target.value })}
+                className="w-full accent-[#059669]"
+              />
+              <div className="mt-1 flex items-center justify-between text-[11px] text-[#9ca3af]">
+                <span>0%</span>
+                <span>100%</span>
+              </div>
+            </div>
+          ) : (
+            <div>
+              <label className="mb-1 block text-[13px] text-[#686868]" htmlFor="commitment-value">
+                Commitment Value
+              </label>
+              <input
+                id="commitment-value"
+                type="number"
+                min={0}
+                value={form.commitmentValue}
+                onChange={(event) => onPatch({ commitmentValue: event.target.value })}
+                placeholder="0"
+                className={FIELD_CLASS}
+              />
+            </div>
+          )}
         </>
       ) : null}
 

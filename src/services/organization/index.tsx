@@ -596,6 +596,21 @@ export const OrganizationMembershipFarmers = async (params: {
   return response.data;
 };
 
+export const createOrganizationMembershipBulkUpload = async (params: {
+  businessCode: string;
+  userType: string;
+}, payload: FormData): Promise<ApiResponse<unknown>> => {
+  const response = await API.post<ApiResponse<unknown>>(
+    `/api/v2/organization/upload-bulk-membership?userType=${params.userType}&businessCode=${params.businessCode}`,
+    payload,
+    {
+      headers: {
+        'Content-Type': 'multipart/form-data',
+      },
+    },
+  );
+  return response.data;
+};
 // Endpoints for organization warehouse management
 export const getLocations = async (params: {
   businessCode: string;

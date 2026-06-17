@@ -1,7 +1,9 @@
 import { Plus } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import toast from 'react-hot-toast';
+import { useNavigate } from 'react-router-dom';
 
+import AddSubscriberDrawer from '../components/AddSubscriberDrawer';
 import InputFinancingTabBar from '../components/InputFinancingTabBar';
 import TableRowActionMenu from '../components/TableRowActionMenu';
 import {
@@ -31,6 +33,7 @@ import { selectBusinessCode } from '@/states/slices/businessReducer';
 import { downloadFileFromResponse } from '@/utils/downloadFileFromResponse';
 import { ExportFormat } from '@/utils/functions/Enums';
 
+
 type SubscriberRow = GetSubscribersForInputFinancingResponse['data'][number];
 
 const SUBSCRIBER_STATUS_TABS: { id: SubscriberStatusTab; label: string }[] = [
@@ -46,11 +49,13 @@ const SUBSCRIBER_STATUS_TABS: { id: SubscriberStatusTab; label: string }[] = [
  */
 const SubscribersTab: React.FC = () => {
   const businessCode = useAppSelector(selectBusinessCode);
+  const navigate = useNavigate();
   const [activeStatusTab, setActiveStatusTab] = useState<SubscriberStatusTab>('pending-approval');
   const [subscribers, setSubscribers] = useState<SubscriberRow[]>([]);
   const [loading, setLoading] = useState<boolean>(false);
   const [error, setError] = useState<string | null>(null);
   const [exporting, setExporting] = useState<boolean>(false);
+  const [isAddSubscriberOpen, setIsAddSubscriberOpen] = useState<boolean>(false);
   const [pageNumber, setPageNumber] = useState<number>(1);
   const pageSize = 10;
 
@@ -171,6 +176,7 @@ const SubscribersTab: React.FC = () => {
           />
           <button
             type="button"
+            onClick={() => setIsAddSubscriberOpen(true)}
             className="inline-flex items-center gap-2 rounded-[14px] border border-[#059669] bg-[#059669] px-4 py-2 text-[14px] text-white shadow-[0px_1px_2px_0px_rgba(12,156,111,0.48)] hover:bg-[#047857]"
           >
             <Plus className="h-4 w-4" />
@@ -271,7 +277,20 @@ const SubscribersTab: React.FC = () => {
                       <StatusBadge label={statusLabel} tone={statusTone} />
                     </td>
                     <td className="px-4 py-3 text-[13px]">
-                      <TableRowActionMenu />
+                      <TableRowActionMenu
+                        tabType="subscribers"
+                        onView={() => {
+                          void navigate(
+                            `/organization/input-financing/subscriber/${row.subscriptionId}?viewType=${SUBSCRIBER_STATUS_TO_VIEW_TYPE[activeStatusTab]}`,
+                            {
+                              state: {
+                                subscriberName: row.subscriberName,
+                                packageName: row.packageName,
+                              },
+                            },
+                          );
+                        }}
+                      />
                     </td>
                   </tr>
                 ))}
@@ -285,6 +304,13 @@ const SubscribersTab: React.FC = () => {
           onPageChange={handlePageChange}
         />
       </div>
+
+      <AddSubscriberDrawer
+        isOpen={isAddSubscriberOpen}
+        onClose={() => setIsAddSubscriberOpen(false)}
+        businessCode={businessCode}
+        onSuccess={() => void fetchSubscribers()}
+      />
     </div>
   );
 };
