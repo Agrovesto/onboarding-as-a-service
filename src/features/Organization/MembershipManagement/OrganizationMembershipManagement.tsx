@@ -9,6 +9,7 @@ import {
   Plus,
   Search,
   SquarePen,
+  Upload,
   Zap,
 } from 'lucide-react';
 import { Fragment, useCallback, useEffect, useMemo, useState } from 'react';
@@ -18,6 +19,7 @@ import OrganizationAddMembershipModal from './OrganizationAddMembershipModal';
 
 import OverviewCard from '@/components/dashboard/OverviewCard';
 import { Total_Membership_Farmers_Icon, Total_Membership_Input_Disbursed_Icon, Total_Membership_Recovery_Amount_Icon, Total_Membership_UnVerified_Farmers_Icon, Total_Membership_Verified_Farmers_Icon, Total_Memberships_Icon } from '@/components/iconSvgs';
+import BulkUploadModal from '@/components/membership/BulkUploadModal';
 import TablePagination from '@/components/ui/TablePagination';
 import { useAppSelector } from '@/hooks';
 import { getOrganizationMembershipOverview, getOrganizationMemberships } from '@/services/organization';
@@ -60,6 +62,7 @@ const OrganizationMembershipManagement = () => {
   const pageSize = 10;
 
   const [isAddMembershipOpen, setIsAddMembershipOpen] = useState<boolean>(false);
+  const [isBulkUploadOpen, setIsBulkUploadOpen] = useState<boolean>(false);
 
   const fetchOverview = useCallback(async (): Promise<void> => {
     if (!businessCode) return;
@@ -347,6 +350,15 @@ const OrganizationMembershipManagement = () => {
                 </Menu.Items>
               </Transition>
             </Menu>
+            <button
+              type="button"
+              onClick={() => setIsBulkUploadOpen(true)}
+              className="inline-flex items-center gap-2 rounded-[14px] border border-[#e4e4e6] bg-white px-4 py-2 text-[14px] text-[#686868] hover:bg-[#f9fafb]"
+            >
+              <Upload className="h-4 w-4" />
+              Bulk Upload
+            </button>
+
 
             <button
               type="button"
@@ -484,6 +496,21 @@ const OrganizationMembershipManagement = () => {
             void fetchOverview();
             void fetchMemberships();
           }}
+        />
+      )}
+
+      {businessCode && (
+        <BulkUploadModal
+          isOpen={isBulkUploadOpen}
+          onClose={() => setIsBulkUploadOpen(false)}
+          onSuccess={() => {
+            void fetchOverview();
+            void fetchMemberships();
+          }}
+          businessCode={businessCode}
+          useOrganizationMembershipEndpoint
+          templateFile=""
+          templateDownloadName="membership-bulk-upload-template.xlsx"
         />
       )}
     </div>

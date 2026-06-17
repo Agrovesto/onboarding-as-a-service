@@ -1,23 +1,26 @@
-/* eslint-disable no-nested-ternary */
+ 
 
 
-import { ChevronDown, Loader2, Pencil, UserRound } from 'lucide-react';
+import { ChevronDown, Loader2, Pencil } from 'lucide-react';
 import { useCallback, useEffect, useState } from 'react';
 import toast from 'react-hot-toast';
 
 import { Add_Agent_Icon } from '@/components/iconSvgs';
 import Drawer from '@/components/ui/Drawer';
 import AgentDrawerAddressFields from '@/features/Organization/AgentsManagement/AgentDrawerAddressFields';
+import {
+  getAgentEmailValidationError,
+  getAgentPhoneValidationError,
+  sanitizeAgentPhoneNumber,
+} from '@/features/Organization/AgentsManagement/agentDrawerValidation';
 import { Cities, States, Wards } from '@/services/admin/agents/types';
-import { createAgent, editAgent, getLocations, getOrganizationRoles } from '@/services/organization';
+import { createAgent, getLocations, getOrganizationRoles } from '@/services/organization';
 import type {
   CreateAgentPayload,
-  EditAgentPayload,
   GetLocationsResponse,
   GetOrganizationRolesResponse,
 } from '@/services/organization/type';
 import { sharedApis } from '@/services/shared';
-import { formatDateOfBirthForEditApi, namesMatchIgnoreCase } from '@/utils/agentName';
 import { UserType } from '@/utils/functions/Enums';
 import {
   createNinRemoteValidator,
@@ -31,55 +34,22 @@ import {
   resolveLocationActiveStatus,
 } from '@/utils/organizationWarehouse';
 
-const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-const PHONE_NUMBER_DIGIT_LENGTH = 11;
-
 type LocationOption = GetLocationsResponse['data'][number];
 type OrganizationRoleRow = GetOrganizationRolesResponse['data'][number];
-
-export type OrganizationAgentDrawerMode = 'add' | 'edit';
-
-export interface InitialAgentValues {
-  firstName?: string;
-  middleName?: string;
-  lastName?: string;
-  email?: string | null;
-  phoneNumber?: string;
-  stateName?: string;
-  lgaName?: string;
-  wardName?: string;
-  assignedRoleName?: string;
-  assignedLocationName?: string;
-}
 
 interface AddOrganizationAgentDrawerProps {
   isOpen: boolean;
   onClose: () => void;
   onSuccess: () => void;
   businessCode: string;
-  mode?: OrganizationAgentDrawerMode;
-  agentUserId?: string;
-  initialValues?: InitialAgentValues;
 }
-
-const sanitizePhoneNumber = (value: string): string => {
-  return value.replace(/\D/g, '').slice(0, PHONE_NUMBER_DIGIT_LENGTH);
-};
-
-const isValidPhoneNumber = (value: string): boolean => {
-  return value.length === PHONE_NUMBER_DIGIT_LENGTH;
-};
 
 const AddOrganizationAgentDrawer = ({
   isOpen,
   onClose,
   onSuccess,
   businessCode,
-  mode = 'add',
-  agentUserId,
-  initialValues,
 }: AddOrganizationAgentDrawerProps) => {
-  const isEditMode = mode === 'edit';
   const [step, setStep] = useState<1 | 2>(1);
   const [isSubmitting, setIsSubmitting] = useState(false);
 
@@ -162,49 +132,6 @@ const AddOrganizationAgentDrawer = ({
   }, [isOpen, resetForm]);
 
   useEffect(() => {
-    if (!isOpen || !isEditMode || initialValues == null) return;
-    setFirstName(initialValues.firstName ?? '');
-    setMiddleName(initialValues.middleName ?? '');
-    setLastName(initialValues.lastName ?? '');
-    setEmail(initialValues.email?.trim() ?? '');
-    setPhoneNumber(
-      initialValues.phoneNumber != null
-        ? sanitizePhoneNumber(initialValues.phoneNumber)
-        : '',
-    );
-  }, [isOpen, isEditMode, initialValues]);
-
-  useEffect(() => {
-    if (!isOpen || !isEditMode || !initialValues?.stateName?.trim() || states.length === 0) {
-      return;
-    }
-    if (selectedState != null) return;
-    const target = initialValues.stateName.trim();
-    const match = states.find((s) => namesMatchIgnoreCase(s.state, target));
-    if (match) setSelectedState(match);
-  }, [isOpen, isEditMode, initialValues, states, selectedState]);
-
-  useEffect(() => {
-    if (!isOpen || !isEditMode || !initialValues?.lgaName?.trim() || cities.length === 0) {
-      return;
-    }
-    if (selectedLga != null) return;
-    const target = initialValues.lgaName.trim();
-    const match = cities.find((c) => namesMatchIgnoreCase(c.name, target));
-    if (match) setSelectedLga(match);
-  }, [isOpen, isEditMode, initialValues, cities, selectedLga]);
-
-  useEffect(() => {
-    if (!isOpen || !isEditMode || !initialValues?.wardName?.trim() || wards.length === 0) {
-      return;
-    }
-    if (selectedWard != null) return;
-    const target = initialValues.wardName.trim();
-    const match = wards.find((w) => namesMatchIgnoreCase(w.name, target));
-    if (match) setSelectedWard(match);
-  }, [isOpen, isEditMode, initialValues, wards, selectedWard]);
-
-  useEffect(() => {
     if (!isOpen) return;
     const loadStates = async (): Promise<void> => {
       try {
@@ -219,7 +146,7 @@ const AddOrganizationAgentDrawer = ({
   }, [isOpen]);
 
   useEffect(() => {
-    if (!isOpen || !businessCode || isEditMode) return;
+    if (!isOpen || !businessCode) return;
     const loadRolesAndLocations = async (): Promise<void> => {
       setRolesLoading(true);
       setLocationsLoading(true);
@@ -253,7 +180,7 @@ const AddOrganizationAgentDrawer = ({
       }
     };
     void loadRolesAndLocations();
-  }, [isOpen, businessCode, isEditMode]);
+  }, [isOpen, businessCode]);
 
   useEffect(() => {
     if (!selectedState?.stateId) {
@@ -294,8 +221,6 @@ const AddOrganizationAgentDrawer = ({
   }, [selectedLga]);
 
   const fullName = [firstName, middleName, lastName].filter(Boolean).join(' ').trim();
-  const editAssignedRoleName = initialValues?.assignedRoleName?.trim() ?? '';
-  const editAssignedLocationName = initialValues?.assignedLocationName?.trim() ?? '';
   const selectedRoleLabel =
     organizationRoles.find((r) => r.id === roleId)?.roleName ?? '';
   const selectedLocationName =
@@ -318,16 +243,14 @@ const AddOrganizationAgentDrawer = ({
       toast.error('Date of birth is required');
       return false;
     }
-    if (!phoneNumber.trim()) {
-      toast.error('Phone number is required');
+    const phoneError = getAgentPhoneValidationError(phoneNumber);
+    if (phoneError != null) {
+      toast.error(phoneError);
       return false;
     }
-    if (!isValidPhoneNumber(phoneNumber.trim())) {
-      toast.error('Phone number must be exactly 11 digits');
-      return false;
-    }
-    if (email.trim() && !EMAIL_PATTERN.test(email.trim())) {
-      toast.error('Enter a valid email address');
+    const emailError = getAgentEmailValidationError(email);
+    if (emailError != null) {
+      toast.error(emailError);
       return false;
     }
     if (!selectedState?.state) {
@@ -355,20 +278,15 @@ const AddOrganizationAgentDrawer = ({
   };
 
   const validateStep2 = (): boolean => {
-    if (!phoneNumber.trim()) {
-      toast.error('Phone number is required');
+    const phoneError = getAgentPhoneValidationError(phoneNumber);
+    if (phoneError != null) {
+      toast.error(phoneError);
       return false;
     }
-    if (!isValidPhoneNumber(phoneNumber.trim())) {
-      toast.error('Phone number must be exactly 11 digits');
+    const emailError = getAgentEmailValidationError(email);
+    if (emailError != null) {
+      toast.error(emailError);
       return false;
-    }
-    if (email.trim() && !EMAIL_PATTERN.test(email.trim())) {
-      toast.error('Enter a valid email address');
-      return false;
-    }
-    if (isEditMode) {
-      return true;
     }
     if (roleId === '') {
       toast.error('Please select a role');
@@ -427,45 +345,6 @@ const AddOrganizationAgentDrawer = ({
 
     setIsSubmitting(true);
     try {
-      if (isEditMode) {
-        const userId = agentUserId?.trim() ?? '';
-        if (userId === '') {
-          toast.error('Agent user id is missing.');
-          return;
-        }
-        const editPayload: EditAgentPayload = {
-          firstName: firstName.trim(),
-          middleName: middleName.trim(),
-          lastName: lastName.trim(),
-          phoneNumber: phoneNumber.trim(),
-          gender,
-          dateOfBirth: formatDateOfBirthForEditApi(dateOfBirth),
-          location: location.trim(),
-          state: selectedState?.state ?? '',
-          lga: selectedLga?.name ?? '',
-          ward: selectedWard?.name ?? '',
-          bvn: normalizeNinBvnInput(bvn),
-          nin: normalizeNinBvnInput(nin),
-        };
-        const emailTrimmed = email.trim();
-        if (emailTrimmed !== '') {
-          editPayload.email = emailTrimmed;
-        }
-        const response = await editAgent({ businessCode, userId, userType: UserType.AGENT }, editPayload);
-        if (!response.succeeded) {
-          toast.error(response.message?.trim() !== '' ? response.message : 'Failed to update agent');
-          return;
-        }
-        toast.success(
-          response.message?.trim() !== ''
-            ? response.message
-            : 'Agent details updated successfully.',
-        );
-        onSuccess();
-        onClose();
-        return;
-      }
-
       const payload: CreateAgentPayload = {
         firstName: firstName.trim(),
         middleName: middleName.trim(),
@@ -506,9 +385,7 @@ const AddOrganizationAgentDrawer = ({
       toast.error(
         typeof message === 'string'
           ? message
-          : isEditMode
-            ? 'Failed to update agent'
-            : 'Failed to create agent',
+          : 'Failed to create agent',
       );
     } finally {
       setIsSubmitting(false);
@@ -523,12 +400,10 @@ const AddOrganizationAgentDrawer = ({
             <Add_Agent_Icon />
           </div>
           <h2 className="text-[20px] font-semibold text-[#1e1e1e]">
-            {isEditMode ? 'Edit Agent' : 'Add New Agent'}
+            Add New Agent
           </h2>
           <p className="text-[14px] text-[#686868]">
-            {isEditMode
-              ? 'Update this agent\u2019s personal and contact information.'
-              : 'Add a new agent and assign them to a distribution location.'}
+            Add a new agent and assign them to a distribution location.
           </p>
         </div>
 
@@ -651,7 +526,7 @@ const AddOrganizationAgentDrawer = ({
                   <input
                     type="tel"
                     value={phoneNumber}
-                    onChange={(e) => setPhoneNumber(sanitizePhoneNumber(e.target.value))}
+                    onChange={(e) => setPhoneNumber(sanitizeAgentPhoneNumber(e.target.value))}
                     placeholder="08012345678"
                     className="w-full rounded-[12px] border border-[#E4E4E6] px-3 py-2.5 text-[14px] outline-none focus:border-transparent focus:ring-2 focus:ring-[#059669]"
                   />
@@ -741,7 +616,7 @@ const AddOrganizationAgentDrawer = ({
           <>
             <div className="flex flex-col gap-2 bg-[#fcfcfc]  p-4 px-6 border border-[#E4E4E6]">
               <h2 className="mb-1 text-[20px] font-semibold text-[#1e1e1e]">
-                {isEditMode ? 'Confirm Agent Details' : 'Confirm Agent Details'}
+                Confirm Agent Details
               </h2>
               <p className="mb-2 text-[14px] text-[#686868]">
                 Please review the agent&apos;s information carefully before saving.
@@ -784,7 +659,7 @@ const AddOrganizationAgentDrawer = ({
                         <input
                           type="tel"
                           value={phoneNumber}
-                          onChange={(e) => setPhoneNumber(sanitizePhoneNumber(e.target.value))}
+                          onChange={(e) => setPhoneNumber(sanitizeAgentPhoneNumber(e.target.value))}
                           className="w-full rounded-[10px] border border-[#E4E4E6] px-3 py-2 text-[13px] outline-none focus:ring-1 focus:ring-[#059669]"
                         />
                       </div>
@@ -806,35 +681,22 @@ const AddOrganizationAgentDrawer = ({
                 <div className="relative rounded-[12px] border border-[#e4e4e6] p-4">
                   <div className="mb-3 flex items-center justify-between">
                     <h4 className="text-[14px] font-medium text-[#686868]">Agent details</h4>
-                    {!isEditMode ? (
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setEditAgentMeta((e) => !e);
-                        }}
-                        className="text-[#059669] hover:opacity-80"
-                        aria-label="Edit agent details"
-                      >
-                        <Pencil className="h-4 w-4" />
-                      </button>
-                    ) : null}
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setEditAgentMeta((e) => !e);
+                      }}
+                      className="text-[#059669] hover:opacity-80"
+                      aria-label="Edit agent details"
+                    >
+                      <Pencil className="h-4 w-4" />
+                    </button>
                   </div>
                   <p className="mb-3 text-[13px] text-[#1e1e1e]">
                     <span className="text-[#686868]">Full name: </span>
                     {fullName || '—'}
                   </p>
-                  {isEditMode ? (
-                    <div className="space-y-2 text-[13px] text-[#1e1e1e]">
-                      <p>
-                        <span className="text-[#686868]">Assigned role: </span>
-                        {editAssignedRoleName || '—'}
-                      </p>
-                      <p>
-                        <span className="text-[#686868]">Assigned location: </span>
-                        {editAssignedLocationName || '—'}
-                      </p>
-                    </div>
-                  ) : editAgentMeta ? (
+                  {editAgentMeta ? (
                     <div className="space-y-3">
                       <div className="relative">
                         <label className="mb-1 block text-[12px] text-[#686868]">Assigned role</label>
@@ -937,8 +799,6 @@ const AddOrganizationAgentDrawer = ({
                   <span className="flex items-center justify-center gap-2">
                     <Loader2 className="h-4 w-4 animate-spin" />
                   </span>
-                ) : isEditMode ? (
-                  'Save changes'
                 ) : (
                   'Create Agent'
                 )}

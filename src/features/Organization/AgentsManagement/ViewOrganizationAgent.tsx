@@ -7,9 +7,7 @@ import { Link, useParams } from 'react-router-dom';
 import { Total_Agent_Product_Sold_Icon, Total_Agent_Equity_Paid_Icon, Total_Agent_Input_Disbursed_Icon, Total_Agent_Subscribers_Icon } from '@/components/iconSvgs';
 import Modal from '@/components/ui/modal';
 import TablePagination from '@/components/ui/TablePagination';
-import AddOrganizationAgentDrawer, {
-  type InitialAgentValues,
-} from '@/features/Organization/AgentsManagement/AddOrganizationAgentDrawer';
+import EditOrganizationAgentDrawer from '@/features/Organization/AgentsManagement/EditOrganizationAgentDrawer';
 import { useAppSelector } from '@/hooks';
 import {
   assignAgentLocation,
@@ -34,7 +32,6 @@ import type {
   GetLocationsResponse,
 } from '@/services/organization/type';
 import { selectBusinessCode } from '@/states/slices/businessReducer';
-import { splitAgentDisplayName } from '@/utils/agentName';
 import {
   coalesceTrimmedLocationString,
   normalizeLocationListRows,
@@ -233,20 +230,6 @@ const ViewOrganizationAgent = () => {
 
   const agentLocationModalMode: 'assign' | 'change' =
     assignedLocationIds.length > 0 ? 'change' : 'assign';
-
-  const editDrawerInitialValues = useMemo((): InitialAgentValues => {
-    const split = splitAgentDisplayName(agentDetails?.name ?? '');
-    return {
-      ...split,
-      email: agentDetails?.email ?? null,
-      phoneNumber: agentDetails?.phoneNumber ?? '',
-      stateName: agentDetails?.state ?? '',
-      lgaName: agentDetails?.lga ?? '',
-      wardName: agentDetails?.ward ?? '',
-      assignedRoleName: agentDetails?.roles[0]?.roleName ?? '',
-      assignedLocationName: agentDetails?.locations[0]?.locationName ?? '',
-    };
-  }, [agentDetails]);
 
   if (detailsLoading) {
     return <PageState text="Loading agent details..." />;
@@ -466,8 +449,8 @@ const ViewOrganizationAgent = () => {
         </div>
       </div>
 
-      {businessCode && agentUserId && (
-        <AddOrganizationAgentDrawer
+      {businessCode && agentUserId && agentDetails && (
+        <EditOrganizationAgentDrawer
           isOpen={isEditDrawerOpen}
           onClose={() => setIsEditDrawerOpen(false)}
           onSuccess={() => {
@@ -475,9 +458,8 @@ const ViewOrganizationAgent = () => {
             void fetchDetails();
           }}
           businessCode={businessCode}
-          mode="edit"
           agentUserId={agentUserId}
-          initialValues={editDrawerInitialValues}
+          agentDetails={agentDetails}
         />
       )}
 

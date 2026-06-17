@@ -1,4 +1,4 @@
-import { RefreshCw, Trash2 } from 'lucide-react';
+import { Plus, RefreshCw, Trash2 } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import toast from 'react-hot-toast';
 
@@ -36,6 +36,7 @@ const PackageInputsTab: React.FC<PackageInputsTabProps> = ({
   const businessCode = useAppSelector(selectBusinessCode);
   const [products, setProducts] = useState<ProductRow[]>([]);
   const [pageNumber, setPageNumber] = useState<number>(1);
+  const [isAddOpen, setIsAddOpen] = useState<boolean>(false);
   const [editTarget, setEditTarget] = useState<PackageInputRow | null>(null);
   const [removeTarget, setRemoveTarget] = useState<PackageInputRow | null>(null);
   const [isRemoving, setIsRemoving] = useState<boolean>(false);
@@ -105,6 +106,17 @@ const PackageInputsTab: React.FC<PackageInputsTabProps> = ({
 
   return (
     <div className="p-4">
+      <div className="mb-4 flex items-center justify-end">
+        <button
+          type="button"
+          onClick={() => setIsAddOpen(true)}
+          className="inline-flex items-center gap-1.5 rounded-[12px] border border-[#059669] bg-[#059669] px-4 py-2.5 text-[13px] font-medium text-white hover:bg-[#047857]"
+        >
+          <Plus className="h-4 w-4" />
+          Add Input
+        </button>
+      </div>
+
       <div className="overflow-x-auto rounded-[12px] border border-[#efeff3]">
         <table className="min-w-full">
           <thead className="bg-[#fafafa]">
@@ -185,8 +197,11 @@ const PackageInputsTab: React.FC<PackageInputsTabProps> = ({
       />
 
       <DefineInputStructureModal
-        isOpen={editTarget != null}
-        onClose={() => setEditTarget(null)}
+        isOpen={isAddOpen || editTarget != null}
+        onClose={() => {
+          setIsAddOpen(false);
+          setEditTarget(null);
+        }}
         packageId={packageId}
         inputRow={editTarget}
         onSuccess={onRefresh}

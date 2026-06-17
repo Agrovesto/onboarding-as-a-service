@@ -3,6 +3,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import toast from 'react-hot-toast';
 
 import { buildCreatePackagePayload } from './buildCreatePackagePayload';
+import { buildEditPackageForm } from './buildEditPackageForm';
 import { validateCreatePackageStep } from './createPackageTypes';
 import StepBasicDetails, { type FinancingCategoryOption } from './steps/StepBasicDetails';
 import StepFinancialTerms from './steps/StepFinancialTerms';
@@ -13,11 +14,13 @@ import { useCreatePackageForm } from './useCreatePackageForm';
 import Drawer from '@/components/ui/Drawer';
 import { useAppSelector } from '@/hooks';
 import { getProducts } from '@/services/organization';
-import { createInputPackage } from '@/services/organization/input-financing/inputfinancing.service';
+import { createInputPackage, getInputPackageById, updateInputPackage } from '@/services/organization/input-financing/inputfinancing.service';
+import type { GetPackagesDetailsResponse } from '@/services/organization/input-financing/inputfinancing.service.types';
 import type { GetProductsResponse } from '@/services/organization/type';
 import { sharedApis } from '@/services/shared';
 import type { WalletProvider } from '@/services/shared/type';
 import { selectBusinessCode } from '@/states/slices/businessReducer';
+
 
 type ProductRow = GetProductsResponse['data'][number];
 
@@ -25,6 +28,8 @@ export interface CreatePackageDrawerProps {
   isOpen: boolean;
   onClose: () => void;
   onSuccess: () => void;
+  mode?: 'create' | 'edit';
+  packageId?: number;
 }
 
 const STEP_HEADERS: Record<number, { title: string; subtitle: string }> = {
@@ -56,9 +61,12 @@ const CreatePackageDrawer: React.FC<CreatePackageDrawerProps> = ({
   isOpen,
   onClose,
   onSuccess,
+  mode = 'create',
+  packageId,
 }) => {
   const businessCode = useAppSelector(selectBusinessCode);
-  const { step, setStep, form, patchForm, resetWizard } = useCreatePackageForm();
+  const { step, setStep, form, patchForm, resetWizard, setForm } = useCreatePackageForm();
+  const isEditMode = mode === 'edit' && packageId != null;
 
   const [categoryOptions, setCategoryOptions] = useState<FinancingCategoryOption[]>([]);
   const [categoriesLoading, setCategoriesLoading] = useState<boolean>(false);
@@ -68,6 +76,8 @@ const CreatePackageDrawer: React.FC<CreatePackageDrawerProps> = ({
   const [walletsLoading, setWalletsLoading] = useState<boolean>(false);
   const [selectedProductId, setSelectedProductId] = useState<number>(0);
   const [isSubmitting, setIsSubmitting] = useState<boolean>(false);
+  const [editDetailLoading, setEditDetailLoading] = useState<boolean>(false);
+  const [editDetail, setEditDetail] = useState<GetPackagesDetailsResponse['data'] | null>(null);
 
   const header = STEP_HEADERS[step];
 
@@ -137,9 +147,52 @@ const CreatePackageDrawer: React.FC<CreatePackageDrawerProps> = ({
   }, [isOpen, loadCategories, loadProducts, loadWalletProviders]);
 
   useEffect(() => {
+    if (!isOpen || !isEditMode || !businessCode || packageId == null) return;
+    if (categoriesLoading || productsLoading || walletsLoading) return;
+
+    setEditDetailLoading(true);
+    void (async () => {
+      try {
+        const response = await getInputPackageById({ businessCode }, packageId);
+        if (!response.succeeded || response.data == null) {
+          toast.error(response.message || 'Unable to load package for editing.');
+          setEditDetail(null);
+          return;
+        }
+        setEditDetail(response.data);
+      } catch (error) {
+        console.error('getInputPackageById failed', error);
+        toast.error('Unable to load package for editing.');
+        setEditDetail(null);
+      } finally {
+        setEditDetailLoading(false);
+      }
+    })();
+  }, [
+    businessCode,
+    categoriesLoading,
+    isEditMode,
+    isOpen,
+    packageId,
+    productsLoading,
+    walletsLoading,
+  ]);
+
+  useEffect(() => {
+    if (!isOpen || !isEditMode || editDetail == null) return;
+
+    const nextForm = buildEditPackageForm(editDetail, categoryOptions, products);
+    setForm(nextForm);
+    setStep(1);
+    setSelectedProductId(0);
+  }, [categoryOptions, editDetail, isEditMode, isOpen, products, setForm, setSelectedProductId, setStep]);
+
+  useEffect(() => {
     if (!isOpen) {
       resetWizard();
       setSelectedProductId(0);
+      setEditDetail(null);
+      setEditDetailLoading(false);
     }
   }, [isOpen, resetWizard]);
 
@@ -175,16 +228,28 @@ const CreatePackageDrawer: React.FC<CreatePackageDrawerProps> = ({
     setIsSubmitting(true);
     try {
       const payload = buildCreatePackagePayload(form);
-      const response = await createInputPackage({ businessCode }, payload);
+      const response = isEditMode && packageId != null
+        ? await updateInputPackage({ businessCode }, packageId, payload)
+        : await createInputPackage({ businessCode }, payload);
       if (!response.succeeded) {
-        toast.error(response.message || 'Failed to create financing package.');
+        toast.error(
+          response.message ||
+            (isEditMode && packageId != null
+              ? 'Failed to update financing package.'
+              : 'Failed to create financing package.'),
+        );
         return;
       }
-      toast.success(response.message || 'Financing package created successfully.');
+      toast.success(
+        response.message ||
+          (isEditMode && packageId != null
+            ? 'Financing package updated successfully.'
+            : 'Financing package created successfully.'),
+      );
       onClose();
       onSuccess();
     } catch (error) {
-      console.error('createInputPackage failed', error);
+      console.error(isEditMode ? 'updateInputPackage failed' : 'createInputPackage failed', error);
       toast.error('Request failed. Try again.');
     } finally {
       setIsSubmitting(false);
@@ -193,13 +258,14 @@ const CreatePackageDrawer: React.FC<CreatePackageDrawerProps> = ({
 
   const primaryLabel = useMemo((): string => {
     if (step === 4) {
-      return isSubmitting ? 'Saving…' : 'Save & Activate';
+      if (isSubmitting) return 'Saving…';
+      return isEditMode ? 'Save Changes' : 'Save & Activate';
     }
     return 'Continue';
-  }, [isSubmitting, step]);
+  }, [isSubmitting, isEditMode, step]);
 
   const showBack = step > 1;
-  const isLoading = categoriesLoading || productsLoading || walletsLoading;
+  const isLoading = categoriesLoading || productsLoading || walletsLoading || editDetailLoading;
 
   return (
     <Drawer isOpen={isOpen} onClose={handleClose}>

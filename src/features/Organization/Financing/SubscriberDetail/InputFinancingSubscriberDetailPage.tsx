@@ -1,0 +1,284 @@
+import { Loader2, Bell } from 'lucide-react';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import toast from 'react-hot-toast';
+import { Link, useLocation, useParams, useSearchParams } from 'react-router-dom';
+
+import InputFinancingTabBar from '../components/InputFinancingTabBar';
+import type { SubscriberStatusTab } from '../data/inputFinancingMockData';
+import {
+  SUBSCRIBER_STATUS_LABELS,
+  SUBSCRIBER_STATUS_TO_VIEW_TYPE,
+} from '../utils/inputFinancingHelpers';
+
+import FinancingSnapshotTab from './tabs/FinancingSnapshotTab';
+import RepaymentHistoryTab from './tabs/RepaymentHistoryTab';
+
+import { useAppSelector } from '@/hooks';
+import {
+  sendCommitmentReminderForInputFinancing,
+  getSubscriptionDetailForInputFinancing,
+} from '@/services/organization/input-financing/inputfinancing.service';
+import type { GetSubscriptionDetailForInputFinancingResponse } from '@/services/organization/input-financing/inputfinancing.service.types';
+import { selectBusinessCode } from '@/states/slices/businessReducer';
+import { SubscriberType } from '@/utils/functions/Enums';
+import { getApiErrorMessage } from '@/utils/getApiErrorMessage';
+
+
+
+type SubscriberDetailTabId = 'financing-snapshot' | 'repayment-history';
+
+const DETAIL_TABS: { id: SubscriberDetailTabId; label: string }[] = [
+  { id: 'financing-snapshot', label: 'Financing Snapshot' },
+  { id: 'repayment-history', label: 'Repayment History' },
+];
+
+type LocationState = {
+  subscriberName?: string;
+  packageName?: string;
+};
+
+const InputFinancingSubscriberDetailPage: React.FC = () => {
+  const { subscriptionId: subscriptionIdParam } = useParams<{ subscriptionId: string }>();
+  const businessCode = useAppSelector(selectBusinessCode);
+
+  const [searchParams] = useSearchParams();
+  const location = useLocation();
+  const locationState = (location.state ?? {}) as LocationState;
+
+  const subscriptionId = Number(subscriptionIdParam);
+  const viewTypeParam = searchParams.get('viewType');
+  const viewType: SubscriberType =
+    viewTypeParam != null ? Number(viewTypeParam) : SubscriberType.ACTIVE;
+
+  const [activeTab, setActiveTab] = useState<SubscriberDetailTabId>('financing-snapshot');
+  const [detail, setDetail] = useState<GetSubscriptionDetailForInputFinancingResponse['data'] | null>(
+    null,
+  );
+  const [loading, setLoading] = useState<boolean>(true);
+  const [error, setError] = useState<string | null>(null);
+  const [isSendingReminder, setIsSendingReminder] = useState<boolean>(false);
+
+  const statusTab = useMemo((): SubscriberStatusTab | null => {
+    const match = Object.entries(SUBSCRIBER_STATUS_TO_VIEW_TYPE).find(
+      ([, subscriberViewType]) => subscriberViewType === viewType,
+    );
+    return match?.[0] != null ? (match[0] as SubscriberStatusTab) : null;
+  }, [viewType]);
+
+  const statusLabel = useMemo((): string => {
+    if (statusTab == null) return '—';
+    return SUBSCRIBER_STATUS_LABELS[statusTab];
+  }, [statusTab]);
+
+  const subscriberName = detail?.subscriber?.name ?? locationState.subscriberName ?? '—';
+
+  const packageName = useMemo((): string => {
+    const fromApi = detail?.package?.name ?? detail?.package?.packageName;
+    return fromApi ?? locationState.packageName ?? '—';
+  }, [detail?.package?.name, detail?.package?.packageName, locationState.packageName]);
+
+  const loadDetail = useCallback(async (): Promise<void> => {
+    if (!businessCode || !Number.isFinite(subscriptionId) || subscriptionId <= 0) {
+      setDetail(null);
+      setLoading(false);
+      setError('Invalid subscription.');
+      return;
+    }
+
+    setLoading(true);
+    setError(null);
+    try {
+      const response = await getSubscriptionDetailForInputFinancing(
+        { businessCode },
+        subscriptionId,
+        viewType,
+      );
+      if (!response.succeeded || response.data == null) {
+        setDetail(null);
+        setError(response.message || 'Unable to load subscription detail.');
+        return;
+      }
+      setDetail(response.data);
+    } catch (fetchError) {
+      console.error('Failed to fetch subscription detail', fetchError);
+      setDetail(null);
+      setError('Unable to load subscription detail.');
+    } finally {
+      setLoading(false);
+    }
+  }, [businessCode, subscriptionId, viewType]);
+
+  useEffect(() => {
+    void loadDetail();
+  }, [loadDetail]);
+
+  const handleSendReminder = useCallback(async (): Promise<void> => {
+    if (!businessCode || !Number.isFinite(subscriptionId) || subscriptionId <= 0) return;
+    if (isSendingReminder) return;
+
+    setIsSendingReminder(true);
+    try {
+      const response = await sendCommitmentReminderForInputFinancing(
+        { businessCode },
+        subscriptionId,
+      );
+      if (!response.succeeded) {
+        toast.error(response.message || 'Failed to send reminder.');
+        return;
+      }
+      toast.success(response.message || 'Reminder sent.');
+    } catch (sendError) {
+      console.error('Failed to send reminder', sendError);
+      toast.error(getApiErrorMessage(sendError, 'Failed to send reminder.'));
+    } finally {
+      setIsSendingReminder(false);
+    }
+  }, [businessCode, isSendingReminder, subscriptionId]);
+
+  const handleEscalateCase = useCallback((): void => {
+    toast('Escalate case is not available yet.');
+  }, []);
+
+  const tabContent = useMemo(() => {
+    if (detail == null) return null;
+    switch (activeTab) {
+      case 'financing-snapshot':
+        return <FinancingSnapshotTab snapshot={detail.financingSnapshot} />;
+      case 'repayment-history':
+        return <RepaymentHistoryTab repaymentHistory={detail.repaymentHistory} />;
+      default:
+        return null;
+    }
+  }, [activeTab, detail]);
+
+  if (!Number.isFinite(subscriptionId) || subscriptionId <= 0) {
+    return (
+      <div className="p-6">
+        <p className="text-[14px] text-[#b91c1c]">Invalid subscription.</p>
+        <Link to="/organization/input-financing" className="mt-2 inline-block text-[#059669]">
+          Back to Subscribers
+        </Link>
+      </div>
+    );
+  }
+
+  return (
+    <div className="mb-20 w-full lg:mb-0">
+      <div className="border-b border-[#e4e4e6] pt-4">
+        <div className="mb-3 flex flex-wrap items-center gap-2 border-b border-[#e4e4e6] px-4 pb-4 text-[14px]">
+          <Link to="/organization/input-financing" className="text-[#686868] hover:text-[#059669]">
+            Subscribers
+          </Link>
+          <span className="text-[#686868]">{'>'}</span>
+          <span className="font-medium text-[#059669]">{statusLabel}</span>
+          <span className="text-[#686868]">{'>'}</span>
+          <span className="text-[#686868]">{subscriberName}</span>
+        </div>
+      </div>
+
+      <div className="p-4">
+        {loading ? (
+          <div className="flex items-center justify-center gap-2 py-20 text-[14px] text-[#686868]">
+            <Loader2 className="h-6 w-6 animate-spin" />
+            Loading subscription…
+          </div>
+        ) : null}
+
+        {!loading && error ? (
+          <div className="rounded-[12px] border border-[#fecaca] bg-[#fef2f2] px-4 py-3 text-[13px] text-[#b91c1c]">
+            {error}
+          </div>
+        ) : null}
+
+        {!loading && !error && detail ? (
+          <div className="flex flex-col gap-4">
+            <section className="rounded-[16px] border border-[#efeff3] bg-white shadow-[0px_1px_2px_0px_rgba(229,229,229,0.38)]">
+              <div className="flex flex-wrap items-start justify-between gap-4 px-[24px] py-[20px]">
+                <div className="flex flex-col gap-4 sm:flex-row sm:items-center">
+                  <div className="flex items-center justify-center">
+                    <div className="flex items-center justify-center ">
+                      <svg width="67" height="67" viewBox="0 0 67 67" fill="none" xmlns="http://www.w3.org/2000/svg">
+                        <circle cx="33.5" cy="33.5" r="33.5" fill="#EFEFF3" />
+                        <path d="M29.8956 31.9975C28.8959 30.9978 28.396 29.796 28.396 28.3921C28.396 26.9882 28.8959 25.7864 29.8956 24.7867C30.8953 23.787 32.0971 23.2871 33.501 23.2871C34.9049 23.2871 36.1067 23.787 37.1064 24.7867C38.1062 25.7864 38.606 26.9882 38.606 28.3921C38.606 29.796 38.1062 30.9978 37.1064 31.9975C36.1067 32.9972 34.9049 33.4971 33.501 33.4971C32.0971 33.4971 30.8953 32.9972 29.8956 31.9975ZM23.291 43.7071V40.1336C23.291 39.4104 23.4771 38.7457 23.8494 38.1395C24.2216 37.5333 24.7162 37.0706 25.333 36.7515C26.6518 36.0922 27.9919 35.5976 29.3532 35.2679C30.7145 34.9382 32.0971 34.7734 33.501 34.7734C34.9049 34.7734 36.2875 34.9382 37.6488 35.2679C39.0102 35.5976 40.3502 36.0922 41.669 36.7515C42.2859 37.0706 42.7804 37.5333 43.1527 38.1395C43.5249 38.7457 43.711 39.4104 43.711 40.1336V43.7071H23.291Z" fill="#686868" />
+                      </svg>
+
+                    </div>
+                  </div>
+                  <div>
+                    <p className="text-[13px] text-[#9ca3af]">Subscriber</p>
+                    <h1 className="text-[16px] font-medium text-[#1e1e1e]">{subscriberName}</h1>
+                  </div>
+                </div>
+
+                <div className="flex items-center gap-3">
+                  <button
+                    type="button"
+                    onClick={() => void handleSendReminder()}
+                    disabled={isSendingReminder}
+                    className="inline-flex items-center justify-center gap-2 rounded-[12px] border border-[#686868] bg-[#ffffff] px-4 py-2 text-[13px] font-medium text-[#686868] hover:bg-[#f6f6f6] disabled:opacity-50"
+                  >
+                    <Bell className="h-4 w-4" />
+                    {isSendingReminder ? 'Sending…' : 'Send Reminder'}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={handleEscalateCase}
+                    className="inline-flex items-center justify-center gap-2 rounded-[12px] border border-[#686868] bg-[#ffffff] px-4 py-2 text-[13px] font-medium text-[#686868] hover:bg-[#f6f6f6]"
+                  >
+                    <svg width="16" height="16" viewBox="0 0 16 16" fill="none" xmlns="http://www.w3.org/2000/svg">
+                      <path d="M3.34961 14C3.36224 12.8429 3.36212 11.7027 3.35741 10.6139M3.35741 10.6139C3.34168 6.97427 3.27485 3.9079 3.46284 2.69514C3.70707 1.11959 6.26168 2.55329 9.31321 3.73228L10.6882 4.32486C11.7002 4.761 13.1455 5.53568 12.5105 6.44056C12.2489 6.81333 11.7063 7.23973 10.7047 7.71133L3.35741 10.6139Z" stroke="#686868" strokeWidth="0.866667" strokeLinecap="round" strokeLinejoin="round" />
+                    </svg>
+
+                    Escalate Case
+                  </button>
+                </div>
+              </div>
+
+              <div className="border-t border-[#efeff3] px-[24px] py-[20px]">
+                <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+                  <div>
+                    <p className="text-[12px] text-[#9ca3af]">Type</p>
+                    <p className="text-[14px] font-medium text-[#1e1e1e]">
+                      {detail.subscriber.type || '—'}
+                    </p>
+                  </div>
+                  <div>
+                    <p className="text-[12px] text-[#9ca3af]">Agent</p>
+                    <p className="text-[14px] font-medium text-[#1e1e1e]">
+                      {detail.subscriber.agent || '—'}
+                    </p>
+                  </div>
+                  <div>
+                    <p className="text-[12px] text-[#9ca3af]">Location</p>
+                    <p className="text-[14px] font-medium text-[#1e1e1e]">
+                      {detail.subscriber.location || '—'}
+                    </p>
+                  </div>
+                  <div>
+                    <p className="text-[12px] text-[#9ca3af]">Package</p>
+                    <p className="text-[14px] font-medium text-[#1e1e1e]">{packageName}</p>
+                  </div>
+                </div>
+              </div>
+            </section>
+
+            <section className="rounded-[16px] border border-[#efeff3] bg-white">
+              <div className="px-4 pt-4">
+                <InputFinancingTabBar
+                  items={DETAIL_TABS}
+                  activeTab={activeTab}
+                  onTabChange={setActiveTab}
+                  variant="secondary"
+                />
+              </div>
+              {tabContent}
+            </section>
+          </div>
+        ) : null}
+      </div>
+    </div>
+  );
+};
+
+export default InputFinancingSubscriberDetailPage;
+
