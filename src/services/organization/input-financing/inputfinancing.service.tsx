@@ -1,4 +1,4 @@
-import { ActionResponse, AddSubscriberToInputPackagePayload, ApproveSubscriberForInputFinancingPayload, ChangePackageInputPayload, CreatePackagePayload, CreatePackageResponse, GetInputFinancingDashboardResponse, GetPackagesDetailsResponse, GetPackagesResponse, GetSubscribersForInputFinancingResponse } from './inputfinancing.service.types';
+import { ActionResponse, AddSubscriberToInputPackagePayload, ApproveSubscriberForInputFinancingPayload, ChangePackageInputPayload, CreatePackagePayload, CreatePackageResponse, GetInputFinancingDashboardResponse, GetPackagesDetailsResponse, GetPackagesResponse, GetSubscribersForInputFinancingResponse, GetSubscriptionDetailForInputFinancingResponse } from './inputfinancing.service.types';
 
 import { API } from '@/config';
 import { ExportFormat, SubscriberType } from '@/utils/functions/Enums';
@@ -38,6 +38,11 @@ export const changeInputPackage = async (params: { businessCode: string }, packa
     return response.data;
 }
 
+export const addInputToPackage = async (params: { businessCode: string }, packageId: number, payload: ChangePackageInputPayload) => {
+    const response = await API.post<ActionResponse>(`/api/v2/input-financing/add-package-input?businessCode=${params.businessCode}&packageId=${packageId}`, payload);
+    return response.data;
+}
+
 export const removeInputFromPackage = async (params: { businessCode: string }, packageId: number, inputId: number) => {
     const response = await API.delete<ActionResponse>(`/api/v2/input-financing/remove-package-input?businessCode=${params.businessCode}&packageId=${packageId}&inputId=${inputId}`);
     return response.data;
@@ -53,6 +58,10 @@ export const getSubscribersForInputFinancing = async (params: { businessCode: st
     const response = await API.get<GetSubscribersForInputFinancingResponse>(`/api/v2/input-financing/get-subscribers?businessCode=${params.businessCode}&viewType=${params.viewType}`);
     return response.data;
 }
+export const getSubscriptionDetailForInputFinancing = async (params: { businessCode: string }, subscriptionId: number, viewType: SubscriberType) => {
+    const response = await API.get<GetSubscriptionDetailForInputFinancingResponse>(`/api/v2/input-financing/subscription-detail?businessCode=${params.businessCode}&subscriptionId=${subscriptionId}&viewType=${viewType}`);
+    return response.data;
+}
 
 export const approveSubscriberForInputFinancing = async (params: { businessCode: string }, subscriptionId: number, subscriberUserId: string, payload: ApproveSubscriberForInputFinancingPayload) => {
     const response = await API.post<ActionResponse>(`/api/v2/input-financing/approve-subscriber?businessCode=${params.businessCode}&subscriptionId=${subscriptionId}&subscriberUserId=${subscriberUserId}`, payload);
@@ -61,6 +70,24 @@ export const approveSubscriberForInputFinancing = async (params: { businessCode:
 
 export const exportSubscribersForInputFinancing = async (params: { businessCode: string }, viewType: SubscriberType, format: ExportFormat) => {
     const response = await API.get<Blob>(`/api/v2/input-financing/export-subscription?businessCode=${params.businessCode}&viewType=${viewType}&format=${format}`, {
+        responseType: 'blob',
+    });
+    return response;
+}
+export const sendCommitmentReminderForInputFinancing = async (params: { businessCode: string }, subscriptionId: number) => {
+    const response = await API.post<ActionResponse>(`/api/v2/input-financing/subscription/commitment-reminder?businessCode=${params.businessCode}&subscriptionId=${subscriptionId}`);
+    return response.data;
+}
+
+export const downloadCommitmentLetterForInputFinancing = async (params: { businessCode: string }, subscriptionId: number) => {
+    const response = await API.get<Blob>(`/api/v2/input-financing/subscription/commitment-letter?businessCode=${params.businessCode}&subscriptionId=${subscriptionId}`, {
+        responseType: 'blob',
+    });
+    return response;
+}
+
+export const downloadCommissionLetterForInputFinancing = async (params: { businessCode: string }, subscriptionId: number) => {
+    const response = await API.get<Blob>(`/api/v2/input-financing/subscription/commission-letter?businessCode=${params.businessCode}&subscriptionId=${subscriptionId}`, {
         responseType: 'blob',
     });
     return response;

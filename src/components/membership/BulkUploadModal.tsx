@@ -7,7 +7,7 @@ import Farmer_Bulk_Upload_Template from '@/assets/bulk-upload-template/Farmer_up
 import { Bulk_Upload_Icon, Upload_document_icon } from '@/assets/images';
 import { bulkUploadFarmers } from '@/services/agent';
 import { bulkOnboardMembership } from '@/services/membership';
-import { createOrganizationFarmerBulkUpload } from '@/services/organization';
+import { createOrganizationFarmerBulkUpload, createOrganizationMembershipBulkUpload } from '@/services/organization';
 import { UserType } from '@/utils/functions/Enums';
 
 
@@ -22,6 +22,12 @@ interface BulkUploadModalProps {
   useMembershipEndpoint?: boolean;
   /** When true, use organization farmer bulk onboard endpoint. */
   useOrganizationEndpoint?: boolean;
+  /** When true, use organization membership bulk upload endpoint. */
+  useOrganizationMembershipEndpoint?: boolean;
+  /** Optional spreadsheet template used for the download action. */
+  templateFile?: string;
+  /** Download filename for the spreadsheet template. */
+  templateDownloadName?: string;
 }
 
 const BulkUploadModal = ({
@@ -32,7 +38,18 @@ const BulkUploadModal = ({
   membershipIds = [],
   useMembershipEndpoint = false,
   useOrganizationEndpoint = false,
+  useOrganizationMembershipEndpoint = false,
+  templateFile = String(Farmer_Bulk_Upload_Template),
+  templateDownloadName = 'farmer-bulk-upload-template.xlsx',
 }: BulkUploadModalProps) => {
+  const isMembershipUpload = useOrganizationMembershipEndpoint;
+  const modalTitle = isMembershipUpload ? 'Bulk Upload Memberships' : 'Bulk Upload Farmers';
+  const modalDescription = isMembershipUpload
+    ? 'Upload multiple memberships at once using a spreadsheet template.'
+    : 'Upload multiple farmers at once using a spreadsheet template.';
+  const submitLabel = isMembershipUpload ? 'Upload Memberships' : 'Upload Farmers';
+  const entityLabel = isMembershipUpload ? 'memberships' : 'farmers';
+
   const [file, setFile] = useState<File | null>(null);
   const [isUploading, setIsUploading] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
@@ -83,12 +100,16 @@ const BulkUploadModal = ({
   };
 
   const handleDownloadTemplate = () => {
+    if (!templateFile) {
+      toast.error('Upload template is not available yet.');
+      return;
+    }
+
     setIsDownloadingTemplate(true);
     try {
-      const templateUrl: string = String(Farmer_Bulk_Upload_Template);
       const link = document.createElement('a');
-      link.href = templateUrl;
-      link.download = 'farmer-bulk-upload-template.xlsx';
+      link.href = templateFile;
+      link.download = templateDownloadName;
       document.body.appendChild(link);
       link.click();
       document.body.removeChild(link);
@@ -111,7 +132,7 @@ const BulkUploadModal = ({
       return;
     }
 
-    if (!useMembershipEndpoint && !useOrganizationEndpoint) {
+    if (!useMembershipEndpoint && !useOrganizationEndpoint && !useOrganizationMembershipEndpoint) {
       const cooperativeIds = membershipIds.filter(Boolean);
       if (cooperativeIds.length === 0) {
         toast.error('Valid membership IDs are required');
@@ -136,6 +157,16 @@ const BulkUploadModal = ({
         } else {
           toast.success(`${successful || total} farmers uploaded successfully`);
         }
+      } else if (useOrganizationMembershipEndpoint) {
+        const response = await createOrganizationMembershipBulkUpload(
+          { businessCode, userType: UserType.MEMBERSHIP },
+          formData,
+        );
+        if (!response.succeeded) {
+          toast.error(response.message || `Failed to upload ${entityLabel}`);
+          return;
+        }
+        toast.success(response.message || 'Memberships uploaded successfully');
       } else if (useOrganizationEndpoint) {
         const response = await createOrganizationFarmerBulkUpload(
           { businessCode, userType: UserType.FARMER },
@@ -158,9 +189,9 @@ const BulkUploadModal = ({
       onClose();
       setFile(null);
     } catch (error: unknown) {
-      console.error('Error uploading farmers:', error);
+      console.error(`Error uploading ${entityLabel}:`, error);
       const errorMessage = (error as { response?: { data?: { message?: string } } }).response?.data?.message;
-      toast.error(errorMessage ?? 'Failed to upload farmers');
+      toast.error(errorMessage ?? `Failed to upload ${entityLabel}`);
     } finally {
       setIsUploading(false);
     }
@@ -213,16 +244,15 @@ const BulkUploadModal = ({
                   </div>
 
                   <Dialog.Title className="text-[#1e1e1e] text-[20px] font-bold text-center mb-2">
-                    Bulk Upload Farmers
+                    {modalTitle}
                   </Dialog.Title>
                   <p className="text-[#1E1E1E] text-[13px] text-center">
-                    Upload multiple farmers at once using a spreadsheet template.
+                    {modalDescription}
                   </p>
                 </div>
 
                 {/* Content */}
                 <div className="px-6 pb-6 space-y-4 border-t border-[#e4e4e6] bg-[#FCFCFC]">
-                  {/* Download Template Section */}
                   <div className="flex items-center justify-between py-4  rounded-[12px]">
                     <span className="text-[#686868] text-[14px] font-medium">Get the upload template</span>
                     <button
@@ -292,7 +322,7 @@ const BulkUploadModal = ({
                     disabled={isUploading || !file}
                     className="px-4 py-2 flex-1 bg-[#059669] rounded-[12px] text-white text-[14px] font-medium hover:bg-[#047857] transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
                   >
-                    {isUploading ? 'Uploading...' : 'Upload Farmers'}
+                    {isUploading ? 'Uploading...' : submitLabel}
                   </button>
                 </div>
               </Dialog.Panel>

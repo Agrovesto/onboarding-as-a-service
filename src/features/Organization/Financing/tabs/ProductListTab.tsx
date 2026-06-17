@@ -1,12 +1,16 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
+import toast from 'react-hot-toast';
+import { useNavigate } from 'react-router-dom';
 
 import TableRowActionMenu from '../components/TableRowActionMenu';
 import { formatInputFinancingDate } from '../utils/inputFinancingHelpers';
 
 import StatusBadge from '@/components/common/StatusBadge';
 import TablePagination from '@/components/common/TablePagination';
+import ConfirmDeleteModal from '@/components/ui/ConfirmDeleteModal';
+import CreateProductModal from '@/features/Organization/WarehouseManagement/createProductModal/CreateProductModal';
 import { useAppSelector } from '@/hooks';
-import { getProducts } from '@/services/organization';
+import { deactivateProduct, getProducts } from '@/services/organization';
 import type { GetProductsResponse } from '@/services/organization/type';
 import { selectBusinessCode } from '@/states/slices/businessReducer';
 
@@ -16,11 +20,15 @@ type ProductRow = GetProductsResponse['data'][number];
  * Product List tab backed by the organization products API.
  */
 const ProductListTab: React.FC = () => {
+  const navigate = useNavigate();
   const businessCode = useAppSelector(selectBusinessCode);
   const [products, setProducts] = useState<ProductRow[]>([]);
   const [loading, setLoading] = useState<boolean>(false);
   const [error, setError] = useState<string | null>(null);
   const [pageNumber, setPageNumber] = useState<number>(1);
+  const [editProductId, setEditProductId] = useState<number | null>(null);
+  const [deactivateTarget, setDeactivateTarget] = useState<ProductRow | null>(null);
+  const [isDeactivating, setIsDeactivating] = useState<boolean>(false);
   const pageSize = 10;
 
   const fetchProducts = useCallback(async (): Promise<void> => {
@@ -61,6 +69,27 @@ const ProductListTab: React.FC = () => {
   const handlePageChange = (nextPage: number): void => {
     if (nextPage < 1 || nextPage > totalPages) return;
     setPageNumber(nextPage);
+  };
+
+  const handleDeactivate = async (): Promise<void> => {
+    if (!businessCode || deactivateTarget == null) return;
+
+    setIsDeactivating(true);
+    try {
+      const response = await deactivateProduct({ businessCode, id: deactivateTarget.id });
+      if (!response.succeeded) {
+        toast.error(response.message.trim() !== '' ? response.message : 'Deactivation failed.');
+        return;
+      }
+      toast.success(response.message.trim() !== '' ? response.message : 'Product deactivated.');
+      setDeactivateTarget(null);
+      void fetchProducts();
+    } catch (deactivateError) {
+      console.error('deactivateProduct failed', deactivateError);
+      toast.error('Could not deactivate product.');
+    } finally {
+      setIsDeactivating(false);
+    }
   };
 
   return (
@@ -141,7 +170,14 @@ const ProductListTab: React.FC = () => {
                       />
                     </td>
                     <td className="px-4 py-3 text-[13px]">
-                      <TableRowActionMenu />
+                      <TableRowActionMenu
+                        tabType="product-list"
+                        onView={() => {
+                          void navigate(`/organization/warehouse/product/${row.id}`);
+                        }}
+                        onEdit={() => setEditProductId(row.id)}
+                        onDelete={() => setDeactivateTarget(row)}
+                      />
                     </td>
                   </tr>
                 ))}
@@ -155,6 +191,34 @@ const ProductListTab: React.FC = () => {
           onPageChange={handlePageChange}
         />
       </div>
+
+      {businessCode && editProductId != null && (
+        <CreateProductModal
+          isOpen
+          onClose={() => setEditProductId(null)}
+          businessCode={businessCode}
+          mode="edit"
+          productId={editProductId}
+          onSuccess={() => {
+            setEditProductId(null);
+            void fetchProducts();
+          }}
+        />
+      )}
+
+      <ConfirmDeleteModal
+        isOpen={deactivateTarget != null}
+        title="Deactivate product"
+        description={`Are you sure you want to deactivate "${deactivateTarget?.productName ?? 'this product'}"? It will no longer be available for new financing packages.`}
+        confirmText="Deactivate"
+        submittingText="Deactivating..."
+        isSubmitting={isDeactivating}
+        onCancel={() => {
+          if (isDeactivating) return;
+          setDeactivateTarget(null);
+        }}
+        onConfirm={() => void handleDeactivate()}
+      />
     </div>
   );
 };

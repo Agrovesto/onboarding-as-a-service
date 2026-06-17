@@ -140,6 +140,7 @@ export type ChangePackageInputPayload = {
     organizationProductId: number;
     quantity: number;
     unitCost: number;
+    unitOfMeasure: string;
 }
 
 export type ActionResponse = {
@@ -185,7 +186,61 @@ export type GetSubscribersForInputFinancingResponse = {
     errors: string | null;
 }
 
+export type GetSubscriptionDetailForInputFinancingResponse = {
 
+    succeeded: boolean;
+    message: string;
+    data: {
+        subscriber: {
+            name: string;
+            type: string;
+            agent: string;
+            location: string;
+            verificationStatus: string;
+            enrollmentDate: string;
+        },
+        package: {
+            name?: string;
+            packageName?: string;
+        } | null,
+        financingSnapshot: {
+            totalFinancedValue: number;
+            commitmentPaid: number;
+            commitmentAmountRequired: number;
+            commitmentOutstandingBalance: number;
+            repaymentRequired: boolean;
+            commitmentRequired: boolean;
+            commitmentDaysLeft: number;
+            totalRepaidAmount: number;
+            totalRepaymentRequired: number;
+            totalRepaymentBalance: number;
+            repaymentDaysLeft: number;
+            repaymentDuration: string;
+            repaymentModel: string;
+            riskCategory: string;
+        },
+        repaymentHistory: {
+            paymentDate: string;
+            amountPaid: number;
+            paymentMethod: string;
+            recordedBy: string;
+        }[]
+    },
+    code: string;
+    traceId: string;
+    count: number;
+    pageNumber: number;
+    pageSize: number;
+    totalPages: number;
+    errors: string | null;
+
+}
+
+/* 
+ApprovalState:
+1 = Approved
+2 = Rejected
+*/
 export type ApproveSubscriberForInputFinancingPayload = {
     approvalState: number;
     rejectionReason: string;

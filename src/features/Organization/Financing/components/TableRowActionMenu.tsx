@@ -1,5 +1,5 @@
 import { Menu, Transition } from '@headlessui/react';
-import { Ellipsis, Eye, SquarePen } from 'lucide-react';
+import { Ban, Ellipsis, Eye, SquarePen } from 'lucide-react';
 import React, { Fragment } from 'react';
 
 export interface TableRowActionMenuProps {
@@ -7,6 +7,10 @@ export interface TableRowActionMenuProps {
   onView?: () => void;
   /** Optional edit action handler */
   onEdit?: () => void;
+  /** Optional tab type */
+  tabType?: 'package-configuration' | 'subscribers' | 'product-list';
+  /** Optional delete action handler */
+  onDelete?: () => void;
 }
 
 /**
@@ -16,7 +20,7 @@ export interface TableRowActionMenuProps {
  * @param props - Optional action handlers
  * @returns Dropdown action menu button
  */
-const TableRowActionMenu: React.FC<TableRowActionMenuProps> = ({ onView, onEdit }) => (
+const TableRowActionMenu: React.FC<TableRowActionMenuProps> = ({ onView, onEdit, tabType, onDelete }) => (
   <Menu as="div" className="relative inline-block text-left">
     <Menu.Button className="inline-flex items-center justify-center rounded-[10px] border border-[#e8e8e8] p-2 text-[#686868] hover:bg-[#f6f6f6]">
       <Ellipsis className="h-4 w-4" />
@@ -36,29 +40,44 @@ const TableRowActionMenu: React.FC<TableRowActionMenuProps> = ({ onView, onEdit 
             <button
               type="button"
               onClick={onView}
-              className={`flex w-full items-center gap-2 rounded-[10px] px-3 py-2 text-left text-[13px] ${
-                active ? 'bg-[#f6f6f6] text-[#1e1e1e]' : 'text-[#686868]'
-              }`}
+              className={`flex w-full items-center gap-2 rounded-[10px] px-3 py-2 text-left text-[13px] ${active ? 'bg-[#f6f6f6] text-[#1e1e1e]' : 'text-[#686868]'
+                }`}
             >
               <Eye className="h-4 w-4" />
               View
             </button>
           )}
         </Menu.Item>
-        <Menu.Item>
-          {({ active }) => (
-            <button
-              type="button"
-              onClick={onEdit}
-              className={`flex w-full items-center gap-2 rounded-[10px] px-3 py-2 text-left text-[13px] ${
-                active ? 'bg-[#f6f6f6] text-[#1e1e1e]' : 'text-[#686868]'
-              }`}
-            >
-              <SquarePen className="h-4 w-4" />
-              Edit
-            </button>
-          )}
-        </Menu.Item>
+        {onEdit ? (
+          <Menu.Item>
+            {({ active }) => (
+              <button
+                type="button"
+                onClick={onEdit}
+                className={`flex w-full items-center gap-2 rounded-[10px] px-3 py-2 text-left text-[13px] ${active ? 'bg-[#f6f6f6] text-[#1e1e1e]' : 'text-[#686868]'
+                  }`}
+              >
+                <SquarePen className="h-4 w-4" />
+                Edit
+              </button>
+            )}
+          </Menu.Item>
+        ) : null}
+        {tabType === 'product-list' && (
+          <Menu.Item>
+            {({ active }) => (
+              <button
+                type="button"
+                onClick={onDelete}
+                className={`flex w-full items-center gap-2 rounded-[10px] px-3 py-2 text-left text-[13px] ${active ? 'bg-[#f6f6f6] text-[#FF383C]' : 'text-[#FF383C]'
+                  }`}
+              >
+                <Ban className="h-4 w-4" />
+                Deactivate
+              </button>
+            )}
+          </Menu.Item>
+        )}
       </Menu.Items>
     </Transition>
   </Menu>

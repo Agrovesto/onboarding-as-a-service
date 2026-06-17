@@ -1,6 +1,5 @@
 
 import {
-  Eye,
   FileQuestion,
   HomeIcon,
   LocateIcon,
@@ -30,6 +29,8 @@ import {
   Warehouse_Active_Icon,
   Warehouse_Inactive_Icon,
 } from '@/assets/images';
+import { Input_Financing_Icon } from '@/components/iconSvgs';
+
 
 
 export const agentSidebarLinks = [
@@ -615,8 +616,8 @@ export const organizeFarmerLinks = (): SidebarSection[] => {
         {
           label: "Input Financing",
           path: "/farmer/input-financing",
-          icon: <Eye className="w-4 h-4" />,
-          iconInActive: <Eye className="w-4 h-4" />,
+          icon: <Input_Financing_Icon color="#059669" />,
+          iconInActive: <Input_Financing_Icon color="#686868" />,
           alt: "Input Financing",
         },
       ],
@@ -711,8 +712,8 @@ export const organizeOrganizationLinks = (): SidebarSection[] => {
         {
           label: 'Input Financing',
           path: '/organization/input-financing',
-          icon: <Eye className="w-4 h-4" />,
-          iconInActive: <Eye className="w-4 h-4" />,
+          icon: <Input_Financing_Icon color="#059669" />,
+          iconInActive: <Input_Financing_Icon color="#686868" />,
           alt: 'Input Financing',
         },
       ],

@@ -1,3 +1,25 @@
+export interface InputFinancingIconProps {
+    /** Stroke color for the icon paths. */
+    color?: string;
+}
+
+/**
+ * Input Financing sidebar icon. Uses the active green (#059669) by default;
+ * pass the inactive grey (#686868) for unselected state.
+ */
+export const Input_Financing_Icon: React.FC<InputFinancingIconProps> = ({ color = '#059669' }) => {
+    return (
+        <svg width="16" height="16" viewBox="0 0 16 16" fill="none" xmlns="http://www.w3.org/2000/svg">
+            <path d="M1.3457 10C2.81208 10 4.00082 11.1887 4.00082 12.6551" stroke={color} strokeWidth="1.3" strokeLinecap="round" strokeLinejoin="round" />
+            <path d="M12 12.6551V12.5939C12 11.1613 13.1613 10 14.5939 10" stroke={color} strokeWidth="1.3" strokeLinecap="round" strokeLinejoin="round" />
+            <path d="M4.00082 3.34473C4.00082 4.81111 2.81208 5.99985 1.3457 5.99985" stroke={color} strokeWidth="1.3" strokeLinecap="round" strokeLinejoin="round" />
+            <path d="M12 3.34473C12 4.79827 13.1793 5.97901 14.6282 5.99957" stroke={color} strokeWidth="1.3" strokeLinecap="round" strokeLinejoin="round" />
+            <path d="M10.6673 3.33301H5.33398C3.44836 3.33301 2.50556 3.33301 1.91977 3.91879C1.33398 4.50458 1.33398 5.44739 1.33398 7.33301V8.66634C1.33398 10.5519 1.33398 11.4947 1.91977 12.0805C2.50556 12.6663 3.44836 12.6663 5.33398 12.6663H10.6673C12.5529 12.6663 13.4957 12.6663 14.0815 12.0805C14.6673 11.4947 14.6673 10.5519 14.6673 8.66634V7.33301C14.6673 5.44739 14.6673 4.50458 14.0815 3.91879C13.4957 3.33301 12.5529 3.33301 10.6673 3.33301Z" stroke={color} strokeWidth="1.3" strokeLinecap="round" strokeLinejoin="round" />
+            <path d="M10 8C10 9.1046 9.1046 10 8 10C6.8954 10 6 9.1046 6 8C6 6.8954 6.8954 6 8 6C9.1046 6 10 6.8954 10 8Z" stroke={color} strokeWidth="1.3" strokeLinecap="round" strokeLinejoin="round" />
+        </svg>
+    );
+};
+
 export const Total_Loan_Issued_Icon = () => {
     return (
         <svg width="28" height="28" viewBox="0 0 28 28" fill="none" xmlns="http://www.w3.org/2000/svg">
@@ -8,6 +30,68 @@ export const Total_Loan_Issued_Icon = () => {
 
     )
 }
+
+/** Total financed value icon for subscriber financing snapshot metrics. */
+export const Total_Financed_Value_Icon = () => {
+    return (
+        <svg width="28" height="28" viewBox="0 0 28 28" fill="none" xmlns="http://www.w3.org/2000/svg">
+            <circle cx="14" cy="14" r="14" fill="#EAF6F2" />
+            <path d="M19.2166 16.8213C18.8337 14.5178 17.6419 12.8026 16.6057 11.7951C16.3042 11.5019 16.1535 11.3553 15.8205 11.2197C15.4874 11.084 15.2012 11.084 14.6287 11.084H13.3713C12.7988 11.084 12.5126 11.084 12.1795 11.2197C11.8465 11.3553 11.6958 11.5019 11.3943 11.7951C10.3581 12.8026 9.16627 14.5178 8.78341 16.8213C8.49854 18.5351 10.0796 19.834 11.8465 19.834H16.1535C17.9204 19.834 19.5015 18.5351 19.2166 16.8213Z" stroke="#059669" strokeLinecap="round" />
+            <path d="M11.2337 9.59102C11.1133 9.41585 10.9389 9.17809 11.2992 9.12388C11.6696 9.06815 12.0542 9.32168 12.4306 9.31647C12.7712 9.31176 12.9447 9.16071 13.1308 8.94505C13.3268 8.71795 13.6304 8.16602 14.0007 8.16602C14.371 8.16602 14.6745 8.71795 14.8705 8.94505C15.0566 9.16071 15.2301 9.31176 15.5706 9.31647C15.9471 9.32168 16.3317 9.06815 16.7021 9.12388C17.0624 9.17809 16.888 9.41585 16.7676 9.59102L16.2234 10.3831C15.9907 10.7219 15.8743 10.8913 15.6307 10.987C15.3872 11.0827 15.0724 11.0827 14.4429 11.0827H13.5584C12.9289 11.0827 12.6141 11.0827 12.3706 10.987C12.127 10.8913 12.0106 10.7219 11.7778 10.3831L11.2337 9.59102Z" stroke="#059669" />
+        </svg>
+    );
+};
+
+/** Commitment paid icon for subscriber financing snapshot metrics. */
+export const Commitment_Paid_Icon = () => {
+    return (
+        <svg width="28" height="28" viewBox="0 0 28 28" fill="none" xmlns="http://www.w3.org/2000/svg">
+            <circle cx="14" cy="14" r="14" fill="#EAF6F2" />
+            <path d="M8.16699 9.625H12.1088C12.5729 9.625 13.0181 9.80937 13.3462 10.1376L15.167 11.9583" stroke="#059669" strokeWidth="0.875" strokeLinecap="round" strokeLinejoin="round" />
+            <path d="M9.91699 14.875H8.16699" stroke="#059669" strokeWidth="0.875" strokeLinecap="round" strokeLinejoin="round" />
+            <path d="M11.9587 11.375L13.1253 12.5417C13.4475 12.8638 13.4475 13.3862 13.1253 13.7083C12.8032 14.0305 12.2808 14.0305 11.9587 13.7083L11.0837 12.8333C10.5816 13.3354 9.78674 13.3919 9.21871 12.9659L9.04199 12.8333" stroke="#059669" strokeWidth="0.875" strokeLinecap="round" strokeLinejoin="round" />
+            <path d="M9.91602 13.4173V16.0423C9.91602 17.1423 9.91602 17.6922 10.2577 18.0339C10.5994 18.3757 11.1494 18.3757 12.2493 18.3757H17.4993C18.5993 18.3757 19.1492 18.3757 19.491 18.0339C19.8327 17.6922 19.8327 17.1423 19.8327 16.0423V14.2923C19.8327 13.1924 19.8327 12.6424 19.491 12.3007C19.1492 11.959 18.5993 11.959 17.4993 11.959H12.541" stroke="#059669" strokeWidth="0.875" strokeLinecap="round" strokeLinejoin="round" />
+            <path d="M15.8952 15.1673C15.8952 15.7311 15.4381 16.1882 14.8743 16.1882C14.3106 16.1882 13.8535 15.7311 13.8535 15.1673C13.8535 14.6035 14.3106 14.1465 14.8743 14.1465C15.4381 14.1465 15.8952 14.6035 15.8952 15.1673Z" stroke="#059669" strokeWidth="0.875" strokeLinecap="round" strokeLinejoin="round" />
+        </svg>
+    );
+};
+
+/** Total repaid icon for subscriber financing snapshot metrics. */
+export const Total_Repaid_Icon = () => {
+    return (
+        <svg width="28" height="28" viewBox="0 0 28 28" fill="none" xmlns="http://www.w3.org/2000/svg">
+            <circle cx="14" cy="14" r="14" fill="#EAF6F2" />
+            <path d="M14.8753 15.75H10.5003C9.40038 15.75 8.85041 15.75 8.5087 15.4083C8.16699 15.0666 8.16699 14.5166 8.16699 13.4167V11.0833C8.16699 9.98339 8.16699 9.43342 8.5087 9.09171C8.85041 8.75 9.40038 8.75 10.5003 8.75H17.5003C18.6003 8.75 19.1502 8.75 19.4919 9.09171C19.8337 9.43342 19.8337 9.98339 19.8337 11.0833V14C19.8337 14.5436 19.8337 14.8154 19.7449 15.0298C19.6265 15.3156 19.3993 15.5428 19.1135 15.6612C18.899 15.75 18.6273 15.75 18.0837 15.75" stroke="#059669" strokeLinecap="round" strokeLinejoin="round" />
+            <path d="M15.1673 12.2507C15.1673 12.8949 14.645 13.4173 14.0007 13.4173C13.3563 13.4173 12.834 12.8949 12.834 12.2507C12.834 11.6063 13.3563 11.084 14.0007 11.084C14.645 11.084 15.1673 11.6063 15.1673 12.2507Z" stroke="#059669" strokeLinecap="round" strokeLinejoin="round" />
+            <path d="M14.5833 16.9167C14.5833 15.9501 15.3668 15.1667 16.3333 15.1667V14C16.3333 13.0335 17.1168 12.25 18.0833 12.25V15.4583C18.0833 16.8202 18.0833 17.5011 17.8078 18.0166C17.5903 18.4236 17.2569 18.757 16.8499 18.9745C16.3344 19.25 15.6535 19.25 14.2917 19.25H14C12.9128 19.25 12.3692 19.25 11.9404 19.0724C11.3687 18.8355 10.9144 18.3813 10.6776 17.8096C10.5 17.3808 10.5 16.8372 10.5 15.75" stroke="#059669" strokeLinecap="round" strokeLinejoin="round" />
+        </svg>
+    );
+};
+
+/** Outstanding balance icon for subscriber financing snapshot metrics. */
+export const Financing_Outstanding_Balance_Icon = () => {
+    return (
+        <svg width="28" height="28" viewBox="0 0 28 28" fill="none" xmlns="http://www.w3.org/2000/svg">
+            <circle cx="14" cy="14" r="14" fill="#EAF6F2" />
+            <path d="M9.33398 17.8761V11.6977C9.33398 10.0328 9.33398 9.20041 9.84655 8.68322C10.3591 8.16602 11.1841 8.16602 12.834 8.16602H15.1673C16.8172 8.16602 17.6422 8.16602 18.1547 8.68322C18.6673 9.20041 18.6673 10.0328 18.6673 11.6977V17.8761C18.6673 18.7579 18.6673 19.1988 18.3978 19.3723C17.9575 19.656 17.2767 19.0612 16.9343 18.8453C16.6514 18.6668 16.51 18.5776 16.3529 18.5725C16.1833 18.5669 16.0393 18.6525 15.7337 18.8453L14.619 19.5482C14.3183 19.7378 14.168 19.8327 14.0007 19.8327C13.8334 19.8327 13.683 19.7378 13.3823 19.5482L12.2676 18.8453C11.9847 18.6668 11.8433 18.5776 11.6863 18.5725C11.5167 18.5669 11.3727 18.6525 11.067 18.8453C10.7246 19.0612 10.0438 19.656 9.60346 19.3723C9.33398 19.1988 9.33398 18.7579 9.33398 17.8761Z" stroke="#059669" strokeLinecap="round" strokeLinejoin="round" />
+            <path d="M13.416 13.416H11.666" stroke="#059669" strokeLinecap="round" strokeLinejoin="round" />
+            <path d="M15.166 11.084H11.666" stroke="#059669" strokeLinecap="round" strokeLinejoin="round" />
+        </svg>
+    );
+};
+
+/** Days remaining icon for subscriber financing snapshot metrics. */
+export const Days_Remaining_Icon = () => {
+    return (
+        <svg width="28" height="28" viewBox="0 0 28 28" fill="none" xmlns="http://www.w3.org/2000/svg">
+            <circle cx="14" cy="14" r="14" fill="#EAF6F2" />
+            <path d="M16.3327 8.16602V10.4993M11.666 8.16602V10.4993" stroke="#059669" strokeLinecap="round" strokeLinejoin="round" />
+            <path d="M14.5833 9.33398H13.4167C11.2168 9.33398 10.1168 9.33398 9.43342 10.0174C8.75 10.7008 8.75 11.8008 8.75 14.0007V15.1673C8.75 17.3672 8.75 18.4672 9.43342 19.1506C10.1168 19.834 11.2168 19.834 13.4167 19.834H14.5833C16.7832 19.834 17.8832 19.834 18.5666 19.1506C19.25 18.4672 19.25 17.3672 19.25 15.1673V14.0007C19.25 11.8008 19.25 10.7008 18.5666 10.0174C17.8832 9.33398 16.7832 9.33398 14.5833 9.33398Z" stroke="#059669" strokeLinecap="round" strokeLinejoin="round" />
+            <path d="M8.75 12.834H19.25" stroke="#059669" strokeLinecap="round" strokeLinejoin="round" />
+            <path d="M13.9967 15.166H14.002M13.9967 17.4993H14.002M16.3274 15.166H16.3327M11.666 15.166H11.6712M11.666 17.4993H11.6712" stroke="#059669" strokeLinecap="round" strokeLinejoin="round" />
+        </svg>
+    );
+};
 
 export const Active_Loans_Icon = () => {
     return (
