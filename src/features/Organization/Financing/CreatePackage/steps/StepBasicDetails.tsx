@@ -12,8 +12,8 @@ export type FinancingCategoryOption = {
 export interface StepBasicDetailsProps {
   name: string;
   onNameChange: (value: string) => void;
-  inputFinancingConfigurationId: number;
-  onInputFinancingConfigurationIdChange: (id: number) => void;
+  inputFinancingCategoryId: number;
+  onInputFinancingCategoryIdChange: (id: number) => void;
   categoryOptions: FinancingCategoryOption[];
   categoriesLoading: boolean;
   subScriptionType: number;
@@ -33,8 +33,8 @@ const FIELD_CLASS =
 const StepBasicDetails: React.FC<StepBasicDetailsProps> = ({
   name,
   onNameChange,
-  inputFinancingConfigurationId,
-  onInputFinancingConfigurationIdChange,
+  inputFinancingCategoryId,
+  onInputFinancingCategoryIdChange,
   categoryOptions,
   categoriesLoading,
   subScriptionType,
@@ -73,9 +73,9 @@ const StepBasicDetails: React.FC<StepBasicDetailsProps> = ({
       </label>
       <select
         id="financing-category"
-        value={inputFinancingConfigurationId > 0 ? String(inputFinancingConfigurationId) : ''}
+        value={inputFinancingCategoryId > 0 ? String(inputFinancingCategoryId) : ''}
         onChange={({ target: { value } }) => {
-          onInputFinancingConfigurationIdChange(value === '' ? 0 : Number(value));
+          onInputFinancingCategoryIdChange(value === '' ? 0 : Number(value));
         }}
         disabled={categoriesLoading}
         className={FIELD_CLASS}

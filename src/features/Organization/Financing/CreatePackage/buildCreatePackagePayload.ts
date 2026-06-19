@@ -1,7 +1,6 @@
 import {
-  computeAdditionalCostsTotal,
-  computeProductValue,
-  computeTotalPackageValue,
+  computeBasePackageValue,
+  computeTotalFinancingValue,
   mapStructureToPackageStructure,
   parsePackageNumericValue,
   type CreatePackageFormState,
@@ -32,9 +31,8 @@ function mapCommitmentValue(commitmentType: number, rawValue: string): number {
  * @returns Payload for createInputPackage
  */
 export function buildCreatePackagePayload(form: CreatePackageFormState): CreatePackagePayload {
-  const productValue = computeProductValue(form);
-  const additionalCostsTotal = computeAdditionalCostsTotal(form);
-  const totalPackageValue = computeTotalPackageValue(form);
+  const basePackageValue = computeBasePackageValue(form);
+  const totalFinancingValue = computeTotalFinancingValue(form);
 
   const inputPackageItems =
     form.structure === 'physical'
@@ -55,23 +53,16 @@ export function buildCreatePackagePayload(form: CreatePackageFormState): CreateP
         }))
       : [];
 
-  let resolvedTotalPackageValue = productValue + additionalCostsTotal;
-  if (form.structure === 'monetary') {
-    resolvedTotalPackageValue = parsePackageNumericValue(form.monetaryAmount);
-  } else if (totalPackageValue > 0) {
-    resolvedTotalPackageValue = totalPackageValue;
-  }
-
   return {
     name: form.name.trim(),
-    inputFinancingConfigurationId: form.inputFinancingConfigurationId,
+    inputFinancingCategoryId: form.inputFinancingCategoryId,
     subScriptionType: form.subScriptionType,
     inputTarget: form.inputTarget.trim(),
     inputSeason: form.inputSeason.trim(),
     packageStructure: mapStructureToPackageStructure(form.structure),
     inputPackageItems,
     additionalCosts,
-    totalPackageValue: resolvedTotalPackageValue,
+    totalPackageValue: basePackageValue,
     commitmentRequired: form.commitmentRequired,
     commitmentType: form.commitmentRequired ? form.commitmentType : 0,
     commitmentValue: form.commitmentRequired
@@ -84,6 +75,6 @@ export function buildCreatePackagePayload(form: CreatePackageFormState): CreateP
     repaymentFrequency: form.repaymentFrequency,
     riskCategory: form.riskCategory,
     currency: 'NGN',
-    totalFinancingValue: resolvedTotalPackageValue,
+    totalFinancingValue,
   };
 }
