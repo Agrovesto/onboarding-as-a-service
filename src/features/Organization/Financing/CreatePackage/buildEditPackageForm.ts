@@ -1,4 +1,5 @@
 import type { CreatePackageFormState, CreatePackageInputItem } from './createPackageTypes';
+import { parsePackageNumericValue } from './createPackageTypes';
 import {
   REPAYMENT_MODEL_OPTIONS,
   RISK_CATEGORY_OPTIONS,
@@ -107,16 +108,23 @@ export const buildEditPackageForm = (
     RISK_CATEGORY_OPTIONS,
   );
 
+  const additionalCostsSum = additionalCosts.reduce(
+    (sum, cost) => sum + parsePackageNumericValue(cost.amount),
+    0,
+  );
+  const totalFinancingValue = detail.financialStructure.totalFinancingValue ?? 0;
+  const basePackageValue = Math.max(0, totalFinancingValue - additionalCostsSum);
+
   return {
     name: detail.name ?? '',
-    inputFinancingConfigurationId: resolveCategoryId(detail.financingCategory, categoryOptions),
+    inputFinancingCategoryId: resolveCategoryId(detail.financingCategory, categoryOptions),
     subScriptionType: resolvedSubscriptionFallback,
     inputTarget: detail.inputTarget ?? '',
     inputSeason: detail.inputSeason ?? '',
     structure,
     inputItems,
-    monetaryAmount: structure === 'monetary' ? String(detail.financialStructure.totalFinancingValue) : '',
-    totalPackageValue: String(detail.financialStructure.totalFinancingValue ?? 0),
+    monetaryAmount: structure === 'monetary' ? String(basePackageValue) : '',
+    totalPackageValue: structure === 'physical' ? String(basePackageValue) : '',
     commitmentRequired: detail.financialStructure.commitmentRequired,
     commitmentType: 0,
     commitmentValue: String(detail.financialStructure.commitmentValue ?? 0),

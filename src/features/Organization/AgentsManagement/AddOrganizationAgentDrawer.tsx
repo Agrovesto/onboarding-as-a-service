@@ -1,41 +1,23 @@
- 
-
-
-import { ChevronDown, Loader2, Pencil } from 'lucide-react';
+import { Loader2, Pencil } from 'lucide-react';
 import { useCallback, useEffect, useState } from 'react';
 import toast from 'react-hot-toast';
 
 import { Add_Agent_Icon } from '@/components/iconSvgs';
 import Drawer from '@/components/ui/Drawer';
-import AgentDrawerAddressFields from '@/features/Organization/AgentsManagement/AgentDrawerAddressFields';
+import {
+  AgentDrawerGenderSelect,
+  AgentDrawerGeographicFields,
+} from '@/features/Organization/AgentsManagement/AgentDrawerAddressFields';
 import {
   getAgentEmailValidationError,
   getAgentPhoneValidationError,
   sanitizeAgentPhoneNumber,
 } from '@/features/Organization/AgentsManagement/agentDrawerValidation';
 import { Cities, States, Wards } from '@/services/admin/agents/types';
-import { createAgent, getLocations, getOrganizationRoles } from '@/services/organization';
-import type {
-  CreateAgentPayload,
-  GetLocationsResponse,
-  GetOrganizationRolesResponse,
-} from '@/services/organization/type';
+import { createAgent } from '@/services/organization';
+import type { CreateAgentPayload } from '@/services/organization/type';
 import { sharedApis } from '@/services/shared';
 import { UserType } from '@/utils/functions/Enums';
-import {
-  createNinRemoteValidator,
-  getNinBvnValidationMessage,
-  normalizeNinBvnInput,
-  NIN_BVN_DIGIT_LENGTH,
-  sanitizeNinBvnDigits,
-} from '@/utils/ninBvn';
-import {
-  normalizeLocationListRows,
-  resolveLocationActiveStatus,
-} from '@/utils/organizationWarehouse';
-
-type LocationOption = GetLocationsResponse['data'][number];
-type OrganizationRoleRow = GetOrganizationRolesResponse['data'][number];
 
 interface AddOrganizationAgentDrawerProps {
   isOpen: boolean;
@@ -43,6 +25,9 @@ interface AddOrganizationAgentDrawerProps {
   onSuccess: () => void;
   businessCode: string;
 }
+
+const inputClassName =
+  'w-full rounded-[12px] border border-[#E4E4E6] px-4 py-3 text-[14px] outline-none focus:border-transparent focus:ring-2 focus:ring-[#059669]';
 
 const AddOrganizationAgentDrawer = ({
   isOpen,
@@ -58,15 +43,9 @@ const AddOrganizationAgentDrawer = ({
   const [lastName, setLastName] = useState('');
   const [gender, setGender] = useState('');
   const [dateOfBirth, setDateOfBirth] = useState('');
-
   const [email, setEmail] = useState('');
   const [phoneNumber, setPhoneNumber] = useState('');
-  const [roleId, setRoleId] = useState<number | ''>('');
-  const [locationId, setLocationId] = useState<number | ''>('');
 
-  const [bvn, setBvn] = useState('');
-  const [nin, setNin] = useState('');
-  const [location, setLocation] = useState('');
   const [stateSearchTerm, setStateSearchTerm] = useState('');
   const [lgaSearchTerm, setLgaSearchTerm] = useState('');
   const [wardSearchTerm, setWardSearchTerm] = useState('');
@@ -78,22 +57,13 @@ const AddOrganizationAgentDrawer = ({
   const [selectedLga, setSelectedLga] = useState<Cities | null>(null);
   const [selectedWard, setSelectedWard] = useState<Wards | null>(null);
 
-  const [locationOptions, setLocationOptions] = useState<LocationOption[]>([]);
-  const [locationsLoading, setLocationsLoading] = useState(false);
-  const [organizationRoles, setOrganizationRoles] = useState<OrganizationRoleRow[]>([]);
-  const [rolesLoading, setRolesLoading] = useState(false);
-
   const [isGenderOpen, setIsGenderOpen] = useState(false);
-  const [isRoleOpen, setIsRoleOpen] = useState(false);
-  const [isLocationOpen, setIsLocationOpen] = useState(false);
   const [isStateOpen, setIsStateOpen] = useState(false);
   const [isLgaOpen, setIsLgaOpen] = useState(false);
   const [isWardOpen, setIsWardOpen] = useState(false);
 
   const [editContact, setEditContact] = useState(false);
   const [editAgentMeta, setEditAgentMeta] = useState(false);
-  const [verifiedNinValue, setVerifiedNinValue] = useState<string | null>(null);
-  const [isNinValidating, setIsNinValidating] = useState(false);
 
   const resetForm = useCallback(() => {
     setStep(1);
@@ -104,11 +74,6 @@ const AddOrganizationAgentDrawer = ({
     setDateOfBirth('');
     setEmail('');
     setPhoneNumber('');
-    setRoleId('');
-    setLocationId('');
-    setBvn('');
-    setNin('');
-    setLocation('');
     setSelectedState(null);
     setSelectedLga(null);
     setSelectedWard(null);
@@ -120,8 +85,6 @@ const AddOrganizationAgentDrawer = ({
     setEditContact(false);
     setEditAgentMeta(false);
     setIsGenderOpen(false);
-    setIsRoleOpen(false);
-    setIsLocationOpen(false);
     setIsStateOpen(false);
     setIsLgaOpen(false);
     setIsWardOpen(false);
@@ -144,43 +107,6 @@ const AddOrganizationAgentDrawer = ({
     };
     void loadStates();
   }, [isOpen]);
-
-  useEffect(() => {
-    if (!isOpen || !businessCode) return;
-    const loadRolesAndLocations = async (): Promise<void> => {
-      setRolesLoading(true);
-      setLocationsLoading(true);
-      try {
-        const [rolesResponse, locationsResponse] = await Promise.all([
-          getOrganizationRoles({ businessCode }),
-          getLocations({ businessCode }),
-        ]);
-        if (!rolesResponse.succeeded) {
-          toast.error(rolesResponse.message || 'Could not load roles');
-          setOrganizationRoles([]);
-        } else {
-          const roleRows = Array.isArray(rolesResponse.data) ? rolesResponse.data : [];
-          setOrganizationRoles(roleRows);
-        }
-        if (!locationsResponse.succeeded) {
-          toast.error(locationsResponse.message || 'Could not load locations');
-          setLocationOptions([]);
-        } else {
-          const locRows = normalizeLocationListRows(locationsResponse.data);
-          setLocationOptions(locRows.filter((row) => resolveLocationActiveStatus(row)));
-        }
-      } catch (error) {
-        console.error('Error fetching roles or locations:', error);
-        toast.error('Could not load roles or locations');
-        setOrganizationRoles([]);
-        setLocationOptions([]);
-      } finally {
-        setRolesLoading(false);
-        setLocationsLoading(false);
-      }
-    };
-    void loadRolesAndLocations();
-  }, [isOpen, businessCode]);
 
   useEffect(() => {
     if (!selectedState?.stateId) {
@@ -221,10 +147,81 @@ const AddOrganizationAgentDrawer = ({
   }, [selectedLga]);
 
   const fullName = [firstName, middleName, lastName].filter(Boolean).join(' ').trim();
-  const selectedRoleLabel =
-    organizationRoles.find((r) => r.id === roleId)?.roleName ?? '';
-  const selectedLocationName =
-    locationOptions.find((loc) => loc.id === locationId)?.locationName ?? '';
+
+  const geographicFieldProps = {
+    states,
+    cities,
+    wards,
+    selectedState,
+    selectedLga,
+    selectedWard,
+    onSelectState: (state: States) => {
+      setSelectedState(state);
+      setStateSearchTerm('');
+      setIsStateOpen(false);
+    },
+    onSelectLga: (lga: Cities) => {
+      setSelectedLga(lga);
+      setLgaSearchTerm('');
+      setIsLgaOpen(false);
+    },
+    onSelectWard: (ward: Wards) => {
+      setSelectedWard(ward);
+      setWardSearchTerm('');
+      setIsWardOpen(false);
+    },
+    stateSearchTerm,
+    lgaSearchTerm,
+    wardSearchTerm,
+    onStateSearchTermChange: (value: string) => {
+      setStateSearchTerm(value);
+      setSelectedState(null);
+    },
+    onLgaSearchTermChange: (value: string) => {
+      setLgaSearchTerm(value);
+      setSelectedLga(null);
+    },
+    onWardSearchTermChange: (value: string) => {
+      setWardSearchTerm(value);
+      setSelectedWard(null);
+    },
+    isStateOpen,
+    isLgaOpen,
+    isWardOpen,
+    onStateOpenChange: setIsStateOpen,
+    onLgaOpenChange: setIsLgaOpen,
+    onWardOpenChange: setIsWardOpen,
+  };
+
+  const validateContactFields = (): boolean => {
+    const phoneError = getAgentPhoneValidationError(phoneNumber);
+    if (phoneError != null) {
+      toast.error(phoneError);
+      return false;
+    }
+    const emailError = getAgentEmailValidationError(email);
+    if (emailError != null) {
+      toast.error(emailError);
+      return false;
+    }
+    return true;
+  };
+
+  const validateGeographicFields = (requireWard: boolean): boolean => {
+    if (!selectedState?.state) {
+      toast.error('Please select state');
+      return false;
+    }
+    if (!selectedLga?.name) {
+      toast.error('Please select LGA');
+      return false;
+    }
+    if (requireWard && !selectedWard?.name) {
+      toast.error('Please select ward');
+      return false;
+    }
+    return true;
+  };
 
   const validateStep1 = (): boolean => {
     if (!firstName.trim()) {
@@ -243,101 +240,24 @@ const AddOrganizationAgentDrawer = ({
       toast.error('Date of birth is required');
       return false;
     }
-    const phoneError = getAgentPhoneValidationError(phoneNumber);
-    if (phoneError != null) {
-      toast.error(phoneError);
-      return false;
-    }
-    const emailError = getAgentEmailValidationError(email);
-    if (emailError != null) {
-      toast.error(emailError);
-      return false;
-    }
-    if (!selectedState?.state) {
-      toast.error('Please select state');
-      return false;
-    }
-    if (!selectedLga?.name) {
-      toast.error('Please select LGA');
-      return false;
-    }
-    if (!selectedWard?.name) {
-      toast.error('Please select ward');
-      return false;
-    }
-    if (!location.trim()) {
-      toast.error('Community / location is required');
-      return false;
-    }
-    const ninBvnError = getNinBvnValidationMessage(nin, bvn, 'required');
-    if (ninBvnError) {
-      toast.error(ninBvnError);
-      return false;
-    }
-    return true;
+    if (!validateContactFields()) return false;
+    return validateGeographicFields(true);
   };
 
   const validateStep2 = (): boolean => {
-    const phoneError = getAgentPhoneValidationError(phoneNumber);
-    if (phoneError != null) {
-      toast.error(phoneError);
-      return false;
-    }
-    const emailError = getAgentEmailValidationError(email);
-    if (emailError != null) {
-      toast.error(emailError);
-      return false;
-    }
-    if (roleId === '') {
-      toast.error('Please select a role');
-      return false;
-    }
-    if (organizationRoles.length > 0 && !organizationRoles.some((r) => r.id === roleId)) {
-      toast.error('Selected role is no longer valid. Choose again.');
-      return false;
-    }
-    if (locationId === '') {
-      toast.error('Please select a location');
-      return false;
-    }
-    return true;
+    if (!validateContactFields()) return false;
+    return validateGeographicFields(false);
   };
-
-  const validateNinRemotely = useCallback(async (): Promise<boolean> => {
-    const normalizedNin = normalizeNinBvnInput(nin);
-    if (!normalizedNin) return false;
-    if (verifiedNinValue === normalizedNin) return true;
-    setIsNinValidating(true);
-    try {
-      const validateNin = createNinRemoteValidator(sharedApis.verifyNin);
-      const result = await validateNin(nin);
-      if (!result.isValid) {
-        toast.error(result.message || 'NIN is invalid');
-        setVerifiedNinValue(null);
-        return false;
-      }
-      setVerifiedNinValue(normalizedNin);
-      return true;
-    } catch (_error) {
-      toast.error('Unable to validate NIN at this time. Please try again.');
-      setVerifiedNinValue(null);
-      return false;
-    } finally {
-      setIsNinValidating(false);
-    }
-  }, [nin, verifiedNinValue]);
 
   const handleContinue = (): void => {
     if (!validateStep1()) return;
     setStep(2);
     setEditContact(false);
-    setEditAgentMeta(true);
+    setEditAgentMeta(false);
   };
-
 
   const handleSubmit = async (): Promise<void> => {
     if (!validateStep2()) return;
-    if (!(await validateNinRemotely())) return;
     if (!businessCode) {
       toast.error('Business code is missing');
       return;
@@ -352,15 +272,20 @@ const AddOrganizationAgentDrawer = ({
         phoneNumber: phoneNumber.trim(),
         gender,
         dateOfBirth,
-        location: location.trim(),
+        location: '',
         state: selectedState?.state ?? '',
         lga: selectedLga?.name ?? '',
         ward: selectedWard?.name ?? '',
-        bvn: normalizeNinBvnInput(bvn),
-        nin: normalizeNinBvnInput(nin),
-        roleId: roleId as number,
-        locationId: locationId as number,
+        bvn: '',
+        nin: '',
+        roleId: 0,
+        locationId: 0,
       };
+
+      const emailTrimmed = email.trim();
+      if (emailTrimmed !== '') {
+        payload.email = emailTrimmed;
+      }
 
       const response = await createAgent(
         { businessCode, userType: UserType.AGENT },
@@ -399,21 +324,17 @@ const AddOrganizationAgentDrawer = ({
           <div className="flex items-center justify-center">
             <Add_Agent_Icon />
           </div>
-          <h2 className="text-[20px] font-semibold text-[#1e1e1e]">
-            Add New Agent
-          </h2>
+          <h2 className="text-[20px] font-semibold text-[#1e1e1e]">Add New Agent</h2>
           <p className="text-[14px] text-[#686868]">
             Add a new agent and assign them to a distribution location.
           </p>
         </div>
 
-
-
         {step === 1 && (
           <>
-            <div className="flex flex-col gap-2 bg-[#fcfcfc]  p-4 px-6 border border-[#E4E4E6]">
-              <div className="mb-4 flex justify-start">
-                <span className="rounded-full bg-[#ffffff] px-4 py-1.5 text-[12px] font-medium text-[#686868] border border-[#E4E4E6]">
+            <div className="flex flex-col gap-2 border border-[#E4E4E6] bg-[#fcfcfc] p-4 px-6">
+              <div className="mb-2 flex justify-start">
+                <span className="rounded-full border border-[#E4E4E6] bg-white px-4 py-1.5 text-[13px] font-medium text-[#686868]">
                   Step 1 of 2
                 </span>
               </div>
@@ -424,6 +345,8 @@ const AddOrganizationAgentDrawer = ({
               </p>
 
               <div className="flex-1 space-y-4 overflow-y-auto">
+                <p className="text-[13px] font-medium text-[#1e1e1e]">Personal Details</p>
+
                 <div className="grid grid-cols-2 gap-3">
                   <div>
                     <label className="mb-1 block text-[13px] text-[#686868]">First name</label>
@@ -431,7 +354,7 @@ const AddOrganizationAgentDrawer = ({
                       type="text"
                       value={firstName}
                       onChange={(e) => setFirstName(e.target.value)}
-                      className="w-full rounded-[12px] border border-[#E4E4E6] px-3 py-2.5 text-[14px] outline-none focus:border-transparent focus:ring-2 focus:ring-[#059669]"
+                      className={inputClassName}
                       placeholder="Enter first name"
                     />
                   </div>
@@ -441,85 +364,40 @@ const AddOrganizationAgentDrawer = ({
                       type="text"
                       value={lastName}
                       onChange={(e) => setLastName(e.target.value)}
-                      className="w-full rounded-[12px] border border-[#E4E4E6] px-3 py-2.5 text-[14px] outline-none focus:border-transparent focus:ring-2 focus:ring-[#059669]"
+                      className={inputClassName}
                       placeholder="Enter last name"
                     />
                   </div>
                 </div>
+
                 <div>
                   <label className="mb-1 block text-[13px] text-[#686868]">Middle name</label>
                   <input
                     type="text"
                     value={middleName}
                     onChange={(e) => setMiddleName(e.target.value)}
-                    className="w-full rounded-[12px] border border-[#E4E4E6] px-3 py-2.5 text-[14px] outline-none focus:border-transparent focus:ring-2 focus:ring-[#059669]"
+                    className={inputClassName}
                     placeholder="Enter middle name"
                   />
                 </div>
 
-                <AgentDrawerAddressFields
-                  gender={gender}
-                  onGenderChange={setGender}
-                  isGenderOpen={isGenderOpen}
-                  onGenderOpenChange={setIsGenderOpen}
-                  states={states}
-                  cities={cities}
-                  wards={wards}
-                  selectedState={selectedState}
-                  selectedLga={selectedLga}
-                  selectedWard={selectedWard}
-                  onSelectState={(s) => {
-                    setSelectedState(s);
-                    setStateSearchTerm('');
-                    setIsStateOpen(false);
-                  }}
-                  onSelectLga={(c) => {
-                    setSelectedLga(c);
-                    setLgaSearchTerm('');
-                    setIsLgaOpen(false);
-                  }}
-                  onSelectWard={(w) => {
-                    setSelectedWard(w);
-                    setWardSearchTerm('');
-                    setIsWardOpen(false);
-                  }}
-                  stateSearchTerm={stateSearchTerm}
-                  lgaSearchTerm={lgaSearchTerm}
-                  wardSearchTerm={wardSearchTerm}
-                  onStateSearchTermChange={(value) => {
-                    setStateSearchTerm(value);
-                    setSelectedState(null);
-                  }}
-                  onLgaSearchTermChange={(value) => {
-                    setLgaSearchTerm(value);
-                    setSelectedLga(null);
-                  }}
-                  onWardSearchTermChange={(value) => {
-                    setWardSearchTerm(value);
-                    setSelectedWard(null);
-                  }}
-                  isStateOpen={isStateOpen}
-                  isLgaOpen={isLgaOpen}
-                  isWardOpen={isWardOpen}
-                  onStateOpenChange={setIsStateOpen}
-                  onLgaOpenChange={setIsLgaOpen}
-                  onWardOpenChange={setIsWardOpen}
-                />
-
-                <div>
-                  <label className="mb-1 block text-[13px] text-[#686868]">Date of birth</label>
-                  <input
-                    type="date"
-                    value={dateOfBirth}
-                    onChange={(e) => setDateOfBirth(e.target.value)}
-                    className="w-full rounded-[12px] border border-[#E4E4E6] px-3 py-2.5 text-[14px] outline-none focus:border-transparent focus:ring-2 focus:ring-[#059669]"
+                <div className="grid grid-cols-2 gap-3">
+                  <AgentDrawerGenderSelect
+                    gender={gender}
+                    onGenderChange={setGender}
+                    isGenderOpen={isGenderOpen}
+                    onGenderOpenChange={setIsGenderOpen}
                   />
+                  <div>
+                    <label className="mb-1 block text-[13px] text-[#686868]">Date of birth</label>
+                    <input
+                      type="date"
+                      value={dateOfBirth}
+                      onChange={(e) => setDateOfBirth(e.target.value)}
+                      className={inputClassName}
+                    />
+                  </div>
                 </div>
-
-                <p className="text-[13px] font-medium text-[#1e1e1e]">Contact & verification</p>
-                <p className="text-[12px] text-[#686868]">
-                  Required for account creation and compliance.
-                </p>
 
                 <div>
                   <label className="mb-1 block text-[13px] text-[#686868]">Phone number</label>
@@ -527,71 +405,26 @@ const AddOrganizationAgentDrawer = ({
                     type="tel"
                     value={phoneNumber}
                     onChange={(e) => setPhoneNumber(sanitizeAgentPhoneNumber(e.target.value))}
-                    placeholder="08012345678"
-                    className="w-full rounded-[12px] border border-[#E4E4E6] px-3 py-2.5 text-[14px] outline-none focus:border-transparent focus:ring-2 focus:ring-[#059669]"
+                    placeholder="Enter phone number"
+                    className={inputClassName}
                   />
                 </div>
 
                 <div>
-                  <label className="mb-1 block text-[12px] text-[#686868]">Email address</label>
+                  <label className="mb-1 block text-[13px] text-[#686868]">Email Address</label>
                   <input
                     type="email"
                     value={email}
                     onChange={(e) => setEmail(e.target.value)}
-                    className="w-full rounded-[10px] border border-[#E4E4E6] px-3 py-2 text-[13px] outline-none focus:ring-1 focus:ring-[#059669]"
-                    placeholder="name@example.com"
+                    className={inputClassName}
+                    placeholder="Enter email address"
                   />
                 </div>
 
-                <div className="grid grid-cols-2 gap-3">
-                  <div>
-                    <label className="mb-1 block text-[13px] text-[#686868]">BVN</label>
-                    <input
-                      type="text"
-                      inputMode="numeric"
-                      autoComplete="off"
-                      maxLength={NIN_BVN_DIGIT_LENGTH}
-                      value={bvn}
-                      onChange={(e) => setBvn(sanitizeNinBvnDigits(e.target.value))}
-                      className="w-full rounded-[12px] border border-[#E4E4E6] px-3 py-2.5 text-[14px] outline-none focus:border-transparent focus:ring-2 focus:ring-[#059669]"
-                      placeholder={`Up to ${NIN_BVN_DIGIT_LENGTH} digits`}
-                    />
-                  </div>
-                  <div>
-                    <label className="mb-1 block text-[13px] text-[#686868]">NIN</label>
-                    <input
-                      type="text"
-                      inputMode="numeric"
-                      autoComplete="off"
-                      maxLength={NIN_BVN_DIGIT_LENGTH}
-                      value={nin}
-                      onChange={(e) => {
-                        setNin(sanitizeNinBvnDigits(e.target.value));
-                        setVerifiedNinValue(null);
-                      }}
-                      onBlur={() => {
-                        void validateNinRemotely();
-                      }}
-                      className="w-full rounded-[12px] border border-[#E4E4E6] px-3 py-2.5 text-[14px] outline-none focus:border-transparent focus:ring-2 focus:ring-[#059669]"
-                      placeholder={`Up to ${NIN_BVN_DIGIT_LENGTH} digits`}
-                    />
-                    {isNinValidating && <p className="mt-1 text-[12px] text-[#686868]">Validating NIN...</p>}
-                  </div>
-                </div>
-
-                <div>
-                  <label className="mb-1 block text-[13px] text-[#686868]">Community / location</label>
-                  <input
-                    type="text"
-                    value={location}
-                    onChange={(e) => setLocation(e.target.value)}
-                    className="w-full rounded-[12px] border border-[#E4E4E6] px-3 py-2.5 text-[14px] outline-none focus:border-transparent focus:ring-2 focus:ring-[#059669]"
-                    placeholder="Enter location"
-                  />
-                </div>
+                <p className="text-[13px] font-medium text-[#1e1e1e]">Agent Location</p>
+                <AgentDrawerGeographicFields {...geographicFieldProps} showWard />
               </div>
             </div>
-
 
             <div className="mt-6 flex gap-3 px-6">
               <button
@@ -614,170 +447,99 @@ const AddOrganizationAgentDrawer = ({
 
         {step === 2 && (
           <>
-            <div className="flex flex-col gap-2 bg-[#fcfcfc]  p-4 px-6 border border-[#E4E4E6]">
-              <h2 className="mb-1 text-[20px] font-semibold text-[#1e1e1e]">
-                Confirm Agent Details
-              </h2>
-              <p className="mb-2 text-[14px] text-[#686868]">
+            <div className="flex flex-col gap-2 border border-[#E4E4E6] bg-[#fcfcfc] p-4 px-6">
+              <h2 className="mb-1 text-[20px] font-semibold text-[#1e1e1e]">Confirm Agent Details</h2>
+              <p className="mb-4 text-[14px] text-[#686868]">
                 Please review the agent&apos;s information carefully before saving.
               </p>
-              <button
-                type="button"
-                onClick={() => setStep(1)}
-                className="mb-4 text-left text-[13px] font-medium text-[#059669] hover:underline"
-              >
-                ← Back to identity details
-              </button>
 
-              <div className="flex-1 space-y-4 overflow-y-auto">
-                <div className="rounded-[12px] border border-[#e4e4e6] p-4">
-                  <div className="mb-3 flex items-center justify-between">
-                    <h4 className="text-[14px] font-medium text-[#686868]">Contact Information</h4>
-                    <button
-                      type="button"
-                      onClick={() => setEditContact((e) => !e)}
-                      className="text-[#059669] hover:opacity-80"
-                      aria-label="Edit contact"
-                    >
-                      <Pencil className="h-4 w-4" />
-                    </button>
-                  </div>
-                  {editContact ? (
-                    <div className="space-y-3">
-                      <div>
-                        <label className="mb-1 block text-[12px] text-[#686868]">Email address</label>
-                        <input
-                          type="email"
-                          value={email}
-                          onChange={(e) => setEmail(e.target.value)}
-                          className="w-full rounded-[10px] border border-[#E4E4E6] px-3 py-2 text-[13px] outline-none focus:ring-1 focus:ring-[#059669]"
-                          placeholder="name@example.com"
-                        />
-                      </div>
-                      <div>
-                        <label className="mb-1 block text-[12px] text-[#686868]">Phone number</label>
-                        <input
-                          type="tel"
-                          value={phoneNumber}
-                          onChange={(e) => setPhoneNumber(sanitizeAgentPhoneNumber(e.target.value))}
-                          className="w-full rounded-[10px] border border-[#E4E4E6] px-3 py-2 text-[13px] outline-none focus:ring-1 focus:ring-[#059669]"
-                        />
-                      </div>
-                    </div>
-                  ) : (
-                    <div className="space-y-2 text-[13px] text-[#1e1e1e]">
-                      <p>
-                        <span className="text-[#686868]">Email address: </span>
-                        {email.trim() || '—'}
-                      </p>
-                      <p>
-                        <span className="text-[#686868]">Phone number: </span>
-                        {phoneNumber || '—'}
-                      </p>
-                    </div>
-                  )}
+              <div className="rounded-[12px] border border-[#e4e4e6] p-4">
+                <div className="mb-3 flex items-center justify-between">
+                  <h4 className="text-[14px] font-medium text-[#686868]">Contact Information</h4>
+                  <button
+                    type="button"
+                    onClick={() => setEditContact((current) => !current)}
+                    className="text-[#059669] hover:opacity-80"
+                    aria-label="Edit contact information"
+                  >
+                    <Pencil className="h-4 w-4" />
+                  </button>
                 </div>
 
-                <div className="relative rounded-[12px] border border-[#e4e4e6] p-4">
-                  <div className="mb-3 flex items-center justify-between">
-                    <h4 className="text-[14px] font-medium text-[#686868]">Agent details</h4>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setEditAgentMeta((e) => !e);
-                      }}
-                      className="text-[#059669] hover:opacity-80"
-                      aria-label="Edit agent details"
-                    >
-                      <Pencil className="h-4 w-4" />
-                    </button>
+                {editContact ? (
+                  <div className="space-y-3">
+                    <div>
+                      <label className="mb-1 block text-[12px] text-[#686868]">Email address</label>
+                      <input
+                        type="email"
+                        value={email}
+                        onChange={(e) => setEmail(e.target.value)}
+                        className="w-full rounded-[10px] border border-[#E4E4E6] px-3 py-2 text-[13px] outline-none focus:ring-1 focus:ring-[#059669]"
+                        placeholder="Enter email address"
+                      />
+                    </div>
+                    <div>
+                      <label className="mb-1 block text-[12px] text-[#686868]">Phone number</label>
+                      <input
+                        type="tel"
+                        value={phoneNumber}
+                        onChange={(e) => setPhoneNumber(sanitizeAgentPhoneNumber(e.target.value))}
+                        className="w-full rounded-[10px] border border-[#E4E4E6] px-3 py-2 text-[13px] outline-none focus:ring-1 focus:ring-[#059669]"
+                        placeholder="Enter phone number"
+                      />
+                    </div>
                   </div>
-                  <p className="mb-3 text-[13px] text-[#1e1e1e]">
-                    <span className="text-[#686868]">Full name: </span>
-                    {fullName || '—'}
-                  </p>
-                  {editAgentMeta ? (
-                    <div className="space-y-3">
-                      <div className="relative">
-                        <label className="mb-1 block text-[12px] text-[#686868]">Assigned role</label>
-                        <button
-                          type="button"
-                          disabled={rolesLoading}
-                          onClick={() => setIsRoleOpen((o) => !o)}
-                          className="flex w-full items-center justify-between rounded-[10px] border border-[#E4E4E6] px-3 py-2 text-left text-[13px] disabled:opacity-50"
-                        >
-                          <span className={selectedRoleLabel ? 'text-[#1e1e1e]' : 'text-[#989898]'}>
-                            {rolesLoading ? 'Loading...' : selectedRoleLabel || 'Select'}
-                          </span>
-                          <ChevronDown className="h-4 w-4" />
-                        </button>
-                        {isRoleOpen && !rolesLoading && (
-                          <div className="absolute z-20 mt-1 max-h-48 w-full overflow-auto rounded-[12px] border border-[#E4E4E6] bg-white shadow-lg">
-                            {organizationRoles.length === 0 && (
-                              <p className="px-4 py-3 text-[13px] text-[#686868]">No roles available</p>
-                            )}
-                            {organizationRoles.map((r) => (
-                              <button
-                                key={r.id}
-                                type="button"
-                                onClick={() => {
-                                  setRoleId(r.id);
-                                  setIsRoleOpen(false);
-                                }}
-                                className="block w-full px-4 py-2 text-left text-[14px] hover:bg-[#f7f7f7]"
-                              >
-                                {r.roleName}
-                              </button>
-                            ))}
-                          </div>
-                        )}
-                      </div>
-                      <div className="relative">
-                        <label className="mb-1 block text-[12px] text-[#686868]">Assigned location</label>
-                        <button
-                          type="button"
-                          disabled={locationsLoading}
-                          onClick={() => setIsLocationOpen((o) => !o)}
-                          className="flex w-full items-center justify-between rounded-[10px] border border-[#E4E4E6] px-3 py-2 text-left text-[13px] disabled:opacity-50"
-                        >
-                          <span className={selectedLocationName ? 'text-[#1e1e1e]' : 'text-[#989898]'}>
-                            {locationsLoading ? 'Loading...' : selectedLocationName || 'Select'}
-                          </span>
-                          <ChevronDown className="h-4 w-4" />
-                        </button>
-                        {isLocationOpen && !locationsLoading && (
-                          <div className="absolute z-20 mt-1 max-h-48 w-full overflow-auto rounded-[12px] border border-[#E4E4E6] bg-white shadow-lg">
-                            {locationOptions.map((loc) => (
-                              <button
-                                key={loc.id}
-                                type="button"
-                                onClick={() => {
-                                  setLocationId(loc.id);
-                                  setIsLocationOpen(false);
-                                }}
-                                className="block w-full px-4 py-2 text-left text-[14px] hover:bg-[#f7f7f7]"
-                              >
-                                {loc.locationName}
-                                {loc.locationTypeName ? ` — ${loc.locationTypeName}` : ''}
-                              </button>
-                            ))}
-                          </div>
-                        )}
-                      </div>
+                ) : (
+                  <div className="space-y-3">
+                    <div className="flex items-center justify-between text-[13px]">
+                      <span className="text-[#686868]">Email address</span>
+                      <span className="font-medium text-[#1e1e1e]">{email.trim() || '—'}</span>
                     </div>
-                  ) : (
-                    <div className="space-y-2 text-[13px] text-[#1e1e1e]">
-                      <p>
-                        <span className="text-[#686868]">Assigned role: </span>
-                        {selectedRoleLabel || '—'}
-                      </p>
-                      <p>
-                        <span className="text-[#686868]">Assigned location: </span>
-                        {selectedLocationName || '—'}
-                      </p>
+                    <div className="flex items-center justify-between text-[13px]">
+                      <span className="text-[#686868]">Phone number</span>
+                      <span className="font-medium text-[#1e1e1e]">{phoneNumber || '—'}</span>
                     </div>
-                  )}
+                  </div>
+                )}
+
+                <div className="my-4 border-t border-[#e4e4e6]" />
+
+                <div className="mb-3 flex items-center justify-between">
+                  <h4 className="text-[14px] font-medium text-[#686868]">Agent Details</h4>
+                  <button
+                    type="button"
+                    onClick={() => setEditAgentMeta((current) => !current)}
+                    className="text-[#059669] hover:opacity-80"
+                    aria-label="Edit agent details"
+                  >
+                    <Pencil className="h-4 w-4" />
+                  </button>
                 </div>
+
+                {editAgentMeta ? (
+                  <div className="space-y-3">
+                    <div className="flex items-center justify-between text-[13px]">
+                      <span className="text-[#686868]">Full name</span>
+                      <span className="font-medium text-[#1e1e1e]">{fullName || '—'}</span>
+                    </div>
+                    <AgentDrawerGeographicFields {...geographicFieldProps} showWard={false} />
+                  </div>
+                ) : (
+                  <div className="space-y-3">
+                    <div className="flex items-center justify-between text-[13px]">
+                      <span className="text-[#686868]">Full name</span>
+                      <span className="font-medium text-[#1e1e1e]">{fullName || '—'}</span>
+                    </div>
+                    <div className="flex items-center justify-between text-[13px]">
+                      <span className="text-[#686868]">State</span>
+                      <span className="font-medium text-[#1e1e1e]">{selectedState?.state ?? '—'}</span>
+                    </div>
+                    <div className="flex items-center justify-between text-[13px]">
+                      <span className="text-[#686868]">LGA</span>
+                      <span className="font-medium text-[#1e1e1e]">{selectedLga?.name ?? '—'}</span>
+                    </div>
+                  </div>
+                )}
               </div>
             </div>
 
@@ -807,9 +569,7 @@ const AddOrganizationAgentDrawer = ({
           </>
         )}
       </div>
-
-
-    </Drawer >
+    </Drawer>
   );
 };
 

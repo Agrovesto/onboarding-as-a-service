@@ -24,7 +24,7 @@ export type CreatePackageAdditionalCost = {
 
 export type CreatePackageFormState = {
   name: string;
-  inputFinancingConfigurationId: number;
+  inputFinancingCategoryId: number;
   subScriptionType: number;
   inputTarget: string;
   inputSeason: string;
@@ -51,7 +51,7 @@ export type CreatePackageFormState = {
 export function createInitialCreatePackageForm(): CreatePackageFormState {
   return {
     name: '',
-    inputFinancingConfigurationId: 0,
+    inputFinancingCategoryId: 0,
     subScriptionType: 0,
     inputTarget: '',
     inputSeason: '',
@@ -118,17 +118,42 @@ export function computeAdditionalCostsTotal(form: CreatePackageFormState): numbe
 }
 
 /**
- * Computes total package value (product + additional costs).
+ * Computes the base package value before additional costs (manual override, product sum, or monetary amount).
  *
  * @param form - Current wizard form state
- * @returns Total package value
+ * @returns Base package value in NGN
  */
-export function computeTotalPackageValue(form: CreatePackageFormState): number {
+export function computeBasePackageValue(form: CreatePackageFormState): number {
+  if (form.structure === 'monetary') {
+    return parsePackageNumericValue(form.monetaryAmount);
+  }
+
   const explicitTotal = parsePackageNumericValue(form.totalPackageValue);
   if (explicitTotal > 0) {
     return explicitTotal;
   }
-  return computeProductValue(form) + computeAdditionalCostsTotal(form);
+
+  return computeProductValue(form);
+}
+
+/**
+ * Computes total financing value (base package value + additional costs).
+ *
+ * @param form - Current wizard form state
+ * @returns Total financing value
+ */
+export function computeTotalFinancingValue(form: CreatePackageFormState): number {
+  return computeBasePackageValue(form) + computeAdditionalCostsTotal(form);
+}
+
+/**
+ * Computes total package value (product + additional costs).
+ *
+ * @param form - Current wizard form state
+ * @returns Total financing value (alias for {@link computeTotalFinancingValue})
+ */
+export function computeTotalPackageValue(form: CreatePackageFormState): number {
+  return computeTotalFinancingValue(form);
 }
 
 /**
@@ -157,7 +182,7 @@ export function validateCreatePackageStep(
       toast.error('Package name is required.');
       return false;
     }
-    if (!form.inputFinancingConfigurationId || form.inputFinancingConfigurationId <= 0) {
+    if (!form.inputFinancingCategoryId || form.inputFinancingCategoryId <= 0) {
       toast.error('Please select a financing category.');
       return false;
     }

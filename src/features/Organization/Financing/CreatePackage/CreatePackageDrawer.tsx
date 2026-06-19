@@ -20,6 +20,7 @@ import type { GetProductsResponse } from '@/services/organization/type';
 import { sharedApis } from '@/services/shared';
 import type { WalletProvider } from '@/services/shared/type';
 import { selectBusinessCode } from '@/states/slices/businessReducer';
+import { getApiErrorMessage } from '@/utils/getApiErrorMessage';
 
 
 type ProductRow = GetProductsResponse['data'][number];
@@ -226,31 +227,32 @@ const CreatePackageDrawer: React.FC<CreatePackageDrawerProps> = ({
     }
 
     setIsSubmitting(true);
+    const submitFailureMessage =
+      isEditMode && packageId != null
+        ? 'Failed to update financing package.'
+        : 'Failed to create financing package.';
+
     try {
       const payload = buildCreatePackagePayload(form);
       const response = isEditMode && packageId != null
         ? await updateInputPackage({ businessCode }, packageId, payload)
         : await createInputPackage({ businessCode }, payload);
       if (!response.succeeded) {
-        toast.error(
-          response.message ||
-            (isEditMode && packageId != null
-              ? 'Failed to update financing package.'
-              : 'Failed to create financing package.'),
-        );
+        const backendMessage = response.message?.trim();
+        toast.error(backendMessage !== '' && backendMessage != null ? backendMessage : submitFailureMessage);
         return;
       }
       toast.success(
-        response.message ||
-          (isEditMode && packageId != null
-            ? 'Financing package updated successfully.'
-            : 'Financing package created successfully.'),
+        response.message?.trim() ||
+        (isEditMode && packageId != null
+          ? 'Financing package updated successfully.'
+          : 'Financing package created successfully.'),
       );
       onClose();
       onSuccess();
     } catch (error) {
       console.error(isEditMode ? 'updateInputPackage failed' : 'createInputPackage failed', error);
-      toast.error('Request failed. Try again.');
+      toast.error(getApiErrorMessage(error, submitFailureMessage));
     } finally {
       setIsSubmitting(false);
     }
@@ -283,9 +285,9 @@ const CreatePackageDrawer: React.FC<CreatePackageDrawerProps> = ({
             <StepBasicDetails
               name={form.name}
               onNameChange={(value) => patchForm({ name: value })}
-              inputFinancingConfigurationId={form.inputFinancingConfigurationId}
-              onInputFinancingConfigurationIdChange={(id) =>
-                patchForm({ inputFinancingConfigurationId: id })
+              inputFinancingCategoryId={form.inputFinancingCategoryId}
+              onInputFinancingCategoryIdChange={(id) =>
+                patchForm({ inputFinancingCategoryId: id })
               }
               categoryOptions={categoryOptions}
               categoriesLoading={categoriesLoading}

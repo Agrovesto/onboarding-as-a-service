@@ -16,7 +16,7 @@ export type CreateEOPPayload = {
 
 export type CreatePackagePayload = {
     name: string;
-    inputFinancingConfigurationId: number;
+    inputFinancingCategoryId: number;
     subScriptionType: number;
     inputTarget: string;
     inputSeason: string;
