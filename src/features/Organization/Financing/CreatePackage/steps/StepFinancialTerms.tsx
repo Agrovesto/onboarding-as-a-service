@@ -2,8 +2,8 @@ import { Plus, Trash2 } from 'lucide-react';
 
 import {
   computeAdditionalCostsTotal,
-  computeProductValue,
-  computeTotalPackageValue,
+  computeBasePackageValue,
+  computeTotalFinancingValue,
   type CreatePackageAdditionalCost,
   type CreatePackageFormState,
 } from '../createPackageTypes';
@@ -45,9 +45,9 @@ const StepFinancialTerms: React.FC<StepFinancialTermsProps> = ({
   walletProviders,
   walletsLoading,
 }) => {
-  const productValue = computeProductValue(form);
   const additionalCostTotal = computeAdditionalCostsTotal(form);
-  const totalPackageValue = computeTotalPackageValue(form);
+  const basePackageValue = computeBasePackageValue(form);
+  const totalFinancingValue = computeTotalFinancingValue(form);
 
   const isPercentageCommitment =
     form.commitmentType === Number(CommitmentType.PERCENTAGE_OF_TOTAL_VALUE);
@@ -363,8 +363,8 @@ const StepFinancialTerms: React.FC<StepFinancialTermsProps> = ({
         <h4 className="mb-3 text-[14px] font-semibold text-[#1e1e1e]">Summary</h4>
         <div className="space-y-2 text-[13px]">
           <div className="flex items-center justify-between text-[#686868]">
-            <span>Product value</span>
-            <span className="text-[#1e1e1e]">{formatInputFinancingCurrency(productValue)}</span>
+            <span>Package value</span>
+            <span className="text-[#1e1e1e]">{formatInputFinancingCurrency(basePackageValue)}</span>
           </div>
           <div className="flex items-center justify-between text-[#686868]">
             <span>Additional cost</span>
@@ -373,8 +373,8 @@ const StepFinancialTerms: React.FC<StepFinancialTermsProps> = ({
             </span>
           </div>
           <div className="flex items-center justify-between border-t border-[#efeff3] pt-2 font-semibold text-[#1e1e1e]">
-            <span>Total package value</span>
-            <span>{formatInputFinancingCurrency(totalPackageValue)}</span>
+            <span>Total financing value</span>
+            <span>{formatInputFinancingCurrency(totalFinancingValue)}</span>
           </div>
         </div>
       </div>

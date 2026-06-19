@@ -59,6 +59,7 @@ export interface CreateAgentPayload {
     nin: string;
     roleId: number;
     locationId: number;
+    email?: string;
 }
 export interface CreateAgentResponse {
     
@@ -1148,4 +1149,27 @@ export interface GetLocationAgentsResponse {
         primaryAgent: LocationAgentAssignmentRow | null;
         otherAgents: LocationAgentAssignmentRow[];
     };
+}
+
+/** Row-level validation error from organization membership bulk upload. */
+export interface OrganizationMembershipBulkUploadRowError {
+    rowNumber: number;
+    membershipName: string | null;
+    phoneNumber: string | null;
+    messages: string[];
+}
+
+/** Summary payload returned by POST /api/v2/organization/upload-bulk-membership. */
+export interface OrganizationMembershipBulkUploadData {
+    totalRows: number;
+    successCount: number;
+    failureCount: number;
+    errors: OrganizationMembershipBulkUploadRowError[];
+}
+
+export interface OrganizationMembershipBulkUploadResponse {
+    code: string;
+    succeeded: boolean;
+    message: string;
+    data: OrganizationMembershipBulkUploadData;
 }

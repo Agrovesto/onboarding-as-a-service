@@ -509,8 +509,6 @@ const OrganizationMembershipManagement = () => {
           }}
           businessCode={businessCode}
           useOrganizationMembershipEndpoint
-          templateFile=""
-          templateDownloadName="membership-bulk-upload-template.xlsx"
         />
       )}
     </div>

@@ -3,12 +3,20 @@ import { X, Download } from 'lucide-react';
 import { useState, Fragment, useRef } from 'react';
 import toast from 'react-hot-toast';
 
+import Membership_Bulk_Upload_Template from '@/assets/bulk-upload-template/Dummy_Bulk_Upload.xlsx';
 import Farmer_Bulk_Upload_Template from '@/assets/bulk-upload-template/Farmer_upload_template.xlsx';
 import { Bulk_Upload_Icon, Upload_document_icon } from '@/assets/images';
 import { bulkUploadFarmers } from '@/services/agent';
 import { bulkOnboardMembership } from '@/services/membership';
 import { createOrganizationFarmerBulkUpload, createOrganizationMembershipBulkUpload } from '@/services/organization';
+import type { OrganizationMembershipBulkUploadData } from '@/services/organization/type';
 import { UserType } from '@/utils/functions/Enums';
+import { getApiErrorMessage } from '@/utils/getApiErrorMessage';
+import {
+  flattenMembershipBulkUploadErrorMessages,
+  getOrganizationMembershipBulkUploadOutcome,
+  resolveOrganizationMembershipBulkUploadData,
+} from '@/utils/membershipBulkUploadErrors';
 
 
 interface BulkUploadModalProps {
@@ -24,11 +32,16 @@ interface BulkUploadModalProps {
   useOrganizationEndpoint?: boolean;
   /** When true, use organization membership bulk upload endpoint. */
   useOrganizationMembershipEndpoint?: boolean;
-  /** Optional spreadsheet template used for the download action. */
+  /** Optional spreadsheet template used for the download action. Defaults to farmer or membership template by upload mode. */
   templateFile?: string;
   /** Download filename for the spreadsheet template. */
   templateDownloadName?: string;
 }
+
+const DEFAULT_FARMER_TEMPLATE = String(Farmer_Bulk_Upload_Template);
+const DEFAULT_MEMBERSHIP_TEMPLATE = String(Membership_Bulk_Upload_Template);
+const DEFAULT_FARMER_TEMPLATE_NAME = 'farmer-bulk-upload-template.xlsx';
+const DEFAULT_MEMBERSHIP_TEMPLATE_NAME = 'membership-bulk-upload-template.xlsx';
 
 const BulkUploadModal = ({
   isOpen,
@@ -39,10 +52,16 @@ const BulkUploadModal = ({
   useMembershipEndpoint = false,
   useOrganizationEndpoint = false,
   useOrganizationMembershipEndpoint = false,
-  templateFile = String(Farmer_Bulk_Upload_Template),
-  templateDownloadName = 'farmer-bulk-upload-template.xlsx',
+  templateFile,
+  templateDownloadName,
 }: BulkUploadModalProps) => {
   const isMembershipUpload = useOrganizationMembershipEndpoint;
+  const resolvedTemplateFile = isMembershipUpload
+    ? (templateFile ?? DEFAULT_MEMBERSHIP_TEMPLATE)
+    : (templateFile ?? DEFAULT_FARMER_TEMPLATE);
+  const resolvedTemplateDownloadName = isMembershipUpload
+    ? (templateDownloadName ?? DEFAULT_MEMBERSHIP_TEMPLATE_NAME)
+    : (templateDownloadName ?? DEFAULT_FARMER_TEMPLATE_NAME);
   const modalTitle = isMembershipUpload ? 'Bulk Upload Memberships' : 'Bulk Upload Farmers';
   const modalDescription = isMembershipUpload
     ? 'Upload multiple memberships at once using a spreadsheet template.'
@@ -52,8 +71,55 @@ const BulkUploadModal = ({
 
   const [file, setFile] = useState<File | null>(null);
   const [isUploading, setIsUploading] = useState(false);
+  const [uploadResult, setUploadResult] = useState<OrganizationMembershipBulkUploadData | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [isDownloadingTemplate, setIsDownloadingTemplate] = useState(false);
+
+  const uploadErrorMessages = uploadResult
+    ? flattenMembershipBulkUploadErrorMessages(uploadResult.errors)
+    : [];
+
+  const clearUploadResult = (): void => {
+    setUploadResult(null);
+  };
+
+  const handleOrganizationMembershipBulkUploadResponse = (
+    response: unknown,
+  ): boolean => {
+    const bulkResult = resolveOrganizationMembershipBulkUploadData(response);
+    if (bulkResult == null) {
+      return false;
+    }
+
+    setUploadResult(bulkResult.errors.length > 0 ? bulkResult : null);
+    const outcome = getOrganizationMembershipBulkUploadOutcome(bulkResult);
+    const errorMessages = flattenMembershipBulkUploadErrorMessages(bulkResult.errors);
+
+    if (outcome === 'failed') {
+      toast.error(
+        errorMessages[0] ??
+          `Upload failed. ${bulkResult.failureCount} error(s) across ${bulkResult.totalRows} row(s).`,
+      );
+      return true;
+    }
+
+    if (outcome === 'partial') {
+      toast.success(
+        `${bulkResult.successCount} memberships uploaded. ${bulkResult.failureCount} failed.`,
+      );
+      onSuccess?.();
+      return true;
+    }
+
+    toast.success(
+      `${bulkResult.successCount} memberships uploaded successfully`,
+    );
+    onSuccess?.();
+    onClose();
+    setFile(null);
+    clearUploadResult();
+    return true;
+  };
   const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const selectedFile = e.target.files?.[0];
     if (selectedFile) {
@@ -71,6 +137,7 @@ const BulkUploadModal = ({
         return;
       }
       setFile(selectedFile);
+      clearUploadResult();
     }
   };
 
@@ -97,10 +164,11 @@ const BulkUploadModal = ({
       return;
     }
     setFile(droppedFile);
+    clearUploadResult();
   };
 
   const handleDownloadTemplate = () => {
-    if (!templateFile) {
+    if (!resolvedTemplateFile) {
       toast.error('Upload template is not available yet.');
       return;
     }
@@ -108,8 +176,8 @@ const BulkUploadModal = ({
     setIsDownloadingTemplate(true);
     try {
       const link = document.createElement('a');
-      link.href = templateFile;
-      link.download = templateDownloadName;
+      link.href = resolvedTemplateFile;
+      link.download = resolvedTemplateDownloadName;
       document.body.appendChild(link);
       link.click();
       document.body.removeChild(link);
@@ -162,10 +230,16 @@ const BulkUploadModal = ({
           { businessCode, userType: UserType.MEMBERSHIP },
           formData,
         );
+
+        if (handleOrganizationMembershipBulkUploadResponse(response)) {
+          return;
+        }
+
         if (!response.succeeded) {
           toast.error(response.message || `Failed to upload ${entityLabel}`);
           return;
         }
+
         toast.success(response.message || 'Memberships uploaded successfully');
       } else if (useOrganizationEndpoint) {
         const response = await createOrganizationFarmerBulkUpload(
@@ -190,8 +264,15 @@ const BulkUploadModal = ({
       setFile(null);
     } catch (error: unknown) {
       console.error(`Error uploading ${entityLabel}:`, error);
-      const errorMessage = (error as { response?: { data?: { message?: string } } }).response?.data?.message;
-      toast.error(errorMessage ?? `Failed to upload ${entityLabel}`);
+
+      if (useOrganizationMembershipEndpoint) {
+        const axiosData = (error as { response?: { data?: unknown } }).response?.data;
+        if (handleOrganizationMembershipBulkUploadResponse(axiosData)) {
+          return;
+        }
+      }
+
+      toast.error(getApiErrorMessage(error, `Failed to upload ${entityLabel}`));
     } finally {
       setIsUploading(false);
     }
@@ -199,6 +280,7 @@ const BulkUploadModal = ({
 
   const handleClose = () => {
     setFile(null);
+    clearUploadResult();
     onClose();
   };
 
@@ -304,6 +386,22 @@ const BulkUploadModal = ({
                       </div>
                     )}
                   </div>
+
+                  {uploadResult && uploadErrorMessages.length > 0 ? (
+                    <div className="rounded-[12px] border border-[#fecaca] bg-[#fef2f2] p-4">
+                      <p className="mb-2 text-[13px] font-medium text-[#991b1b]">
+                        {uploadResult.successCount} succeeded, {uploadResult.failureCount} failed
+                        {' '}({uploadResult.totalRows} rows processed)
+                      </p>
+                      <ul className="max-h-40 space-y-1 overflow-y-auto">
+                        {uploadErrorMessages.map((message) => (
+                          <li key={message} className="text-[12px] leading-relaxed text-[#7f1d1d]">
+                            {message}
+                          </li>
+                        ))}
+                      </ul>
+                    </div>
+                  ) : null}
                 </div>
 
                 {/* Footer */}

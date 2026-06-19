@@ -5,9 +5,8 @@ import { ExportFormat, SubscriberType } from '@/utils/functions/Enums';
 
 // Endpoints for CONFIGURATION 
 export const createInputPackage = async (params: { businessCode: string }, payload: CreatePackagePayload) => {
-    const response = await API.post<CreatePackageResponse>(`/api/v2/input-financing/create-package`, {
+    const response = await API.post<CreatePackageResponse>(`/api/v2/input-financing/create-package?businessCode=${params.businessCode}  `, {
         ...payload,
-        businessCode: params.businessCode
     });
     return response.data;
 }
