@@ -9,18 +9,22 @@ import { ExportFormat, SubscriberType } from '@/utils/functions/Enums';
 export const SUBSCRIBER_STATUS_TO_VIEW_TYPE: Record<SubscriberStatusTab, SubscriberType> = {
   'pending-approval': SubscriberType.PENDING_APPROVAL,
   'pending-commitment': SubscriberType.PENDING_COMMITMENT,
+  'commitment-paid': SubscriberType.PENDING_DISBURSEMENT,
   active: SubscriberType.ACTIVE,
   completed: SubscriberType.COMPLETED,
   defaulted: SubscriberType.DEFAULTED,
+  rejected: SubscriberType.DEFAULTED,
 };
 
 /** Human-readable status labels derived from the active sub-tab */
 export const SUBSCRIBER_STATUS_LABELS: Record<SubscriberStatusTab, string> = {
   'pending-approval': 'Pending Approval',
   'pending-commitment': 'Pending Commitment',
+  'commitment-paid': 'Commitment Paid',
   active: 'Active',
   completed: 'Completed',
   defaulted: 'Defaulted',
+  rejected: 'Rejected',
 };
 
 const nairaFormatter: Intl.NumberFormat = new Intl.NumberFormat('en-NG', {
@@ -107,4 +111,19 @@ export const formatEquityPercent = (commitmentValue: number, totalValue: number)
   }
   const percent = Math.round((commitmentValue / totalValue) * 100);
   return `${currency} (${percent}%)`;
+};
+
+/** Default payment channel when collecting commitment via wallet provider. */
+export const DEFAULT_COMMITMENT_PAYMENT_CHANNEL = 1;
+
+/**
+ * Parses a user-entered currency amount string into a number.
+ *
+ * @param value - Raw input value
+ * @returns Parsed amount or NaN when invalid
+ */
+export const parseCommitmentAmountInput = (value: string): number => {
+  const normalized = value.replace(/,/g, '').trim();
+  if (normalized === '') return Number.NaN;
+  return Number(normalized);
 };

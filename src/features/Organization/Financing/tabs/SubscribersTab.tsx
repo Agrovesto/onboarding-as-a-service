@@ -1,13 +1,21 @@
 import { Plus } from 'lucide-react';
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import toast from 'react-hot-toast';
 import { useNavigate } from 'react-router-dom';
 
 import AddSubscriberDrawer from '../components/AddSubscriberDrawer';
+import InitiateCommitmentPaymentModal from '../components/InitiateCommitmentPaymentModal';
 import InputFinancingTabBar from '../components/InputFinancingTabBar';
+import ReviewSubscriptionModal from '../components/ReviewSubscriptionModal';
 import TableRowActionMenu from '../components/TableRowActionMenu';
+import { useInputFinancingContextOptional } from '../config/InputFinancingContext';
 import {
-  SUBSCRIBER_STATUS_DESCRIPTIONS,
+  getSubscriberTableColumns,
+  type SubscriberTableColumnId,
+} from '../config/subscriberTableConfig';
+import {
+  getSubscriberStatusDescriptions,
+  getSubscriberStatusTabs,
   type SubscriberStatusTab,
 } from '../data/inputFinancingMockData';
 import {
@@ -33,31 +41,59 @@ import { selectBusinessCode } from '@/states/slices/businessReducer';
 import { downloadFileFromResponse } from '@/utils/downloadFileFromResponse';
 import { ExportFormat } from '@/utils/functions/Enums';
 
-
 type SubscriberRow = GetSubscribersForInputFinancingResponse['data'][number];
 
-const SUBSCRIBER_STATUS_TABS: { id: SubscriberStatusTab; label: string }[] = [
-  { id: 'pending-approval', label: 'Pending Approval' },
-  { id: 'pending-commitment', label: 'Pending Commitment' },
-  { id: 'active', label: 'Active' },
-  { id: 'completed', label: 'Completed' },
-  { id: 'defaulted', label: 'Defaulted' },
-];
+export interface SubscribersTabProps {
+  /** Controlled open state for the Add Subscriber drawer. */
+  addSubscriberOpen?: boolean;
+  /** Called when the Add Subscriber drawer open state changes. */
+  onAddSubscriberOpenChange?: (open: boolean) => void;
+  /** When false, hides the inline Add Subscriber button in the description row. */
+  showRowAddButton?: boolean;
+}
+
+const HEADER_CELL_CLASS = 'px-4 py-3 text-left text-[12px] font-medium text-[#686868]';
+const BODY_CELL_CLASS = 'px-4 py-3 text-[13px] text-[#686868]';
 
 /**
  * Subscribers tab with status sub-tabs backed by the input financing subscribers API.
  */
-const SubscribersTab: React.FC = () => {
+const SubscribersTab: React.FC<SubscribersTabProps> = ({
+  addSubscriberOpen,
+  onAddSubscriberOpenChange,
+  showRowAddButton = true,
+}) => {
   const businessCode = useAppSelector(selectBusinessCode);
   const navigate = useNavigate();
+  const { pov, isAgent, getSubscriberDetailPath } = useInputFinancingContextOptional();
+  const statusDescriptions = useMemo(() => getSubscriberStatusDescriptions(pov), [pov]);
+  const statusTabs = useMemo(() => getSubscriberStatusTabs(pov), [pov]);
+  const tableColumns = useMemo(() => getSubscriberTableColumns(pov), [pov]);
+
   const [activeStatusTab, setActiveStatusTab] = useState<SubscriberStatusTab>('pending-approval');
   const [subscribers, setSubscribers] = useState<SubscriberRow[]>([]);
   const [loading, setLoading] = useState<boolean>(false);
   const [error, setError] = useState<string | null>(null);
   const [exporting, setExporting] = useState<boolean>(false);
-  const [isAddSubscriberOpen, setIsAddSubscriberOpen] = useState<boolean>(false);
+  const [internalAddSubscriberOpen, setInternalAddSubscriberOpen] = useState<boolean>(false);
   const [pageNumber, setPageNumber] = useState<number>(1);
+  const [reviewSubscriptionId, setReviewSubscriptionId] = useState<number | null>(null);
+  const [reviewSubscriberName, setReviewSubscriberName] = useState<string>('');
+  const [paymentRow, setPaymentRow] = useState<SubscriberRow | null>(null);
   const pageSize = 10;
+
+  const isAddSubscriberOpen = addSubscriberOpen ?? internalAddSubscriberOpen;
+
+  const setIsAddSubscriberOpen = useCallback(
+    (open: boolean): void => {
+      if (onAddSubscriberOpenChange) {
+        onAddSubscriberOpenChange(open);
+        return;
+      }
+      setInternalAddSubscriberOpen(open);
+    },
+    [onAddSubscriberOpenChange],
+  );
 
   const fetchSubscribers = useCallback(async (): Promise<void> => {
     if (!businessCode) return;
@@ -109,7 +145,6 @@ const SubscribersTab: React.FC = () => {
   const handleExport = async (format: ExportFormat): Promise<void> => {
     if (!businessCode || exporting) return;
 
-    // PDF is generated client-side so column widths/orientation stay readable.
     if (format === ExportFormat.PDF) {
       if (subscribers.length === 0) {
         toast.error('No subscribers to export.');
@@ -122,6 +157,7 @@ const SubscribersTab: React.FC = () => {
           subscribers,
           SUBSCRIBER_STATUS_LABELS[activeStatusTab],
           `${activeStatusTab}_subscriptions`,
+          pov,
         );
         toast.success('Export downloaded.');
       } catch (exportError) {
@@ -150,14 +186,97 @@ const SubscribersTab: React.FC = () => {
     }
   };
 
+  const handleViewSubscriber = (row: SubscriberRow): void => {
+    void navigate(
+      getSubscriberDetailPath(row.subscriptionId, SUBSCRIBER_STATUS_TO_VIEW_TYPE[activeStatusTab]),
+      {
+        state: {
+          subscriberName: row.subscriberName,
+          packageName: row.packageName,
+          subscriberUserId: row.subscriberUserId,
+        },
+      },
+    );
+  };
+
   const statusLabel = SUBSCRIBER_STATUS_LABELS[activeStatusTab];
   const statusTone = getSubscriberStatusTone(activeStatusTab);
+  const columnCount = tableColumns.length;
+
+  const renderCell = (
+    columnId: SubscriberTableColumnId,
+    row: SubscriberRow,
+    index: number,
+  ): React.ReactNode => {
+    switch (columnId) {
+      case 'sn':
+        return (pageNumber - 1) * pageSize + index + 1;
+      case 'subscriberName':
+        return <span className="text-[#1e1e1e]">{row.subscriberName}</span>;
+      case 'type':
+        return formatSubscriptionTypeLabel(row.subscriptionType);
+      case 'createdBy':
+        return row.createdBy;
+      case 'location':
+        return row.location;
+      case 'package':
+        return row.packageName;
+      case 'commitment':
+        return formatInputFinancingCurrency(row.commitmentValue);
+      case 'totalFinancing':
+        return formatInputFinancingCurrency(row.totalFinancingValue);
+      case 'dateSubmitted':
+        return formatInputFinancingDate(row.subscribedOn);
+      case 'status':
+        return <StatusBadge label={statusLabel} tone={statusTone} />;
+      case 'action':
+        return (
+          <TableRowActionMenu
+            tabType="subscribers"
+            onView={() => handleViewSubscriber(row)}
+            onReview={
+              isAgent && activeStatusTab === 'pending-approval'
+                ? () => {
+                    setReviewSubscriptionId(row.subscriptionId);
+                    setReviewSubscriberName(row.subscriberName);
+                  }
+                : undefined
+            }
+            onInitiatePayment={
+              isAgent && activeStatusTab === 'pending-commitment'
+                ? () => setPaymentRow(row)
+                : undefined
+            }
+            initiatePaymentLabel={
+              isAgent && activeStatusTab === 'pending-commitment'
+                ? 'Collect Commitment'
+                : undefined
+            }
+          />
+        );
+      default:
+        return '—';
+    }
+  };
+
+  const getCellClassName = (columnId: SubscriberTableColumnId): string => {
+    if (columnId === 'subscriberName') {
+      return `${BODY_CELL_CLASS} max-w-[140px] truncate text-[#1e1e1e]`;
+    }
+    if (columnId === 'createdBy' || columnId === 'package') {
+      return `${BODY_CELL_CLASS} max-w-[120px] truncate`;
+    }
+    if (columnId === 'totalFinancing') {
+      return `${BODY_CELL_CLASS} max-w-[100px] truncate`;
+    }
+    return BODY_CELL_CLASS;
+  };
 
   return (
     <div className="bg-white">
       <div className="px-4 pt-4">
         <InputFinancingTabBar
-          items={SUBSCRIBER_STATUS_TABS}
+          items={statusTabs}
           activeTab={activeStatusTab}
           onTabChange={setActiveStatusTab}
           variant="secondary"
@@ -166,7 +285,7 @@ const SubscribersTab: React.FC = () => {
 
       <div className="flex flex-col gap-4 p-4 lg:flex-row lg:items-center lg:justify-between">
         <p className="text-[16px] font-medium text-[#686868]">
-          {SUBSCRIBER_STATUS_DESCRIPTIONS[activeStatusTab]}
+          {statusDescriptions[activeStatusTab]}
         </p>
         <div className="flex flex-wrap items-center gap-3">
           <TableExportMenu<ExportFormat>
@@ -174,14 +293,16 @@ const SubscribersTab: React.FC = () => {
             onExport={(format) => void handleExport(format)}
             exporting={exporting}
           />
-          <button
-            type="button"
-            onClick={() => setIsAddSubscriberOpen(true)}
-            className="inline-flex items-center gap-2 rounded-[14px] border border-[#059669] bg-[#059669] px-4 py-2 text-[14px] text-white shadow-[0px_1px_2px_0px_rgba(12,156,111,0.48)] hover:bg-[#047857]"
-          >
-            <Plus className="h-4 w-4" />
-            Add Subscribers
-          </button>
+          {showRowAddButton && (
+            <button
+              type="button"
+              onClick={() => setIsAddSubscriberOpen(true)}
+              className="inline-flex items-center gap-2 rounded-[14px] border border-[#059669] bg-[#059669] px-4 py-2 text-[14px] text-white shadow-[0px_1px_2px_0px_rgba(12,156,111,0.48)] hover:bg-[#047857]"
+            >
+              <Plus className="h-4 w-4" />
+              {isAgent ? 'Add Subscriber' : 'Add Subscribers'}
+            </button>
+          )}
         </div>
       </div>
 
@@ -190,53 +311,31 @@ const SubscribersTab: React.FC = () => {
           <table className="min-w-full">
             <thead className="bg-[#fafafa]">
               <tr>
-                <th className="px-4 py-3 text-left text-[12px] font-medium text-[#686868]">S/n</th>
-                <th className="px-4 py-3 text-left text-[12px] font-medium text-[#686868]">
-                  Subscriber Name
-                </th>
-                <th className="px-4 py-3 text-left text-[12px] font-medium text-[#686868]">Type</th>
-                <th className="px-4 py-3 text-left text-[12px] font-medium text-[#686868]">
-                  Created By
-                </th>
-                <th className="px-4 py-3 text-left text-[12px] font-medium text-[#686868]">
-                  Location
-                </th>
-                <th className="px-4 py-3 text-left text-[12px] font-medium text-[#686868]">
-                  Package
-                </th>
-                <th className="px-4 py-3 text-left text-[12px] font-medium text-[#686868]">
-                  Commitment
-                </th>
-                <th className="px-4 py-3 text-left text-[12px] font-medium text-[#686868]">EOP</th>
-                <th className="px-4 py-3 text-left text-[12px] font-medium text-[#686868]">
-                  Date submitted
-                </th>
-                <th className="px-4 py-3 text-left text-[12px] font-medium text-[#686868]">
-                  Status
-                </th>
-                <th className="px-4 py-3 text-left text-[12px] font-medium text-[#686868]">
-                  Action
-                </th>
+                {tableColumns.map((column) => (
+                  <th key={column.id} className={HEADER_CELL_CLASS}>
+                    {column.label}
+                  </th>
+                ))}
               </tr>
             </thead>
             <tbody className="divide-y divide-[#efeff3]">
               {loading && (
                 <tr>
-                  <td className="p-6 text-center text-[13px] text-[#686868]" colSpan={11}>
+                  <td className="p-6 text-center text-[13px] text-[#686868]" colSpan={columnCount}>
                     Loading subscribers...
                   </td>
                 </tr>
               )}
               {!loading && error && (
                 <tr>
-                  <td className="p-6 text-center text-[13px] text-[#D14343]" colSpan={11}>
+                  <td className="p-6 text-center text-[13px] text-[#D14343]" colSpan={columnCount}>
                     {error}
                   </td>
                 </tr>
               )}
               {!loading && !error && paginatedSubscribers.length === 0 && (
                 <tr>
-                  <td className="p-6 text-center text-[13px] text-[#686868]" colSpan={11}>
+                  <td className="p-6 text-center text-[13px] text-[#686868]" colSpan={columnCount}>
                     No subscribers found.
                   </td>
                 </tr>
@@ -248,50 +347,11 @@ const SubscribersTab: React.FC = () => {
                     key={`${row.subscriptionId}-${row.subscriberUserId}`}
                     className="hover:bg-[#fafafa]"
                   >
-                    <td className="px-4 py-3 text-[13px] text-[#686868]">
-                      {(pageNumber - 1) * pageSize + index + 1}
-                    </td>
-                    <td className="max-w-[140px] truncate px-4 py-3 text-[13px] text-[#1e1e1e]">
-                      {row.subscriberName}
-                    </td>
-                    <td className="px-4 py-3 text-[13px] text-[#686868]">
-                      {formatSubscriptionTypeLabel(row.subscriptionType)}
-                    </td>
-                    <td className="max-w-[120px] truncate px-4 py-3 text-[13px] text-[#686868]">
-                      {row.createdBy}
-                    </td>
-                    <td className="px-4 py-3 text-[13px] text-[#686868]">{row.location}</td>
-                    <td className="max-w-[120px] truncate px-4 py-3 text-[13px] text-[#686868]">
-                      {row.packageName}
-                    </td>
-                    <td className="px-4 py-3 text-[13px] text-[#686868]">
-                      {formatInputFinancingCurrency(row.commitmentValue)}
-                    </td>
-                    <td className="max-w-[100px] truncate px-4 py-3 text-[13px] text-[#686868]">
-                      {formatInputFinancingCurrency(row.totalFinancingValue)}
-                    </td>
-                    <td className="px-4 py-3 text-[13px] text-[#686868]">
-                      {formatInputFinancingDate(row.subscribedOn)}
-                    </td>
-                    <td className="px-4 py-3 text-[13px]">
-                      <StatusBadge label={statusLabel} tone={statusTone} />
-                    </td>
-                    <td className="px-4 py-3 text-[13px]">
-                      <TableRowActionMenu
-                        tabType="subscribers"
-                        onView={() => {
-                          void navigate(
-                            `/organization/input-financing/subscriber/${row.subscriptionId}?viewType=${SUBSCRIBER_STATUS_TO_VIEW_TYPE[activeStatusTab]}`,
-                            {
-                              state: {
-                                subscriberName: row.subscriberName,
-                                packageName: row.packageName,
-                              },
-                            },
-                          );
-                        }}
-                      />
-                    </td>
+                    {tableColumns.map((column) => (
+                      <td key={column.id} className={getCellClassName(column.id)}>
+                        {renderCell(column.id, row, index)}
+                      </td>
+                    ))}
                   </tr>
                 ))}
             </tbody>
@@ -309,6 +369,31 @@ const SubscribersTab: React.FC = () => {
         isOpen={isAddSubscriberOpen}
         onClose={() => setIsAddSubscriberOpen(false)}
         businessCode={businessCode}
+        onSuccess={() => void fetchSubscribers()}
+      />
+
+      <ReviewSubscriptionModal
+        isOpen={reviewSubscriptionId != null}
+        businessCode={businessCode}
+        subscriptionId={reviewSubscriptionId}
+        subscriberName={reviewSubscriberName}
+        onClose={() => {
+          setReviewSubscriptionId(null);
+          setReviewSubscriberName('');
+        }}
+      />
+
+      <InitiateCommitmentPaymentModal
+        isOpen={paymentRow != null}
+        businessCode={businessCode}
+        subscriptionId={paymentRow?.subscriptionId ?? null}
+        subscriberUserId={paymentRow?.subscriberUserId ?? null}
+        subscriberName={paymentRow?.subscriberName}
+        packageName={paymentRow?.packageName}
+        totalCommitmentRequired={paymentRow?.commitmentValue ?? 0}
+        amountPaidSoFar={0}
+        outstandingBalance={paymentRow?.commitmentValue ?? 0}
+        onClose={() => setPaymentRow(null)}
         onSuccess={() => void fetchSubscribers()}
       />
     </div>

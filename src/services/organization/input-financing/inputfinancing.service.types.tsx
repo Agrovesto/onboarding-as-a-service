@@ -191,6 +191,16 @@ export type GetSubscriptionDetailForInputFinancingResponse = {
     succeeded: boolean;
     message: string;
     data: {
+        inputBreakdown: {
+            inputName: string;
+            quantity: number;
+            unitCost: number;
+            totalCost: number;
+        }[] | null,
+        additionalCosts: {
+            name: string;
+            amount: number;
+        }[] | null,
         subscriber: {
             name: string;
             type: string;
@@ -198,10 +208,19 @@ export type GetSubscriptionDetailForInputFinancingResponse = {
             location: string;
             verificationStatus: string;
             enrollmentDate: string;
+            package: string;
+            warehouseAssigned: string;
         },
         package: {
-            name?: string;
+
             packageName?: string;
+            totalValue: number;
+            commitmentRequired: boolean;
+            commitmentValue: number;
+            repaymentValue: number;
+            repaymentDuration: string;
+            repaymentModel: string;
+            riskCategory: string;
         } | null,
         financingSnapshot: {
             totalFinancedValue: number;
@@ -267,3 +286,45 @@ export type GetInputFinancingDashboardResponse = {
 }
 
 
+
+
+export type ReviewSubscriptionForInputFinancingResponse = {
+
+    succeeded: boolean;
+    message: string;
+    data: {
+        subscriber: {
+            name: string;
+            type: string;
+            agent: string;
+            location: string | null;
+            verificationStatus: string;
+            enrollmentDate: string;
+        },
+        package: {
+            packageName: string;
+            totalValue: number;
+            commitmentRequired: boolean;
+            commitmentValue: number;
+            repaymentDuration: string | null;
+            repaymentModel: string | null;
+            riskCategory: string | null;
+        }
+    } | null,
+    code: string;
+    traceId: string;
+    count: number | null;
+    pageNumber: number | null;
+    pageSize: number | null;
+    totalPages: number | null;
+    errors: string | null;
+
+
+
+}
+
+export type InitiateCommitmentPaymentPayload = {
+    amount: number;
+    paymentChannel: number;
+    walletProviderId: number;
+}
