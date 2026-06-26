@@ -1,3 +1,4 @@
+import { farmersByAgent, getMemberships } from '@/services/agent';
 import {
   getOrganizationFarmers,
   getOrganizationMemberships,
@@ -9,6 +10,12 @@ import type {
 } from '@/services/organization/type';
 
 export type SubscriberKind = 'farmer' | 'membership';
+
+/** Unified subscriber option for select dropdowns. */
+export type SubscriberSelectOption = {
+  userId: string;
+  name: string;
+};
 
 export type OrganizationFarmerOption = GetOrganizationFarmersResponse['data'][number];
 export type OrganizationMembershipOption = GetOrganizationMembershipsResponse['data'][number];
@@ -26,7 +33,7 @@ const MAX_MEMBERSHIP_PAGES = 20;
  */
 export const fetchOrganizationFarmersForSelect = async (
   businessCode: string,
-): Promise<OrganizationFarmerOption[]> => {
+): Promise<SubscriberSelectOption[]> => {
   const response = await getOrganizationFarmers({
     businessCode,
     pageNumber: 1,
@@ -35,7 +42,11 @@ export const fetchOrganizationFarmersForSelect = async (
   if (!response.succeeded) {
     throw new Error(response.message || 'Unable to load farmers.');
   }
-  return Array.isArray(response.data) ? response.data : [];
+  const rows = Array.isArray(response.data) ? response.data : [];
+  return rows.map((farmer) => ({
+    userId: farmer.userId,
+    name: farmer.name,
+  }));
 };
 
 /**
@@ -46,7 +57,7 @@ export const fetchOrganizationFarmersForSelect = async (
  */
 export const fetchOrganizationMembershipsForSelect = async (
   businessCode: string,
-): Promise<OrganizationMembershipOption[]> => {
+): Promise<SubscriberSelectOption[]> => {
   let pageNumber = 1;
   let totalPages = 1;
   const aggregated: OrganizationMembershipOption[] = [];
@@ -66,7 +77,62 @@ export const fetchOrganizationMembershipsForSelect = async (
     pageNumber += 1;
   } while (pageNumber <= totalPages && pageNumber <= MAX_MEMBERSHIP_PAGES);
 
-  return aggregated;
+  return aggregated.map((membership) => ({
+    userId: membership.userId,
+    name: membership.name,
+  }));
+};
+
+/**
+ * Fetches farmers assigned to the current agent for subscriber selection.
+ *
+ * @param businessCode - Organization business code.
+ * @param agentUserId - Logged-in agent user identifier.
+ * @returns Farmer options for select dropdowns.
+ */
+export const fetchAgentFarmersForSelect = async (
+  businessCode: string,
+  agentUserId: string,
+): Promise<SubscriberSelectOption[]> => {
+  const response = await farmersByAgent({
+    pageSize: LIST_FETCH_PAGE_SIZE,
+    pageNumber: 1,
+    userId: agentUserId,
+    businessCode,
+    startDate: '',
+    endDate: '',
+    state: '',
+    mappingStatus: '',
+    cooperativeStatus: '',
+  });
+  if (!response.succeeded) {
+    throw new Error(response.message || 'Unable to load farmers.');
+  }
+  const rows = Array.isArray(response.data) ? response.data : [];
+  return rows.map((farmer) => ({
+    userId: farmer.farmerUserId,
+    name: farmer.fullName,
+  }));
+};
+
+/**
+ * Fetches memberships managed by the current agent for subscriber selection.
+ *
+ * @param businessCode - Organization business code.
+ * @returns Membership options for select dropdowns.
+ */
+export const fetchAgentMembershipsForSelect = async (
+  businessCode: string,
+): Promise<SubscriberSelectOption[]> => {
+  const response = await getMemberships({ businessCode });
+  if (!response.succeeded) {
+    throw new Error(response.message || 'Unable to load memberships.');
+  }
+  const rows = Array.isArray(response.data) ? response.data : [];
+  return rows.map((membership) => ({
+    userId: membership.userId,
+    name: membership.name,
+  }));
 };
 
 /**

@@ -1,4 +1,4 @@
-import { ActionResponse, AddSubscriberToInputPackagePayload, ApproveSubscriberForInputFinancingPayload, ChangePackageInputPayload, CreatePackagePayload, CreatePackageResponse, GetInputFinancingDashboardResponse, GetPackagesDetailsResponse, GetPackagesResponse, GetSubscribersForInputFinancingResponse, GetSubscriptionDetailForInputFinancingResponse } from './inputfinancing.service.types';
+import { ActionResponse, AddSubscriberToInputPackagePayload, ApproveSubscriberForInputFinancingPayload, ChangePackageInputPayload, CreatePackagePayload, CreatePackageResponse, GetInputFinancingDashboardResponse, GetPackagesDetailsResponse, GetPackagesResponse, GetSubscribersForInputFinancingResponse, GetSubscriptionDetailForInputFinancingResponse, InitiateCommitmentPaymentPayload, ReviewSubscriptionForInputFinancingResponse } from './inputfinancing.service.types';
 
 import { API } from '@/config';
 import { ExportFormat, SubscriberType } from '@/utils/functions/Enums';
@@ -62,6 +62,11 @@ export const getSubscriptionDetailForInputFinancing = async (params: { businessC
     return response.data;
 }
 
+export const reviewSubscriptionForInputFinancing = async (params: { businessCode: string }, subscriptionId: number) => {
+    const response = await API.get<ReviewSubscriptionForInputFinancingResponse>(`/api/v2/input-financing/review-subscription?businessCode=${params.businessCode}&subscriptionId=${subscriptionId}`);
+    return response.data;
+}
+
 export const approveSubscriberForInputFinancing = async (params: { businessCode: string }, subscriptionId: number, subscriberUserId: string, payload: ApproveSubscriberForInputFinancingPayload) => {
     const response = await API.post<ActionResponse>(`/api/v2/input-financing/approve-subscriber?businessCode=${params.businessCode}&subscriptionId=${subscriptionId}&subscriberUserId=${subscriberUserId}`, payload);
     return response.data;
@@ -97,6 +102,11 @@ export const getInputFinancingDashboard = async (params: { businessCode: string 
     return response.data;
 }
 
+export const initiateCommitmentPaymentForInputFinancing = async (params: { businessCode: string }, subscriptionId: number, subscriberUserId: string, payload: InitiateCommitmentPaymentPayload) => {
+    const env = import.meta.env.VITE_DEMO as string;
+    const response = await API.post<ActionResponse>(`/api/v2/input-financing/subscription/commitment/initiate-payment?businessCode=${params.businessCode}&env=${env}&subscriptionId=${subscriptionId}&subscriberUserId=${subscriberUserId}`, payload);
+    return response.data;
+}
 
 
 // Endpoints for Products   
