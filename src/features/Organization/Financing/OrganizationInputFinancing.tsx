@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 
 import InputFinancingTabBar from './components/InputFinancingTabBar';
+import { InputFinancingProvider } from './config/InputFinancingContext';
 import { type InputFinancingMainTab } from './data/inputFinancingMockData';
 import PackageConfigurationTab from './tabs/PackageConfigurationTab';
 import ProductListTab from './tabs/ProductListTab';
@@ -43,7 +44,7 @@ const OVERVIEW_ICONS = [
 /**
  * Input Financing Control Center — overview cards and tabbed module views.
  */
-const OrganizationInputFinancing: React.FC = () => {
+const OrganizationInputFinancingContent: React.FC = () => {
   const businessCode = useAppSelector(selectBusinessCode);
   const [activeTab, setActiveTab] = useState<InputFinancingMainTab>('package-configuration');
   const [dashboard, setDashboard] = useState<
@@ -159,5 +160,11 @@ const OrganizationInputFinancing: React.FC = () => {
     </div>
   );
 };
+
+const OrganizationInputFinancing: React.FC = () => (
+  <InputFinancingProvider pov="organization">
+    <OrganizationInputFinancingContent />
+  </InputFinancingProvider>
+);
 
 export default OrganizationInputFinancing;

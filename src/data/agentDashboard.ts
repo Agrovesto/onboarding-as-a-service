@@ -2,6 +2,8 @@ import FarmersList from "@/features/Agent/FarmersManagement/FarmerList";
 import FarmLandMeasurementView from "@/features/Agent/FarmersManagement/FarmLandMeasurementView";
 import ViewFarmDetails from "@/features/Agent/FarmersManagement/ViewFarmDetails";
 import ViewFarmer from "@/features/Agent/FarmersManagement/ViewFarmer";
+import AgentInputFinancing from "@/features/Agent/Financing/AgentInputFinancing";
+import AgentInputFinancingSubscriberDetailPage from "@/features/Agent/Financing/AgentInputFinancingSubscriberDetailPage";
 import MembershipList from "@/features/Agent/MembershipManagement/MembershipList";
 import ViewMembership from "@/features/Agent/MembershipManagement/ViewMembership";
 import Overview from "@/features/Agent/overview";
@@ -56,5 +58,17 @@ export const agentDashboardRoutes = [
     name: "View Membership",
     path: "agent/membership/:membershipId",
     element: ViewMembership,
+  },
+  {
+    id: 11,
+    name: "Input Financing",
+    path: "agent/input-financing",
+    element: AgentInputFinancing,
+  },
+  {
+    id: 12,
+    name: "Input Financing Subscriber",
+    path: "agent/input-financing/subscriber/:subscriptionId",
+    element: AgentInputFinancingSubscriberDetailPage,
   },
 ];

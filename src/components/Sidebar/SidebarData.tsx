@@ -445,6 +445,18 @@ export const organizeAgentLinks = (): SidebarSection[] => {
       ],
     },
     {
+      title: "FINANCING",
+      links: [
+        {
+          label: "Input Financing",
+          path: "/agent/input-financing",
+          icon: <Input_Financing_Icon color="#059669" />,
+          iconInActive: <Input_Financing_Icon color="#686868" />,
+          alt: "Input Financing",
+        },
+      ],
+    },
+    {
       title: "REPORTING & INSIGHTS",
       links: [
         {

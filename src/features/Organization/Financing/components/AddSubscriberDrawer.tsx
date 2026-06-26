@@ -2,25 +2,29 @@ import { Loader2 } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import toast from 'react-hot-toast';
 
+import { useInputFinancingContextOptional } from '../config/InputFinancingContext';
 import {
   filterPackagesForSubscriberKind,
+  fetchAgentFarmersForSelect,
+  fetchAgentMembershipsForSelect,
   fetchOrganizationFarmersForSelect,
   fetchOrganizationMembershipsForSelect,
-  type OrganizationFarmerOption,
-  type OrganizationMembershipOption,
   type InputPackageOption,
   type SubscriberKind,
+  type SubscriberSelectOption,
 } from '../utils/addSubscriberHelpers';
 import { formatInputFinancingCurrency } from '../utils/inputFinancingHelpers';
 
 import { Add_Agent_Icon } from '@/components/iconSvgs';
 import Drawer from '@/components/ui/Drawer';
+import { useAppSelector } from '@/hooks';
 import {
   addSubscriberToInputFinancing,
   getInputPackageById,
   getInputPackages,
 } from '@/services/organization/input-financing/inputfinancing.service';
 import type { GetPackagesDetailsResponse } from '@/services/organization/input-financing/inputfinancing.service.types';
+import { selectUser } from '@/states/slices/authReducer';
 import { InputSubScriptionType } from '@/utils/functions/Enums';
 import { getApiErrorMessage } from '@/utils/getApiErrorMessage';
 
@@ -51,10 +55,11 @@ const AddSubscriberDrawer: React.FC<AddSubscriberDrawerProps> = ({
   businessCode,
   onSuccess,
 }) => {
+  const { isAgent } = useInputFinancingContextOptional();
+  const user = useAppSelector(selectUser);
   const [step, setStep] = useState<AddSubscriberStep>('form');
   const [subscriberKind, setSubscriberKind] = useState<SubscriberKind>('farmer');
-  const [farmers, setFarmers] = useState<OrganizationFarmerOption[]>([]);
-  const [memberships, setMemberships] = useState<OrganizationMembershipOption[]>([]);
+  const [subscribers, setSubscribers] = useState<SubscriberSelectOption[]>([]);
   const [packages, setPackages] = useState<InputPackageOption[]>([]);
   const [selectedSubscriberUserId, setSelectedSubscriberUserId] = useState<string>('');
   const [selectedPackageId, setSelectedPackageId] = useState<number>(0);
@@ -69,8 +74,7 @@ const AddSubscriberDrawer: React.FC<AddSubscriberDrawerProps> = ({
   const resetDrawerState = useCallback((): void => {
     setStep('form');
     setSubscriberKind('farmer');
-    setFarmers([]);
-    setMemberships([]);
+    setSubscribers([]);
     setPackages([]);
     setSelectedSubscriberUserId('');
     setSelectedPackageId(0);
@@ -111,15 +115,28 @@ const AddSubscriberDrawer: React.FC<AddSubscriberDrawerProps> = ({
     if (!businessCode) return;
     setSubscribersLoading(true);
     try {
+      if (isAgent) {
+        const agentUserId = user?.id ?? '';
+        if (!agentUserId) {
+          throw new Error('Unable to identify the current agent.');
+        }
+        if (subscriberKind === 'farmer') {
+          const rows = await fetchAgentFarmersForSelect(businessCode, agentUserId);
+          setSubscribers(rows);
+          return;
+        }
+        const rows = await fetchAgentMembershipsForSelect(businessCode);
+        setSubscribers(rows);
+        return;
+      }
+
       if (subscriberKind === 'farmer') {
         const rows = await fetchOrganizationFarmersForSelect(businessCode);
-        setFarmers(rows);
-        setMemberships([]);
+        setSubscribers(rows);
         return;
       }
       const rows = await fetchOrganizationMembershipsForSelect(businessCode);
-      setMemberships(rows);
-      setFarmers([]);
+      setSubscribers(rows);
     } catch (error) {
       console.error('Failed to load subscribers', error);
       toast.error(
@@ -127,12 +144,11 @@ const AddSubscriberDrawer: React.FC<AddSubscriberDrawerProps> = ({
           ? 'Unable to load farmers.'
           : 'Unable to load memberships.',
       );
-      setFarmers([]);
-      setMemberships([]);
+      setSubscribers([]);
     } finally {
       setSubscribersLoading(false);
     }
-  }, [businessCode, subscriberKind]);
+  }, [businessCode, isAgent, subscriberKind, user?.id]);
 
   useEffect(() => {
     if (!isOpen || !businessCode) return;
@@ -145,18 +161,14 @@ const AddSubscriberDrawer: React.FC<AddSubscriberDrawerProps> = ({
     [packages, subscriberKind],
   );
 
-  const subscriberOptions = useMemo(() => {
-    if (subscriberKind === 'farmer') {
-      return farmers.map((farmer) => ({
-        value: farmer.userId,
-        label: farmer.name,
-      }));
-    }
-    return memberships.map((membership) => ({
-      value: membership.userId,
-      label: membership.name,
-    }));
-  }, [subscriberKind, farmers, memberships]);
+  const subscriberOptions = useMemo(
+    () =>
+      subscribers.map((subscriber) => ({
+        value: subscriber.userId,
+        label: subscriber.name,
+      })),
+    [subscribers],
+  );
 
   const selectedSubscriberName = useMemo((): string => {
     if (!selectedSubscriberUserId) return '—';
