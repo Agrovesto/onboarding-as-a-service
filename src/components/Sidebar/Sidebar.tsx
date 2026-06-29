@@ -44,6 +44,11 @@ export const Sidebar = (props: SidebarProps) => {
   const businessName = useSelector(selectBusinessName);
   // const businessWebsite = useSelector(selectBusinessWebsite);
 
+  // Desktop uses a plain collapsible panel; the Headless UI Dialog (drawer)
+  // must only be active below lg so its focus-trap/outside-click handling
+  // does not interfere with the desktop expand/collapse toggle.
+  const isDesktop = useMediaQuery("(min-width: 1024px)");
+
   const getSidebarSections = (): SidebarSection[] => {
     const effectiveRole = getEffectiveRole(roles, activeRole);
     switch (effectiveRole) {
@@ -77,7 +82,7 @@ export const Sidebar = (props: SidebarProps) => {
           </h1>
         </div>
 
-        <button className="lg:flex items-center gap-2 hidden " onClick={props.onClose}>
+        <button className="lg:flex items-center gap-2 hidden desktop-sidebar-close-icon " onClick={props.onClose}>
           <img src={Right_Sidebar_Icon} alt="Right Sidebar Icon" className="" />
         </button>
 
@@ -128,7 +133,7 @@ export const Sidebar = (props: SidebarProps) => {
   return (
     <>
       {/* Mobile/Tablet Drawer */}
-      <Transition show={props.open} as={Fragment}>
+      <Transition show={props.open && !isDesktop} as={Fragment}>
         <Dialog as="div" className="lg:hidden relative z-40" onClose={props.onClose}>
           <Transition.Child
             as={Fragment}
@@ -163,7 +168,7 @@ export const Sidebar = (props: SidebarProps) => {
       </Transition>
 
       {/* Desktop Sidebar */}
-      <div className="hidden lg:block">{sidebarContent}</div>
+      <div className={`hidden ${props.open ? 'lg:block' : 'lg:hidden'}`}>{sidebarContent}</div>
     </>
   );
 };
