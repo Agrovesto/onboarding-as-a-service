@@ -37,6 +37,58 @@ export enum UserType {
       .sort((a, b) => rolePriority[b] - rolePriority[a])[0];
   };
 
+  /** Roles that have a real dashboard and route set in the app. */
+  export const DASHBOARD_ROLES: UserType[] = [
+    UserType.ORGANIZATION,
+    UserType.AGENT,
+    UserType.MEMBERSHIP,
+    UserType.FARMER,
+  ];
+
+  /** Human-readable labels for role switcher UI. */
+  export const roleDisplayLabel: Record<UserType, string> = {
+    [UserType.BUSINESS]: 'Business',
+    [UserType.ORGANIZATION]: 'Organization',
+    [UserType.AGENT]: 'Agent',
+    [UserType.COOPERATIVE]: 'Cooperative',
+    [UserType.MEMBERSHIP]: 'Membership',
+    [UserType.FARMER]: 'Farmer',
+    [UserType.WAREHOUSE]: 'Warehouse',
+    [UserType.OPERATION]: 'Operations',
+    [UserType.FIELD]: 'Field',
+    [UserType.FINANCE]: 'Finance',
+    [UserType.SALES]: 'Sales',
+    [UserType.ADMIN]: 'Admin',
+    [UserType.SUPERVISOR]: 'Supervisor',
+  };
+
+  /**
+   * Returns the role currently used to drive sidebar, routes, and header.
+   * Uses activeRole when valid; otherwise falls back to the super role.
+   */
+  export const getEffectiveRole = (
+    roles: string[],
+    activeRole: string | null,
+  ): UserType => {
+    if (activeRole != null && roles.includes(activeRole)) {
+      return activeRole as UserType;
+    }
+    return getSuperRole(roles);
+  };
+
+  /**
+   * Dashboard roles the user can switch to, excluding the current effective role.
+   */
+  export const getSwitchableRoles = (
+    roles: string[],
+    activeRole: string | null,
+  ): UserType[] => {
+    const effectiveRole = getEffectiveRole(roles, activeRole);
+    const uniqueDashboardRoles = [...new Set(roles.map((role) => role as UserType))].filter(
+      (role) => DASHBOARD_ROLES.includes(role),
+    );
+    return uniqueDashboardRoles.filter((role) => role !== effectiveRole);
+  };
 
   export const userTypeRoutes: Record<UserType, string> = {
     [UserType.BUSINESS]: '/',

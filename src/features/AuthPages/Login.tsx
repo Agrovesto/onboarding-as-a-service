@@ -1,20 +1,13 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 /* eslint-disable @typescript-eslint/no-unused-vars */
-/* eslint-disable react/no-unescaped-entities */
+ 
+import { motion } from "framer-motion";
+import { Loader2 } from "lucide-react";
 import React, { useState, useEffect, useMemo } from "react";
-import { authApis } from "@/services/auth/authApis";
-import {
-  isAuthenticated,
-  setToken,
-  setRoles,
-  selectRoles,
-  setOrganizations,
-  setUser,
-} from "@/states/slices/authReducer";
-import { useAppDispatch } from "@/hooks";
-import { Link, useNavigate } from "react-router-dom";
-import { LoginPayloadTypes, LoginResponsePayload, UserPayload } from "@/services/auth/types";
 import { toast } from "react-hot-toast";
+import { useSelector } from "react-redux";
+import { Link, useNavigate } from "react-router-dom";
+
 import {
   Auth_User_Icon,
   Email_Icon,
@@ -24,14 +17,28 @@ import {
   Phone_Icon,
   Arrow_Right_Icon,
 } from "@/assets/images";
-import { Loader2 } from "lucide-react";
-import { handleNavigation } from "@/utils/functions/Navigation";
-import { setBusinessCode } from "@/states/slices/businessReducer";
-import { emailRegex, phoneNumberRegex } from "@/helperFunction/utils";
-import { useSelector } from "react-redux";
-import { getSuperRole } from "@/utils/functions/Enums";
-import { motion } from "framer-motion";
 import { AuthWrapper } from "@/components/auth";
+import { emailRegex, phoneNumberRegex } from "@/helperFunction/utils";
+import { useAppDispatch } from "@/hooks";
+import { authApis } from "@/services/auth/authApis";
+import { LoginPayloadTypes, LoginResponsePayload, UserPayload } from "@/services/auth/types";
+import {
+  isAuthenticated,
+  setToken,
+  setRoles,
+  setActiveRole,
+  selectRoles,
+  setOrganizations,
+  setUser,
+} from "@/states/slices/authReducer";
+
+
+
+import { setBusinessCode } from "@/states/slices/businessReducer";
+import { getSuperRole } from "@/utils/functions/Enums";
+import { handleNavigation } from "@/utils/functions/Navigation";
+
+
 
 const Login = () => {
   const dispatch = useAppDispatch();
@@ -120,9 +127,9 @@ const Login = () => {
   const handleButtonDisable = () => {
     if (selectedTab === "email") {
       return emailError || !email || !password;
-    } else {
+    } 
       return phoneNumberError || !phoneNumber || !pin;
-    }
+    
   };
 
 
@@ -172,6 +179,7 @@ const Login = () => {
       // Keep your current navigation logic
       const userRoles = response?.data?.roles || [];
       const superRole = getSuperRole(userRoles);
+      dispatch(setActiveRole(superRole));
       handleNavigation(superRole, navigate);
 
       toast.success(response?.message);

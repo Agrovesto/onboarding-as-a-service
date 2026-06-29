@@ -14,9 +14,9 @@ export interface AuthenticationState {
   token: string | null;
   refreshToken?: string;
   roles: string[] | null;
+  activeRole: string | null;
   globalLoading: boolean;
-  organizations: OrganizationDto[]; // New
-
+  organizations: OrganizationDto[];
 }
 
 const initialState: AuthenticationState = {
@@ -25,8 +25,8 @@ const initialState: AuthenticationState = {
   refreshToken: "",
   globalLoading: false,
   roles: null,
-  organizations: [], // default empty array
-
+  activeRole: null,
+  organizations: [],
 };
 
 export const AuthSlice = createSlice({
@@ -44,6 +44,9 @@ export const AuthSlice = createSlice({
     },
     setRoles: (state, action: PayloadAction<string[]>) => {
       state.roles = action.payload;
+    },
+    setActiveRole: (state, action: PayloadAction<string>) => {
+      state.activeRole = action.payload;
     },
     setOrganizations: (state, action: PayloadAction<OrganizationDto[]>) => {
   state.organizations = action.payload;
@@ -73,7 +76,8 @@ export const {
   setGlobalLoading,
   logout,
   setRoles,
-   setOrganizations,
+  setActiveRole,
+  setOrganizations,
 } = AuthSlice.actions;
 
 export const selectUser = (state: RootState) => state.auths.user;
@@ -82,6 +86,7 @@ export const globalLoading = (state: RootState) => state.auths.globalLoading;
 export const selectRefreshToken = (state: RootState) =>
   state.auths.refreshToken;
 export const selectRoles = (state: RootState) => state.auths.roles ?? [];
+export const selectActiveRole = (state: RootState) => state.auths.activeRole;
 export const isAuthenticated = (state: RootState) =>
   !!state.auths.token && !!state.auths.user;
 export const selectOrganizations = (state: RootState) =>
