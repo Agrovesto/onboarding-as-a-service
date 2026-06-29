@@ -3,7 +3,7 @@ import { useState, useEffect, useRef } from 'react';
 import { useDispatch, useSelector } from 'react-redux';
 import { useLocation, useNavigate } from 'react-router-dom';
 
-import { Menu_Icon } from '@/assets/images';
+import { Menu_Icon, Right_Sidebar_Icon } from '@/assets/images';
 import {
   selectUser,
   selectRoles,
@@ -21,6 +21,7 @@ import {
 
 interface HeaderProps {
   onMenu: () => void;
+  isSidebarOpen?: boolean;
 }
 
 const Header = (props: HeaderProps) => {
@@ -75,7 +76,17 @@ const Header = (props: HeaderProps) => {
           <img src={Menu_Icon} alt="Menu Icon" className="" />
         </button>
       </div>
-      <div className=" items-center lg:flex hidden">
+      <div className="items-center gap-3 lg:flex hidden">
+        {!props.isSidebarOpen ? (
+          <button
+            type="button"
+            onClick={props.onMenu}
+            className="flex items-center justify-center rounded-[10px] p-2 hover:bg-[#f1f1f3] transition-colors"
+            aria-label="Open sidebar"
+          >
+            <img src={Right_Sidebar_Icon} alt="Open sidebar" />
+          </button>
+        ) : null}
         <h1 className="leading-[28px] text-[#1E1E1E] font-bold text-[16px]">
           {getSidebarTitle(effectiveRole, location.pathname)}
         </h1>
