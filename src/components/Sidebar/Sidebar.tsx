@@ -1,5 +1,5 @@
- 
- 
+
+
 import { Dialog, Transition } from "@headlessui/react";
 import { Fragment } from "react";
 import { useDispatch, useSelector } from "react-redux";
@@ -16,12 +16,12 @@ import {
 
 import { Close_Menu_Icon, Dashboard_Logo_Icon, Logout_Icon, Right_Sidebar_Icon } from "@/assets/images";
 import { useMediaQuery } from "@/hooks/useMediaQuery";
-import { logout, selectRoles } from "@/states/slices/authReducer";
+import { logout, selectRoles, selectActiveRole } from "@/states/slices/authReducer";
 import {
   selectBusinessName,
   //selectBusinessWebsite,
 } from "@/states/slices/businessReducer";
-import { getSuperRole, UserType } from "@/utils/functions/Enums";
+import { getEffectiveRole, UserType } from "@/utils/functions/Enums";
 
 
 
@@ -38,14 +38,15 @@ export const Sidebar = (props: SidebarProps) => {
   const navigate = useNavigate();
   const location = useLocation();
   const roles = useSelector(selectRoles);
+  const activeRole = useSelector(selectActiveRole);
   //const businessLogo = useSelector(selectBusinessLogo);
 
   const businessName = useSelector(selectBusinessName);
   // const businessWebsite = useSelector(selectBusinessWebsite);
 
   const getSidebarSections = (): SidebarSection[] => {
-    const superRole = getSuperRole(roles);
-    switch (superRole) {
+    const effectiveRole = getEffectiveRole(roles, activeRole);
+    switch (effectiveRole) {
       case UserType.AGENT:
       case UserType.FIELD:
       case UserType.WAREHOUSE:
@@ -72,7 +73,7 @@ export const Sidebar = (props: SidebarProps) => {
         <div className="flex items-center gap-2">
           <img src={Dashboard_Logo_Icon} alt="Right Sidebar Icon" className="" />
           <h1 className="text-[#1e1e1e] font-medium text-[13px] leading-tight tracking-wide">
-            {businessName || "NomaOS"}
+            {businessName ?? "NomaOS"}
           </h1>
         </div>
 
@@ -185,15 +186,15 @@ const SidebarLink = ({ link, isActive, onClose }: SidebarLinkProps) => {
     >
       <button
         className={`w-full flex items-center gap-2 px-3 py-2 rounded-lg transition-colors ${isActive
-            ? "bg-white text-[#059669] shadow-[0px_1px_2px_0px_rgba(0,0,0,0.13)]"
-            : "text-[#686868] hover:bg-[#f1f1f3]"
+          ? "bg-white text-[#059669] shadow-[0px_1px_2px_0px_rgba(0,0,0,0.13)]"
+          : "text-[#686868] hover:bg-[#f1f1f3]"
           }`}
       >
         <div className={isActive ? "text-[#059669]" : "text-[#686868]"}>
           {isActive ? link.icon : link.iconInActive}
         </div>
         <span className={`text-[14px] font-medium ${isActive ? "text-[#059669]" : "text-[#686868]"}`}>
-          {link.label.length > 15 ? `${link.label.slice(0, 15)  }...` : link.label}
+          {link.label.length > 15 ? `${link.label.slice(0, 15)}...` : link.label}
         </span>
       </button>
     </Link>
