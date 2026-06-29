@@ -67,7 +67,7 @@ const FarmerDashboard = () => {
       const data: DashboardMetrics | undefined =
         inner && typeof inner === 'object' && 'totalFarms' in inner
           ? inner
-          : (inner as { data?: DashboardMetrics } | undefined)?.data;
+          : (inner)?.data;
       if (data) setDashboardData(data);
     } catch (error) {
       console.error('Error fetching farmer dashboard:', error);
@@ -110,7 +110,7 @@ const FarmerDashboard = () => {
   const greeting = getTimeBasedGreeting();
 
   return (
-    <div className="w-full mx-auto p-4 lg:p-6">
+    <div className="w-full mx-auto p-4">
       <WelcomeSection
         userName={user?.name ?? 'Farmer'}
         greeting={greeting}

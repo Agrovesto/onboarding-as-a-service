@@ -1,5 +1,6 @@
- 
- 
+/* eslint-disable react/no-array-index-key */
+
+
 import { Route, Routes } from "react-router-dom";
 
 import { agentDashboardRoutes } from '@/data/agentDashboard';
@@ -8,11 +9,12 @@ import { membershipDashboardRoutes } from '@/data/membershipDashboard';
 import { organizationDashboardRoutes } from '@/data/organizationDashboard';
 import { useAppSelector } from '@/hooks/useRedux';
 import DashboardLayout from '@/layouts/Dashboard';
-import { selectRoles } from '@/states/slices/authReducer';
-import { getSuperRole, UserType } from '@/utils/functions/Enums';
+import { selectRoles, selectActiveRole } from '@/states/slices/authReducer';
+import { getEffectiveRole, UserType } from '@/utils/functions/Enums';
 
 const MainRoutes = () => {
   const roles = useAppSelector(selectRoles);
+  const activeRole = useAppSelector(selectActiveRole);
 
 
   return (
@@ -20,14 +22,14 @@ const MainRoutes = () => {
       <DashboardLayout>
         <Routes>
           {(() => {
-            const superRole = getSuperRole(roles);
-//console.log('super role', superRole);
-            switch (superRole) {
-              case UserType.AGENT:                
+            const effectiveRole = getEffectiveRole(roles, activeRole);
+            //console.log('super role', effectiveRole);
+            switch (effectiveRole) {
+              case UserType.AGENT:
                 return agentDashboardRoutes.map((route, index) => (
                   <Route key={index} path={route.path} element={<route.element />} />
                 ));
-              
+
               case UserType.FARMER:
                 return farmerDashboardRoutes.map((route, index) => (
                   <Route key={index} path={route.path} element={<route.element />} />
