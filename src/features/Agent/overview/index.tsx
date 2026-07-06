@@ -22,6 +22,7 @@ const Overview = () => {
 
   const [isDrawerOpen, setIsDrawerOpen] = useState(false);
   const [agentDashboard, setAgentDashboard] = useState<AgentDashboard | null>(null);
+  const [showMappedFarms, setShowMappedFarms] = useState(true);
 
 
   // get agent dashboard data
@@ -73,7 +74,7 @@ const Overview = () => {
           title="Total Cooperatives"
           value={totalCooperatives}
           icon={<img src={Total_Coop_Icon} alt="Total Cooperatives" className="" />}
-          onSeeMore={() => void navigate("/agent/cooperative-management")}
+          onSeeMore={() => void navigate("/agent/membership")}
         />
         <StatCard
           title="Total Farmers"
@@ -85,19 +86,30 @@ const Overview = () => {
           title="Total Farm Size"
           value={totalFarmSize}
           icon={<img src={Total_Farmsize_Icon} alt="Total Farm Size" className="" />}
-          onSeeMore={() => void navigate("/agent/cooperative-management")}
+        // onSeeMore={() => void navigate("/agent/cooperative-management")}
         />
         <StatCard
           title="Farms"
-          value={totalFarms}
+          value={showMappedFarms ? mappedFarms : unmappedFarms}
           icon={<img src={Farms_Icon} alt="Farms" className="" />}
           footer={
             <div className="flex items-center justify-between gap-2 w-full">
-              <span className="text-[#686868] text-[13px] font-regular">Mapped</span>
-              <div className="w-[29px] h-4 bg-[#999] rounded-full relative">
-                <div className="absolute top-[10%] left-[5%] w-[14px] h-[14px] bg-white rounded-full"></div>
-              </div>
-              <span className="text-[#686868] text-[13px] font-regular">Unmapped</span>
+              <span className={`text-[13px] font-regular ${showMappedFarms ? 'text-[#059669]' : 'text-[#686868]'}`}>
+                Mapped
+              </span>
+              <button
+                type="button"
+                aria-label="Toggle mapped and unmapped farms"
+                onClick={() => setShowMappedFarms((prev) => !prev)}
+                className={`w-[29px] h-4 rounded-full relative transition-colors ${showMappedFarms ? 'bg-[#059669]' : 'bg-[#999]'}`}
+              >
+                <div
+                  className={`absolute top-[10%] w-[14px] h-[14px] bg-white rounded-full transition-all ${showMappedFarms ? 'left-[5%]' : 'left-[45%]'}`}
+                />
+              </button>
+              <span className={`text-[13px] font-regular ${!showMappedFarms ? 'text-[#059669]' : 'text-[#686868]'}`}>
+                Unmapped
+              </span>
             </div>
           }
         />

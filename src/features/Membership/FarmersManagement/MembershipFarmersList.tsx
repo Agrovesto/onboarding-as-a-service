@@ -8,6 +8,7 @@ import { Plus_Icon } from '@/assets/images';
 import AddFarmDrawer from '@/components/farm/AddFarmDrawer';
 import AddFarmerDrawer from '@/components/farmer/AddFarmerDrawer';
 import BulkUploadModal from '@/components/membership/BulkUploadModal';
+import TablePagination from '@/components/ui/TablePagination';
 import { useAppSelector } from '@/hooks';
 import { Farmers, FarmListItem } from '@/services/agent/type';
 import { getAllFarmsByMembership, getMembershipFarmers } from '@/services/membership';
@@ -27,20 +28,22 @@ interface MembershipFarmerRow {
 
 const MembershipFarmersList = () => {
   const navigate = useNavigate();
-  const location = useLocation();
+  const location = useLocation() as unknown as { state?: { activeTab?: 'Farmers' | 'Farms' } | null };
   const businessCode = useAppSelector(selectBusinessCode);
   const user = useAppSelector(selectUser);
   const [farmers, setFarmers] = useState<MembershipFarmerRow[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [activeTab, setActiveTab] = useState<'Farmers' | 'Farms'>(
-    (location.state as { activeTab?: 'Farmers' | 'Farms' } | null)?.activeTab ?? 'Farmers'
+    location.state?.activeTab ?? 'Farmers'
   );
   const [pageNumber, setPageNumber] = useState(1);
   const [pageSize] = useState(10);
-  const [totalPages, setTotalPages] = useState(1);
   const [dropdownIndex, setDropdownIndex] = useState<number | null>(null);
   const dropdownRef = useRef<HTMLDivElement | null>(null);
   const [search, setSearch] = useState('');
+  const [mappingFilter, setMappingFilter] = useState<'all' | 'mapped' | 'unmapped'>('all');
+  const [dateFilter, setDateFilter] = useState<'none' | 'newest' | 'oldest'>('none');
+  const [isFilterOpen, setIsFilterOpen] = useState(false);
   const [isDrawerOpen, setIsDrawerOpen] = useState(false);
   const [isBulkUploadOpen, setIsBulkUploadOpen] = useState(false);
   const [isAddFarmDrawerOpen, setIsAddFarmDrawerOpen] = useState(false);
@@ -49,6 +52,7 @@ const MembershipFarmersList = () => {
   const [farmsLoading, setFarmsLoading] = useState(false);
   const [farmDropdownIndex, setFarmDropdownIndex] = useState<number | null>(null);
   const farmDropdownRef = useRef<HTMLDivElement | null>(null);
+  const filterRef = useRef<HTMLDivElement | null>(null);
 
   const getFarmers = useCallback(async () => {
     if (!businessCode) return;
@@ -60,8 +64,6 @@ const MembershipFarmersList = () => {
         pageSize,
       });
       const list = Array.isArray(response.data) ? response.data : [];
-      const total = response.totalPages ?? 1;
-      setTotalPages(total);
 
       const rows: MembershipFarmerRow[] = list.map((f) => ({
         id: f.id,
@@ -92,28 +94,44 @@ const MembershipFarmersList = () => {
       if (dropdownRef.current && !dropdownRef.current.contains(e.target as Node)) {
         setDropdownIndex(null);
       }
+      if (filterRef.current && !filterRef.current.contains(e.target as Node)) {
+        setIsFilterOpen(false);
+      }
     };
     document.addEventListener('mousedown', onDocClick);
     return () => document.removeEventListener('mousedown', onDocClick);
   }, []);
 
-  const filteredFarmers = search.trim()
-    ? farmers.filter(
-      (f) =>
-        f.fullName.toLowerCase().includes(search.toLowerCase()) ||
-        f.farmerUserId.toLowerCase().includes(search.toLowerCase()) ||
-        f.state.toLowerCase().includes(search.toLowerCase()) ||
-        f.lga.toLowerCase().includes(search.toLowerCase())
-    )
-    : farmers;
+  const filteredFarmers = farmers
+    .filter((f) => {
+      const query = search.trim().toLowerCase();
+      if (!query) return true;
+      return (
+        f.fullName.toLowerCase().includes(query) ||
+        f.farmerUserId.toLowerCase().includes(query) ||
+        f.state.toLowerCase().includes(query) ||
+        f.lga.toLowerCase().includes(query)
+      );
+    })
+    .filter((f) => {
+      if (mappingFilter === 'all') return true;
+      const status = (f.mappingStatus ?? '').toLowerCase();
+      if (mappingFilter === 'mapped') return status === 'mapped';
+      return status !== 'mapped';
+    });
 
-  const displayFarmers = search.trim() ? filteredFarmers : farmers;
-  const paginatedFarmers = search.trim()
-    ? displayFarmers.slice((pageNumber - 1) * pageSize, pageNumber * pageSize)
-    : displayFarmers;
-  const effectiveTotalPages = search.trim()
-    ? Math.max(1, Math.ceil(displayFarmers.length / pageSize))
-    : totalPages;
+  const displayFarmers = [...filteredFarmers].sort((first, second) => {
+    if (dateFilter === 'none') return 0;
+    const firstTime = first.dateAdded ? new Date(first.dateAdded).getTime() : 0;
+    const secondTime = second.dateAdded ? new Date(second.dateAdded).getTime() : 0;
+    return dateFilter === 'newest' ? secondTime - firstTime : firstTime - secondTime;
+  });
+  const paginatedFarmers = displayFarmers.slice((pageNumber - 1) * pageSize, pageNumber * pageSize);
+  const effectiveTotalPages = Math.max(1, Math.ceil(displayFarmers.length / pageSize));
+
+  useEffect(() => {
+    setPageNumber(1);
+  }, [search, mappingFilter, dateFilter]);
 
   const formatDate = (dateString: string) => (dateString ? moment(dateString).format('DD MMM YYYY') : 'N/A');
   const getSerialNumber = (index: number) => (pageNumber - 1) * pageSize + index + 1;
@@ -199,14 +217,72 @@ const MembershipFarmersList = () => {
                 </div>
               </div>
               <div className="flex items-center w-full gap-2">
-                <button
-                  type="button"
-                  className="bg-white px-[16px] py-[10px] w-full border justify-center border-[#e5e5e5] rounded-[16px] flex items-center gap-2 hover:bg-[#f1f1f3] transition-colors"
-                >
-                  <Filter className="w-4 h-4 text-[#686868]" />
-                  <span className="text-[#686868] text-[14px] font-medium">Filter</span>
-                  <ChevronDown className="w-4 h-4 text-[#686868]" />
-                </button>
+                <div className="relative w-full" ref={filterRef}>
+                  <button
+                    type="button"
+                    onClick={() => setIsFilterOpen((prev) => !prev)}
+                    className="bg-white px-[16px] py-[10px] w-full border justify-center border-[#e5e5e5] rounded-[16px] flex items-center gap-2 hover:bg-[#f1f1f3] transition-colors"
+                  >
+                    <Filter className="w-4 h-4 text-[#686868]" />
+                    <span className="text-[#686868] text-[14px] font-medium">Filter</span>
+                    <ChevronDown className="w-4 h-4 text-[#686868]" />
+                  </button>
+                  {isFilterOpen && (
+                    <div className="absolute left-0 top-12 z-30 w-[250px] rounded-[12px] border border-[#e4e4e6] bg-white p-3 shadow-lg">
+                      <p className="mb-2 text-[12px] font-medium text-[#686868]">Mapping status</p>
+                      <div className="mb-3 space-y-1 text-[13px]">
+                        <button
+                          type="button"
+                          onClick={() => setMappingFilter('all')}
+                          className={`block w-full rounded-[8px] px-2 py-1.5 text-left ${mappingFilter === 'all' ? 'bg-[#ecfdf5] text-[#059669]' : 'text-[#1e1e1e] hover:bg-[#f7f7f7]'}`}
+                        >
+                          All
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setMappingFilter('mapped')}
+                          className={`block w-full rounded-[8px] px-2 py-1.5 text-left ${mappingFilter === 'mapped' ? 'bg-[#ecfdf5] text-[#059669]' : 'text-[#1e1e1e] hover:bg-[#f7f7f7]'}`}
+                        >
+                          Mapped
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setMappingFilter('unmapped')}
+                          className={`block w-full rounded-[8px] px-2 py-1.5 text-left ${mappingFilter === 'unmapped' ? 'bg-[#ecfdf5] text-[#059669]' : 'text-[#1e1e1e] hover:bg-[#f7f7f7]'}`}
+                        >
+                          Unmapped
+                        </button>
+                      </div>
+                      <p className="mb-2 text-[12px] font-medium text-[#686868]">Date added</p>
+                      <div className="space-y-1 text-[13px]">
+                        <button
+                          type="button"
+                          onClick={() => setDateFilter('newest')}
+                          className={`block w-full rounded-[8px] px-2 py-1.5 text-left ${dateFilter === 'newest' ? 'bg-[#ecfdf5] text-[#059669]' : 'text-[#1e1e1e] hover:bg-[#f7f7f7]'}`}
+                        >
+                          Newest first
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setDateFilter('oldest')}
+                          className={`block w-full rounded-[8px] px-2 py-1.5 text-left ${dateFilter === 'oldest' ? 'bg-[#ecfdf5] text-[#059669]' : 'text-[#1e1e1e] hover:bg-[#f7f7f7]'}`}
+                        >
+                          Oldest first
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setMappingFilter('all');
+                            setDateFilter('none');
+                          }}
+                          className="mt-1 block w-full rounded-[8px] px-2 py-1.5 text-left text-[#686868] hover:bg-[#f7f7f7]"
+                        >
+                          Clear filters
+                        </button>
+                      </div>
+                    </div>
+                  )}
+                </div>
                 <button
                   type="button"
                   onClick={() => setIsBulkUploadOpen(true)}
@@ -411,29 +487,13 @@ const MembershipFarmersList = () => {
             )}
           </div>
 
-          {effectiveTotalPages > 1 && (
-            <div className="flex items-center justify-center gap-2 my-8">
-              <button
-                type="button"
-                onClick={() => setPageNumber((p) => Math.max(1, p - 1))}
-                disabled={pageNumber === 1}
-                className="px-3 py-[10px] rounded-[12px] border border-[#e8e8e8] text-[13px] disabled:opacity-50"
-              >
-                Prev
-              </button>
-              <span className="text-[13px] text-[#686868]">
-                Page {pageNumber} of {effectiveTotalPages}
-              </span>
-              <button
-                type="button"
-                onClick={() => setPageNumber((p) => Math.min(effectiveTotalPages, p + 1))}
-                disabled={pageNumber >= effectiveTotalPages}
-                className="px-3 py-[10px] rounded-[12px] border border-[#e8e8e8] text-[13px] disabled:opacity-50"
-              >
-                Next
-              </button>
-            </div>
-          )}
+          <TablePagination
+            pageNumber={pageNumber}
+            totalPages={effectiveTotalPages}
+            onPageChange={setPageNumber}
+            variant="simple"
+            className="my-8"
+          />
         </div>
       )}
       {activeTab === 'Farms' && (

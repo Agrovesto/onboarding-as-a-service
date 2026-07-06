@@ -1,13 +1,17 @@
-import { Warehouse } from 'lucide-react';
+import { House, Pencil } from 'lucide-react';
 import moment from 'moment';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import toast from 'react-hot-toast';
 import { Link, useParams } from 'react-router-dom';
 
+import { Total_Agent_Product_Sold_Icon, Total_Agent_Equity_Paid_Icon, Total_Agent_Input_Disbursed_Icon, Total_Agent_Subscribers_Icon } from '@/components/iconSvgs';
 import Modal from '@/components/ui/modal';
+import TablePagination from '@/components/ui/TablePagination';
+import EditOrganizationAgentDrawer from '@/features/Organization/AgentsManagement/EditOrganizationAgentDrawer';
 import { useAppSelector } from '@/hooks';
 import {
   assignAgentLocation,
+  changeAgentLocation,
   getAgentActivityLog,
   getAgentDetails,
   getAgentInputAllocation,
@@ -19,6 +23,7 @@ import {
 } from '@/services/organization';
 import type {
   GetAgentActivityLogResponse,
+  GetAgentDetailsResponse,
   GetAgentInputAllocationResponse,
   GetAgentLocationAssignmentResponse,
   GetAgentPerformanceSummaryResponse,
@@ -27,6 +32,11 @@ import type {
   GetLocationsResponse,
 } from '@/services/organization/type';
 import { selectBusinessCode } from '@/states/slices/businessReducer';
+import {
+  coalesceTrimmedLocationString,
+  normalizeLocationListRows,
+  resolveLocationActiveStatus,
+} from '@/utils/organizationWarehouse';
 
 type OrganizationLocationRow = GetLocationsResponse['data'][number];
 
@@ -77,6 +87,8 @@ const currencyFormatter: Intl.NumberFormat = new Intl.NumberFormat('en-NG', {
   maximumFractionDigits: 0,
 });
 
+const ACTIVITY_LOG_PAGE_SIZE = 10;
+
 const ViewOrganizationAgent = () => {
   const { agentUserId } = useParams<{ agentUserId: string }>();
   const businessCode = useAppSelector(selectBusinessCode);
@@ -92,10 +104,13 @@ const ViewOrganizationAgent = () => {
   const [transactionData, setTransactionData] = useState<GetAgentTransactionHistoryResponse['data']>([]);
   const [locationData, setLocationData] = useState<GetAgentLocationAssignmentResponse['data']>([]);
   const [activityData, setActivityData] = useState<GetAgentActivityLogResponse['data']>([]);
+  const [activityPageNumber, setActivityPageNumber] = useState<number>(1);
+  const [activityTotalPages, setActivityTotalPages] = useState<number>(1);
 
   const [tabLoading, setTabLoading] = useState<boolean>(false);
   const [tabError, setTabError] = useState<string | null>(null);
-  const [isAssignWarehouseModalOpen, setIsAssignWarehouseModalOpen] = useState<boolean>(false);
+  const [isAgentLocationModalOpen, setIsAgentLocationModalOpen] = useState<boolean>(false);
+  const [isEditDrawerOpen, setIsEditDrawerOpen] = useState<boolean>(false);
 
   const fetchDetails = useCallback(async (): Promise<void> => {
     if (!businessCode || !agentUserId) return;
@@ -103,7 +118,10 @@ const ViewOrganizationAgent = () => {
     setDetailsError(null);
     try {
       const response = await getAgentDetails({ businessCode, userId: agentUserId });
-      const firstItem = response.data[0] as unknown as Partial<OrganizationAgentDetailViewModel> | undefined;
+      const detailsPayload: GetAgentDetailsResponse['data'] | undefined = Array.isArray(response.data)
+        ? (response.data[0] as GetAgentDetailsResponse['data'] | undefined)
+        : response.data;
+      const firstItem = detailsPayload as Partial<OrganizationAgentDetailViewModel> | undefined;
       if (!firstItem) {
         setAgentDetails(null);
         return;
@@ -156,8 +174,23 @@ const ViewOrganizationAgent = () => {
         setLocationData(response.data);
       }
       if (activeTab === 'activityLogs') {
-        const response = await getAgentActivityLog({ businessCode, userId: agentUserId });
-        setActivityData(response.data);
+        const response = await getAgentActivityLog({
+          businessCode,
+          userId: agentUserId,
+          pageNumber: activityPageNumber,
+          pageSize: ACTIVITY_LOG_PAGE_SIZE,
+        });
+        const rows = Array.isArray(response.data) ? response.data : [];
+        setActivityData(rows);
+        const totalFromApi =
+          typeof response.totalPages === 'number' && response.totalPages > 0
+            ? response.totalPages
+            : null;
+        const totalFromCount =
+          typeof response.count === 'number' && response.count > 0
+            ? Math.max(1, Math.ceil(response.count / ACTIVITY_LOG_PAGE_SIZE))
+            : null;
+        setActivityTotalPages(totalFromApi ?? totalFromCount ?? 1);
       }
     } catch (error) {
       console.error(`Failed to load ${activeTab}`, error);
@@ -165,7 +198,7 @@ const ViewOrganizationAgent = () => {
     } finally {
       setTabLoading(false);
     }
-  }, [activeTab, businessCode, agentUserId]);
+  }, [activeTab, businessCode, agentUserId, activityPageNumber]);
 
   useEffect(() => {
     void fetchDetails();
@@ -174,6 +207,16 @@ const ViewOrganizationAgent = () => {
   useEffect(() => {
     void fetchActiveTabData();
   }, [fetchActiveTabData]);
+
+  useEffect(() => {
+    if (activeTab !== 'activityLogs') {
+      setActivityPageNumber(1);
+    }
+  }, [activeTab]);
+
+  useEffect(() => {
+    setActivityPageNumber(1);
+  }, [agentUserId]);
 
   const headerStatus = useMemo(() => {
     const hasRole = (agentDetails?.roles.length ?? 0) > 0;
@@ -184,6 +227,9 @@ const ViewOrganizationAgent = () => {
     () => agentDetails?.locations.map((loc) => loc.locationId) ?? [],
     [agentDetails],
   );
+
+  const agentLocationModalMode: 'assign' | 'change' =
+    assignedLocationIds.length > 0 ? 'change' : 'assign';
 
   if (detailsLoading) {
     return <PageState text="Loading agent details..." />;
@@ -203,59 +249,74 @@ const ViewOrganizationAgent = () => {
   }
 
   return (
-    <div className="w-full p-4 lg:p-6">
-      <div className="mb-4 flex items-center gap-2 text-[14px]">
+    <div className="w-full">
+      <div className="mb-4 flex items-center gap-2 text-[14px] p-4 px-6 border-b border-[#E8E8EC]">
         <Link to="/organization/agents" className="text-[#686868] hover:text-[#059669]">Agents</Link>
         <span className="text-[#686868]">{'>'}</span>
         <span className="font-medium text-[#059669]">{agentDetails.name}</span>
       </div>
 
-      <div className="rounded-[16px] border border-[#e4e4e6] bg-white">
-        <div className="border-b border-[#efeff3] p-5">
-          <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
-            <div className="flex items-center gap-4">
-              <div className="flex h-14 w-14 items-center justify-center rounded-full bg-[#efeff3] text-[22px] font-semibold text-[#686868]">
-                {agentDetails.name.charAt(0)}
+      <div className=" bg-white flex flex-col gap-6">
+        <div className=" gap-6 p-4 px-6">
+          <div className="p-4 px-6 border border-[#efeff3] rounded-[16px]">
+
+            <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
+              <div className="flex items-center gap-4">
+                <div className="flex h-14 w-14 items-center justify-center rounded-full bg-[#efeff3] text-[22px] font-semibold text-[#686868]">
+                  {agentDetails.name.charAt(0)}
+                </div>
+                <div>
+                  <p className="text-[13px] text-[#9a9a9a]">{agentDetails.userId}</p>
+                  <h2 className="text-[24px] font-semibold text-[#1e1e1e]">{agentDetails.name}</h2>
+                </div>
               </div>
-              <div>
-                <p className="text-[13px] text-[#9a9a9a]">{agentDetails.userId}</p>
-                <h2 className="text-[24px] font-semibold text-[#1e1e1e]">{agentDetails.name}</h2>
+              <div className="flex flex-wrap items-center gap-2">
+                <button
+                  type="button"
+                  disabled
+                  className="rounded-[12px] border border-[#e4e4e6] px-4 py-2 text-[13px] text-[#b0b0b0] cursor-not-allowed"
+                >
+                  Assign Inputs
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setIsAgentLocationModalOpen(true)}
+                  className="rounded-[12px] border border-[#e4e4e6] px-4 py-2 text-[13px] text-[#1e1e1e] transition-colors hover:bg-[#f9f9f9]"
+                >
+                  {agentLocationModalMode === 'change' ? 'Change location' : 'Assign location'}
+                </button>
               </div>
             </div>
-            <div className="flex flex-wrap items-center gap-2">
-              <button
-                type="button"
-                disabled
-                className="rounded-[12px] border border-[#e4e4e6] px-4 py-2 text-[13px] text-[#b0b0b0] cursor-not-allowed"
-              >
-                Assign Inputs
-              </button>
-              <button
-                type="button"
-                onClick={() => setIsAssignWarehouseModalOpen(true)}
-                className="rounded-[12px] border border-[#e4e4e6] px-4 py-2 text-[13px] text-[#1e1e1e] transition-colors hover:bg-[#f9f9f9]"
-              >
-                Assign Warehouse
-              </button>
+            <div className="mt-4 grid grid-cols-1 gap-3 md:grid-cols-3 lg:grid-cols-4">
+              {/* <InfoItem label="Status" value={headerStatus} /> */}
+              <InfoItem label="Role" value={agentDetails.roles[0]?.roleName ?? 'N/A'} />
+              <InfoItem label="Assigned Location" value={agentDetails.locations[0]?.locationName ?? 'N/A'} />
+              <InfoItem label="Phone Number" value={agentDetails.phoneNumber || 'N/A'} />
             </div>
-          </div>
-          <div className="mt-4 grid grid-cols-1 gap-3 md:grid-cols-3 lg:grid-cols-4">
-            <InfoItem label="Status" value={headerStatus} />
-            <InfoItem label="Role" value={agentDetails.roles[0]?.roleName ?? 'N/A'} />
-            <InfoItem label="Assigned Location" value={agentDetails.locations[0]?.locationName ?? 'N/A'} />
-            <InfoItem label="Phone Number" value={agentDetails.phoneNumber || 'N/A'} />
           </div>
         </div>
 
-        <div className="border-b border-[#efeff3] p-5">
-          <p className="mb-2 text-[13px] text-[#8f8f8f]">Contact Information</p>
-          <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
-            <InfoItem label="Email" value={agentDetails.email || 'N/A'} />
-            <InfoItem label="Phone Number" value={agentDetails.phoneNumber || 'N/A'} />
+        <div className="p-4 px-6 ">
+          <div className="border border-[#E8E8EC] rounded-[16px]">
+            <div className="mb-3 flex flex-wrap items-center justify-between gap-2 bg-[#F8F8F8] rounded-t-[12px] p-4 px-6 ">
+              <p className="text-[13px] text-[#8f8f8f]">Contact Information</p>
+              <button
+                type="button"
+                onClick={() => setIsEditDrawerOpen(true)}
+                className="inline-flex items-center gap-2 rounded-[12px] border border-[#e4e4e6] px-4 py-2 text-[13px] font-medium text-[#1e1e1e] transition-colors hover:bg-[#f9f9f9]"
+              >
+                <Pencil className="h-4 w-4" />
+                Edit details
+              </button>
+            </div>
+            <div className="grid grid-cols-1 gap-3 md:grid-cols-2 p-4 px-6">
+              <InfoItem label="Email" value={agentDetails.email || 'N/A'} />
+              <InfoItem label="Phone Number" value={agentDetails.phoneNumber || 'N/A'} />
+            </div>
           </div>
         </div>
 
-        <div className="border-b border-[#efeff3] px-5 pt-3">
+        <div className="border-y border-[#E8E8EC]  pt-3 px-6">
           <div className="flex flex-wrap gap-4">
             {tabs.map((tab) => (
               <button
@@ -273,7 +334,7 @@ const ViewOrganizationAgent = () => {
           </div>
         </div>
 
-        <div className="p-5">
+        <div className="px-6">
           {tabLoading && <PageState text="Loading tab data..." />}
           {!tabLoading && tabError && (
             <div className="rounded-[12px] border border-[#F0D2D2] bg-[#FFF7F7] p-4 text-[13px] text-[#D14343]">
@@ -282,11 +343,11 @@ const ViewOrganizationAgent = () => {
           )}
 
           {!tabLoading && !tabError && activeTab === 'performance' && (
-            <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-4">
-              <SummaryCard label="Subscribers" value={numberFormatter.format(performanceData?.subscribers ?? 0)} />
-              <SummaryCard label="Inputs Disbursed" value={`${numberFormatter.format(performanceData?.inputDisbursed ?? 0)} Bags`} />
-              <SummaryCard label="Total Equity Paid" value={currencyFormatter.format(performanceData?.equityPaid ?? 0)} />
-              <SummaryCard label="Products Sold" value={currencyFormatter.format(performanceData?.productSold ?? 0)} />
+            <div className="grid grid-cols-1 gap-4 md:grid-cols-4">
+              <SummaryCard label="Subscribers" value={numberFormatter.format(performanceData?.subscribers ?? 0)} icon={<Total_Agent_Subscribers_Icon />} />
+              <SummaryCard label="Inputs Disbursed" value={`${numberFormatter.format(performanceData?.inputDisbursed ?? 0)} Bags`} icon={<Total_Agent_Input_Disbursed_Icon />} />
+              <SummaryCard label="Total Equity Paid" value={currencyFormatter.format(performanceData?.equityPaid ?? 0)} icon={<Total_Agent_Equity_Paid_Icon />} />
+              <SummaryCard label="Products Sold" value={currencyFormatter.format(performanceData?.productSold ?? 0)} icon={<Total_Agent_Product_Sold_Icon />} />
             </div>
           )}
 
@@ -351,37 +412,67 @@ const ViewOrganizationAgent = () => {
           )}
 
           {!tabLoading && !tabError && activeTab === 'activityLogs' && (
-            <div className="rounded-[12px] border border-[#efeff3] bg-white p-4">
+            <div className="flex flex-col gap-3">
               {activityData.length === 0 && (
                 <p className="text-[13px] text-[#686868]">No activities available.</p>
               )}
               {activityData.length > 0 && (
-                <div className="space-y-4">
-                  {activityData.map((item) => (
-                    <div key={item.id} className="flex items-start gap-3 border-b border-[#efeff3] pb-3 last:border-0">
-                      <span className="mt-[7px] h-2 w-2 rounded-full bg-[#059669]" />
-                      <div>
-                        <p className="text-[14px] font-medium text-[#1e1e1e]">{item.activityName}</p>
-                        <p className="text-[12px] text-[#8f8f8f]">{moment(item.timeStamp).format('DD MMM, YYYY [at] h:mm A')}</p>
-                      </div>
+                <>
+                  <div className="max-h-[min(420px,55vh)] overflow-y-auto rounded-[12px] border border-[#efeff3] bg-white p-4 pr-2">
+                    <div className="space-y-4">
+                      {activityData.map((item) => (
+                        <div
+                          key={`${item.id}-${item.timeStamp}`}
+                          className="flex items-start gap-3 border-b border-[#efeff3] pb-3 last:border-b-0 last:pb-0"
+                        >
+                          <span className="mt-[7px] h-2 w-2 shrink-0 rounded-full bg-[#059669]" />
+                          <div className="min-w-0">
+                            <p className="text-[14px] font-medium text-[#1e1e1e]">{item.activityName}</p>
+                            <p className="text-[12px] text-[#8f8f8f]">
+                              {moment(item.timeStamp).format('DD MMM, YYYY [at] h:mm A')}
+                            </p>
+                          </div>
+                        </div>
+                      ))}
                     </div>
-                  ))}
-                </div>
+                  </div>
+                  <TablePagination
+                    pageNumber={activityPageNumber}
+                    totalPages={activityTotalPages}
+                    onPageChange={setActivityPageNumber}
+                    variant="simple"
+                  />
+                </>
               )}
             </div>
           )}
         </div>
       </div>
 
+      {businessCode && agentUserId && agentDetails && (
+        <EditOrganizationAgentDrawer
+          isOpen={isEditDrawerOpen}
+          onClose={() => setIsEditDrawerOpen(false)}
+          onSuccess={() => {
+            setIsEditDrawerOpen(false);
+            void fetchDetails();
+          }}
+          businessCode={businessCode}
+          agentUserId={agentUserId}
+          agentDetails={agentDetails}
+        />
+      )}
+
       {businessCode && agentUserId && (
-        <AssignWarehouseToAgentModal
-          isOpen={isAssignWarehouseModalOpen}
-          onClose={() => setIsAssignWarehouseModalOpen(false)}
+        <AgentLocationAssignOrChangeModal
+          isOpen={isAgentLocationModalOpen}
+          mode={agentLocationModalMode}
+          onClose={() => setIsAgentLocationModalOpen(false)}
           businessCode={businessCode}
           agentUserId={agentUserId}
           assignedLocationIds={assignedLocationIds}
           onSuccess={async () => {
-            setIsAssignWarehouseModalOpen(false);
+            setIsAgentLocationModalOpen(false);
             await fetchDetails();
             if (activeTab === 'locationAssignment') {
               await fetchActiveTabData();
@@ -393,8 +484,9 @@ const ViewOrganizationAgent = () => {
   );
 };
 
-interface AssignWarehouseToAgentModalProps {
+interface AgentLocationAssignOrChangeModalProps {
   isOpen: boolean;
+  mode: 'assign' | 'change';
   onClose: () => void;
   businessCode: string;
   agentUserId: string;
@@ -402,41 +494,42 @@ interface AssignWarehouseToAgentModalProps {
   onSuccess: () => void | Promise<void>;
 }
 
-// modal for assigning a warehouse to an agent
-const AssignWarehouseToAgentModal = ({
+const AgentLocationAssignOrChangeModal = ({
   isOpen,
+  mode,
   onClose,
   businessCode,
   agentUserId,
   assignedLocationIds,
   onSuccess,
-}: AssignWarehouseToAgentModalProps) => {
+}: AgentLocationAssignOrChangeModalProps) => {
   const [locations, setLocations] = useState<OrganizationLocationRow[]>([]);
   const [listLoading, setListLoading] = useState<boolean>(false);
   const [listError, setListError] = useState<string | null>(null);
   const [selectedLocationId, setSelectedLocationId] = useState<string>('');
+  const [selectedLocationRole, setSelectedLocationRole] = useState<'primary' | 'supporting' | ''>('');
   const [isSubmitting, setIsSubmitting] = useState<boolean>(false);
+  const assignedSet = useMemo(() => new Set(assignedLocationIds), [assignedLocationIds]);
 
   useEffect(() => {
     if (!isOpen || !businessCode) return;
     setSelectedLocationId('');
+    setSelectedLocationRole('');
     setListError(null);
     let cancelled = false;
     const loadLocations = async (): Promise<void> => {
       setListLoading(true);
       try {
         const response = await getLocations({ businessCode });
-        const rows = Array.isArray(response.data) ? response.data : [];
-        const active = rows.filter((row) => row.isActive);
-        const assignedSet = new Set(assignedLocationIds);
-        const selectable = active.filter((row) => !assignedSet.has(row.id));
+        const rows = normalizeLocationListRows(response.data);
+        const eligible = rows.filter((row) => resolveLocationActiveStatus(row));
         if (!cancelled) {
-          setLocations(selectable);
+          setLocations(eligible);
         }
       } catch (error) {
-        console.error('Failed to load locations for assign warehouse', error);
+        console.error('Failed to load locations for agent location modal', error);
         if (!cancelled) {
-          setListError('Could not load warehouses. Try again.');
+          setListError('Could not load locations. Try again.');
           setLocations([]);
         }
       } finally {
@@ -451,76 +544,137 @@ const AssignWarehouseToAgentModal = ({
     };
   }, [isOpen, businessCode, assignedLocationIds]);
 
+  const assignedLocationNames = useMemo(
+    () => locations.filter((loc) => assignedSet.has(loc.id)).map((loc) => loc.locationName),
+    [locations, assignedSet],
+  );
+
   const handleConfirm = async (): Promise<void> => {
     const locationId = Number.parseInt(selectedLocationId, 10);
     if (!Number.isFinite(locationId) || locationId <= 0) {
-      toast.error('Please select a warehouse.');
+      toast.error('Please select a location.');
       return;
     }
+    if (selectedLocationRole === '') {
+      toast.error('Please select a role.');
+      return;
+    }
+    const isPrimary = selectedLocationRole === 'primary';
     setIsSubmitting(true);
     try {
-      const result = await assignAgentLocation(
-        { businessCode, userId: agentUserId },
-        { locationId },
-      );
+      const result =
+        mode === 'change'
+          ? await changeAgentLocation(
+            { businessCode, userId: agentUserId },
+            { locationId, isPrimary },
+          )
+          : await assignAgentLocation(
+            { businessCode, id: String(locationId) },
+            { agentUserId: agentUserId.trim(), isPrimary },
+          );
       if (result.succeeded === false) {
-        toast.error(result.message || 'Assignment failed.');
+        toast.error(result.message || (mode === 'change' ? 'Update failed.' : 'Assignment failed.'));
         return;
       }
-      toast.success(result.message || 'Warehouse assigned successfully.');
+      toast.success(
+        result.message ||
+        (mode === 'change' ? 'Location updated successfully.' : 'Location assigned successfully.'),
+      );
       await onSuccess();
     } catch (error) {
-      console.error('assignAgentLocation failed', error);
-      toast.error('Could not assign warehouse. Please try again.');
+      console.error(mode === 'change' ? 'changeAgentLocation failed' : 'assignAgentLocation failed', error);
+      toast.error(
+        mode === 'change'
+          ? 'Could not change location. Please try again.'
+          : 'Could not assign location. Please try again.',
+      );
     } finally {
       setIsSubmitting(false);
     }
   };
 
+  const title = mode === 'change' ? 'Change location' : 'Assign location';
+  const description =
+    mode === 'change'
+      ? 'Pick a new location for this agent. Their current assignment will be replaced with your selection.'
+      : 'Select a location this agent will manage and draw inventory from.';
+  let confirmLabel: string;
+  if (isSubmitting) {
+    confirmLabel = mode === 'change' ? 'Updating...' : 'Assigning...';
+  } else {
+    confirmLabel = mode === 'change' ? 'Update location' : 'Confirm assignment';
+  }
+
   return (
     <Modal isOpen={isOpen} onClose={onClose} width="539px">
       <div className="px-8 pb-6 pt-2">
         <div className="flex flex-col items-center text-center">
-          <div className="mb-4 flex h-14 w-14 items-center justify-center rounded-[12px] border-2 border-[#059669]/30 bg-[#ecfdf5]">
-            <Warehouse className="h-7 w-7 text-[#059669]" strokeWidth={1.5} />
+          <div className="mb-4 flex h-14 w-14 items-center justify-center rounded-[12px] border-2 border-[#059669]/35 bg-[#ecfdf5]">
+            <House className="h-8 w-8 text-[#059669]" strokeWidth={1.5} />
           </div>
-          <h2 className="text-[18px] font-semibold text-[#1e1e1e]">Assign Warehouse to Agent</h2>
+          <h2 className="text-[18px] font-semibold text-[#1e1e1e]">{title}</h2>
           <p className="mt-2 max-w-[420px] text-[13px] leading-relaxed text-[#686868]">
-            Select a warehouse that this agent will manage and draw inventory from.
+            {description}
           </p>
         </div>
 
         <div className="mt-6 border-t border-[#efeff3] pt-6">
-          <label htmlFor="assign-warehouse-select" className="mb-2 block text-left text-[13px] font-medium text-[#1e1e1e]">
-            Select Warehouse
+          <label htmlFor="agent-location-select" className="mb-2 block text-left text-[13px] font-medium text-[#1e1e1e]">
+            Select location
           </label>
           {listLoading && (
-            <p className="text-[13px] text-[#686868]">Loading warehouses...</p>
+            <p className="text-[13px] text-[#686868]">Loading locations...</p>
           )}
           {!listLoading && listError && (
             <p className="text-[13px] text-[#D14343]">{listError}</p>
           )}
           {!listLoading && !listError && (
             <select
-              id="assign-warehouse-select"
+              id="agent-location-select"
               value={selectedLocationId}
               onChange={(e) => setSelectedLocationId(e.target.value)}
-              className="w-full appearance-none rounded-[12px] border border-[#e4e4e6] bg-white px-4 py-3 text-[14px] text-[#1e1e1e] outline-none focus:border-[#059669] focus:ring-1 focus:ring-[#059669]"
+              className="w-full appearance-none rounded-[12px] border border-[#E4E4E6] bg-white px-4 py-3 text-[14px] text-[#1e1e1e] outline-none focus:border-transparent focus:ring-2 focus:ring-[#059669]"
             >
               <option value="">Select</option>
-              {locations.map((loc) => (
-                <option key={loc.id} value={String(loc.id)}>
-                  {loc.locationName}
-                  {loc.locationType ? ` — ${loc.locationType}` : ''}
-                </option>
-              ))}
+              {locations.map((loc) => {
+                const typeLabel = coalesceTrimmedLocationString(loc.locationTypeName);
+                return (
+                  <option key={loc.id} value={String(loc.id)} disabled={assignedSet.has(loc.id)}>
+                    {loc.locationName}
+                    {typeLabel !== '' ? ` — ${typeLabel}` : ''}
+                    {assignedSet.has(loc.id) ? ' (Already assigned to this agent)' : ''}
+                  </option>
+                );
+              })}
             </select>
+          )}
+          {!listLoading && !listError && assignedLocationNames.length > 0 && (
+            <p className="mt-2 text-[12px] text-[#059669]">
+              Already assigned: {assignedLocationNames.join(', ')}
+            </p>
           )}
           {!listLoading && !listError && locations.length === 0 && (
             <p className="mt-2 text-[12px] text-[#686868]">
-              No available warehouses to assign. All active locations may already be assigned to this agent.
+              No locations are available to assign. Add a location or check that locations are active, then try again.
             </p>
           )}
+
+          <label
+            htmlFor="agent-location-role"
+            className="mb-2 mt-4 block text-left text-[13px] font-medium text-[#1e1e1e]"
+          >
+            Role
+          </label>
+          <select
+            id="agent-location-role"
+            value={selectedLocationRole}
+            onChange={(e) => setSelectedLocationRole(e.target.value as 'primary' | 'supporting' | '')}
+            className="w-full appearance-none rounded-[12px] border border-[#E4E4E6] bg-white px-4 py-3 text-[14px] text-[#1e1e1e] outline-none focus:border-transparent focus:ring-2 focus:ring-[#059669]"
+          >
+            <option value="">Select</option>
+            <option value="primary">Primary Agent</option>
+            <option value="supporting">Supporting Agent</option>
+          </select>
         </div>
 
         <div className="mt-8 flex gap-3 border-t border-[#efeff3] pt-6">
@@ -528,17 +682,23 @@ const AssignWarehouseToAgentModal = ({
             type="button"
             onClick={onClose}
             disabled={isSubmitting}
-            className="flex-1 rounded-[12px] border border-[#e4e4e6] bg-white py-3 text-[14px] font-medium text-[#1e1e1e] transition-colors hover:bg-[#fafafa] disabled:opacity-50"
+            className="flex-1 rounded-[12px] border border-[#e4e4e6] bg-white py-3 text-[14px] font-medium text-[#686868] transition-colors hover:bg-[#fafafa] disabled:opacity-50"
           >
             Cancel
           </button>
           <button
             type="button"
             onClick={() => void handleConfirm()}
-            disabled={isSubmitting || !selectedLocationId || listLoading || Boolean(listError)}
-            className="flex-1 rounded-[12px] bg-[#059669] py-3 text-[14px] font-medium text-white transition-colors hover:bg-[#047857] disabled:cursor-not-allowed disabled:opacity-50"
+            disabled={
+              isSubmitting ||
+              !selectedLocationId ||
+              selectedLocationRole === '' ||
+              listLoading ||
+              Boolean(listError)
+            }
+            className="flex-1 rounded-[12px] bg-[#059669] py-3 text-[14px] font-medium text-white shadow-[0px_1px_2px_0px_rgba(12,156,111,0.48)] transition-colors hover:bg-[#047857] disabled:cursor-not-allowed disabled:opacity-50"
           >
-            {isSubmitting ? 'Assigning...' : 'Confirm Assignment'}
+            {confirmLabel}
           </button>
         </div>
       </div>
@@ -561,12 +721,16 @@ const InfoItem = ({ label, value }: InfoItemProps) => (
 interface SummaryCardProps {
   label: string;
   value: string;
+  icon: React.ReactNode;
 }
 
-const SummaryCard = ({ label, value }: SummaryCardProps) => (
-  <div className="rounded-[12px] border border-[#e4e4e6] bg-white p-4">
+const SummaryCard = ({ label, value, icon }: SummaryCardProps) => (
+  <div className="rounded-[12px] border border-[#e4e4e6] bg-white p-4 flex flex-col  justify-center gap-2">
+    <div className="flex items-center gap-2">
+      {icon}
+    </div>
     <p className="text-[13px] text-[#8f8f8f]">{label}</p>
-    <p className="mt-1 text-[30px] font-semibold leading-none text-[#1e1e1e]">{value}</p>
+    <p className="text-[20px] font-semibold leading-none text-[#1e1e1e]">{value}</p>
   </div>
 );
 

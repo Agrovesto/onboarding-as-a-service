@@ -17,7 +17,7 @@ import {
   Edit_Icon,
 } from '@/assets/images';
 import { AuthWrapper } from '@/components/auth';
-import { emailRegex, phoneNumberRegex } from '@/helperFunction/utils';
+import { emailRegex, sanitizePhoneNumber, validatePhoneNumber } from '@/helperFunction/utils';
 import { useAppDispatch } from '@/hooks';
 import {
   Cities,
@@ -35,6 +35,7 @@ import { createOrganizationProfile } from '@/services/organization';
 import { OrganizationProfilePayload } from '@/services/organization/type';
 import { sharedApis } from '@/services/shared';
 import { setBusinessCode } from '@/states/slices/businessReducer';
+import { interpretCreateAccountResponse } from '@/utils/createAccountFlow';
 import { UserType } from '@/utils/functions/Enums';
 
 const ORGANIZATION_TYPES: OrganizationType[] = [
@@ -117,7 +118,7 @@ const OrganizationOnboardingProcess = ({ onGoBack }: OrganizationOnboardingProce
 
 
   const isEmailValid = emailRegex.test(formData.email ?? '');
-  const isPhoneNumberValid = phoneNumberRegex.test(formData.phoneNumber ?? '');
+  const isPhoneNumberValid = validatePhoneNumber(formData.phoneNumber ?? '');
 
   const getStates = async () => {
     try {
@@ -161,7 +162,8 @@ const OrganizationOnboardingProcess = ({ onGoBack }: OrganizationOnboardingProce
 
   const handleChange = (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>) => {
     const { name, value } = e.target;
-    setFormData((prev) => ({ ...prev, [name]: value }));
+    const nextValue = name === 'phoneNumber' ? sanitizePhoneNumber(value) : value;
+    setFormData((prev) => ({ ...prev, [name]: nextValue }));
   };
 
   const handlePinChange = (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -204,7 +206,7 @@ const OrganizationOnboardingProcess = ({ onGoBack }: OrganizationOnboardingProce
 
   const handlePhoneNumberBlur = () => {
     setPhoneNumberTouched(true);
-    setPhoneNumberError(!phoneNumberRegex.test(formData.phoneNumber ?? ''));
+    setPhoneNumberError(!validatePhoneNumber(formData.phoneNumber ?? ''));
   };
 
   const handleCreateAccount = async () => {
@@ -248,13 +250,20 @@ const OrganizationOnboardingProcess = ({ onGoBack }: OrganizationOnboardingProce
         payload.pin = formData.pin;
       }
       const response = await authApis.CreateAccount(params, payload);
-      const userId = response.data.id;
-      setCreatedUserId(userId || '');
+      const outcome = interpretCreateAccountResponse(response);
+
+      if (outcome.isExisting) {
+        toast.success(outcome.message);
+        void navigate('/login');
+        return;
+      }
+
+      setCreatedUserId(outcome.userId);
       if (selectedTab === 'email') {
         setContactEmail(formData.email || '');
       }
       setStep(2); // Next: Organization details (no Contact step per design)
-      toast.success('Account created successfully.');
+      toast.success(outcome.message);
     } catch (error: unknown) {
       const err = error as { response?: { data?: { message?: string } } };
       toast.error(err.response?.data?.message || 'Account creation failed');
@@ -288,7 +297,7 @@ const OrganizationOnboardingProcess = ({ onGoBack }: OrganizationOnboardingProce
       toast.error('Please enter a valid manager email');
       return;
     }
-    if (!managerPhone.trim() || !phoneNumberRegex.test(managerPhone)) {
+    if (!managerPhone.trim() || !validatePhoneNumber(managerPhone)) {
       toast.error('Please enter a valid manager phone number (11 digits)');
       return;
     }
@@ -364,7 +373,7 @@ const OrganizationOnboardingProcess = ({ onGoBack }: OrganizationOnboardingProce
         toast.error('Please enter a valid email address');
         return;
       }
-      if (!managerPhone.trim() || !phoneNumberRegex.test(managerPhone)) {
+      if (!managerPhone.trim() || !validatePhoneNumber(managerPhone)) {
         toast.error('Please enter a valid phone number (11 digits)');
         return;
       }
@@ -874,7 +883,7 @@ const OrganizationOnboardingProcess = ({ onGoBack }: OrganizationOnboardingProce
                       type="tel"
                       placeholder="Enter phone number"
                       value={managerPhone}
-                      onChange={(e) => setManagerPhone(e.target.value)}
+                      onChange={(e) => setManagerPhone(sanitizePhoneNumber(e.target.value))}
                       className="w-full border rounded-[12px] border-[#E4E4E6] p-[16px] pl-10 focus:outline-none focus:border-green-500"
                     />
                   </div>

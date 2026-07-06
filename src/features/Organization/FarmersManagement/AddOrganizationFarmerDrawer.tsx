@@ -1,25 +1,29 @@
 /* eslint-disable jsx-a11y/no-static-element-interactions */
 /* eslint-disable jsx-a11y/click-events-have-key-events */
-import { ChevronDown, Loader2, Search, UserRound } from 'lucide-react';
+import { ChevronDown, Loader2, Search } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import toast from 'react-hot-toast';
 
+import { Add_Farmer_Icon } from '@/components/iconSvgs';
 import Drawer from '@/components/ui/Drawer';
+import { sanitizePhoneNumber, validateEmail, validatePhoneNumber } from '@/helperFunction/utils';
 import { Cities, States, Wards } from '@/services/admin/agents/types';
 import { createOrganizationFarmer } from '@/services/organization';
 import type { CreateOrganizationFarmerPayload } from '@/services/organization/type';
 import { sharedApis } from '@/services/shared';
 import { education, valueChainData } from '@/services/shared/type';
 import { UserType } from '@/utils/functions/Enums';
+import {
+  createNinRemoteValidator,
+  getNinBvnValidationMessage,
+  normalizeNinBvnInput,
+  NIN_BVN_DIGIT_LENGTH,
+  sanitizeNinBvnDigits,
+} from '@/utils/ninBvn';
 
 const GENDER_OPTIONS = ['Male', 'Female', 'Other'] as const;
 
 const FARMER_CATEGORIES = valueChainData.map((v) => v.FarmerCategory);
-
-const MAX_BVN_NIN_DIGITS = 11;
-
-const sanitizeDigits = (value: string, maxLen: number): string =>
-  value.replace(/\D/g, '').slice(0, maxLen);
 
 const buildValueChainDto = (
   chainType: string,
@@ -38,6 +42,9 @@ interface AddOrganizationFarmerDrawerProps {
   onClose: () => void;
   onSuccess: () => void;
   businessCode: string;
+  submitFarmer?: (
+    payload: CreateOrganizationFarmerPayload,
+  ) => Promise<{ succeeded?: boolean; message?: string | null }>;
 }
 
 const AddOrganizationFarmerDrawer = ({
@@ -45,6 +52,7 @@ const AddOrganizationFarmerDrawer = ({
   onClose,
   onSuccess,
   businessCode,
+  submitFarmer,
 }: AddOrganizationFarmerDrawerProps) => {
   const [isSubmitting, setIsSubmitting] = useState(false);
 
@@ -81,6 +89,8 @@ const AddOrganizationFarmerDrawer = ({
   const [isCategoryOpen, setIsCategoryOpen] = useState(false);
   const [isEducationOpen, setIsEducationOpen] = useState(false);
   const [isVcTypeOpen, setIsVcTypeOpen] = useState(false);
+  const [verifiedNinValue, setVerifiedNinValue] = useState<string | null>(null);
+  const [isNinValidating, setIsNinValidating] = useState(false);
 
   const productionEntry = valueChainData.find((v) => v.FarmerCategory === 'Production');
   const chainTypeOptions =
@@ -221,6 +231,14 @@ const AddOrganizationFarmerDrawer = ({
       toast.error('Phone number is required');
       return false;
     }
+    if (!validatePhoneNumber(phoneNumber.trim())) {
+      toast.error('Phone number must be exactly 11 digits');
+      return false;
+    }
+    if (email.trim() && !validateEmail(email.trim())) {
+      toast.error('Enter a valid email address');
+      return false;
+    }
     if (!gender) {
       toast.error('Please select gender');
       return false;
@@ -258,29 +276,41 @@ const AddOrganizationFarmerDrawer = ({
       toast.error('Years in agriculture must be a valid non-negative number');
       return false;
     }
-    const bvnDigits = bvn.trim();
-    const ninDigits = nin.trim();
-    if (!bvnDigits) {
-      toast.error('BVN is required');
-      return false;
-    }
-    if (!/^\d+$/.test(bvnDigits) || bvnDigits.length > MAX_BVN_NIN_DIGITS) {
-      toast.error(`BVN must be numeric only (max ${MAX_BVN_NIN_DIGITS} digits)`);
-      return false;
-    }
-    if (!ninDigits) {
-      toast.error('NIN is required');
-      return false;
-    }
-    if (!/^\d+$/.test(ninDigits) || ninDigits.length > MAX_BVN_NIN_DIGITS) {
-      toast.error(`NIN must be numeric only (max ${MAX_BVN_NIN_DIGITS} digits)`);
+    const ninBvnError = getNinBvnValidationMessage(nin, bvn, 'required');
+    if (ninBvnError) {
+      toast.error(ninBvnError);
       return false;
     }
     return true;
   };
 
+  const validateNinRemotely = useCallback(async (): Promise<boolean> => {
+    const normalizedNin = normalizeNinBvnInput(nin);
+    if (!normalizedNin) return false;
+    if (verifiedNinValue === normalizedNin) return true;
+    setIsNinValidating(true);
+    try {
+      const validateNin = createNinRemoteValidator(sharedApis.verifyNin);
+      const result = await validateNin(nin);
+      if (!result.isValid) {
+        toast.error(result.message || 'NIN is invalid');
+        setVerifiedNinValue(null);
+        return false;
+      }
+      setVerifiedNinValue(normalizedNin);
+      return true;
+    } catch (_error) {
+      toast.error('Unable to validate NIN at this time. Please try again.');
+      setVerifiedNinValue(null);
+      return false;
+    } finally {
+      setIsNinValidating(false);
+    }
+  }, [nin, verifiedNinValue]);
+
   const handleSubmit = async (): Promise<void> => {
     if (!validate()) return;
+    if (!(await validateNinRemotely())) return;
     if (!businessCode) {
       toast.error('Business code is missing');
       return;
@@ -288,18 +318,18 @@ const AddOrganizationFarmerDrawer = ({
     const years = Number.parseInt(yearsInAgric, 10);
     const valueChainDto: CreateOrganizationFarmerPayload['valueChainDto'] = isProductionCategory
       ? buildValueChainDto(
-          valueChainTypeName || (chainTypeOptions[0] ?? 'Crop'),
-          selectedChainItems,
-        )
+        valueChainTypeName || (chainTypeOptions[0] ?? 'Crop'),
+        selectedChainItems,
+      )
       : ([
-          { valueChainType: '', items: [''] },
-          { valueChainType: '', items: [] },
-          { valueChainType: '', items: [] },
-        ] as CreateOrganizationFarmerPayload['valueChainDto']);
+        { valueChainType: '', items: [''] },
+        { valueChainType: '', items: [] },
+        { valueChainType: '', items: [] },
+      ] as CreateOrganizationFarmerPayload['valueChainDto']);
 
     const payload: CreateOrganizationFarmerPayload = {
-      bvn: bvn.trim(),
-      nin: nin.trim(),
+      bvn: normalizeNinBvnInput(bvn),
+      nin: normalizeNinBvnInput(nin),
       phoneNumber: phoneNumber.trim(),
       email: email.trim() || null,
       firstName: firstName.trim(),
@@ -319,10 +349,12 @@ const AddOrganizationFarmerDrawer = ({
 
     setIsSubmitting(true);
     try {
-      const response = await createOrganizationFarmer(
-        { businessCode, userType: UserType.FARMER },
-        payload,
-      );
+      const response = submitFarmer
+        ? await submitFarmer(payload)
+        : await createOrganizationFarmer(
+          { businessCode, userType: UserType.FARMER },
+          payload,
+        );
       if (!response.succeeded) {
         toast.error(response.message || 'Failed to add farmer');
         return;
@@ -346,8 +378,8 @@ const AddOrganizationFarmerDrawer = ({
     <Drawer isOpen={isOpen} onClose={onClose}>
       <div className="flex h-full flex-col px-6 pb-8">
         <div className="mb-4 flex flex-col items-center gap-2 text-center">
-          <div className="flex h-14 w-14 items-center justify-center rounded-[12px] border-2 border-[#059669]/35 bg-[#ecfdf5]">
-            <UserRound className="h-8 w-8 text-[#059669]" strokeWidth={1.5} />
+          <div className="flex items-center justify-center">
+            <Add_Farmer_Icon />
           </div>
           <h2 className="text-[20px] font-semibold text-[#1e1e1e]">Add farmer</h2>
           <p className="text-[14px] text-[#686868]">
@@ -435,8 +467,8 @@ const AddOrganizationFarmerDrawer = ({
             <input
               type="tel"
               value={phoneNumber}
-              onChange={(e) => setPhoneNumber(e.target.value)}
-              placeholder="+234..."
+              onChange={(e) => setPhoneNumber(sanitizePhoneNumber(e.target.value))}
+              placeholder="08012345678"
               className="w-full rounded-[12px] border border-[#E4E4E6] px-3 py-2.5 text-[14px] outline-none focus:border-transparent focus:ring-2 focus:ring-[#059669]"
             />
           </div>
@@ -458,11 +490,11 @@ const AddOrganizationFarmerDrawer = ({
                 type="text"
                 inputMode="numeric"
                 autoComplete="off"
-                maxLength={MAX_BVN_NIN_DIGITS}
+                maxLength={NIN_BVN_DIGIT_LENGTH}
                 value={bvn}
-                onChange={(e) => setBvn(sanitizeDigits(e.target.value, MAX_BVN_NIN_DIGITS))}
+                onChange={(e) => setBvn(sanitizeNinBvnDigits(e.target.value))}
                 className="w-full rounded-[12px] border border-[#E4E4E6] px-3 py-2.5 text-[14px] outline-none focus:border-transparent focus:ring-2 focus:ring-[#059669]"
-                placeholder={`Up to ${MAX_BVN_NIN_DIGITS} digits`}
+                placeholder={`Up to ${NIN_BVN_DIGIT_LENGTH} digits`}
               />
             </div>
             <div>
@@ -471,12 +503,19 @@ const AddOrganizationFarmerDrawer = ({
                 type="text"
                 inputMode="numeric"
                 autoComplete="off"
-                maxLength={MAX_BVN_NIN_DIGITS}
+                maxLength={NIN_BVN_DIGIT_LENGTH}
                 value={nin}
-                onChange={(e) => setNin(sanitizeDigits(e.target.value, MAX_BVN_NIN_DIGITS))}
+                onChange={(e) => {
+                  setNin(sanitizeNinBvnDigits(e.target.value));
+                  setVerifiedNinValue(null);
+                }}
+                onBlur={() => {
+                  void validateNinRemotely();
+                }}
                 className="w-full rounded-[12px] border border-[#E4E4E6] px-3 py-2.5 text-[14px] outline-none focus:border-transparent focus:ring-2 focus:ring-[#059669]"
-                placeholder={`Up to ${MAX_BVN_NIN_DIGITS} digits`}
+                placeholder={`Up to ${NIN_BVN_DIGIT_LENGTH} digits`}
               />
+              {isNinValidating && <p className="mt-1 text-[12px] text-[#686868]">Validating NIN...</p>}
             </div>
           </div>
 
@@ -725,11 +764,10 @@ const AddOrganizationFarmerDrawer = ({
                     key={item}
                     type="button"
                     onClick={() => toggleChainItem(item)}
-                    className={`rounded-full px-3 py-1 text-[12px] font-medium ${
-                      selectedChainItems.includes(item)
-                        ? 'bg-[#059669] text-white'
-                        : 'bg-[#f1f1f3] text-[#686868]'
-                    }`}
+                    className={`rounded-full px-3 py-1 text-[12px] font-medium ${selectedChainItems.includes(item)
+                      ? 'bg-[#059669] text-white'
+                      : 'bg-[#f1f1f3] text-[#686868]'
+                      }`}
                   >
                     {item}
                   </button>

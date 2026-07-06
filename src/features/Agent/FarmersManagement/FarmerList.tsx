@@ -1,12 +1,13 @@
 import { ChevronDown, MoreHorizontal, Filter, Search, Eye } from 'lucide-react';
 import moment from 'moment';
-import { useEffect, useState, useRef, useCallback } from 'react';
+import { useEffect, useState, useRef, useCallback, useMemo } from 'react';
 import { useSelector } from 'react-redux';
 import { Link, useNavigate } from 'react-router-dom';
 
 import { Plus_Icon, Linked_Icon, Unlink_Icon } from '@/assets/images';
 import AddFarmDrawer from '@/components/farm/AddFarmDrawer';
 import AddFarmerDrawer from '@/components/farmer/AddFarmerDrawer';
+import TablePagination from '@/components/ui/TablePagination';
 import { agentManagementApis } from '@/services/agent';
 import { Farmers, FarmersResponse, FarmListItem } from '@/services/agent/type';
 import { selectUser } from '@/states/slices/authReducer';
@@ -20,6 +21,94 @@ interface FilterState {
   lga: string;
   cooperativeStatus: string;
   mappingStatus: string;
+}
+
+/** Farms tab only */
+interface FarmTabFilterState {
+  documentUploaded: '' | 'yes' | 'no';
+  mappingBucket: '' | 'completed' | 'in_progress' | 'unmapped';
+}
+
+const EMPTY_FARM_TAB_FILTERS: FarmTabFilterState = {
+  documentUploaded: '',
+  mappingBucket: '',
+};
+
+const DOCUMENT_NOT_UPLOADED_HINTS = new Set([
+  '',
+  'n/a',
+  'na',
+  'none',
+  'no',
+  'not uploaded',
+  'missing',
+  'pending',
+  'not started',
+]);
+
+function farmHasUploadedDocument(documentStatus: string | undefined): boolean {
+  const d = (documentStatus ?? '').trim().toLowerCase();
+  if (!d) return false;
+  if (DOCUMENT_NOT_UPLOADED_HINTS.has(d)) return false;
+  return true;
+}
+
+type FarmMappingBucket = 'completed' | 'in_progress' | 'unmapped';
+
+function getFarmMappingBucket(mappingStatus: string | undefined): FarmMappingBucket {
+  const s = (mappingStatus ?? '').trim().toLowerCase();
+  if (s === 'completed' || s === 'mapped') return 'completed';
+  if (s === 'started' || s === 'in progress' || s === 'in_capture' || s === 'in capture') {
+    return 'in_progress';
+  }
+  return 'unmapped';
+}
+
+function getFarmMappingBadgeClass(bucket: FarmMappingBucket): string {
+  if (bucket === 'completed') return 'text-[#16A34A] bg-[#E8F6ED]';
+  if (bucket === 'in_progress') return 'text-[#2672DC] bg-[#E9F1FC]';
+  return 'text-[#6A6A6A] bg-[#E9E9E9]';
+}
+
+function farmListRowKey(farm: FarmListItem, index: number): string {
+  if (farm.farmId) return farm.farmId;
+  const parts = [farm.farmerId, farm.farmerUserId, farm.dateAdded, farm.farmName].filter(
+    (p): p is string => Boolean(p?.trim()),
+  );
+  return `farm-${[...parts.map(String), String(index)].join('|')}`;
+}
+
+function farmMatchesFarmTabFilters(
+  farm: FarmListItem,
+  farmFilters: FarmTabFilterState,
+): boolean {
+  if (farmFilters.documentUploaded === 'yes' && !farmHasUploadedDocument(farm.documentStatus)) {
+    return false;
+  }
+  if (farmFilters.documentUploaded === 'no' && farmHasUploadedDocument(farm.documentStatus)) {
+    return false;
+  }
+  if (!farmFilters.mappingBucket) return true;
+  const bucket = getFarmMappingBucket(farm.mappingStatus);
+  return bucket === farmFilters.mappingBucket;
+}
+
+function farmMatchesSearch(farm: FarmListItem, searchLower: string): boolean {
+  const hay = [
+    farm.farmId,
+    farm.farmerId,
+    farm.farmerUserId,
+    farm.farmName,
+    farm.location,
+    farm.state,
+    farm.lga,
+    farm.documentStatus,
+    farm.mappingStatus,
+  ]
+    .filter(Boolean)
+    .join(' ')
+    .toLowerCase();
+  return hay.includes(searchLower);
 }
 
 const FarmersList = () => {
@@ -50,7 +139,18 @@ const FarmersList = () => {
     mappingStatus: '',
   });
 
+  const [farmTabFilters, setFarmTabFilters] = useState<FarmTabFilterState>(EMPTY_FARM_TAB_FILTERS);
+
   const [isAddFarmDrawerOpen, setIsAddFarmDrawerOpen] = useState(false);
+
+  const filteredFarms = useMemo(() => {
+    let list = farms.filter((farm) => farmMatchesFarmTabFilters(farm, farmTabFilters));
+    const q = search.trim().toLowerCase();
+    if (q) {
+      list = list.filter((farm) => farmMatchesSearch(farm, q));
+    }
+    return list;
+  }, [farms, farmTabFilters, search]);
 
   // Fetch farmers with server-side filtering
   const getFarmers = useCallback(async () => {
@@ -169,6 +269,10 @@ const FarmersList = () => {
     setPageNumber(1); // Reset to first page on filter change
   };
 
+  const handleFarmTabFilterChange = (key: keyof FarmTabFilterState, value: string) => {
+    setFarmTabFilters((prev) => ({ ...prev, [key]: value }));
+  };
+
   // Get unique values for LGA filter options (client-side, from current farmers)
   const getUniqueLGAs = () => {
     if (!filters.state) return [];
@@ -182,7 +286,7 @@ const FarmersList = () => {
     ).sort();
   };
 
-  // Clear all filters
+  // Clear all filters (active tab + shared search)
   const clearFilters = () => {
     setFilters({
       state: '',
@@ -190,6 +294,7 @@ const FarmersList = () => {
       cooperativeStatus: '',
       mappingStatus: '',
     });
+    setFarmTabFilters(EMPTY_FARM_TAB_FILTERS);
     setSearch('');
     setPageNumber(1);
   };
@@ -249,6 +354,10 @@ const FarmersList = () => {
     }
   }, [activeTab, businessCode, user?.id, getFarms]);
 
+  useEffect(() => {
+    setIsFilterOpen(false);
+  }, [activeTab]);
+
   // Close dropdowns when clicking outside
   useEffect(() => {
     const onDocClick = (e: MouseEvent) => {
@@ -268,11 +377,6 @@ const FarmersList = () => {
 
   const toggleDropdown = (index: number) => {
     setDropdownIndex((prev) => (prev === index ? null : index));
-  };
-
-  const handlePageChange = (page: number) => {
-    if (page < 1 || page > totalPages) return;
-    setPageNumber(page);
   };
 
   const handleDrawerClose = () => {
@@ -452,7 +556,7 @@ const FarmersList = () => {
               <div className="relative w-full" ref={filterRef}>
                 <button
                   onClick={() => setIsFilterOpen(!isFilterOpen)}
-                  className={`bg-white px-[16px] py-[10px] w-full  border justify-center border-[#e5e5e5] rounded-[16px]   flex items-center gap-2 hover:bg-[#f1f1f3] transition-colors ${Object.values(filters).some((v) => v) ? 'border-[#059669]' : ''
+                  className={`bg-white px-[16px] py-[10px] w-full  border justify-center border-[#e5e5e5] rounded-[16px]   flex items-center gap-2 hover:bg-[#f1f1f3] transition-colors ${Object.values(farmTabFilters).some((v) => v) ? 'border-[#059669]' : ''
                     }`}
                 >
                   <Filter className="w-4 h-4 text-[#686868]" />
@@ -460,13 +564,14 @@ const FarmersList = () => {
                   <ChevronDown className={`w-4 h-4 text-[#686868] transition-transform ${isFilterOpen ? 'rotate-180' : ''}`} />
                 </button>
 
-                {/* Filter Dropdown */}
+                {/* Filter Dropdown — farms use farm list fields only */}
                 {isFilterOpen && (
                   <div className="absolute lg:right-0 right-auto mt-2 w-[320px] lg:w-64 bg-white border border-[#e4e4e6] rounded-[12px] shadow-lg p-4 z-50">
                     <div className="space-y-4">
                       <div className="flex items-center justify-between">
                         <h3 className="text-[14px] font-medium text-[#686868]">Filters</h3>
                         <button
+                          type="button"
                           onClick={clearFilters}
                           className="text-[12px] text-[#059669] hover:underline"
                         >
@@ -474,66 +579,40 @@ const FarmersList = () => {
                         </button>
                       </div>
 
-                      {/* State Filter */}
                       <div>
-                        <label className="block text-[12px] text-[#686868] mb-1">State</label>
+                        <label className="block text-[12px] text-[#686868] mb-1">Documents uploaded</label>
                         <select
-                          value={filters.state}
-                          onChange={(e) => handleFilterChange('state', e.target.value)}
-                          className="w-full border border-[#e4e4e6] rounded-[8px] px-3 py-2 text-[13px] focus:outline-none focus:border-[#059669]"
-                        >
-                          <option value="">All States</option>
-                          {allStates.map((state) => (
-                            <option key={state} value={state}>
-                              {state}
-                            </option>
-                          ))}
-                        </select>
-                      </div>
-
-                      {/* LGA Filter */}
-                      <div>
-                        <label className="block text-[12px] text-[#686868] mb-1">LGA</label>
-                        <select
-                          value={filters.lga}
-                          onChange={(e) => handleFilterChange('lga', e.target.value)}
-                          disabled={!filters.state}
-                          className="w-full border border-[#e4e4e6] rounded-[8px] px-3 py-2 text-[13px] focus:outline-none focus:border-[#059669] disabled:bg-[#f7f7f7] disabled:cursor-not-allowed"
-                        >
-                          <option value="">All LGAs</option>
-                          {getUniqueLGAs().map((lga) => (
-                            <option key={lga} value={lga}>
-                              {lga}
-                            </option>
-                          ))}
-                        </select>
-                      </div>
-
-                      {/* Cooperative Status Filter */}
-                      <div>
-                        <label className="block text-[12px] text-[#686868] mb-1">Cooperative Status</label>
-                        <select
-                          value={filters.cooperativeStatus}
-                          onChange={(e) => handleFilterChange('cooperativeStatus', e.target.value)}
+                          value={farmTabFilters.documentUploaded}
+                          onChange={(e) =>
+                            handleFarmTabFilterChange(
+                              'documentUploaded',
+                              e.target.value,
+                            )
+                          }
                           className="w-full border border-[#e4e4e6] rounded-[8px] px-3 py-2 text-[13px] focus:outline-none focus:border-[#059669]"
                         >
                           <option value="">All</option>
-                          <option value="Linked">Linked</option>
-                          <option value="Not Linked">Not Linked</option>
+                          <option value="yes">Yes</option>
+                          <option value="no">No</option>
                         </select>
                       </div>
 
-                      {/* Mapping Status Filter */}
                       <div>
-                        <label className="block text-[12px] text-[#686868] mb-1">Mapping Status</label>
+                        <label className="block text-[12px] text-[#686868] mb-1">Mapping status</label>
                         <select
-                          value={filters.mappingStatus}
-                          onChange={(e) => handleFilterChange('mappingStatus', e.target.value)}
+                          value={farmTabFilters.mappingBucket}
+                          onChange={(e) =>
+                            handleFarmTabFilterChange(
+                              'mappingBucket',
+                              e.target.value,
+                            )
+                          }
                           className="w-full border border-[#e4e4e6] rounded-[8px] px-3 py-2 text-[13px] focus:outline-none focus:border-[#059669]"
                         >
                           <option value="">All</option>
-                          <option value="Mapped">Mapped</option>
-                          <option value="Unmapped">Unmapped</option>
+                          <option value="completed">Completed</option>
+                          <option value="in_progress">In progress</option>
+                          <option value="unmapped">Unmapped</option>
                         </select>
                       </div>
                     </div>
@@ -818,48 +897,14 @@ const FarmersList = () => {
           </div>
 
           {/* Pagination */}
-          {totalPages > 0 && (
-            <div className="flex items-center justify-center gap-2 my-8">
-              <button
-                onClick={() => handlePageChange(pageNumber - 1)}
-                disabled={pageNumber === 1}
-                className={`px-3 py-[10px] rounded-[12px] border border-[#e8e8e8] text-[13px] ${pageNumber === 1
-                  ? 'bg-[#f7f7f7] text-[#989898] cursor-not-allowed'
-                  : 'bg-white text-[#989898] hover:bg-[#f1f1f3]'
-                  }`}
-              >
-                Prev
-              </button>
-
-              {Array.from({ length: Math.min(5, totalPages) }, (_, i) => {
-                const page = i + 1;
-                const isActive = page === pageNumber;
-                return (
-                  <button
-                    key={page}
-                    onClick={() => handlePageChange(page)}
-                    className={`w-9 h-[36px] rounded-[12px] text-[13px] ${isActive
-                      ? 'bg-[#059669] text-white shadow-[0px_1px_2px_0px_rgba(16,24,40,0.05)]'
-                      : 'bg-white text-[#989898] hover:bg-[#f1f1f3]'
-                      }`}
-                  >
-                    {page}
-                  </button>
-                );
-              })}
-
-              <button
-                onClick={() => handlePageChange(pageNumber + 1)}
-                disabled={pageNumber >= totalPages}
-                className={`px-3 py-[10px] rounded-[12px] text-[13px] ${pageNumber >= totalPages
-                  ? 'bg-[#f7f7f7] text-[#989898] cursor-not-allowed'
-                  : 'bg-[#059669] text-white hover:bg-[#047857]'
-                  }`}
-              >
-                Next
-              </button>
-            </div>
-          )}
+          <TablePagination
+            pageNumber={pageNumber}
+            totalPages={totalPages}
+            onPageChange={setPageNumber}
+            variant="numbered"
+            showEllipsis={false}
+            className="my-8"
+          />
 
         </div>
       )}
@@ -897,12 +942,13 @@ const FarmersList = () => {
                   <div className="animate-spin rounded-full h-8 w-8 border-t-2 border-b-2 border-[#059669]" />
                 </div>
               )}
-              {!farmsLoading && farms.length > 0 && farms.map((farm, index) => {
-                const isMapped = (farm.mappingStatus ?? '').toLowerCase() === 'started';
+              {!farmsLoading && filteredFarms.length > 0 && filteredFarms.map((farm, index) => {
+                const mappingBucket = getFarmMappingBucket(farm.mappingStatus);
+                const mappingBadgeClass = getFarmMappingBadgeClass(mappingBucket);
                 const farmId = farm.farmId ?? String(index + 1);
                 return (
                   <div
-                    key={farmId || index}
+                    key={farmListRowKey(farm, index)}
                     className="grid grid-cols-7 items-center hover:bg-[#fafafa] transition-colors"
                   >
                     <div className="px-4 py-[14px] text-left">
@@ -918,7 +964,7 @@ const FarmersList = () => {
                       <span className="text-[#686868] text-[13px]">{farm.documentStatus ?? 'N/A'}</span>
                     </div>
                     <div className="px-4 py-[13px]">
-                      <span className={`text-[13px] px-[12px] py-[2px] rounded-full ${isMapped ? 'text-[#2672DC] bg-[#E9F1FC]' : 'text-[#6A6A6A] bg-[#E9E9E9]'}`}>
+                      <span className={`text-[13px] px-[12px] py-[2px] rounded-full ${mappingBadgeClass}`}>
                         {farm.mappingStatus ?? 'N/A'}
                       </span>
                     </div>
@@ -960,6 +1006,11 @@ const FarmersList = () => {
                   No farms found. Add a farm to get started.
                 </div>
               )}
+              {!farmsLoading && farms.length > 0 && filteredFarms.length === 0 && (
+                <div className="p-8 text-center text-[#686868] text-[13px]">
+                  No farms match your search or filters. Try adjusting or clear filters.
+                </div>
+              )}
             </div>
           </div>
 
@@ -969,11 +1020,12 @@ const FarmersList = () => {
                 <div className="animate-spin rounded-full h-8 w-8 border-t-2 border-b-2 border-[#059669]" />
               </div>
             )}
-            {!farmsLoading && farms.length > 0 && farms.map((farm, index) => {
-              const isMapped = (farm.mappingStatus ?? '').toLowerCase() === 'started';
+            {!farmsLoading && filteredFarms.length > 0 && filteredFarms.map((farm, index) => {
+              const mappingBucket = getFarmMappingBucket(farm.mappingStatus);
+              const mappingBadgeClass = getFarmMappingBadgeClass(mappingBucket);
               const farmId = farm.farmId ?? String(index + 1);
               return (
-                <div key={String(farmId)} className="bg-white border border-[#e4e4e6] rounded-[12px] p-4">
+                <div key={farmListRowKey(farm, index)} className="bg-white border border-[#e4e4e6] rounded-[12px] p-4">
                   <div className="flex items-center justify-between mb-3">
                     <span className="text-[#686868] text-[14px] font-medium">#{index + 1}</span>
                     {farm.farmId ? (
@@ -1006,7 +1058,7 @@ const FarmersList = () => {
                     </div>
                     <div className="flex justify-between text-[13px]">
                       <span className="text-[#686868]">Status:</span>
-                      <span className={`px-2 py-0.5 rounded-full text-[13px] ${isMapped ? 'text-[#2672DC] bg-[#E9F1FC]' : 'text-[#6A6A6A] bg-[#E9E9E9]'}`}>
+                      <span className={`px-2 py-0.5 rounded-full text-[13px] ${mappingBadgeClass}`}>
                         {farm.mappingStatus ?? 'N/A'}
                       </span>
                     </div>
@@ -1021,6 +1073,11 @@ const FarmersList = () => {
             {!farmsLoading && farms.length === 0 && (
               <div className="p-8 text-center text-[#686868] text-[13px]">
                 No farms found. Add a farm to get started.
+              </div>
+            )}
+            {!farmsLoading && farms.length > 0 && filteredFarms.length === 0 && (
+              <div className="p-8 text-center text-[#686868] text-[13px]">
+                No farms match your search or filters. Try adjusting or clear filters.
               </div>
             )}
           </div>
@@ -1038,7 +1095,10 @@ const FarmersList = () => {
           businessCode={businessCode}
           userTypeProp={UserType.AGENT}
           farmers={farmers}
-          onSuccess={() => setIsAddFarmDrawerOpen(false)}
+          onSuccess={() => {
+            setIsAddFarmDrawerOpen(false);
+            void getFarms();
+          }}
         />
       )}
     </div>

@@ -1,4 +1,4 @@
-import { ArrowLeftRight, ChevronRight, Copy, CreditCard, SquarePlus, Wallet } from 'lucide-react';
+import { ArrowLeftRight, ChevronRight, Copy, CreditCard, PlusSquare, Wallet } from 'lucide-react';
 import { useCallback, useEffect, useState } from 'react';
 import toast from 'react-hot-toast';
 import { useSelector } from 'react-redux';
@@ -8,7 +8,6 @@ import { farmerApis } from '@/services/farmer';
 import type {
   FarmerWalletListItem,
   FarmerWalletSummaryResponse,
-  FarmerWalletsResponse,
 } from '@/services/farmer/type';
 import { selectOrganizations, selectUser } from '@/states/slices/authReducer';
 import { selectBusinessCode } from '@/states/slices/businessReducer';
@@ -159,11 +158,10 @@ const FarmerWalletOverviewPage = () => {
               key={tab}
               type="button"
               onClick={() => setActiveTab(tab)}
-              className={`border-b-2 px-4 py-3 text-[13px] font-medium transition-colors ${
-                activeTab === tab
-                  ? 'border-[#059669] text-[#059669]'
-                  : 'border-transparent text-[#686868] hover:text-[#1e1e1e]'
-              }`}
+              className={`border-b-2 px-4 py-3 text-[13px] font-medium transition-colors ${activeTab === tab
+                ? 'border-[#059669] text-[#059669]'
+                : 'border-transparent text-[#686868] hover:text-[#1e1e1e]'
+                }`}
             >
               {tab === 'overview' ? 'Overview' : 'Transaction History'}
             </button>
@@ -211,11 +209,10 @@ const FarmerWalletOverviewPage = () => {
                       <p className="text-[13px] text-[#686868]">Status</p>
                       <div className="mt-2">
                         <span
-                          className={`inline-flex items-center rounded-full px-3 py-1 text-[13px] font-medium ${
-                            wallet.isActive
-                              ? 'bg-[#E8F6ED] text-[#16A34A]'
-                              : 'bg-[#f1f1f3] text-[#686868]'
-                          }`}
+                          className={`inline-flex items-center rounded-full px-3 py-1 text-[13px] font-medium ${wallet.isActive
+                            ? 'bg-[#E8F6ED] text-[#16A34A]'
+                            : 'bg-[#f1f1f3] text-[#686868]'
+                            }`}
                         >
                           {wallet.isActive ? 'Active' : 'Inactive'}
                         </span>
@@ -235,7 +232,7 @@ const FarmerWalletOverviewPage = () => {
                       type="button"
                       className="inline-flex items-center gap-2 rounded-[12px] border border-[#059669] bg-[#059669] px-4 py-3 text-[13px] font-medium text-white shadow-[0px_1px_2px_0px_rgba(12,156,111,0.48)] transition-colors hover:bg-[#047857]"
                     >
-                      <SquarePlus className="h-4 w-4 shrink-0" strokeWidth={2} />
+                      <PlusSquare className="h-4 w-4 shrink-0" strokeWidth={2} />
                       Top Up
                     </button>
                   </div>

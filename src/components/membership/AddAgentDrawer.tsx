@@ -11,8 +11,10 @@ import type { CreateMembershipAgentPayload } from '@/services/membership/type';
 import { sharedApis } from '@/services/shared';
 import { selectBusinessCode } from '@/states/slices/businessReducer';
 import { UserType } from '@/utils/functions/Enums';
+import { createNinRemoteValidator, getNinBvnValidationMessage, normalizeNinBvnInput } from '@/utils/ninBvn';
 
 const GENDER_OPTIONS = ['Male', 'Female', 'Other'];
+const PHONE_NUMBER_DIGIT_LENGTH = 11;
 
 interface AddAgentDrawerProps {
   isOpen: boolean;
@@ -20,6 +22,14 @@ interface AddAgentDrawerProps {
   onSuccess: () => void;
   businessCode: string;
 }
+
+const sanitizePhoneNumber = (value: string): string => {
+  return value.replace(/\D/g, '').slice(0, PHONE_NUMBER_DIGIT_LENGTH);
+};
+
+const isValidPhoneNumber = (value: string): boolean => {
+  return value.length === PHONE_NUMBER_DIGIT_LENGTH;
+};
 
 const AddAgentDrawer = ({ isOpen, onClose, onSuccess, businessCode }: AddAgentDrawerProps) => {
   const bizCode = useSelector(selectBusinessCode) ?? businessCode;
@@ -49,6 +59,8 @@ const AddAgentDrawer = ({ isOpen, onClose, onSuccess, businessCode }: AddAgentDr
   const [isLgaDropdownOpen, setIsLgaDropdownOpen] = useState(false);
   const [isWardDropdownOpen, setIsWardDropdownOpen] = useState(false);
   const [isGenderDropdownOpen, setIsGenderDropdownOpen] = useState(false);
+  const [verifiedNinValue, setVerifiedNinValue] = useState<string | null>(null);
+  const [isNinValidating, setIsNinValidating] = useState(false);
 
   const resetForm = useCallback(() => {
     setStep(1);
@@ -149,6 +161,10 @@ const AddAgentDrawer = ({ isOpen, onClose, onSuccess, businessCode }: AddAgentDr
       toast.error('Phone number is required');
       return false;
     }
+    if (!isValidPhoneNumber(phoneNumber.trim())) {
+      toast.error('Phone number must be exactly 11 digits');
+      return false;
+    }
     if (!gender) {
       toast.error('Please select gender');
       return false;
@@ -186,6 +202,35 @@ const AddAgentDrawer = ({ isOpen, onClose, onSuccess, businessCode }: AddAgentDr
       toast.error('Business code is required');
       return;
     }
+    const ninBvnError = getNinBvnValidationMessage(nin, bvn, 'required');
+    if (ninBvnError) {
+      toast.error(ninBvnError);
+      return;
+    }
+    const normalizedNin = normalizeNinBvnInput(nin);
+    if (verifiedNinValue !== normalizedNin) {
+      setIsNinValidating(true);
+      try {
+        const validateNin = createNinRemoteValidator(sharedApis.verifyNin);
+        const result = await validateNin(nin);
+        if (!result.isValid) {
+          toast.error(result.message || 'NIN is invalid');
+          setVerifiedNinValue(null);
+          return;
+        }
+        setVerifiedNinValue(normalizedNin);
+      } catch (_error) {
+        toast.error('Unable to validate NIN at this time. Please try again.');
+        setVerifiedNinValue(null);
+        return;
+      } finally {
+        setIsNinValidating(false);
+      }
+    }
+    if (!isValidPhoneNumber(phoneNumber.trim())) {
+      toast.error('Phone number must be exactly 11 digits');
+      return;
+    }
     const payload: CreateMembershipAgentPayload = {
       firstName: firstName.trim(),
       middleName: middleName.trim(),
@@ -197,8 +242,8 @@ const AddAgentDrawer = ({ isOpen, onClose, onSuccess, businessCode }: AddAgentDr
       state: selectedState?.state ?? '',
       lga: selectedLga?.name ?? '',
       ward: selectedWard?.name ?? '',
-      bvn: bvn.trim(),
-      nin: nin.trim(),
+      bvn: normalizeNinBvnInput(bvn),
+      nin: normalizeNinBvnInput(nin),
     };
     setIsLoading(true);
     try {
@@ -316,9 +361,9 @@ const AddAgentDrawer = ({ isOpen, onClose, onSuccess, businessCode }: AddAgentDr
                 <label className="block text-[13px] text-[#686868] mb-1">Phone number</label>
                 <input
                   type="tel"
-                  placeholder="+234..."
+                  placeholder="08012345678"
                   value={phoneNumber}
-                  onChange={(e) => setPhoneNumber(e.target.value)}
+                  onChange={(e) => setPhoneNumber(sanitizePhoneNumber(e.target.value))}
                   className="w-full border border-[#E4E4E6] rounded-[12px] px-3 py-2.5 text-[14px] focus:outline-none focus:ring-2 focus:ring-[#059669] focus:border-transparent"
                 />
               </div>
@@ -340,9 +385,35 @@ const AddAgentDrawer = ({ isOpen, onClose, onSuccess, businessCode }: AddAgentDr
                     type="text"
                     placeholder="Enter NIN"
                     value={nin}
-                    onChange={(e) => setNin(e.target.value)}
+                    onChange={(e) => {
+                      setNin(e.target.value);
+                      setVerifiedNinValue(null);
+                    }}
+                    onBlur={() => {
+                      void (async () => {
+                        const normalizedNin = normalizeNinBvnInput(nin);
+                        if (!normalizedNin || normalizedNin === verifiedNinValue) return;
+                        setIsNinValidating(true);
+                        try {
+                          const validateNin = createNinRemoteValidator(sharedApis.verifyNin);
+                          const result = await validateNin(nin);
+                          if (!result.isValid) {
+                            toast.error(result.message || 'NIN is invalid');
+                            setVerifiedNinValue(null);
+                            return;
+                          }
+                          setVerifiedNinValue(normalizedNin);
+                        } catch (_error) {
+                          toast.error('Unable to validate NIN at this time. Please try again.');
+                          setVerifiedNinValue(null);
+                        } finally {
+                          setIsNinValidating(false);
+                        }
+                      })();
+                    }}
                     className="w-full border border-[#E4E4E6] rounded-[12px] px-3 py-2.5 text-[14px] focus:outline-none focus:ring-2 focus:ring-[#059669] focus:border-transparent"
                   />
+                  {isNinValidating && <p className="mt-1 text-[12px] text-[#686868]">Validating NIN...</p>}
                 </div>
               </div>
 

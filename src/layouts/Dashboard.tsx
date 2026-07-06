@@ -2,13 +2,14 @@
  
 import { JSX, useEffect, useState } from "react";
 import { useSelector } from "react-redux";
+import { useLocation } from "react-router-dom";
 
 import Header from "@/components/Sidebar/Header";
 import { Sidebar } from "@/components/Sidebar/Sidebar";
 import { useMediaQuery } from "@/hooks/useMediaQuery";
-import { selectRoles } from "@/states/slices/authReducer";
+import { selectRoles, selectActiveRole } from "@/states/slices/authReducer";
 import { getSidebarTitle } from "@/utils/functions";
-import { getSuperRole } from "@/utils/functions/Enums";
+import { getEffectiveRole } from "@/utils/functions/Enums";
 
 interface LayoutProps {
   children: JSX.Element;
@@ -19,6 +20,8 @@ const DashboardLayout = (props: LayoutProps) => {
   const isTabletView = useMediaQuery("(max-width: 840px)");
   const [isSideNavVisible, setSideNavVisible] = useState(true);
   const roles = useSelector(selectRoles);
+  const activeRole = useSelector(selectActiveRole);
+  const location = useLocation();
 
   useEffect(() => {
     if (isMobileView) {
@@ -57,10 +60,10 @@ const DashboardLayout = (props: LayoutProps) => {
       />
 
       <div className=" lg:flex-1 lg:h-[calc(100vh-40px)] h-full overflow-hidden bg-white lg:m-5 border border-[#E4E4E6] lg:rounded-[16px]">
-        <Header onMenu={() => setSideNavVisible(true)} />
+        <Header onMenu={() => setSideNavVisible(true)} isSidebarOpen={isSideNavVisible} />
         <div className="lg:hidden">
         <div className="flex items-center lg:flex p-4 border-b border-[#E4E4E6]">
-        <h1 className="leading-[28px] text-[#1E1E1E] font-bold text-[16px]">{getSidebarTitle(getSuperRole(roles), location.pathname)}</h1>
+        <h1 className="leading-[28px] text-[#1E1E1E] font-bold text-[16px]">{getSidebarTitle(getEffectiveRole(roles, activeRole), location.pathname)}</h1>
 
       </div>
         </div>

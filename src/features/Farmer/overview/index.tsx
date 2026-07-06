@@ -67,7 +67,7 @@ const FarmerDashboard = () => {
       const data: DashboardMetrics | undefined =
         inner && typeof inner === 'object' && 'totalFarms' in inner
           ? inner
-          : (inner as { data?: DashboardMetrics } | undefined)?.data;
+          : (inner)?.data;
       if (data) setDashboardData(data);
     } catch (error) {
       console.error('Error fetching farmer dashboard:', error);
@@ -110,7 +110,7 @@ const FarmerDashboard = () => {
   const greeting = getTimeBasedGreeting();
 
   return (
-    <div className="w-full mx-auto p-4 lg:p-6">
+    <div className="w-full mx-auto">
       <WelcomeSection
         userName={user?.name ?? 'Farmer'}
         greeting={greeting}
@@ -126,7 +126,7 @@ const FarmerDashboard = () => {
       ) : (
         <>
           {/* Quick overview – 4 metric cards */}
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 mb-6">
+          <div className="p-4 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 mb-6">
             <StatCard
               title="Total Farms"
               value={dashboardData?.totalFarms ?? 0}
@@ -153,7 +153,7 @@ const FarmerDashboard = () => {
             />
           </div>
 
-          <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+          <div className="p-4 grid grid-cols-1 lg:grid-cols-2 gap-6">
             {/* Continue Farm Mapping */}
             <div className="bg-white border border-[#e4e4e6] rounded-[16px] overflow-hidden">
               <div className="px-4 py-3 border-b border-[#e4e4e6] flex items-center gap-2">

@@ -3,25 +3,28 @@ import OrganizationAgentsManagement from "@/features/Organization/AgentsManageme
 import ViewOrganizationAgent from "@/features/Organization/AgentsManagement/ViewOrganizationAgent";
 import OrganizationFarmerManagement from "@/features/Organization/FarmersManagement/OrganizationFarmerManagement";
 import OrganizationFarmLandMeasurementView from "@/features/Organization/FarmersManagement/OrganizationFarmLandMeasurementView";
-import ViewOrganizationFarmDetails from "@/features/Organization/FarmersManagement/ViewOrganizationFarmDetails";
 import ViewOrganizationFarmer from "@/features/Organization/FarmersManagement/ViewOrganizationFarmer";
 import OrganizationInputFinancing from "@/features/Organization/Financing/OrganizationInputFinancing";
+import InputFinancingPackageDetailPage from "@/features/Organization/Financing/PackageDetail/InputFinancingPackageDetailPage";
+import InputFinancingSubscriberDetailPage from "@/features/Organization/Financing/SubscriberDetail/InputFinancingSubscriberDetailPage";
 import OrganizationMembershipManagement from "@/features/Organization/MembershipManagement/OrganizationMembershipManagement";
-import OrganizationDashboard from "@/features/Organization/overview/OrganizationDashboard";
+import OrganizationMembershipProfilePage from "@/features/Organization/MembershipManagement/OrganizationMembershipProfilePage";
+import ViewOrganizationMembershipFarmer from "@/features/Organization/MembershipManagement/ViewOrganizationMembershipFarmer";
 import OrganizationProfile from "@/features/Organization/Profile/OrganizationProfile";
 import OrganizationReports from "@/features/Organization/Reports/OrganizationReports";
 import OrganizationSettings from "@/features/Organization/Settings/OrganizationSettings";
 import OrganizationWallet from "@/features/Organization/Wallet/OrganizationWallet";
+import AllWarehouseAgentsPage from "@/features/Organization/WarehouseManagement/agentsList/AllWarehouseAgentsPage";
+import AllInventoryPage from "@/features/Organization/WarehouseManagement/inventoryList/AllInventoryPage";
+import SubWarehouseLocationDetailPage from "@/features/Organization/WarehouseManagement/locationDetail/SubWarehouseLocationDetailPage";
+import WarehouseLocationDetailPage from "@/features/Organization/WarehouseManagement/locationDetail/WarehouseLocationDetailPage";
 import OrganizationWarehouseManagement from "@/features/Organization/WarehouseManagement/OrganizationWarehouseManagement";
+import WarehouseProductDetailPage from "@/features/Organization/WarehouseManagement/productDetail/WarehouseProductDetailPage";
+import AllSubWarehousesPage from "@/features/Organization/WarehouseManagement/subWarehousesList/AllSubWarehousesPage";
 
 
 export const organizationDashboardRoutes = [
-  {
-    id: 1,
-    name: 'Overview',
-    path: 'organization',
-    element: OrganizationDashboard,
-  },
+
   {
     id: 2,
     name: 'Agent Management',
@@ -47,18 +50,6 @@ export const organizationDashboardRoutes = [
     element: ViewOrganizationFarmer,
   },
   {
-    id: 6,
-    name: 'Farm Details',
-    path: 'organization/farmers/view-farmer/:farmerUserId/farm/:farmId/farmerId/:farmerId',
-    element: ViewOrganizationFarmDetails,
-  },
-  {
-    id: 7,
-    name: 'View Farm',
-    path: 'organization/farmers/farm/:farmId',
-    element: ViewOrganizationFarmDetails,
-  },
-  {
     id: 8,
     name: 'Land Measurement',
     path: 'organization/farmers/farm/:farmId/land-measurement',
@@ -72,42 +63,102 @@ export const organizationDashboardRoutes = [
   },
   {
     id: 10,
+    name: 'View Membership',
+    path: 'organization/membership/:membershipUserId',
+    element: OrganizationMembershipProfilePage,
+  },
+  {
+    id: 11,
+    name: 'View Membership Farmer',
+    path: 'organization/membership/:membershipUserId/farmers/:farmerUserId',
+    element: ViewOrganizationMembershipFarmer,
+  },
+  {
+    id: 19,
+    name: 'Warehouse Location',
+    path: 'organization/warehouse/location/:locationId',
+    element: WarehouseLocationDetailPage,
+  },
+  {
+    id: 21,
+    name: 'Sub-warehouse Location',
+    path: 'organization/warehouse/sub-location/:locationId',
+    element: SubWarehouseLocationDetailPage,
+  },
+  {
+    id: 20,
+    name: 'Warehouse Product',
+    path: 'organization/warehouse/product/:productId',
+    element: WarehouseProductDetailPage,
+  },
+  {
+    id: 22,
+    name: 'All Sub-warehouses',
+    path: 'organization/warehouse/sub-warehouses',
+    element: AllSubWarehousesPage,
+  },
+  {
+    id: 23,
+    name: 'Warehouse Agents',
+    path: 'organization/warehouse/agents',
+    element: AllWarehouseAgentsPage,
+  },
+  {
+    id: 24,
+    name: 'Warehouse Inventory',
+    path: 'organization/warehouse/inventory',
+    element: AllInventoryPage,
+  },
+  {
+    id: 12,
     name: 'Warehouse',
     path: 'organization/warehouse',
     element: OrganizationWarehouseManagement,
   },
   {
-    id: 11,
+    id: 13,
     name: 'Wallet',
     path: 'organization/wallet',
     element: OrganizationWallet,
   },
   {
-    id: 12,
+    id: 14,
     name: 'Input Financing',
     path: 'organization/input-financing',
     element: OrganizationInputFinancing,
   },
   {
-    id: 13,
+    id: 25,
+    name: 'Input Financing Package',
+    path: 'organization/input-financing/package/:packageId',
+    element: InputFinancingPackageDetailPage,
+  },
+  {
+    id: 26,
+    name: 'Input Financing Subscriber',
+    path: 'organization/input-financing/subscriber/:subscriptionId',
+    element: InputFinancingSubscriberDetailPage,
+  },
+  {
+    id: 15,
     name: 'Activities',
     path: 'organization/activities',
     element: OrganizationActivities,
   },
   {
-    id: 14,
+    id: 16,
     name: 'Reports',
     path: 'organization/reports',
     element: OrganizationReports,
   },
   {
-    id: 15,
+    id: 17,
     name: 'Profile',
     path: 'organization/profile',
     element: OrganizationProfile,
   },
   {
-    id: 16,
+    id: 18,
     name: 'Settings',
     path: 'organization/settings',
     element: OrganizationSettings,

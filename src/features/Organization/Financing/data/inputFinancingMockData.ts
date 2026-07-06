@@ -1,0 +1,89 @@
+import type { InputFinancingPov } from '../config/inputFinancingPov';
+
+/**
+ * Shared tab identifiers and descriptions for the Input Financing module.
+ */
+
+/** Subscriber status sub-tab identifiers */
+export type SubscriberStatusTab =
+  | 'pending-approval'
+  | 'pending-commitment'
+  | 'commitment-paid'
+  | 'active'
+  | 'completed'
+  | 'defaulted'
+  | 'rejected';
+
+/** Tab item shape for subscriber status sub-tabs. */
+export interface SubscriberStatusTabItem {
+  id: SubscriberStatusTab;
+  label: string;
+}
+
+/** Top-level tab identifiers */
+export type InputFinancingMainTab = 'package-configuration' | 'subscribers' | 'product-list';
+
+/** Descriptions shown under each subscriber sub-tab */
+export const SUBSCRIBER_STATUS_DESCRIPTIONS: Record<SubscriberStatusTab, string> = {
+  'pending-approval':
+    'These are applications enrolled by Agents but not yet approved by the Organization.',
+  'pending-commitment':
+    'These subscribers have been approved but are yet to complete their commitment payment.',
+  'commitment-paid':
+    'These subscribers have completed their commitment payment and are awaiting input release.',
+  active: 'These subscribers are actively enrolled and receiving input financing.',
+  completed: 'These subscribers have fully completed their financing cycle.',
+  defaulted: 'These subscribers have defaulted on their repayment obligations.',
+  rejected: 'These subscribers were rejected during the approval process.',
+};
+
+/** Agent POV descriptions for subscriber status sub-tabs */
+export const AGENT_SUBSCRIBER_STATUS_DESCRIPTIONS: Record<SubscriberStatusTab, string> = {
+  'pending-approval':
+    'Subscribers awaiting organization approval before they can start financing.',
+  'pending-commitment':
+    'Approved subscribers who still need to complete their commitment payment.',
+  'commitment-paid':
+    'Subscribers who have paid their commitment and are awaiting input release.',
+  active: 'Subscribers you enrolled who are actively receiving input financing.',
+  completed: 'Subscribers who have fully completed their financing cycle.',
+  rejected: 'Subscribers whose applications were rejected by the organization.',
+  defaulted: 'Subscribers who have defaulted on their repayment obligations.',
+};
+
+const ORGANIZATION_SUBSCRIBER_STATUS_TABS: SubscriberStatusTabItem[] = [
+  { id: 'pending-approval', label: 'Pending Approval' },
+  { id: 'pending-commitment', label: 'Pending Commitment' },
+  { id: 'active', label: 'Active' },
+  { id: 'completed', label: 'Completed' },
+  { id: 'defaulted', label: 'Defaulted' },
+];
+
+const AGENT_SUBSCRIBER_STATUS_TABS: SubscriberStatusTabItem[] = [
+  { id: 'pending-approval', label: 'Pending Approval' },
+  { id: 'pending-commitment', label: 'Pending Commitment' },
+  { id: 'commitment-paid', label: 'Commitment Paid' },
+  { id: 'active', label: 'Active' },
+  { id: 'completed', label: 'Completed' },
+  { id: 'rejected', label: 'Rejected' },
+];
+
+/**
+ * Returns subscriber sub-tab descriptions for the given POV.
+ *
+ * @param pov - Organization or agent point of view.
+ * @returns Status tab description map.
+ */
+export const getSubscriberStatusDescriptions = (
+  pov: InputFinancingPov,
+): Record<SubscriberStatusTab, string> =>
+  pov === 'agent' ? AGENT_SUBSCRIBER_STATUS_DESCRIPTIONS : SUBSCRIBER_STATUS_DESCRIPTIONS;
+
+/**
+ * Returns subscriber status sub-tab definitions for the given POV.
+ *
+ * @param pov - Organization or agent point of view.
+ * @returns Ordered status tab items with labels.
+ */
+export const getSubscriberStatusTabs = (pov: InputFinancingPov): SubscriberStatusTabItem[] =>
+  pov === 'agent' ? AGENT_SUBSCRIBER_STATUS_TABS : ORGANIZATION_SUBSCRIBER_STATUS_TABS;

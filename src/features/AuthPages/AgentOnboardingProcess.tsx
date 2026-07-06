@@ -16,7 +16,7 @@ import {
   Edit_Icon,
 } from "@/assets/images";
 import { AuthWrapper } from "@/components/auth";
-import { emailRegex, phoneNumberRegex } from "@/helperFunction/utils";
+import { emailRegex, sanitizePhoneNumber, validatePhoneNumber } from "@/helperFunction/utils";
 import { useAppDispatch } from "@/hooks";
 import {
   Cities,
@@ -33,6 +33,7 @@ import {
 } from "@/services/auth/types";
 import { sharedApis } from "@/services/shared";
 import { setBusinessCode } from "@/states/slices/businessReducer";
+import { interpretCreateAccountResponse } from "@/utils/createAccountFlow";
 
 interface AgentOnboardingProcessProps {
   onGoBack?: () => void;
@@ -135,7 +136,7 @@ const AgentOnboardingProcess = ({ onGoBack }: AgentOnboardingProcessProps) => {
 
   // Validation computed values (only for button disable, not for showing errors)
   const isEmailValid = emailRegex.test(formData.email || "");
-  const isPhoneNumberValid = phoneNumberRegex.test(formData.phoneNumber || "");
+  const isPhoneNumberValid = validatePhoneNumber(formData.phoneNumber || "");
 
   const getStates = async () => {
     try {
@@ -227,11 +228,19 @@ const AgentOnboardingProcess = ({ onGoBack }: AgentOnboardingProcessProps) => {
   // ---------- Value chain logic ----------
   const handleChange = (
     e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>
-  ) => setFormData({ ...formData, [e.target.name]: e.target.value });
+  ) => {
+    const { name, value } = e.target;
+    const nextValue = name === "phoneNumber" ? sanitizePhoneNumber(value) : value;
+    setFormData({ ...formData, [name]: nextValue });
+  };
 
   const handleUpdateProfileChange = (
     e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>
-  ) => setUpdateProfileFormData({ ...UpdateProfileFormData, [e.target.name]: e.target.value });
+  ) => {
+    const { name, value } = e.target;
+    const nextValue = name === "phoneNumber" ? sanitizePhoneNumber(value) : value;
+    setUpdateProfileFormData({ ...UpdateProfileFormData, [name]: nextValue });
+  };
 
   // Handle PIN input (for phone registration)
   const handlePinChange = (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -302,7 +311,7 @@ const AgentOnboardingProcess = ({ onGoBack }: AgentOnboardingProcessProps) => {
   // Handle phone number blur validation
   const handlePhoneNumberBlur = () => {
     setPhoneNumberTouched(true);
-    const isValid = phoneNumberRegex.test(formData.phoneNumber || "");
+    const isValid = validatePhoneNumber(formData.phoneNumber || "");
     setPhoneNumberError(!isValid);
     if (!isValid && formData.phoneNumber) {
       toast.error("Please enter a valid phone number (11 digits)");
@@ -331,6 +340,12 @@ const AgentOnboardingProcess = ({ onGoBack }: AgentOnboardingProcessProps) => {
       return;
     }
 
+    const profilePhoneNumber = UpdateProfileFormData.phoneNumber || formData.phoneNumber || "";
+    if (!validatePhoneNumber(profilePhoneNumber)) {
+      toast.error("Please enter a valid phone number (11 digits)");
+      return;
+    }
+
     try {
       setIsLoading(true);
       const params = {
@@ -348,9 +363,9 @@ const AgentOnboardingProcess = ({ onGoBack }: AgentOnboardingProcessProps) => {
         .join(" ");
 
       const payload: any = {
-        onboardedByUserId: userId || "",
+        onboardedByUserId: userId ?? "",
         id: createdUserId,
-        phoneNumber: UpdateProfileFormData.phoneNumber || "",
+        phoneNumber: profilePhoneNumber,
         email: UpdateProfileFormData.email || "",
         createdOn: new Date().toISOString(),
         createdBy: createdUserId,
@@ -378,7 +393,7 @@ const AgentOnboardingProcess = ({ onGoBack }: AgentOnboardingProcessProps) => {
       toast.success(response.message || "Profile created successfully");
       setIsSuccess(true);
     } catch (error: any) {
-      toast.error(error.response?.data?.message || "Profile creation failed");
+      toast.error(error.response?.data?.message ?? "Profile creation failed");
     } finally {
       setIsLoading(false);
     }
@@ -454,14 +469,19 @@ const AgentOnboardingProcess = ({ onGoBack }: AgentOnboardingProcessProps) => {
       }
 
       const response = await authApis.CreateAccount(params, payload);
+      const outcome = interpretCreateAccountResponse(response);
 
-      const userId = response.data.id;
-      setCreatedUserId(userId || "");
-      //setIsRegistered(true);
+      if (outcome.isExisting) {
+        toast.success(outcome.message);
+        void navigate("/login");
+        return;
+      }
+
+      setCreatedUserId(outcome.userId);
       setStep(2); // move to step 2 - Tell us about yourself
-      toast.success("Account created successfully. Please verify OTP.");
+      toast.success(outcome.message);
     } catch (error: any) {
-      toast.error(error.response?.data?.message || "Account creation failed");
+      toast.error(error.response?.data?.message ?? "Account creation failed");
     } finally {
       setIsCreatingAccount(false);
     }
@@ -470,10 +490,30 @@ const AgentOnboardingProcess = ({ onGoBack }: AgentOnboardingProcessProps) => {
   const nextStep = () => {
     if (step === 1) {
       // handle account creation
-      handleCreateAccount();
+      void handleCreateAccount();
     } else if (step === 2) {
+      if (
+        !UpdateProfileFormData.firstName ||
+        !UpdateProfileFormData.lastName ||
+        !UpdateProfileFormData.phoneNumber ||
+        !validatePhoneNumber(UpdateProfileFormData.phoneNumber) ||
+        !UpdateProfileFormData.gender ||
+        !UpdateProfileFormData.dateOfBirth
+      ) {
+        toast.error("Please complete your personal information with a valid phone number");
+        return;
+      }
       setStep(3);
     } else if (step === 3) {
+      if (
+        !UpdateProfileFormData.state ||
+        !UpdateProfileFormData.lga ||
+        !UpdateProfileFormData.ward ||
+        !UpdateProfileFormData.location
+      ) {
+        toast.error("Please complete your coverage area");
+        return;
+      }
       setStep(4);
     } else if (step === 4) {
       setStep(5);

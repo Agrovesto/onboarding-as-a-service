@@ -1,6 +1,5 @@
 
 import {
-  Eye,
   FileQuestion,
   HomeIcon,
   LocateIcon,
@@ -26,11 +25,12 @@ import {
   Settings_Active_Icon,
   Settings_Inactive_Icon,
   User_Group_Active_Icon,
-  Farms_Icon,
   User_Group_Inactive_Icon,
   Warehouse_Active_Icon,
   Warehouse_Inactive_Icon,
 } from '@/assets/images';
+import { Input_Financing_Icon } from '@/components/iconSvgs';
+
 
 
 export const agentSidebarLinks = [
@@ -112,13 +112,6 @@ export const agentSidebarLinks = [
     iconInActive: <SettingsIcon />,
     alt: "Settings",
   },
-  // {
-  //   label: "Notification",
-  //   path: "/agent/notification",
-  //   icon: <UserIcon />,
-  //   iconInActive: <UserIcon />,
-  //   alt: "Notification",
-  // },
 ];
 
 export const farmerSidebarLinks = [
@@ -452,6 +445,18 @@ export const organizeAgentLinks = (): SidebarSection[] => {
       ],
     },
     {
+      title: "FINANCING",
+      links: [
+        {
+          label: "Input Financing",
+          path: "/agent/input-financing",
+          icon: <Input_Financing_Icon color="#059669" />,
+          iconInActive: <Input_Financing_Icon color="#686868" />,
+          alt: "Input Financing",
+        },
+      ],
+    },
+    {
       title: "REPORTING & INSIGHTS",
       links: [
         {
@@ -623,8 +628,8 @@ export const organizeFarmerLinks = (): SidebarSection[] => {
         {
           label: "Input Financing",
           path: "/farmer/input-financing",
-          icon: <Eye className="w-4 h-4" />,
-          iconInActive: <Eye className="w-4 h-4" />,
+          icon: <Input_Financing_Icon color="#059669" />,
+          iconInActive: <Input_Financing_Icon color="#686868" />,
           alt: "Input Financing",
         },
       ],
@@ -672,18 +677,7 @@ export const organizeFarmerLinks = (): SidebarSection[] => {
 
 export const organizeOrganizationLinks = (): SidebarSection[] => {
   return [
-    {
-      title: 'OVERVIEW',
-      links: [
-        {
-          label: 'Dashboard',
-          path: '/organization',
-          icon: <img src={Dashboard_Active_Icon} alt="Dashboard Home Icon" />,
-          iconInActive: <img src={Dashboard_Inactive_Icon} alt="Dashboard Inactive Icon" />,
-          alt: 'Dashboard',
-        },
-      ],
-    },
+
     {
       title: 'OPERATIONS',
       links: [
@@ -730,8 +724,8 @@ export const organizeOrganizationLinks = (): SidebarSection[] => {
         {
           label: 'Input Financing',
           path: '/organization/input-financing',
-          icon: <Eye className="w-4 h-4" />,
-          iconInActive: <Eye className="w-4 h-4" />,
+          icon: <Input_Financing_Icon color="#059669" />,
+          iconInActive: <Input_Financing_Icon color="#686868" />,
           alt: 'Input Financing',
         },
       ],

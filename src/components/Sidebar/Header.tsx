@@ -1,29 +1,47 @@
-import { Search, Bell, ChevronDown } from "lucide-react";
-import { useSelector } from "react-redux";
-import { selectUser } from "@/states/slices/authReducer";
-import { selectRoles } from "@/states/slices/authReducer";
-import { getSuperRole } from "@/utils/functions/Enums";
-import { getSidebarTitle } from "@/utils/functions";
-import { useState, useEffect, useRef } from "react";
-import { useLocation } from "react-router-dom";
-import { Menu_Icon } from "@/assets/images";
+import { Search, Bell, ChevronDown, ChevronRight, Users } from 'lucide-react';
+import { useState, useEffect, useRef } from 'react';
+import { useDispatch, useSelector } from 'react-redux';
+import { useLocation, useNavigate } from 'react-router-dom';
+
+import { Menu_Icon, Right_Sidebar_Icon } from '@/assets/images';
+import {
+  selectUser,
+  selectRoles,
+  selectActiveRole,
+  setActiveRole,
+} from '@/states/slices/authReducer';
+import { getSidebarTitle } from '@/utils/functions';
+import {
+  getEffectiveRole,
+  getSwitchableRoles,
+  roleDisplayLabel,
+  userTypeRoutes,
+  UserType,
+} from '@/utils/functions/Enums';
 
 interface HeaderProps {
   onMenu: () => void;
+  isSidebarOpen?: boolean;
 }
 
 const Header = (props: HeaderProps) => {
+  const dispatch = useDispatch();
+  const navigate = useNavigate();
   const user = useSelector(selectUser);
   const roles = useSelector(selectRoles);
-  const superRole = getSuperRole(roles);
+  const activeRole = useSelector(selectActiveRole);
+  const effectiveRole = getEffectiveRole(roles, activeRole);
+  const switchableRoles = getSwitchableRoles(roles, activeRole);
   const location = useLocation();
   const [showNotifications, setShowNotifications] = useState(false);
   const [showUserMenu, setShowUserMenu] = useState(false);
+  const [showRoleMenu, setShowRoleMenu] = useState(false);
 
-  const userName = user?.name || "User";
-  const userRole = superRole || "Admin";
+  const userName = user?.name ?? 'User';
+  const userRole = roleDisplayLabel[effectiveRole] ?? effectiveRole ?? 'Admin';
   const notificationRef = useRef<HTMLDivElement>(null);
   const userMenuRef = useRef<HTMLDivElement>(null);
+  const roleMenuRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     const handleClickOutside = (event: MouseEvent) => {
@@ -33,6 +51,9 @@ const Header = (props: HeaderProps) => {
       if (userMenuRef.current && !userMenuRef.current.contains(event.target as Node)) {
         setShowUserMenu(false);
       }
+      if (roleMenuRef.current && !roleMenuRef.current.contains(event.target as Node)) {
+        setShowRoleMenu(false);
+      }
     };
 
     document.addEventListener('mousedown', handleClickOutside);
@@ -41,18 +62,34 @@ const Header = (props: HeaderProps) => {
     };
   }, []);
 
+  const handleRoleSwitch = (role: UserType): void => {
+    dispatch(setActiveRole(role));
+    void navigate(userTypeRoutes[role]);
+    setShowRoleMenu(false);
+  };
 
   return (
     <div className="h-[58px] flex items-center justify-between px-4 border-b border-[#e4e4e6] sticky top-0 z-10">
       {/* Mobile Menu Button */}
       <div className="flex items-center lg:hidden">
         <button onClick={props.onMenu} className="p-2">
-            <img src={Menu_Icon} alt="Menu Icon" className="" />
+          <img src={Menu_Icon} alt="Menu Icon" className="" />
         </button>
       </div>
-      <div className=" items-center lg:flex hidden">
-        <h1 className="leading-[28px] text-[#1E1E1E] font-bold text-[16px]">{getSidebarTitle(superRole, location.pathname)}</h1>
-
+      <div className="items-center gap-3 lg:flex hidden">
+        {!props.isSidebarOpen ? (
+          <button
+            type="button"
+            onClick={props.onMenu}
+            className="flex items-center justify-center rounded-[10px] p-2 hover:bg-[#f1f1f3] transition-colors"
+            aria-label="Open sidebar"
+          >
+            <img src={Right_Sidebar_Icon} alt="Open sidebar" />
+          </button>
+        ) : null}
+        <h1 className="leading-[28px] text-[#1E1E1E] font-bold text-[16px]">
+          {getSidebarTitle(effectiveRole, location.pathname)}
+        </h1>
       </div>
 
       {/* Desktop Header Content */}
@@ -62,71 +99,111 @@ const Header = (props: HeaderProps) => {
           <button className="w-full bg-white border border-[#e4e4e6] rounded-[12px] px-[10px] py-[9px] shadow-[0px_1px_2px_0px_rgba(229,229,229,0.38)] flex items-center gap-[26px]">
             <div className="flex flex-1 items-center gap-2">
               <Search className="w-[14px] h-[14px] text-[#b9b9b9]" />
-              <input type="text" placeholder="Search" className="text-[13px] text-[#b9b9b9] font-regular w-full outline-none" />
+              <input
+                type="text"
+                placeholder="Search"
+                className="text-[13px] text-[#b9b9b9] font-regular w-full outline-none"
+              />
             </div>
           </button>
         </div>
 
-        {/* Notification Button */}
         <div className="flex items-center gap-2">
-        <div className="relative" ref={notificationRef}>
-          <button
-            onClick={() => setShowNotifications(!showNotifications)}
-            className="bg-white rounded-[10px] px-2 py-[10px] flex items-center gap-[6px] hover:bg-[#f1f1f3] transition-colors"
-          >
-            <Bell className="w-4 h-4 text-[#686868]" />
-            <span className="text-[13px] text-[#686868] font-medium hidden lg:inline">Notification</span>
-            <ChevronDown className="w-4 h-4 text-[#686868]" />
-          </button>
-          {showNotifications && (
-            <div className="absolute right-0 mt-2 w-64 bg-white border border-[#e4e4e6] rounded-[12px] shadow-lg p-4 z-50">
-              <p className="text-[13px] text-[#686868]">No notifications</p>
-            </div>
-          )}
-        </div>
-
-        {/* User Profile Dropdown */}
-        <div className="relative" ref={userMenuRef}>
-          <button
-            onClick={() => setShowUserMenu(!showUserMenu)}
-            className="bg-white rounded-[10px] px-2 py-1 flex items-center lg:gap-[24px] gap-2 hover:bg-[#f1f1f3] transition-colors"
-          >
-            <div className="flex items-center gap-[6px]">
-              <div className="w-[25px]  h-[25px] rounded-full bg-[#f1f1f3] flex items-center justify-center overflow-hidden">
-                {user?.name ? (
-                  <span className="text-[10px] text-[#686868] font-medium">
-                    {user.name.charAt(0).toUpperCase()}
-                  </span>
-                ) : (
-                  <div className="w-full h-full bg-[#059669] flex items-center justify-center">
-                    <span className="text-[10px] text-white font-medium">U</span>
+          {/* Switch Role */}
+          {switchableRoles.length > 0 ? (
+            <div className="relative" ref={roleMenuRef}>
+              <button
+                type="button"
+                onClick={() => setShowRoleMenu(!showRoleMenu)}
+                className="bg-white rounded-[10px] px-2 py-[10px] flex items-center gap-[6px] hover:bg-[#f1f1f3] transition-colors"
+              >
+                <Users className="w-4 h-4 text-[#686868]" />
+                <span className="text-[13px] text-[#686868] font-medium hidden lg:inline">
+                  Switch Role
+                </span>
+                <ChevronDown className="w-4 h-4 text-[#686868]" />
+              </button>
+              {showRoleMenu ? (
+                <div className="absolute right-0 mt-2 w-56 bg-white border border-[#e4e4e6] rounded-[12px] shadow-lg z-50 overflow-hidden">
+                  <div className="border-b border-[#e4e4e6] bg-[#fafafa] px-4 py-2">
+                    <p className="text-[12px] text-[#9ca3af] font-medium">User Roles</p>
                   </div>
-                )}
-              </div>
-              <div className=" flex-col items-start hidden lg:flex">
-                <span className="text-[13px] text-[#686868] font-medium">
-                  {userName}
-                </span>
-                <span className="text-[10px] text-[#686868] font-regular overflow-hidden text-ellipsis">
-                  {userRole}
-                </span>
-              </div>
+                  <div className="p-1">
+                    {switchableRoles.map((role) => (
+                      <button
+                        key={role}
+                        type="button"
+                        onClick={() => handleRoleSwitch(role)}
+                        className="w-full flex items-center justify-between px-3 py-2 rounded-lg hover:bg-[#f1f1f3] text-[13px] text-[#686868]"
+                      >
+                        <span>{roleDisplayLabel[role]}</span>
+                        <ChevronRight className="w-4 h-4 text-[#b9b9b9]" />
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              ) : null}
             </div>
-            <ChevronDown className="w-4 h-4 text-[#686868]" />
-          </button>
-          {showUserMenu && (
-            <div className="absolute right-0 mt-2 w-48 bg-white border border-[#e4e4e6] rounded-[12px] shadow-lg p-2 z-50">
-              <button className="w-full text-left px-3 py-2 rounded-lg hover:bg-[#f1f1f3] text-[13px] text-[#686868]">
-                Profile
-              </button>
-              <button className="w-full text-left px-3 py-2 rounded-lg hover:bg-[#f1f1f3] text-[13px] text-[#686868]">
-                Settings
-              </button>
-            </div>
-          )}
+          ) : null}
+
+          {/* Notification Button */}
+          <div className="relative" ref={notificationRef}>
+            <button
+              onClick={() => setShowNotifications(!showNotifications)}
+              className="bg-white rounded-[10px] px-2 py-[10px] flex items-center gap-[6px] hover:bg-[#f1f1f3] transition-colors"
+            >
+              <Bell className="w-4 h-4 text-[#686868]" />
+              <span className="text-[13px] text-[#686868] font-medium hidden lg:inline">
+                Notification
+              </span>
+              <ChevronDown className="w-4 h-4 text-[#686868]" />
+            </button>
+            {showNotifications && (
+              <div className="absolute right-0 mt-2 w-64 bg-white border border-[#e4e4e6] rounded-[12px] shadow-lg p-4 z-50">
+                <p className="text-[13px] text-[#686868]">No notifications</p>
+              </div>
+            )}
+          </div>
+
+          {/* User Profile Dropdown */}
+          <div className="relative" ref={userMenuRef}>
+            <button
+              onClick={() => setShowUserMenu(!showUserMenu)}
+              className="bg-white rounded-[10px] px-2 py-1 flex items-center lg:gap-[24px] gap-2 hover:bg-[#f1f1f3] transition-colors"
+            >
+              <div className="flex items-center gap-[6px]">
+                <div className="w-[25px]  h-[25px] rounded-full bg-[#f1f1f3] flex items-center justify-center overflow-hidden">
+                  {user?.name ? (
+                    <span className="text-[10px] text-[#686868] font-medium">
+                      {user.name.charAt(0).toUpperCase()}
+                    </span>
+                  ) : (
+                    <div className="w-full h-full bg-[#059669] flex items-center justify-center">
+                      <span className="text-[10px] text-white font-medium">U</span>
+                    </div>
+                  )}
+                </div>
+                <div className=" flex-col items-start hidden lg:flex">
+                  <span className="text-[13px] text-[#686868] font-medium">{userName}</span>
+                  <span className="text-[10px] text-[#686868] font-regular overflow-hidden text-ellipsis">
+                    {userRole}
+                  </span>
+                </div>
+              </div>
+              <ChevronDown className="w-4 h-4 text-[#686868]" />
+            </button>
+            {showUserMenu && (
+              <div className="absolute right-0 mt-2 w-48 bg-white border border-[#e4e4e6] rounded-[12px] shadow-lg p-2 z-50">
+                <button className="w-full text-left px-3 py-2 rounded-lg hover:bg-[#f1f1f3] text-[13px] text-[#686868]">
+                  Profile
+                </button>
+                <button className="w-full text-left px-3 py-2 rounded-lg hover:bg-[#f1f1f3] text-[13px] text-[#686868]">
+                  Settings
+                </button>
+              </div>
+            )}
+          </div>
         </div>
-        </div>
-       
       </div>
     </div>
   );

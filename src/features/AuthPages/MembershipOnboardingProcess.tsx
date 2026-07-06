@@ -14,7 +14,7 @@ import {
   Edit_Icon,
 } from '@/assets/images';
 import { AuthWrapper } from '@/components/auth';
-import { emailRegex, phoneNumberRegex } from '@/helperFunction/utils';
+import { emailRegex, sanitizePhoneNumber, validatePhoneNumber } from '@/helperFunction/utils';
 import { useAppSelector } from '@/hooks';
 import {
   Cities,
@@ -30,6 +30,7 @@ import authApis from '@/services/auth/authApis';
 import { CreateAccountPayloadTypes } from '@/services/auth/types';
 import { sharedApis } from '@/services/shared';
 import { selectBusinessCode } from '@/states/slices/businessReducer';
+import { interpretCreateAccountResponse } from '@/utils/createAccountFlow';
 import { UserType } from '@/utils/functions/Enums';
 
 interface MembershipOnboardingProcessProps {
@@ -94,7 +95,7 @@ const MembershipOnboardingProcess = ({ onGoBack }: MembershipOnboardingProcessPr
   const typeDropdownRef = useRef<HTMLDivElement>(null);
 
   const isEmailValid = emailRegex.test(formData.email ?? '');
-  const isPhoneNumberValid = phoneNumberRegex.test(formData.phoneNumber ?? '');
+  const isPhoneNumberValid = validatePhoneNumber(formData.phoneNumber ?? '');
 
   const getStatesList = useCallback(async () => {
     try {
@@ -192,7 +193,8 @@ const MembershipOnboardingProcess = ({ onGoBack }: MembershipOnboardingProcessPr
 
   const handleChange = (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>) => {
     const { name, value } = e.target;
-    setFormData((prev) => ({ ...prev, [name]: value }));
+    const nextValue = name === 'phoneNumber' ? sanitizePhoneNumber(value) : value;
+    setFormData((prev) => ({ ...prev, [name]: nextValue }));
   };
 
   const handlePinChange = (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -235,7 +237,7 @@ const MembershipOnboardingProcess = ({ onGoBack }: MembershipOnboardingProcessPr
 
   const handlePhoneNumberBlur = () => {
     setPhoneNumberTouched(true);
-    setPhoneNumberError(!phoneNumberRegex.test(formData.phoneNumber ?? ''));
+    setPhoneNumberError(!validatePhoneNumber(formData.phoneNumber ?? ''));
   };
 
   const handleCreateAccount = async () => {
@@ -284,10 +286,17 @@ const MembershipOnboardingProcess = ({ onGoBack }: MembershipOnboardingProcessPr
         payload.pin = formData.pin;
       }
       const response = await authApis.CreateAccount(params, payload);
-      const userId = response.data.id;
-      setCreatedUserId(userId || '');
+      const outcome = interpretCreateAccountResponse(response);
+
+      if (outcome.isExisting) {
+        toast.success(outcome.message);
+        void navigate('/login');
+        return;
+      }
+
+      setCreatedUserId(outcome.userId);
       setStep(2);
-      toast.success('Account created successfully.');
+      toast.success(outcome.message);
     } catch (error: unknown) {
       const err = error as { response?: { data?: { message?: string } } };
       toast.error(err.response?.data?.message || 'Account creation failed');

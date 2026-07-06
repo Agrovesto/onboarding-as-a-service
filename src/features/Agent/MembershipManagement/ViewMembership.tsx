@@ -1,6 +1,6 @@
-import { Eye, Plus, Upload } from 'lucide-react';
+import { Check, Eye, Filter, Plus, Search, Upload } from 'lucide-react';
 import moment from 'moment';
-import { useEffect, useState, useCallback } from 'react';
+import { useEffect, useState, useCallback, useRef } from 'react';
 import toast from 'react-hot-toast';
 import { useSelector } from 'react-redux';
 import { useParams, useNavigate, Link, useSearchParams } from 'react-router-dom';
@@ -10,6 +10,7 @@ import { Farm_Mapping_Progress_Icon, People_Icon, Total_Farmers_Icon, Farms_Icon
 import StatCard from '@/components/dashboard/StatCard';
 import AddFarmerDrawer from '@/components/farmer/AddFarmerDrawer';
 import BulkUploadModal from '@/components/membership/BulkUploadModal';
+import TablePagination from '@/components/ui/TablePagination';
 import { getMemberships, getFarmersByMembership } from '@/services/agent';
 import { Membership } from '@/services/agent/type';
 import { getMembershipDashboard } from '@/services/membership';
@@ -46,6 +47,11 @@ const ViewMembership = () => {
   const [pageNumber, setPageNumber] = useState(1);
   const [pageSize] = useState(10);
   const [totalPages, setTotalPages] = useState(1);
+  const [isFilterOpen, setIsFilterOpen] = useState(false);
+  const [levelFilter, setLevelFilter] = useState<string>('all');
+  const [dateSort, setDateSort] = useState<'none' | 'newest' | 'oldest'>('none');
+  const [searchQuery, setSearchQuery] = useState('');
+  const filterDropdownRef = useRef<HTMLDivElement | null>(null);
 
   // Fetch membership details
   useEffect(() => {
@@ -144,10 +150,15 @@ const ViewMembership = () => {
     return moment(dateString).format('MMM DD, YYYY');
   };
 
-  const handlePageChange = (page: number) => {
-    if (page < 1 || page > totalPages) return;
-    setPageNumber(page);
-  };
+  useEffect(() => {
+    const handleOutsideClick = (event: MouseEvent) => {
+      if (filterDropdownRef.current && !filterDropdownRef.current.contains(event.target as Node)) {
+        setIsFilterOpen(false);
+      }
+    };
+    document.addEventListener('mousedown', handleOutsideClick);
+    return () => document.removeEventListener('mousedown', handleOutsideClick);
+  }, []);
 
   const refreshFarmers = useCallback(async () => {
     if (!businessCode || !membershipId) return;
@@ -241,6 +252,34 @@ const ViewMembership = () => {
     location: dashboardData?.membership.location ?? membership.state,
   };
 
+  const levelOptions = Array.from(new Set(farmers.map((farmer) => farmer.level).filter(Boolean))).sort((a, b) =>
+    a.localeCompare(b)
+  );
+
+  const filteredFarmers = (() => {
+    const query = searchQuery.trim().toLowerCase();
+    const bySearch =
+      query.length === 0
+        ? farmers
+        : farmers.filter((farmer) =>
+          farmer.name.toLowerCase().includes(query) ||
+          farmer.farmerUserId.toLowerCase().includes(query) ||
+          farmer.level.toLowerCase().includes(query)
+        );
+    const byLevel =
+      levelFilter === 'all'
+        ? bySearch
+        : bySearch.filter((farmer) => farmer.level.toLowerCase() === levelFilter.toLowerCase());
+    if (dateSort === 'none') return byLevel;
+    return [...byLevel].sort((first, second) => {
+      const firstTime = first.dateAdded ? new Date(first.dateAdded).getTime() : 0;
+      const secondTime = second.dateAdded ? new Date(second.dateAdded).getTime() : 0;
+      return dateSort === 'newest' ? secondTime - firstTime : firstTime - secondTime;
+    });
+  })();
+
+  const hasActiveFilters = levelFilter !== 'all' || dateSort !== 'none' || searchQuery.trim().length > 0;
+
   return (
     <div className="w-full">
       {/* Breadcrumbs */}
@@ -280,6 +319,78 @@ const ViewMembership = () => {
 
         {activeTab === 'farmers' && (
           <div className="flex items-center justify-end gap-3 absolute right-4 -top-2 z-10">
+            <div className="flex items-center gap-2 px-4 py-2 bg-white border border-[#e4e4e6] rounded-[12px] w-[260px]">
+              <Search className="w-4 h-4 text-[#686868]" />
+              <input
+                type="text"
+                value={searchQuery}
+                onChange={(event) => setSearchQuery(event.target.value)}
+                placeholder="Search farmer name, ID or level"
+                className="w-full bg-transparent text-[13px] text-[#1e1e1e] placeholder:text-[#989898] outline-none"
+              />
+            </div>
+            <div className="relative" ref={filterDropdownRef}>
+              <button
+                onClick={() => setIsFilterOpen((prev) => !prev)}
+                className="flex items-center gap-2 px-4 py-2 bg-white border border-[#e4e4e6] rounded-[12px] text-[#686868] text-[14px] font-medium hover:bg-[#f9f9f9] transition-colors"
+              >
+                <Filter className="w-4 h-4" />
+                Filter
+              </button>
+              {isFilterOpen && (
+                <div className="absolute right-0 top-12 w-[240px] rounded-[12px] border border-[#e4e4e6] bg-white p-3 shadow-lg">
+                  <p className="text-[12px] font-medium text-[#686868] mb-2">Level</p>
+                  <div className="space-y-1 mb-3">
+                    <button
+                      onClick={() => setLevelFilter('all')}
+                      className="w-full flex items-center justify-between px-2 py-1.5 rounded-[8px] hover:bg-[#f7f7f7] text-[13px] text-left"
+                    >
+                      <span>All levels</span>
+                      {levelFilter === 'all' && <Check className="w-4 h-4 text-[#059669]" />}
+                    </button>
+                    {levelOptions.map((level) => (
+                      <button
+                        key={level}
+                        onClick={() => setLevelFilter(level)}
+                        className="w-full flex items-center justify-between px-2 py-1.5 rounded-[8px] hover:bg-[#f7f7f7] text-[13px] text-left"
+                      >
+                        <span>{level}</span>
+                        {levelFilter.toLowerCase() === level.toLowerCase() && (
+                          <Check className="w-4 h-4 text-[#059669]" />
+                        )}
+                      </button>
+                    ))}
+                  </div>
+                  <p className="text-[12px] font-medium text-[#686868] mb-2">Date added</p>
+                  <div className="space-y-1 mb-3">
+                    <button
+                      onClick={() => setDateSort('newest')}
+                      className="w-full flex items-center justify-between px-2 py-1.5 rounded-[8px] hover:bg-[#f7f7f7] text-[13px] text-left"
+                    >
+                      <span>Newest first</span>
+                      {dateSort === 'newest' && <Check className="w-4 h-4 text-[#059669]" />}
+                    </button>
+                    <button
+                      onClick={() => setDateSort('oldest')}
+                      className="w-full flex items-center justify-between px-2 py-1.5 rounded-[8px] hover:bg-[#f7f7f7] text-[13px] text-left"
+                    >
+                      <span>Oldest first</span>
+                      {dateSort === 'oldest' && <Check className="w-4 h-4 text-[#059669]" />}
+                    </button>
+                  </div>
+                  <button
+                    onClick={() => {
+                      setLevelFilter('all');
+                      setDateSort('none');
+                      setSearchQuery('');
+                    }}
+                    className="w-full text-left px-2 py-1.5 rounded-[8px] hover:bg-[#f7f7f7] text-[13px] text-[#686868]"
+                  >
+                    Clear filters
+                  </button>
+                </div>
+              )}
+            </div>
             <button
               onClick={() => setIsBulkUploadOpen(true)}
               className="flex items-center gap-2 px-4 py-2 bg-white border border-[#e4e4e6] rounded-[12px] text-[#686868] text-[14px] font-medium hover:bg-[#f9f9f9] transition-colors"
@@ -429,12 +540,14 @@ const ViewMembership = () => {
               <div className="animate-spin rounded-full h-8 w-8 border-t-2 border-b-2 border-[#059669]"></div>
             </div>
           )}
-          {!isLoadingFarmers && farmers.length === 0 && (
+          {!isLoadingFarmers && filteredFarmers.length === 0 && (
             <div className="bg-white border border-[#e4e4e6] rounded-[16px] p-12 text-center">
-              <p className="text-[#686868] text-[14px]">No farmers found</p>
+              <p className="text-[#686868] text-[14px]">
+                {hasActiveFilters ? 'No farmers match the selected filter' : 'No farmers found'}
+              </p>
             </div>
           )}
-          {!isLoadingFarmers && farmers.length > 0 && (
+          {!isLoadingFarmers && filteredFarmers.length > 0 && (
             <div className="bg-white overflow-hidden px-4">
               {/* Desktop Table View */}
               <div className="hidden lg:block">
@@ -465,7 +578,7 @@ const ViewMembership = () => {
 
                 {/* Table Body */}
                 <div className="divide-y divide-[#efeff3]">
-                  {farmers.map((farmer, index) => (
+                  {filteredFarmers.map((farmer, index) => (
                     <div
                       key={farmer.id || index}
                       className="grid grid-cols-7 items-center hover:bg-[#fafafa] transition-colors"
@@ -519,7 +632,7 @@ const ViewMembership = () => {
 
               {/* Mobile Card View */}
               <div className="lg:hidden space-y-4 p-4">
-                {farmers.map((farmer, index) => (
+                {filteredFarmers.map((farmer, index) => (
                   <div
                     key={farmer.id || index}
                     className="bg-white border border-[#e4e4e6] rounded-[12px] p-4"
@@ -564,41 +677,16 @@ const ViewMembership = () => {
               </div>
 
               {/* Pagination */}
-              {totalPages > 1 && (
-                <div className="px-6 py-4 border-t border-[#e4e4e6] flex items-center justify-between">
-                  <button
-                    onClick={() => handlePageChange(pageNumber - 1)}
-                    disabled={pageNumber === 1}
-                    className="px-4 py-2 border border-[#e4e4e6] rounded-[8px] text-[#686868] text-[14px] font-medium hover:bg-[#f9f9f9] disabled:opacity-50 disabled:cursor-not-allowed"
-                  >
-                    Prev
-                  </button>
-                  <div className="flex items-center gap-2">
-                    {Array.from({ length: Math.min(5, totalPages) }, (_, i) => {
-                      const page = i + 1;
-                      return (
-                        <button
-                          key={page}
-                          onClick={() => handlePageChange(page)}
-                          className={`px-3 py-1 rounded-[8px] text-[14px] font-medium ${pageNumber === page
-                            ? 'bg-[#059669] text-white'
-                            : 'text-[#686868] hover:bg-[#f9f9f9]'
-                            }`}
-                        >
-                          {page}
-                        </button>
-                      );
-                    })}
-                  </div>
-                  <button
-                    onClick={() => handlePageChange(pageNumber + 1)}
-                    disabled={pageNumber === totalPages}
-                    className="px-4 py-2 border border-[#e4e4e6] rounded-[8px] text-[#686868] text-[14px] font-medium hover:bg-[#f9f9f9] disabled:opacity-50 disabled:cursor-not-allowed"
-                  >
-                    Next
-                  </button>
-                </div>
-              )}
+              {!hasActiveFilters ? (
+                <TablePagination
+                  pageNumber={pageNumber}
+                  totalPages={totalPages}
+                  onPageChange={setPageNumber}
+                  variant="numbered"
+                  showEllipsis={false}
+                  className="border-t border-[#e4e4e6] px-6 py-4"
+                />
+              ) : null}
             </div>
           )}
         </div>

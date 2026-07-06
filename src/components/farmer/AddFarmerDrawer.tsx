@@ -16,6 +16,13 @@ import { sharedApis } from '@/services/shared';
 import { valueChainData } from '@/services/shared/type';
 import { selectUser } from '@/states/slices/authReducer';
 import { selectBusinessCode } from '@/states/slices/businessReducer';
+import {
+  createNinRemoteValidator,
+  getNinBvnValidationMessage,
+  normalizeNinBvnInput,
+  NIN_BVN_DIGIT_LENGTH,
+  sanitizeNinBvnDigits,
+} from '@/utils/ninBvn';
 
 interface AddFarmerDrawerProps {
   isOpen: boolean;
@@ -39,6 +46,8 @@ const AddFarmerDrawer = ({ isOpen, onClose, membershipId }: AddFarmerDrawerProps
   const [lastName, setLastName] = useState('');
   const [middleName, setMiddleName] = useState('');
   const [createdUserId, setCreatedUserId] = useState<string>('');
+  const [verifiedNinValue, setVerifiedNinValue] = useState<string | null>(null);
+  const [isNinValidating, setIsNinValidating] = useState(false);
 
   // Step 2: Location and farming details
   const [states, setStates] = useState<States[]>([]);
@@ -160,6 +169,30 @@ const AddFarmerDrawer = ({ isOpen, onClose, membershipId }: AddFarmerDrawerProps
     coop.name.toLowerCase().includes(coopSearchTerm.toLowerCase())
   );
 
+  const validateNinRemotely = async (): Promise<boolean> => {
+    const normalizedNin = normalizeNinBvnInput(nin);
+    if (!normalizedNin) return true;
+    if (verifiedNinValue === normalizedNin) return true;
+    setIsNinValidating(true);
+    try {
+      const validateNin = createNinRemoteValidator(sharedApis.verifyNin);
+      const result = await validateNin(nin);
+      if (!result.isValid) {
+        toast.error(result.message || 'NIN is invalid');
+        setVerifiedNinValue(null);
+        return false;
+      }
+      setVerifiedNinValue(normalizedNin);
+      return true;
+    } catch (_error) {
+      toast.error('Unable to validate NIN at this time. Please try again.');
+      setVerifiedNinValue(null);
+      return false;
+    } finally {
+      setIsNinValidating(false);
+    }
+  };
+
   // Step 1: Create Account
   const handleCreateAccount = async () => {
     if (!businessCode) {
@@ -175,6 +208,13 @@ const AddFarmerDrawer = ({ isOpen, onClose, membershipId }: AddFarmerDrawerProps
       toast.error('Please provide first name and last name');
       return;
     }
+
+    const ninBvnError = getNinBvnValidationMessage(nin, bvn);
+    if (ninBvnError) {
+      toast.error(ninBvnError);
+      return;
+    }
+    if (!(await validateNinRemotely())) return;
 
     try {
       setIsLoading(true);
@@ -221,6 +261,13 @@ const AddFarmerDrawer = ({ isOpen, onClose, membershipId }: AddFarmerDrawerProps
       return;
     }
 
+    const ninBvnError = getNinBvnValidationMessage(nin, bvn);
+    if (ninBvnError) {
+      toast.error(ninBvnError);
+      return;
+    }
+    if (!(await validateNinRemotely())) return;
+
     try {
       setIsLoading(true);
       const params = {
@@ -250,8 +297,8 @@ const AddFarmerDrawer = ({ isOpen, onClose, membershipId }: AddFarmerDrawerProps
         ward: selectedWard.name,
         gender: '',
         dateOfBirth: '',
-        bvn: bvn || '',
-        nin: nin || '',
+        bvn: normalizeNinBvnInput(bvn) || '',
+        nin: normalizeNinBvnInput(nin) || '',
         farmerCategory: farmerCategory || '',
         yearsInAgric: 0,
         highestLevelOfEducation: '',
@@ -314,9 +361,15 @@ const AddFarmerDrawer = ({ isOpen, onClose, membershipId }: AddFarmerDrawerProps
       toast.error('Please provide first name and last name');
       return;
     }
+    const ninBvnError = getNinBvnValidationMessage(nin, bvn);
+    if (ninBvnError) {
+      toast.error(ninBvnError);
+      return;
+    }
+    if (!(await validateNinRemotely())) return;
     const payload: CreateMembershipFarmerPayload = {
-      bvn: bvn || '',
-      nin: nin || '',
+      bvn: normalizeNinBvnInput(bvn) || '',
+      nin: normalizeNinBvnInput(nin) || '',
       phoneNumber: phoneNumber || '',
       firstName: firstName.trim(),
       middleName: middleName.trim(),
@@ -357,6 +410,11 @@ const AddFarmerDrawer = ({ isOpen, onClose, membershipId }: AddFarmerDrawerProps
         }
         if (!firstName.trim() || !lastName.trim()) {
           toast.error('Please provide first name and last name');
+          return;
+        }
+        const ninBvnError = getNinBvnValidationMessage(nin, bvn);
+        if (ninBvnError) {
+          toast.error(ninBvnError);
           return;
         }
         setStep(2);
@@ -414,18 +472,31 @@ const AddFarmerDrawer = ({ isOpen, onClose, membershipId }: AddFarmerDrawerProps
               <label className="block text-[13px] text-[#686868] mb-1">NIN</label>
               <input
                 type="text"
+                inputMode="numeric"
+                autoComplete="off"
+                maxLength={NIN_BVN_DIGIT_LENGTH}
                 value={nin}
-                onChange={(e) => setNin(e.target.value)}
+                onChange={(e) => {
+                  setNin(sanitizeNinBvnDigits(e.target.value));
+                  setVerifiedNinValue(null);
+                }}
+                onBlur={() => {
+                  void validateNinRemotely();
+                }}
                 className="w-full px-3 py-2 border border-[#e4e4e6] rounded-[12px] text-[13px] focus:outline-none focus:ring-2 focus:ring-[#059669]"
                 placeholder="Enter NIN number"
               />
+              {isNinValidating && <p className="mt-1 text-[12px] text-[#686868]">Validating NIN...</p>}
             </div>
             <div>
               <label className="block text-[13px] text-[#686868] mb-1">BVN</label>
               <input
                 type="text"
+                inputMode="numeric"
+                autoComplete="off"
+                maxLength={NIN_BVN_DIGIT_LENGTH}
                 value={bvn}
-                onChange={(e) => setBvn(e.target.value)}
+                onChange={(e) => setBvn(sanitizeNinBvnDigits(e.target.value))}
                 className="w-full px-3 py-2 border border-[#e4e4e6] rounded-[12px] text-[13px] focus:outline-none focus:ring-2 focus:ring-[#059669]"
                 placeholder="Enter BVN number"
               />

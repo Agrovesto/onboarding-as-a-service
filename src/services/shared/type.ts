@@ -136,9 +136,22 @@ export interface FarmerDetailDto {
   valueChainItems: ValueChainItems[];
 }
 
+export interface MembershipInformation {
+  membershipId: number,
+  membershipName: string,
+  joinedOn: string,
+  isActive: boolean
+}
+
+export interface AgentInformation {
+  agentId: number,
+  agentName: string,
+  agentUserId: string,
+  assignedOn: string,
+  active: boolean
+}
+
 export interface FarmerProfileDto {
-
-
   location: {
     state: string;
     lga: string;
@@ -160,6 +173,16 @@ export interface FarmerProfileDto {
     isActive: boolean;
     dateRegistered: string;
   },
+  wallet: {
+    outStandingInputDebt: number,
+    nextDuePaymentAmount: number,
+    nextDuePaymentDate: string,
+    totalWalletBalance: number,
+    transactions: unknown[],
+    inputObligations: unknown[]
+},
+  agents: AgentInformation[]
+  memberships: MembershipInformation[]
   cooperativeInformation: CooperativeInformation[]
 
 }
@@ -219,6 +242,12 @@ export interface NINVerificationResponse {
   gender: string;
   middlename: string;
   photo: string;
+}
+
+export interface NinValidationResult {
+  isValid: boolean;
+  message: string;
+  rawResponse: unknown;
 }
 
 export interface FarmPlotDetails {
@@ -381,4 +410,89 @@ export interface UserModel {
   yearsInAgric: number;
   highestLevelOfEducation?: string;
   valueChainDto: ValueChainSelectionDto[];
+}
+
+export interface NINVerificationResponse {
+  status: boolean;
+  detail: string;
+  response_code: string;
+  nin_data: {
+    birthcountry: string;
+    birthdate: string;
+    birthlga: string;
+    centralID: string;
+    educationallevel: string;
+    email: string;
+    detail: string;
+    response_code: string;
+    nin_data: {
+      birthcountry: string;
+      birthdate: string;
+      birthlga: string;
+      centralID: string;
+      educationallevel: string;
+      email: string;
+      middlename: string;
+      emplymentstatus: string;
+      firstname: string;
+      nok_address2: string;
+      nok_firstname: string;
+      nok_lga: string;
+      nok_middlename: string;
+      nok_postalcode: string;
+      nok_state: string;
+      nok_surname: string;  
+      nok_town: string;
+      nspokenlang: string;
+      ospokenlang: string;
+      pfirstname: string;
+      photo: string;
+      pmiddlename: string;
+      profession: string;
+      psurname: string;
+      religion: string;
+      residence_address: string;
+      residence_Town: string;
+      residence_lga: string;
+      residence_state: string;
+      residencestatus: string;
+      self_origin_lga: string;
+      self_origin_place: string;
+      self_origin_state: string;
+      signature: string;
+      surname: string;
+      telephoneno: string;
+      title: string;
+    },
+    verification: {
+      status: string;
+      reference: string;
+    }
+  }
+}
+
+export interface WalletProviderResponse {
+  code: string;
+  succeeded: boolean;
+  message: string;
+  data: WalletProvider[];
+}
+
+export interface WalletProvider {
+  providerId: number;
+  code: string;
+  name: string;
+  status: number;
+}
+
+export type GetInputFinancingCategoriesResponse = {
+  code: string;
+  succeeded: boolean;
+  message: string;
+  data: {
+      id: number;
+      categoryName: string;
+      description: string | null;
+      businessCode: string;
+  }[];
 }
