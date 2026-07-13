@@ -1,6 +1,6 @@
  
  
-import { JSX, useEffect, useState } from "react";
+import { JSX, useState } from "react";
 import { useSelector } from "react-redux";
 import { useLocation } from "react-router-dom";
 
@@ -23,15 +23,6 @@ const DashboardLayout = (props: LayoutProps) => {
   const activeRole = useSelector(selectActiveRole);
   const location = useLocation();
 
-  useEffect(() => {
-    if (isMobileView) {
-      setSideNavVisible(false);
-    } else {
-      setSideNavVisible(true);
-    }
-  }, [isMobileView]);
-
-  
   return (
     <div className="lg:flex h-[100vh]  bg-[#F1F1F3]">
       {isMobileView || isTabletView ? (

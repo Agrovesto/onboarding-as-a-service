@@ -116,6 +116,11 @@ export const formatEquityPercent = (commitmentValue: number, totalValue: number)
 /** Default payment channel when collecting commitment via wallet provider. */
 export const DEFAULT_COMMITMENT_PAYMENT_CHANNEL = 1;
 
+export const SUBSCRIPTION_APPROVAL_STATE = {
+  APPROVED: 1,
+  REJECTED: 2,
+} as const;
+
 /**
  * Parses a user-entered currency amount string into a number.
  *
@@ -127,3 +132,53 @@ export const parseCommitmentAmountInput = (value: string): number => {
   if (normalized === '') return Number.NaN;
   return Number(normalized);
 };
+
+/** Geo coordinates captured at input release time. */
+export interface ReleaseGeoLocation {
+  latitude: number;
+  longitude: number;
+}
+
+/**
+ * Formats the release timestamp for display in the release modal.
+ *
+ * @param date - Date to format; defaults to now.
+ * @returns Human-readable timestamp string.
+ */
+export const formatReleaseTimestamp = (date: Date = new Date()): string =>
+  moment(date).format('D MMM, YYYY h:mm A');
+
+/**
+ * Resolves the agent's current geo-location for input release.
+ *
+ * @returns Latitude and longitude from the browser geolocation API.
+ * @throws When geolocation is unavailable or permission is denied.
+ */
+export const getCurrentGeoLocation = (): Promise<ReleaseGeoLocation> =>
+  new Promise((resolve, reject) => {
+    if (!navigator.geolocation) {
+      reject(new Error('Geolocation is not supported on this device.'));
+      return;
+    }
+
+    navigator.geolocation.getCurrentPosition(
+      (position) => {
+        resolve({
+          latitude: position.coords.latitude,
+          longitude: position.coords.longitude,
+        });
+      },
+      (error) => {
+        if (error.code === error.PERMISSION_DENIED) {
+          reject(new Error('Location permission denied. Enable location access to release inputs.'));
+          return;
+        }
+        reject(new Error('Unable to determine your location. Please try again.'));
+      },
+      {
+        enableHighAccuracy: true,
+        timeout: 15000,
+        maximumAge: 0,
+      },
+    );
+  });

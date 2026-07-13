@@ -132,40 +132,41 @@ export const Sidebar = (props: SidebarProps) => {
 
   return (
     <>
-      {/* Mobile/Tablet Drawer */}
-      <Transition show={props.open && !isDesktop} as={Fragment}>
-        <Dialog as="div" className="lg:hidden relative z-40" onClose={props.onClose}>
-          <Transition.Child
-            as={Fragment}
-            enter="transition-opacity ease-linear duration-300"
-            enterFrom="opacity-0"
-            enterTo="opacity-100"
-            leave="transition-opacity ease-linear duration-300"
-            leaveFrom="opacity-100"
-            leaveTo="opacity-0"
-          >
-            <div className="fixed inset-0 bg-black bg-opacity-30" />
-          </Transition.Child>
-
-          <div className="fixed inset-0 flex z-50">
+      {/* Mobile/Tablet Drawer — only mount below lg so Dialog onClose cannot
+          fire during desktop hydration and collapse the sidebar on refresh. */}
+      {!isDesktop ? (
+        <Transition show={props.open} as={Fragment}>
+          <Dialog as="div" className="relative z-40" onClose={props.onClose}>
             <Transition.Child
               as={Fragment}
-              enter="transition ease-in-out duration-300 transform"
-              enterFrom="-translate-x-full"
-              enterTo="translate-x-0"
-              leave="transition ease-in-out duration-300 transform"
-              leaveFrom="translate-x-0"
-              leaveTo="-translate-x-full"
+              enter="transition-opacity ease-linear duration-300"
+              enterFrom="opacity-0"
+              enterTo="opacity-100"
+              leave="transition-opacity ease-linear duration-300"
+              leaveFrom="opacity-100"
+              leaveTo="opacity-0"
             >
-              <Dialog.Panel className="relative w-64 bg-[#F1F1F3] h-full shadow-xl">
-                {/* Close button */}
-
-                {sidebarContent}
-              </Dialog.Panel>
+              <div className="fixed inset-0 bg-black bg-opacity-30" />
             </Transition.Child>
-          </div>
-        </Dialog>
-      </Transition>
+
+            <div className="fixed inset-0 flex z-50">
+              <Transition.Child
+                as={Fragment}
+                enter="transition ease-in-out duration-300 transform"
+                enterFrom="-translate-x-full"
+                enterTo="translate-x-0"
+                leave="transition ease-in-out duration-300 transform"
+                leaveFrom="translate-x-0"
+                leaveTo="-translate-x-full"
+              >
+                <Dialog.Panel className="relative w-64 bg-[#F1F1F3] h-full shadow-xl">
+                  {sidebarContent}
+                </Dialog.Panel>
+              </Transition.Child>
+            </div>
+          </Dialog>
+        </Transition>
+      ) : null}
 
       {/* Desktop Sidebar */}
       <div className={`hidden ${props.open ? 'lg:block' : 'lg:hidden'}`}>{sidebarContent}</div>
