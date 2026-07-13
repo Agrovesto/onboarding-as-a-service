@@ -1,25 +1,32 @@
 import { Bell, Download, Loader2 } from 'lucide-react';
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import toast from 'react-hot-toast';
-import { Link, useLocation, useParams, useSearchParams } from 'react-router-dom';
+import { Link, useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 
 import InitiateCommitmentPaymentModal from '../components/InitiateCommitmentPaymentModal';
 import InputFinancingTabBar from '../components/InputFinancingTabBar';
+import RejectSubscriptionModal from '../components/RejectSubscriptionModal';
+import ReleaseInputPackageModal from '../components/ReleaseInputPackageModal';
 import { useInputFinancingContextOptional } from '../config/InputFinancingContext';
 import type { SubscriberStatusTab } from '../data/inputFinancingMockData';
 import { downloadInputFinancingLetter } from '../utils/downloadInputFinancingLetter';
 import {
+  formatInputFinancingDate,
+  SUBSCRIPTION_APPROVAL_STATE,
   SUBSCRIBER_STATUS_LABELS,
   SUBSCRIBER_STATUS_TO_VIEW_TYPE,
 } from '../utils/inputFinancingHelpers';
 
+import AgentRejectedApplicationSummary from './tabs/AgentRejectedApplicationSummary';
 import FinancingSnapshotTab from './tabs/FinancingSnapshotTab';
 import PackageFinancingSummaryTab from './tabs/PackageFinancingSummaryTab';
 import PackageInputsBreakdownTab from './tabs/PackageInputsBreakdownTab';
+import PendingApprovalFinancingOverview from './tabs/PendingApprovalFinancingOverview';
 import RepaymentHistoryTab from './tabs/RepaymentHistoryTab';
 
 import { useAppSelector } from '@/hooks';
 import {
+  approveSubscriberForInputFinancing,
   sendCommitmentReminderForInputFinancing,
   getSubscriptionDetailForInputFinancing,
 } from '@/services/organization/input-financing/inputfinancing.service';
@@ -55,6 +62,7 @@ type LocationState = {
   subscriberName?: string;
   packageName?: string;
   subscriberUserId?: string;
+  subscribedOn?: string;
 };
 
 const OUTLINE_ACTION_CLASS =
@@ -66,7 +74,8 @@ const PRIMARY_ACTION_CLASS =
 const InputFinancingSubscriberDetailPage: React.FC = () => {
   const { subscriptionId: subscriptionIdParam } = useParams<{ subscriptionId: string }>();
   const businessCode = useAppSelector(selectBusinessCode);
-  const { isAgent, getListPath } = useInputFinancingContextOptional();
+  const { isAgent, isOrganization, getListPath } = useInputFinancingContextOptional();
+  const navigate = useNavigate();
 
   const [searchParams] = useSearchParams();
   const location = useLocation();
@@ -85,7 +94,10 @@ const InputFinancingSubscriberDetailPage: React.FC = () => {
   const [error, setError] = useState<string | null>(null);
   const [isSendingReminder, setIsSendingReminder] = useState<boolean>(false);
   const [isDownloadingLetter, setIsDownloadingLetter] = useState<boolean>(false);
+  const [isApprovingOrRejecting, setIsApprovingOrRejecting] = useState<boolean>(false);
   const [isPaymentModalOpen, setIsPaymentModalOpen] = useState<boolean>(false);
+  const [isRejectModalOpen, setIsRejectModalOpen] = useState<boolean>(false);
+  const [isReleaseModalOpen, setIsReleaseModalOpen] = useState<boolean>(false);
 
   const statusTab = useMemo((): SubscriberStatusTab | null => {
     const match = Object.entries(SUBSCRIBER_STATUS_TO_VIEW_TYPE).find(
@@ -120,8 +132,18 @@ const InputFinancingSubscriberDetailPage: React.FC = () => {
     [isAgent, viewType, statusTab],
   );
 
+  const isAgentRejected = useMemo(
+    (): boolean =>
+      isAgent &&
+      (viewType === SubscriberType.DEFAULTED || statusTab === 'rejected'),
+    [isAgent, viewType, statusTab],
+  );
+
   const isAgentStatusDetail =
-    isAgentPendingApproval || isAgentPendingCommitment || isAgentCommitmentPaid;
+    isAgentPendingApproval || isAgentPendingCommitment || isAgentCommitmentPaid || isAgentRejected;
+  const isOrgPendingApproval =
+    isOrganization &&
+    (viewType === SubscriberType.PENDING_APPROVAL || statusTab === 'pending-approval');
 
   const detailTabs = useMemo(() => {
     if (isAgentPendingApproval) return AGENT_PENDING_APPROVAL_DETAIL_TABS;
@@ -138,6 +160,12 @@ const InputFinancingSubscriberDetailPage: React.FC = () => {
     const fromApi = detail?.package?.packageName ?? detail?.subscriber.package;
     return fromApi ?? locationState.packageName ?? '—';
   }, [detail?.package?.packageName, detail?.subscriber.package, locationState.packageName]);
+
+  const submissionDate = useMemo((): string => {
+    const rawDate = locationState.subscribedOn ?? detail?.subscriber.enrollmentDate;
+    if (rawDate == null || rawDate.trim() === '') return '—';
+    return formatInputFinancingDate(rawDate);
+  }, [detail?.subscriber.enrollmentDate, locationState.subscribedOn]);
 
   const listPath = getListPath();
 
@@ -237,8 +265,55 @@ const InputFinancingSubscriberDetailPage: React.FC = () => {
   }, []);
 
   const handleReleaseInputs = useCallback((): void => {
-    toast('Release inputs is not available yet.');
-  }, []);
+    if (!subscriberUserId) {
+      toast.error('Missing subscriber identifier. Please return to the subscribers list and try again.');
+      return;
+    }
+    setIsReleaseModalOpen(true);
+  }, [subscriberUserId]);
+
+  const handleApproveOrReject = useCallback(
+    async (approvalState: number, rejectionReason: string): Promise<void> => {
+      if (!businessCode || !Number.isFinite(subscriptionId) || subscriptionId <= 0) return;
+      if (!subscriberUserId) {
+        toast.error('Missing subscriber identifier. Please return to the subscribers list and try again.');
+        return;
+      }
+      if (isApprovingOrRejecting) return;
+
+      setIsApprovingOrRejecting(true);
+      try {
+        const response = await approveSubscriberForInputFinancing(
+          { businessCode },
+          subscriptionId,
+          subscriberUserId,
+          { approvalState, rejectionReason },
+        );
+        if (!response.succeeded) {
+          toast.error(response.message || 'Unable to update subscription approval.');
+          return;
+        }
+
+        toast.success(response.message || 'Subscription review updated.');
+        void navigate(getListPath());
+      } catch (approvalError) {
+        console.error('Failed to update subscription approval', approvalError);
+        toast.error(getApiErrorMessage(approvalError, 'Unable to update subscription approval.'));
+      } finally {
+        setIsApprovingOrRejecting(false);
+      }
+    },
+    [businessCode, subscriptionId, subscriberUserId, isApprovingOrRejecting, navigate, getListPath],
+  );
+
+  const handleApprove = useCallback(async (): Promise<void> => {
+    await handleApproveOrReject(SUBSCRIPTION_APPROVAL_STATE.APPROVED, '');
+  }, [handleApproveOrReject]);
+
+  const handleReject = useCallback(async (rejectionReason: string): Promise<void> => {
+    await handleApproveOrReject(SUBSCRIPTION_APPROVAL_STATE.REJECTED, rejectionReason);
+    setIsRejectModalOpen(false);
+  }, [handleApproveOrReject]);
 
   const showOrgPendingCommitmentActions =
     !isAgentPendingCommitment &&
@@ -251,6 +326,8 @@ const InputFinancingSubscriberDetailPage: React.FC = () => {
     !isAgentCommitmentPaid &&
     (viewType === SubscriberType.ACTIVE || statusTab === 'active');
   const showDefaultActions =
+    !isOrgPendingApproval &&
+    !isAgentRejected &&
     !isAgentPendingApproval &&
     !isAgentPendingCommitment &&
     !isAgentCommitmentPaid &&
@@ -286,6 +363,46 @@ const InputFinancingSubscriberDetailPage: React.FC = () => {
         return null;
     }
   }, [activeTab, detail, isAgentCommitmentPaid]);
+
+  const detailSectionContent = useMemo((): React.ReactNode => {
+    if (detail == null) return null;
+
+    if (isAgentRejected) {
+      return (
+        <AgentRejectedApplicationSummary
+          packageData={detail.package}
+          subscriber={detail.subscriber}
+          packageName={packageName}
+        />
+      );
+    }
+
+    if (isOrgPendingApproval) {
+      return <PendingApprovalFinancingOverview packageData={detail.package} />;
+    }
+
+    return (
+      <section className="rounded-[16px] border border-[#efeff3] bg-white">
+        <div className="px-4 pt-4">
+          <InputFinancingTabBar
+            items={detailTabs}
+            activeTab={activeTab}
+            onTabChange={setActiveTab}
+            variant="secondary"
+          />
+        </div>
+        {tabContent}
+      </section>
+    );
+  }, [
+    activeTab,
+    detail,
+    detailTabs,
+    isAgentRejected,
+    isOrgPendingApproval,
+    packageName,
+    tabContent,
+  ]);
 
   if (!Number.isFinite(subscriptionId) || subscriptionId <= 0) {
     return (
@@ -339,6 +456,47 @@ const InputFinancingSubscriberDetailPage: React.FC = () => {
         {!loading && !error && detail ? (
           <div className="flex flex-col gap-4">
             <section className="rounded-[16px] border border-[#efeff3] bg-white shadow-[0px_1px_2px_0px_rgba(229,229,229,0.38)]">
+              {isAgentRejected ? (
+                <div className="flex flex-col gap-6 px-[24px] py-[20px]">
+                  <div className="flex flex-col gap-4 sm:flex-row sm:items-center">
+                    <div className="flex items-center justify-center">
+                      <svg
+                        width="67"
+                        height="67"
+                        viewBox="0 0 67 67"
+                        fill="none"
+                        xmlns="http://www.w3.org/2000/svg"
+                      >
+                        <circle cx="33.5" cy="33.5" r="33.5" fill="#EFEFF3" />
+                        <path
+                          d="M29.8956 31.9975C28.8959 30.9978 28.396 29.796 28.396 28.3921C28.396 26.9882 28.8959 25.7864 29.8956 24.7867C30.8953 23.787 32.0971 23.2871 33.501 23.2871C34.9049 23.2871 36.1067 23.787 37.1064 24.7867C38.1062 25.7864 38.606 26.9882 38.606 28.3921C38.606 29.796 38.1062 30.9978 37.1064 31.9975C36.1067 32.9972 34.9049 33.4971 33.501 33.4971C32.0971 33.4971 30.8953 32.9972 29.8956 31.9975ZM23.291 43.7071V40.1336C23.291 39.4104 23.4771 38.7457 23.8494 38.1395C24.2216 37.5333 24.7162 37.0706 25.333 36.7515C26.6518 36.0922 27.9919 35.5976 29.3532 35.2679C30.7145 34.9382 32.0971 34.7734 33.501 34.7734C34.9049 34.7734 36.2875 34.9382 37.6488 35.2679C39.0102 35.5976 40.3502 36.0922 41.669 36.7515C42.2859 37.0706 42.7804 37.5333 43.1527 38.1395C43.5249 38.7457 43.711 39.4104 43.711 40.1336V43.7071H23.291Z"
+                          fill="#686868"
+                        />
+                      </svg>
+                    </div>
+                    <div>
+                      <p className="text-[13px] text-[#9ca3af]">Subscriber</p>
+                      <h1 className="text-[16px] font-medium text-[#1e1e1e]">{subscriberName}</h1>
+                    </div>
+                  </div>
+
+                  <div className="grid gap-4 sm:grid-cols-3">
+                    <div>
+                      <p className="text-[12px] text-[#9ca3af]">Submission Date</p>
+                      <p className="text-[14px] font-medium text-[#1e1e1e]">{submissionDate}</p>
+                    </div>
+                    <div>
+                      <p className="text-[12px] text-[#9ca3af]">Rejection Date</p>
+                      <p className="text-[14px] font-medium text-[#1e1e1e]">—</p>
+                    </div>
+                    <div>
+                      <p className="text-[12px] text-[#9ca3af]">Rejected By</p>
+                      <p className="text-[14px] font-medium text-[#1e1e1e]">Organization</p>
+                    </div>
+                  </div>
+                </div>
+              ) : (
+                <>
               <div className="flex flex-wrap items-start justify-between gap-4 px-[24px] py-[20px]">
                 <div className="flex flex-col gap-4 sm:flex-row sm:items-center">
                   <div className="flex items-center justify-center">
@@ -363,6 +521,46 @@ const InputFinancingSubscriberDetailPage: React.FC = () => {
                 </div>
 
                 <div className="flex flex-wrap items-center gap-3">
+                  {isOrgPendingApproval ? (
+                    <>
+                      <button
+                        type='button'
+                        onClick={() => void handleDownloadLetter('commission')}
+                        disabled={isDownloadingLetter || isApprovingOrRejecting}
+                        className={OUTLINE_ACTION_CLASS}
+                      >
+                        <Download className='h-4 w-4' />
+                        Download commission letter
+                      </button>
+                      <button
+                        type='button'
+                        onClick={() => setIsRejectModalOpen(true)}
+                        disabled={isApprovingOrRejecting}
+                        className='inline-flex items-center justify-center gap-2 rounded-[12px] border border-[#ff383c] bg-white px-4 py-2 text-[13px] font-medium text-[#ff383c] hover:bg-[#fff5f5] disabled:opacity-50'
+                      >
+                        <svg width="16" height="16" viewBox="0 0 16 16" fill="none" xmlns="http://www.w3.org/2000/svg">
+                          <path d="M14.6663 8.00065C14.6663 4.31875 11.6815 1.33398 7.99967 1.33398C4.31777 1.33398 1.33301 4.31875 1.33301 8.00065C1.33301 11.6825 4.31777 14.6673 7.99967 14.6673C11.6815 14.6673 14.6663 11.6825 14.6663 8.00065Z" stroke="#FF383C" strokeWidth="0.866667" strokeLinecap="round" strokeLinejoin="round" />
+                          <path d="M9.9996 10L6 6M6.00043 10L10 6" stroke="#FF383C" strokeWidth="0.866667" strokeLinecap="round" strokeLinejoin="round" />
+                        </svg>
+
+                        Reject
+                      </button>
+                      <button
+                        type='button'
+                        onClick={() => void handleApprove()}
+                        disabled={isApprovingOrRejecting}
+                        className={PRIMARY_ACTION_CLASS}
+                      >
+                        <svg width="16" height="16" viewBox="0 0 16 16" fill="none" xmlns="http://www.w3.org/2000/svg">
+                          <path d="M14.6663 8.00065C14.6663 4.31875 11.6815 1.33398 7.99967 1.33398C4.31777 1.33398 1.33301 4.31875 1.33301 8.00065C1.33301 11.6825 4.31777 14.6673 7.99967 14.6673C11.6815 14.6673 14.6663 11.6825 14.6663 8.00065Z" stroke="white" strokeWidth="0.866667" />
+                          <path d="M5.33301 8.33333L6.99967 10L10.6663 6" stroke="white" strokeWidth="0.866667" strokeLinecap="round" strokeLinejoin="round" />
+                        </svg>
+
+                        {isApprovingOrRejecting ? 'Approving...' : 'Approve'}
+                      </button>
+                    </>
+                  ) : null}
+
                   {isAgentCommitmentPaid ? (
                     <button
                       type="button"
@@ -533,10 +731,19 @@ const InputFinancingSubscriberDetailPage: React.FC = () => {
                       {detail.subscriber.location || '—'}
                     </p>
                   </div>
-                  <div>
-                    <p className="text-[12px] text-[#9ca3af]">Package</p>
-                    <p className="text-[14px] font-medium text-[#1e1e1e]">{packageName}</p>
-                  </div>
+                  {isOrgPendingApproval ? (
+                    <div>
+                      <p className='text-[12px] text-[#9ca3af]'>Enrollment Date</p>
+                      <p className='text-[14px] font-medium text-[#1e1e1e]'>
+                        {formatInputFinancingDate(detail.subscriber.enrollmentDate)}
+                      </p>
+                    </div>
+                  ) : (
+                    <div>
+                      <p className="text-[12px] text-[#9ca3af]">Package</p>
+                      <p className="text-[14px] font-medium text-[#1e1e1e]">{packageName}</p>
+                    </div>
+                  )}
                   {isAgentStatusDetail ? (
                     <div>
                       <p className="text-[12px] text-[#9ca3af]">Warehouse Assigned</p>
@@ -547,19 +754,11 @@ const InputFinancingSubscriberDetailPage: React.FC = () => {
                   ) : null}
                 </div>
               </div>
+                </>
+              )}
             </section>
 
-            <section className="rounded-[16px] border border-[#efeff3] bg-white">
-              <div className="px-4 pt-4">
-                <InputFinancingTabBar
-                  items={detailTabs}
-                  activeTab={activeTab}
-                  onTabChange={setActiveTab}
-                  variant="secondary"
-                />
-              </div>
-              {tabContent}
-            </section>
+            {detailSectionContent}
           </div>
         ) : null}
       </div>
@@ -576,6 +775,28 @@ const InputFinancingSubscriberDetailPage: React.FC = () => {
         outstandingBalance={detail?.financingSnapshot.commitmentOutstandingBalance ?? 0}
         onClose={() => setIsPaymentModalOpen(false)}
         onSuccess={() => void loadDetail()}
+      />
+
+      <RejectSubscriptionModal
+        isOpen={isRejectModalOpen}
+        subscriberName={subscriberName}
+        isSubmitting={isApprovingOrRejecting}
+        onCancel={() => setIsRejectModalOpen(false)}
+        onConfirm={(rejectionReason) => void handleReject(rejectionReason)}
+      />
+
+      <ReleaseInputPackageModal
+        isOpen={isReleaseModalOpen}
+        businessCode={businessCode}
+        subscriptionId={subscriptionId}
+        subscriberUserId={subscriberUserId || null}
+        subscriberName={subscriberName}
+        packageName={packageName}
+        subscriber={detail?.subscriber}
+        packageData={detail?.package ?? undefined}
+        financingSnapshot={detail?.financingSnapshot}
+        onClose={() => setIsReleaseModalOpen(false)}
+        onSuccess={() => void navigate(getListPath())}
       />
     </div>
   );

@@ -1,25 +1,31 @@
-import { useEffect, useState } from "react";
+import { useEffect, useState } from 'react';
 
 type QueryProps = string;
 
-export const useMediaQuery = (query: QueryProps) => {
-  const [match, setMatch] = useState(false);
-   
+/**
+ * Subscribes to a CSS media query and returns whether it currently matches.
+ * Initializes synchronously from `window.matchMedia` so layout decisions are
+ * correct on the first render after refresh.
+ */
+export const useMediaQuery = (query: QueryProps): boolean => {
+  const [match, setMatch] = useState<boolean>(() => {
+    if (typeof window === 'undefined') {
+      return false;
+    }
+    return window.matchMedia(query).matches;
+  });
 
   useEffect(() => {
     const media = window.matchMedia(query);
 
-    if (media.matches !== match) {
-      setMatch(media.matches);
-    }
-
-    const listener = () => {
+    const listener = (): void => {
       setMatch(media.matches);
     };
 
-    media.addEventListener("change", listener);
-    return () => media.removeEventListener("change", listener);
-  }, [match, query]);
+    listener();
+    media.addEventListener('change', listener);
+    return () => media.removeEventListener('change', listener);
+  }, [query]);
 
   return match;
 };

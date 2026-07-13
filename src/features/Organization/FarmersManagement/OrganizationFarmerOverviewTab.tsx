@@ -399,7 +399,7 @@ const OrganizationFarmerOverviewTab = ({
               onClick={onOpenAssignAgent}
               className="inline-flex items-center justify-center rounded-[12px] bg-[#059669] px-4 py-2 text-[13px] font-medium text-white transition-colors hover:bg-[#047857]"
             >
-              Assign agent
+              Assign agents
             </button>
           </div>
         )}

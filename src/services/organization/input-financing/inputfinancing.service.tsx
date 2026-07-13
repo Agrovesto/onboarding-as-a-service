@@ -1,4 +1,4 @@
-import { ActionResponse, AddSubscriberToInputPackagePayload, ApproveSubscriberForInputFinancingPayload, ChangePackageInputPayload, CreatePackagePayload, CreatePackageResponse, GetInputFinancingDashboardResponse, GetPackagesDetailsResponse, GetPackagesResponse, GetSubscribersForInputFinancingResponse, GetSubscriptionDetailForInputFinancingResponse, InitiateCommitmentPaymentPayload, ReviewSubscriptionForInputFinancingResponse } from './inputfinancing.service.types';
+import { ActionResponse, AddSubscriberToInputPackagePayload, ApproveSubscriberForInputFinancingPayload, ChangePackageInputPayload, CreatePackagePayload, CreatePackageResponse, DisburseInputForInputFinancingPayload, GetInputFinancingDashboardResponse, GetPackagesDetailsResponse, GetPackagesResponse, GetSubscribersForInputFinancingResponse, GetSubscriptionDetailForInputFinancingResponse, InitiateCommitmentPaymentPayload, ReviewSubscriptionForInputFinancingResponse } from './inputfinancing.service.types';
 
 import { API } from '@/config';
 import { ExportFormat, SubscriberType } from '@/utils/functions/Enums';
@@ -53,8 +53,10 @@ export const addSubscriberToInputFinancing = async (params: { businessCode: stri
     return response.data;
 }
 
-export const getSubscribersForInputFinancing = async (params: { businessCode: string, viewType: SubscriberType }) => {
-    const response = await API.get<GetSubscribersForInputFinancingResponse>(`/api/v2/input-financing/get-subscribers?businessCode=${params.businessCode}&viewType=${params.viewType}`);
+export const getSubscribersForInputFinancing = async (params: { businessCode: string, viewType: SubscriberType, pageNumber?: number, pageSize?: number }) => {
+    const pageNumberQuery = params.pageNumber != null ? `&pageNumber=${params.pageNumber}` : '';
+    const pageSizeQuery = params.pageSize != null ? `&pageSize=${params.pageSize}` : '';
+    const response = await API.get<GetSubscribersForInputFinancingResponse>(`/api/v2/input-financing/get-subscribers?businessCode=${params.businessCode}&viewType=${params.viewType}${pageNumberQuery}${pageSizeQuery}`);
     return response.data;
 }
 export const getSubscriptionDetailForInputFinancing = async (params: { businessCode: string }, subscriptionId: number, viewType: SubscriberType) => {
@@ -105,6 +107,35 @@ export const getInputFinancingDashboard = async (params: { businessCode: string 
 export const initiateCommitmentPaymentForInputFinancing = async (params: { businessCode: string }, subscriptionId: number, subscriberUserId: string, payload: InitiateCommitmentPaymentPayload) => {
     const env = import.meta.env.VITE_DEMO as string;
     const response = await API.post<ActionResponse>(`/api/v2/input-financing/subscription/commitment/initiate-payment?businessCode=${params.businessCode}&env=${env}&subscriptionId=${subscriptionId}&subscriberUserId=${subscriberUserId}`, payload);
+    return response.data;
+}
+
+/**
+ * Releases input package to a subscriber after commitment is confirmed.
+ * Sends multipart form-data with warehouse, NIN, face image, and geo coordinates.
+ */
+export const disburseInputForInputFinancing = async (
+    params: { businessCode: string },
+    subscriptionId: number,
+    subscriberUserId: string,
+    payload: DisburseInputForInputFinancingPayload,
+): Promise<ActionResponse> => {
+    const formData = new FormData();
+    formData.append('warehouseId', String(payload.warehouseId));
+    formData.append('nin', payload.nin);
+    formData.append('userImage', payload.userImage);
+    formData.append('latitude', String(payload.latitude));
+    formData.append('longitude', String(payload.longitude));
+
+    const response = await API.post<ActionResponse>(
+        `/api/v2/input-financing/disburse-input?businessCode=${params.businessCode}&subscriptionId=${subscriptionId}&subscriberUserId=${subscriberUserId}`,
+        formData,
+        {
+            headers: {
+                'Content-Type': 'multipart/form-data',
+            },
+        },
+    );
     return response.data;
 }
 
