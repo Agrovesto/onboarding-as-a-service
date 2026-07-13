@@ -218,10 +218,10 @@ const ViewOrganizationAgent = () => {
     setActivityPageNumber(1);
   }, [agentUserId]);
 
-  const headerStatus = useMemo(() => {
-    const hasRole = (agentDetails?.roles.length ?? 0) > 0;
-    return hasRole ? 'Active' : 'Inactive';
-  }, [agentDetails?.roles.length]);
+  // const headerStatus = useMemo(() => {
+  //   const hasRole = (agentDetails?.roles.length ?? 0) > 0;
+  //   return hasRole ? 'Active' : 'Inactive';
+  // }, [agentDetails?.roles.length]);
 
   const assignedLocationIds = useMemo(
     () => agentDetails?.locations.map((loc) => loc.locationId) ?? [],
@@ -334,7 +334,7 @@ const ViewOrganizationAgent = () => {
           </div>
         </div>
 
-        <div className="px-6">
+        <div className="px-6 pb-6">
           {tabLoading && <PageState text="Loading tab data..." />}
           {!tabLoading && tabError && (
             <div className="rounded-[12px] border border-[#F0D2D2] bg-[#FFF7F7] p-4 text-[13px] text-[#D14343]">

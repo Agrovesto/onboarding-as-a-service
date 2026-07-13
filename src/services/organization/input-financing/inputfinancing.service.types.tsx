@@ -328,3 +328,12 @@ export type InitiateCommitmentPaymentPayload = {
     paymentChannel: number;
     walletProviderId: number;
 }
+
+/** Multipart payload for releasing/disburseing input package to a subscriber. */
+export type DisburseInputForInputFinancingPayload = {
+    warehouseId: number;
+    nin: string;
+    userImage: File;
+    latitude: number;
+    longitude: number;
+}

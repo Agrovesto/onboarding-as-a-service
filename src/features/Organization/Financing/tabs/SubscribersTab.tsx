@@ -77,6 +77,7 @@ const SubscribersTab: React.FC<SubscribersTabProps> = ({
   const [exporting, setExporting] = useState<boolean>(false);
   const [internalAddSubscriberOpen, setInternalAddSubscriberOpen] = useState<boolean>(false);
   const [pageNumber, setPageNumber] = useState<number>(1);
+  const [totalPages, setTotalPages] = useState<number>(1);
   const [reviewSubscriptionId, setReviewSubscriptionId] = useState<number | null>(null);
   const [reviewSubscriberName, setReviewSubscriberName] = useState<string>('');
   const [paymentRow, setPaymentRow] = useState<SubscriberRow | null>(null);
@@ -103,21 +104,28 @@ const SubscribersTab: React.FC<SubscribersTabProps> = ({
       const response = await getSubscribersForInputFinancing({
         businessCode,
         viewType: SUBSCRIBER_STATUS_TO_VIEW_TYPE[activeStatusTab],
+        pageNumber,
+        pageSize,
       });
       if (!response.succeeded) {
         setError(response.message || 'Unable to load subscribers.');
         setSubscribers([]);
+        setTotalPages(1);
         return;
       }
       setSubscribers(Array.isArray(response.data) ? response.data : []);
+      setTotalPages(
+        typeof response.totalPages === 'number' && response.totalPages > 0 ? response.totalPages : 1,
+      );
     } catch (fetchError) {
       console.error('Failed to fetch input financing subscribers', fetchError);
       setError('Unable to load subscribers.');
       setSubscribers([]);
+      setTotalPages(1);
     } finally {
       setLoading(false);
     }
-  }, [businessCode, activeStatusTab]);
+  }, [businessCode, activeStatusTab, pageNumber]);
 
   useEffect(() => {
     void fetchSubscribers();
@@ -126,16 +134,6 @@ const SubscribersTab: React.FC<SubscribersTabProps> = ({
   useEffect(() => {
     setPageNumber(1);
   }, [activeStatusTab]);
-
-  const totalPages = useMemo(
-    () => Math.max(1, Math.ceil(subscribers.length / pageSize)),
-    [subscribers.length],
-  );
-
-  const paginatedSubscribers = useMemo(
-    () => subscribers.slice((pageNumber - 1) * pageSize, pageNumber * pageSize),
-    [subscribers, pageNumber],
-  );
 
   const handlePageChange = (nextPage: number): void => {
     if (nextPage < 1 || nextPage > totalPages) return;
@@ -194,6 +192,7 @@ const SubscribersTab: React.FC<SubscribersTabProps> = ({
           subscriberName: row.subscriberName,
           packageName: row.packageName,
           subscriberUserId: row.subscriberUserId,
+          subscribedOn: row.subscribedOn,
         },
       },
     );
@@ -333,7 +332,7 @@ const SubscribersTab: React.FC<SubscribersTabProps> = ({
                   </td>
                 </tr>
               )}
-              {!loading && !error && paginatedSubscribers.length === 0 && (
+              {!loading && !error && subscribers.length === 0 && (
                 <tr>
                   <td className="p-6 text-center text-[13px] text-[#686868]" colSpan={columnCount}>
                     No subscribers found.
@@ -342,7 +341,7 @@ const SubscribersTab: React.FC<SubscribersTabProps> = ({
               )}
               {!loading &&
                 !error &&
-                paginatedSubscribers.map((row, index) => (
+                subscribers.map((row, index) => (
                   <tr
                     key={`${row.subscriptionId}-${row.subscriberUserId}`}
                     className="hover:bg-[#fafafa]"
