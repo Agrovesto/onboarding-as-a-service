@@ -1,167 +1,180 @@
-name: CI Pipeline
+name: CI - PR Quality Gate
 
 on:
   pull_request:
-    branches: [staging]
+    branches:
+      - staging
 
 concurrency:
-  group: ${{ github.workflow }}-${{ github.ref || github.run_id }}
+  group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
 
 env:
-  SONAR_PROJECT: onboarding-as-a-service
   NODE_VERSION: '22.x'
+  SONAR_PROJECT_KEY: onboarding-as-a-service
 
 jobs:
-  sonarqube-analysis:
-    runs-on: ubuntu-latest
+  # ============================================================
+  # ✅ BUILD, TEST, SONAR + QUALITY GATE (ON PR REVIEW)
+  # This is the merge gate for staging. Deploy is handled entirely
+  # by Amplify's own build-on-push, so no deploy steps live here.
+  # ============================================================
+  pr-quality-check:
     if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
     environment: dev
 
     steps:
       - name: Checkout code
-        uses: actions/checkout@93cb6efe18208431cddfb8368fd83d5badbf9bfd
+        uses: actions/checkout@93cb6efe18208431cddfb8368fd83d5badbf9bfd # v5.0.1
         with:
-          fetch-depth: 0
+          fetch-depth: 0   # required so Sonar can do blame/history analysis
 
       - name: Setup Node.js
-        uses: actions/setup-node@39370e3970a6d050c480ffad4ff0ed4d3fdee5af
+        uses: actions/setup-node@39370e3970a6d050c480ffad4ff0ed4d3fdee5af # v4
         with:
           node-version: ${{ env.NODE_VERSION }}
           cache: 'npm'
 
-      - name: Cache SonarQube packages
-        uses: actions/cache@5a3ec84eff668545956fd18022155c47e93e2684
+      # Single cache step. The old pipeline cached ~/.sonar/cache twice
+      # with two different keys/action versions - redundant and confusing.
+      - name: Cache SonarQube scanner
+        uses: actions/cache@5a3ec84eff668545956fd18022155c47e93e2684 # v4
         with:
-            path: ~/.sonar/cache
-            key: sonar-${{ runner.os }}
-            restore-keys: sonar-${{ runner.os }}
+          path: ~/.sonar/cache
+          key: sonar-${{ runner.os }}
+          restore-keys: sonar-${{ runner.os }}
 
       - name: Install dependencies
         run: npm ci --legacy-peer-deps
-
-      - name: Run tests with coverage
-        run: npm run test -- --coverage --watchAll=false
-        continue-on-error: true  # Coverage upload should still run on test failure
 
       - name: Get package version
         id: pkg_version
         run: |
           VERSION=$(node -p "require('./package.json').version")
-          echo "VERSION=$VERSION" >> $GITHUB_ENV
+          echo "VERSION=$VERSION" >> "$GITHUB_ENV"
           echo "Package version: $VERSION"
 
-      - name: SonarQube Scan
-        uses: sonarsource/sonarqube-scan-action@fd88b7d7ccbaefd23d8f36f73b59db7a3d246602
+      - name: Build
+        run: npm run build
+
+      # continue-on-error is intentional here so coverage still uploads
+      # even on failing tests - but we now explicitly verify the lcov
+      # file exists afterward instead of silently trusting it appeared.
+      - name: Run tests with coverage
+        run: npm run test -- --coverage --watchAll=false
+        continue-on-error: true
+
+      - name: Verify coverage report exists
+        run: |
+          if [ ! -f "coverage/lcov.info" ]; then
+            echo "❌ coverage/lcov.info not found - tests likely failed before generating coverage."
+            exit 1
+          fi
+          echo "✅ Coverage report found."
+
+      - name: SonarQube scan
+        uses: sonarsource/sonarqube-scan-action@fd88b7d7ccbaefd23d8f36f73b59db7a3d246602 # v4
         env:
           SONAR_HOST_URL: ${{ secrets.SONAR_HOST_URL }}
-          SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}           # ✅ Fixed secret name
+          SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
         with:
           args: >
-            -Dsonar.projectKey=${{ env.SONAR_PROJECT }}
+            -Dsonar.projectKey=${{ env.SONAR_PROJECT_KEY }}
             -Dsonar.sources=src
-            -Dsonar.tests=src
             -Dsonar.test.inclusions=**/*.test.ts,**/*.test.tsx,**/*.spec.ts,**/*.spec.tsx
             -Dsonar.javascript.lcov.reportPaths=coverage/lcov.info
             -Dsonar.exclusions=**/node_modules/**,**/build/**,**/dist/**,**/coverage/**,**/*.config.js,**/*.config.ts
             -Dsonar.projectVersion=${{ env.VERSION }}
 
-      # ✅ Removed hardcoded sleep - polling loop handles waiting
-
+      # ✅ FIXED: the original pipeline polled qualitygates/project_status
+      # on a timer immediately after the scan action returned. The scan
+      # action only confirms the report was *uploaded*, not *processed* -
+      # so that loop could read the PREVIOUS analysis's status and pass
+      # a broken PR. This version polls the Compute Engine task by its
+      # actual task ID (from report-task.txt) until it's SUCCESS/FAILED,
+      # and only then checks the quality gate.
       - name: Check SonarQube Quality Gate
         id: sonarqube_quality_gate
         env:
           SONAR_HOST_URL: ${{ secrets.SONAR_HOST_URL }}
-          SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}           # ✅ Fixed secret name
+          SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
         run: |
-          PROJECT_KEY="${{ env.SONAR_PROJECT }}"
+          REPORT_FILE=".scannerwork/report-task.txt"
+          if [ ! -f "$REPORT_FILE" ]; then
+            echo "❌ $REPORT_FILE not found - scanner may not have run correctly."
+            echo "QUALITY_GATE_STATUS=error" >> "$GITHUB_OUTPUT"
+            exit 1
+          fi
+
+          CE_TASK_ID=$(grep -oP 'ceTaskId=\K.*' "$REPORT_FILE")
+          echo "Compute Engine task ID: $CE_TASK_ID"
+
           MAX_ATTEMPTS=30
           ATTEMPT=0
+          TASK_STATUS="PENDING"
 
           while [ $ATTEMPT -lt $MAX_ATTEMPTS ]; do
-            RESPONSE=$(curl -s -u "${SONAR_TOKEN}:" \
-              "${SONAR_HOST_URL}/api/qualitygates/project_status?projectKey=${PROJECT_KEY}")
+            TASK_STATUS=$(curl -s -u "${SONAR_TOKEN}:" \
+              "${SONAR_HOST_URL}/api/ce/task?id=${CE_TASK_ID}" | jq -r '.task.status')
+            echo "Attempt $((ATTEMPT+1))/$MAX_ATTEMPTS - Task status: $TASK_STATUS"
 
-            STATUS=$(echo "$RESPONSE" | jq -r '.projectStatus.status')
-            echo "Attempt $((ATTEMPT+1))/$MAX_ATTEMPTS - Quality Gate Status: $STATUS"
-
-            if [ "$STATUS" = "OK" ] || [ "$STATUS" = "NONE" ]; then
-              echo "✅ Quality Gate passed!"
-              echo "QUALITY_GATE_STATUS=passed" >> $GITHUB_OUTPUT
-              exit 0
-            elif [ "$STATUS" = "ERROR" ]; then
-              echo "❌ Quality Gate failed!"
-              echo "$RESPONSE" | jq '.projectStatus.conditions'
-              echo "QUALITY_GATE_STATUS=failed" >> $GITHUB_OUTPUT
+            if [ "$TASK_STATUS" = "SUCCESS" ]; then
+              break
+            elif [ "$TASK_STATUS" = "FAILED" ] || [ "$TASK_STATUS" = "CANCELED" ]; then
+              echo "❌ Analysis task failed with status: $TASK_STATUS"
+              echo "QUALITY_GATE_STATUS=failed" >> "$GITHUB_OUTPUT"
               exit 1
-            elif [ "$STATUS" = "WARN" ]; then
-              echo "⚠️ Quality Gate warning"
-              echo "QUALITY_GATE_STATUS=warning" >> $GITHUB_OUTPUT
-              exit 0
             fi
 
             sleep 5
             ATTEMPT=$((ATTEMPT+1))
           done
 
-          echo "⚠️ Timeout waiting for Quality Gate"
-          echo "QUALITY_GATE_STATUS=timeout" >> $GITHUB_OUTPUT
-          exit 1                                            # ✅ Timeout also fails the job
-        # ✅ Removed continue-on-error
+          if [ "$TASK_STATUS" != "SUCCESS" ]; then
+            echo "⚠️ Timeout waiting for analysis to finish processing."
+            echo "QUALITY_GATE_STATUS=timeout" >> "$GITHUB_OUTPUT"
+            exit 1
+          fi
+
+          RESPONSE=$(curl -s -u "${SONAR_TOKEN}:" \
+            "${SONAR_HOST_URL}/api/qualitygates/project_status?projectKey=${SONAR_PROJECT_KEY}")
+          STATUS=$(echo "$RESPONSE" | jq -r '.projectStatus.status')
+          echo "Quality Gate Status: $STATUS"
+
+          if [ "$STATUS" = "OK" ] || [ "$STATUS" = "NONE" ]; then
+            echo "QUALITY_GATE_STATUS=passed" >> "$GITHUB_OUTPUT"
+          elif [ "$STATUS" = "WARN" ]; then
+            echo "QUALITY_GATE_STATUS=warning" >> "$GITHUB_OUTPUT"
+          else
+            echo "$RESPONSE" | jq '.projectStatus.conditions'
+            echo "QUALITY_GATE_STATUS=failed" >> "$GITHUB_OUTPUT"
+            exit 1
+          fi
 
       - name: Comment Quality Gate Result
         if: always()
-        uses: actions/github-script@60a0d83039c74a4aee543508d2ffcb1c3799cdea  # v7.0.1
+        uses: actions/github-script@60a0d83039c74a4aee543508d2ffcb1c3799cdea # v7.0.1
         with:
           script: |
             const status = '${{ steps.sonarqube_quality_gate.outputs.QUALITY_GATE_STATUS }}';
             const sonarUrl = '${{ secrets.SONAR_HOST_URL }}';
-            const projectKey = '${{ env.SONAR_PROJECT }}';
+            const projectKey = '${{ env.SONAR_PROJECT_KEY }}';
 
             const statusMap = {
               passed:  { emoji: '✅', message: 'Quality Gate **PASSED**'  },
-              failed:  { emoji: '❌', message: 'Quality Gate **FAILED**'  },
               warning: { emoji: '⚠️', message: 'Quality Gate **WARNING**' },
+              failed:  { emoji: '❌', message: 'Quality Gate **FAILED**'  },
+              timeout: { emoji: '⚠️', message: 'Quality Gate check **timed out**' },
+              error:   { emoji: '⚠️', message: 'Quality Gate check could not run' },
             };
 
-            const { emoji, message } = statusMap[status] 
-              ?? { emoji: '⚠️', message: 'Quality Gate check **timed out**' };
+            const { emoji, message } = statusMap[status]
+              ?? { emoji: '⚠️', message: 'Quality Gate result unknown' };
 
             await github.rest.issues.createComment({
               issue_number: context.issue.number,
               owner: context.repo.owner,
               repo: context.repo.repo,
               body: `## ${emoji} SonarQube Analysis\n\n${message}\n\n📊 [View detailed report](${sonarUrl}/dashboard?id=${projectKey})\n\n---\n*Analyzed with SonarQube Community Edition*`
-            });
-
-  preview-deploy:
-    runs-on: ubuntu-latest
-    needs: sonarqube-analysis
-    if: github.event_name == 'pull_request'
-
-    steps:
-      - name: Checkout code
-        uses: actions/checkout@93cb6efe18208431cddfb8368fd83d5badbf9bfd
-
-      - name: Setup Node.js
-        uses: actions/setup-node@39370e3970a6d050c480ffad4ff0ed4d3fdee5af
-        with:
-          node-version: ${{ env.NODE_VERSION }}
-          cache: 'npm'
-
-      - name: Install dependencies
-        run: npm ci --legacy-peer-deps
-
-      - name: Build for preview
-        run: npm run build
-
-      - name: Comment PR
-        uses: actions/github-script@60a0d83039c74a4aee543508d2ffcb1c3799cdea  # v7.0.1
-        with:
-          script: |
-            await github.rest.issues.createComment({
-              issue_number: context.issue.number,
-              owner: context.repo.owner,
-              repo: context.repo.repo,
-              body: '✅ Build completed successfully! Preview ready for deployment.'
             });
