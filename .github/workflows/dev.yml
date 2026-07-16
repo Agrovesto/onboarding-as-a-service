@@ -1,7 +1,10 @@
-name: CI - PR Quality Gate
+name: CI - Build/Test + Sonar Analysis
 
 on:
   pull_request:
+    branches:
+      - staging
+  push:
     branches:
       - staging
 
@@ -15,14 +18,44 @@ env:
 
 jobs:
   # ============================================================
-  # ✅ BUILD, TEST, SONAR + QUALITY GATE (ON PR REVIEW)
-  # This is the merge gate for staging. Deploy is handled entirely
-  # by Amplify's own build-on-push, so no deploy steps live here.
+  # ✅ JOB 1 — BUILD & TEST (ON PR REVIEW)
+  # No Sonar here: SonarQube Community Edition cannot analyze
+  # PR/feature branches at all (no branch/PR decoration support),
+  # so this job is a build+test gate only.
   # ============================================================
-  pr-quality-check:
+  pr-build-test:
     if: github.event_name == 'pull_request'
     runs-on: ubuntu-latest
-    environment: dev
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@93cb6efe18208431cddfb8368fd83d5badbf9bfd # v5.0.1
+
+      - name: Setup Node.js
+        uses: actions/setup-node@39370e3970a6d050c480ffad4ff0ed4d3fdee5af # v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: 'npm'
+
+      - name: Install dependencies
+        run: npm ci --legacy-peer-deps
+
+      - name: Build
+        run: npm run build
+
+      - name: Run tests
+        run: npm run test -- --coverage --watchAll=false
+
+  # ============================================================
+  # ✅ JOB 2 — SONARQUBE ANALYSIS (ON PUSH TO STAGING ONLY)
+  # This is the only branch SonarQube CE actually supports
+  # analyzing. Deploy is handled separately by Amplify's own
+  # build-on-push, so no deploy steps live in this workflow.
+  # ============================================================
+  sonar-analysis:
+    if: github.event_name == 'push' && github.ref == 'refs/heads/staging'
+    runs-on: ubuntu-latest
+    environment: staging
 
     steps:
       - name: Checkout code
@@ -36,8 +69,6 @@ jobs:
           node-version: ${{ env.NODE_VERSION }}
           cache: 'npm'
 
-      # Single cache step. The old pipeline cached ~/.sonar/cache twice
-      # with two different keys/action versions - redundant and confusing.
       - name: Cache SonarQube scanner
         uses: actions/cache@5a3ec84eff668545956fd18022155c47e93e2684 # v4
         with:
@@ -49,7 +80,6 @@ jobs:
         run: npm ci --legacy-peer-deps
 
       - name: Get package version
-        id: pkg_version
         run: |
           VERSION=$(node -p "require('./package.json').version")
           echo "VERSION=$VERSION" >> "$GITHUB_ENV"
@@ -58,9 +88,9 @@ jobs:
       - name: Build
         run: npm run build
 
-      # continue-on-error is intentional here so coverage still uploads
-      # even on failing tests - but we now explicitly verify the lcov
-      # file exists afterward instead of silently trusting it appeared.
+      # continue-on-error is intentional so the lcov file still
+      # gets checked explicitly below, rather than silently trusting
+      # a step that could fail before generating coverage.
       - name: Run tests with coverage
         run: npm run test -- --coverage --watchAll=false
         continue-on-error: true
@@ -72,7 +102,6 @@ jobs:
             exit 1
           fi
           echo "✅ Coverage report found."
-        continue-on-error: true
 
       - name: SonarQube scan
         uses: sonarsource/sonarqube-scan-action@fd88b7d7ccbaefd23d8f36f73b59db7a3d246602 # v4
@@ -91,10 +120,9 @@ jobs:
       # ✅ FIXED: the original pipeline polled qualitygates/project_status
       # on a timer immediately after the scan action returned. The scan
       # action only confirms the report was *uploaded*, not *processed* -
-      # so that loop could read the PREVIOUS analysis's status and pass
-      # a broken PR. This version polls the Compute Engine task by its
-      # actual task ID (from report-task.txt) until it's SUCCESS/FAILED,
-      # and only then checks the quality gate.
+      # so that loop could read a STALE previous status. This polls the
+      # actual Compute Engine task ID from report-task.txt until it's
+      # SUCCESS/FAILED, and only then checks the quality gate.
       - name: Check SonarQube Quality Gate
         id: sonarqube_quality_gate
         env:
@@ -153,29 +181,11 @@ jobs:
             exit 1
           fi
 
-      - name: Comment Quality Gate Result
+      - name: Quality Gate Summary
         if: always()
-        uses: actions/github-script@60a0d83039c74a4aee543508d2ffcb1c3799cdea # v7.0.1
-        with:
-          script: |
-            const status = '${{ steps.sonarqube_quality_gate.outputs.QUALITY_GATE_STATUS }}';
-            const sonarUrl = '${{ secrets.SONAR_HOST_URL }}';
-            const projectKey = '${{ env.SONAR_PROJECT_KEY }}';
-
-            const statusMap = {
-              passed:  { emoji: '✅', message: 'Quality Gate **PASSED**'  },
-              warning: { emoji: '⚠️', message: 'Quality Gate **WARNING**' },
-              failed:  { emoji: '❌', message: 'Quality Gate **FAILED**'  },
-              timeout: { emoji: '⚠️', message: 'Quality Gate check **timed out**' },
-              error:   { emoji: '⚠️', message: 'Quality Gate check could not run' },
-            };
-
-            const { emoji, message } = statusMap[status]
-              ?? { emoji: '⚠️', message: 'Quality Gate result unknown' };
-
-            await github.rest.issues.createComment({
-              issue_number: context.issue.number,
-              owner: context.repo.owner,
-              repo: context.repo.repo,
-              body: `## ${emoji} SonarQube Analysis\n\n${message}\n\n📊 [View detailed report](${sonarUrl}/dashboard?id=${projectKey})\n\n---\n*Analyzed with SonarQube Community Edition*`
-            });
+        run: |
+          STATUS="${{ steps.sonarqube_quality_gate.outputs.QUALITY_GATE_STATUS }}"
+          echo "━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━"
+          echo "SonarQube Quality Gate: $STATUS"
+          echo "📊 Report: ${{ secrets.SONAR_HOST_URL }}/dashboard?id=${{ env.SONAR_PROJECT_KEY }}"
+          echo "━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━"
