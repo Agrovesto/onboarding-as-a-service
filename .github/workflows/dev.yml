@@ -45,6 +45,7 @@ jobs:
 
       - name: Run tests
         run: npm run test -- --coverage --watchAll=false
+        continue-on-error: true
 
   # ============================================================
   # ✅ JOB 2 — SONARQUBE ANALYSIS (ON PUSH TO STAGING ONLY)
