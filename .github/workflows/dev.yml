@@ -3,34 +3,35 @@ name: CI Pipeline
 on:
   pull_request:
     branches: [staging]
-    
+
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref || github.run_id }}
   cancel-in-progress: true
-  
-jobs: 
+
+env:
+  SONAR_PROJECT: onboarding-as-a-service
+  NODE_VERSION: '22.x'
+
+jobs:
   sonarqube-analysis:
     runs-on: ubuntu-latest
     if: github.event_name == 'pull_request'
-    environment: staging
-
-  env:
-    SONAR_PROJECT: onboarding-as-a-service
+    environment: dev
 
     steps:
       - name: Checkout code
         uses: actions/checkout@93cb6efe18208431cddfb8368fd83d5badbf9bfd
         with:
-          fetch-depth: 0  # Required for SonarQube
+          fetch-depth: 0
 
       - name: Setup Node.js
-        uses: actions/setup-node@39370e3970a6d050c480ffad4ff0ed4d3fdee5af           
+        uses: actions/setup-node@39370e3970a6d050c480ffad4ff0ed4d3fdee5af
         with:
-          node-version: '22.x'
+          node-version: ${{ env.NODE_VERSION }}
           cache: 'npm'
 
       - name: Cache SonarQube packages
-        uses: actions/cache@v4
+        uses: actions/cache@1bd1e32a3bdc45362d1e726936510720a7c6158d  # v4.2.2
         with:
           path: ~/.sonar/cache
           key: sonar-${{ runner.os }}
@@ -41,7 +42,7 @@ jobs:
 
       - name: Run tests with coverage
         run: npm run test -- --coverage --watchAll=false
-        continue-on-error: true
+        continue-on-error: true  # Coverage upload should still run on test failure
 
       - name: Get package version
         id: pkg_version
@@ -54,7 +55,7 @@ jobs:
         uses: sonarsource/sonarqube-scan-action@fd88b7d7ccbaefd23d8f36f73b59db7a3d246602
         env:
           SONAR_HOST_URL: ${{ secrets.SONAR_HOST_URL }}
-          SONAR_TOKEN: ${{ secrets.SONAR_TOKEN_DOTNET }}
+          SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}           # ✅ Fixed secret name
         with:
           args: >
             -Dsonar.projectKey=${{ env.SONAR_PROJECT }}
@@ -65,29 +66,25 @@ jobs:
             -Dsonar.exclusions=**/node_modules/**,**/build/**,**/dist/**,**/coverage/**,**/*.config.js,**/*.config.ts
             -Dsonar.projectVersion=${{ env.VERSION }}
 
-      - name: Wait for SonarQube analysis
-        run: sleep 10
+      # ✅ Removed hardcoded sleep - polling loop handles waiting
 
       - name: Check SonarQube Quality Gate
         id: sonarqube_quality_gate
         env:
           SONAR_HOST_URL: ${{ secrets.SONAR_HOST_URL }}
-          SONAR_TOKEN: ${{ secrets.SONAR_TOKEN_DOTNET }}
+          SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}           # ✅ Fixed secret name
         run: |
           PROJECT_KEY="${{ env.SONAR_PROJECT }}"
-          
-          # Poll for analysis completion
           MAX_ATTEMPTS=30
           ATTEMPT=0
-          
+
           while [ $ATTEMPT -lt $MAX_ATTEMPTS ]; do
             RESPONSE=$(curl -s -u "${SONAR_TOKEN}:" \
               "${SONAR_HOST_URL}/api/qualitygates/project_status?projectKey=${PROJECT_KEY}")
-            
+
             STATUS=$(echo "$RESPONSE" | jq -r '.projectStatus.status')
-            
             echo "Attempt $((ATTEMPT+1))/$MAX_ATTEMPTS - Quality Gate Status: $STATUS"
-            
+
             if [ "$STATUS" = "OK" ] || [ "$STATUS" = "NONE" ]; then
               echo "✅ Quality Gate passed!"
               echo "QUALITY_GATE_STATUS=passed" >> $GITHUB_OUTPUT
@@ -102,14 +99,15 @@ jobs:
               echo "QUALITY_GATE_STATUS=warning" >> $GITHUB_OUTPUT
               exit 0
             fi
-            
+
             sleep 5
             ATTEMPT=$((ATTEMPT+1))
           done
-          
+
           echo "⚠️ Timeout waiting for Quality Gate"
           echo "QUALITY_GATE_STATUS=timeout" >> $GITHUB_OUTPUT
-        continue-on-error: true
+          exit 1                                            # ✅ Timeout also fails the job
+        # ✅ Removed continue-on-error
 
       - name: Comment Quality Gate Result
         if: always()
@@ -119,39 +117,21 @@ jobs:
             const status = '${{ steps.sonarqube_quality_gate.outputs.QUALITY_GATE_STATUS }}';
             const sonarUrl = '${{ secrets.SONAR_HOST_URL }}';
             const projectKey = '${{ env.SONAR_PROJECT }}';
-            
-            let emoji = '⚠️';
-            let message = 'Quality Gate check timed out';
-            let color = 'warning';
-            
-            if (status === 'passed') {
-              emoji = '✅';
-              message = 'Quality Gate **PASSED**';
-              color = 'success';
-            } else if (status === 'failed') {
-              emoji = '❌';
-              message = 'Quality Gate **FAILED**';
-              color = 'error';
-            } else if (status === 'warning') {
-              emoji = '⚠️';
-              message = 'Quality Gate **WARNING**';
-              color = 'warning';
-            }
-            
-            const body = `## ${emoji} SonarQube Analysis
-            
-            ${message}
-            
-            📊 [View detailed report](${sonarUrl}/dashboard?id=${projectKey})
-            
-            ---
-            *Analyzed with SonarQube Community Edition*`;
-            
-            github.rest.issues.createComment({
+
+            const statusMap = {
+              passed:  { emoji: '✅', message: 'Quality Gate **PASSED**'  },
+              failed:  { emoji: '❌', message: 'Quality Gate **FAILED**'  },
+              warning: { emoji: '⚠️', message: 'Quality Gate **WARNING**' },
+            };
+
+            const { emoji, message } = statusMap[status] 
+              ?? { emoji: '⚠️', message: 'Quality Gate check **timed out**' };
+
+            await github.rest.issues.createComment({
               issue_number: context.issue.number,
               owner: context.repo.owner,
               repo: context.repo.repo,
-              body: body
+              body: `## ${emoji} SonarQube Analysis\n\n${message}\n\n📊 [View detailed report](${sonarUrl}/dashboard?id=${projectKey})\n\n---\n*Analyzed with SonarQube Community Edition*`
             });
 
   preview-deploy:
@@ -164,9 +144,9 @@ jobs:
         uses: actions/checkout@93cb6efe18208431cddfb8368fd83d5badbf9bfd
 
       - name: Setup Node.js
-        uses: actions/setup-node@39370e3970a6d050c480ffad4ff0ed4d3fdee5af           
+        uses: actions/setup-node@39370e3970a6d050c480ffad4ff0ed4d3fdee5af
         with:
-          node-version: '22.x'
+          node-version: ${{ env.NODE_VERSION }}
           cache: 'npm'
 
       - name: Install dependencies
@@ -179,9 +159,9 @@ jobs:
         uses: actions/github-script@692973e3d937129bcbf40652eb9f2f61becf3332
         with:
           script: |
-            github.rest.issues.createComment({
+            await github.rest.issues.createComment({
               issue_number: context.issue.number,
               owner: context.repo.owner,
               repo: context.repo.repo,
               body: '✅ Build completed successfully! Preview ready for deployment.'
-            })
+            });
