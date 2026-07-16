@@ -78,8 +78,9 @@ const OrganizationAddMembershipModal = ({
 
   useEffect(() => {
     const getStates = async (): Promise<void> => {
+      if (!businessCode) return;
       try {
-        const response: StatesResponse = await sharedApis.getStates();
+        const response: StatesResponse = await sharedApis.getStates({ businessCode });
         setStates(response.data);
       } catch (error) {
         console.error('Error fetching states:', error);
@@ -88,7 +89,7 @@ const OrganizationAddMembershipModal = ({
     if (isOpen) {
       void getStates();
     }
-  }, [isOpen]);
+  }, [isOpen, businessCode]);
 
   useEffect(() => {
     const fetchMembershipTypes = async (): Promise<void> => {
@@ -108,13 +109,16 @@ const OrganizationAddMembershipModal = ({
 
   useEffect(() => {
     const getCities = async (): Promise<void> => {
-      if (!selectedState?.stateId) {
+      if (!selectedState?.stateId || !businessCode) {
         setCities([]);
         setSelectedLga(null);
         return;
       }
       try {
-        const response: CitiesResponse = await sharedApis.getCities(Number(selectedState.stateId));
+        const response: CitiesResponse = await sharedApis.getCities({
+          stateId: Number(selectedState.stateId),
+          businessCode,
+        });
         setCities(response.data);
       } catch (error) {
         console.error('Error fetching cities:', error);
@@ -123,17 +127,20 @@ const OrganizationAddMembershipModal = ({
     if (isOpen) {
       void getCities();
     }
-  }, [selectedState, isOpen]);
+  }, [selectedState, isOpen, businessCode]);
 
   useEffect(() => {
     const getWards = async (): Promise<void> => {
-      if (!selectedLga?.lgaId) {
+      if (!selectedLga?.lgaId || !businessCode) {
         setWards([]);
         setSelectedWard(null);
         return;
       }
       try {
-        const response: WardResponse = await sharedApis.getWards(Number(selectedLga.lgaId));
+        const response: WardResponse = await sharedApis.getWards({
+          lgaId: Number(selectedLga.lgaId),
+          businessCode,
+        });
         setWards(response.data);
       } catch (error) {
         console.error('Error fetching wards:', error);
@@ -142,7 +149,7 @@ const OrganizationAddMembershipModal = ({
     if (isOpen) {
       void getWards();
     }
-  }, [selectedLga, isOpen]);
+  }, [selectedLga, isOpen, businessCode]);
 
   useEffect(() => {
     const handleClickOutside = (event: MouseEvent): void => {

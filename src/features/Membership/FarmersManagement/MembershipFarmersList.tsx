@@ -38,6 +38,7 @@ const MembershipFarmersList = () => {
   );
   const [pageNumber, setPageNumber] = useState(1);
   const [pageSize] = useState(10);
+  const [totalPages, setTotalPages] = useState(1);
   const [dropdownIndex, setDropdownIndex] = useState<number | null>(null);
   const dropdownRef = useRef<HTMLDivElement | null>(null);
   const [search, setSearch] = useState('');
@@ -75,9 +76,15 @@ const MembershipFarmersList = () => {
         dateAdded: f.dateAdded ?? '',
       }));
       setFarmers(rows);
+      setTotalPages(
+        typeof response.totalPages === 'number' && response.totalPages > 0
+          ? response.totalPages
+          : Math.max(1, Math.ceil((response.count ?? rows.length) / pageSize)),
+      );
     } catch (error) {
       console.error('Error fetching membership farmers:', error);
       setFarmers([]);
+      setTotalPages(1);
     } finally {
       setIsLoading(false);
     }
@@ -126,8 +133,6 @@ const MembershipFarmersList = () => {
     const secondTime = second.dateAdded ? new Date(second.dateAdded).getTime() : 0;
     return dateFilter === 'newest' ? secondTime - firstTime : firstTime - secondTime;
   });
-  const paginatedFarmers = displayFarmers.slice((pageNumber - 1) * pageSize, pageNumber * pageSize);
-  const effectiveTotalPages = Math.max(1, Math.ceil(displayFarmers.length / pageSize));
 
   useEffect(() => {
     setPageNumber(1);
@@ -349,7 +354,7 @@ const MembershipFarmersList = () => {
                   <div className="animate-spin rounded-full h-8 w-8 border-t-2 border-b-2 border-[#059669]" />
                 </div>
               )}
-              {!isLoading && paginatedFarmers.length > 0 && paginatedFarmers.map((farmer, index) => (
+              {!isLoading && displayFarmers.length > 0 && displayFarmers.map((farmer, index) => (
                 <div key={farmer.farmerUserId || index} className="grid grid-cols-8 items-center hover:bg-[#fafafa]">
                   <div className="px-4 py-[14px] text-left text-[#686868] text-[13px]">{getSerialNumber(index)}</div>
                   <div className="px-4 py-[14px] text-left text-[#686868] text-[13px] break-words">{farmer.farmerUserId || 'N/A'}</div>
@@ -407,7 +412,7 @@ const MembershipFarmersList = () => {
                   </div>
                 </div>
               ))}
-              {!isLoading && paginatedFarmers.length === 0 && (
+              {!isLoading && displayFarmers.length === 0 && (
                 <div className="p-8 text-center text-[#686868] text-[13px]">No farmers found</div>
               )}
             </div>
@@ -419,9 +424,9 @@ const MembershipFarmersList = () => {
                 Loading...
               </div>
             )}
-            {!isLoading && paginatedFarmers.length > 0 && (
+            {!isLoading && displayFarmers.length > 0 && (
               <>
-                {paginatedFarmers.map((farmer, index) => (
+                {displayFarmers.map((farmer, index) => (
                   <div
                     key={farmer.farmerUserId || index}
                     className="bg-white border border-[#e4e4e6] rounded-[12px] p-4"
@@ -480,7 +485,7 @@ const MembershipFarmersList = () => {
                 ))}
               </>
             )}
-            {!isLoading && paginatedFarmers.length === 0 && (
+            {!isLoading && displayFarmers.length === 0 && (
               <div className="p-8 text-center text-[#686868] text-[13px]">
                 No farmers found
               </div>
@@ -489,7 +494,7 @@ const MembershipFarmersList = () => {
 
           <TablePagination
             pageNumber={pageNumber}
-            totalPages={effectiveTotalPages}
+            totalPages={totalPages}
             onPageChange={setPageNumber}
             variant="simple"
             className="my-8"

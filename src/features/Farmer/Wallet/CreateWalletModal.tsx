@@ -64,8 +64,12 @@ const CreateWalletModal = ({ isOpen, onClose, onSuccess }: CreateWalletModalProp
 
   useEffect(() => {
     const loadProviders = async () => {
+      if (!bizCode) {
+        setWalletProviders([]);
+        return;
+      }
       try {
-        const list = await farmerApis.fetchWalletProviders();
+        const list = await farmerApis.fetchWalletProviders({ businessCode: bizCode });
         setWalletProviders(Array.isArray(list) ? list : []);
       } catch (error) {
         console.error('Fetch wallet providers error:', error);
@@ -74,7 +78,7 @@ const CreateWalletModal = ({ isOpen, onClose, onSuccess }: CreateWalletModalProp
       }
     };
     void loadProviders();
-  }, []);
+  }, [bizCode]);
 
   const reset = useCallback(() => {
     setIsSuccessModalOpen(false);

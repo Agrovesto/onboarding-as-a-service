@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import toast from 'react-hot-toast';
 import { useNavigate } from 'react-router-dom';
 
@@ -26,6 +26,7 @@ const ProductListTab: React.FC = () => {
   const [loading, setLoading] = useState<boolean>(false);
   const [error, setError] = useState<string | null>(null);
   const [pageNumber, setPageNumber] = useState<number>(1);
+  const [totalPages, setTotalPages] = useState<number>(1);
   const [editProductId, setEditProductId] = useState<number | null>(null);
   const [deactivateTarget, setDeactivateTarget] = useState<ProductRow | null>(null);
   const [isDeactivating, setIsDeactivating] = useState<boolean>(false);
@@ -36,35 +37,37 @@ const ProductListTab: React.FC = () => {
     setLoading(true);
     setError(null);
     try {
-      const response = await getProducts({ businessCode });
+      const response = await getProducts({
+        businessCode,
+        pageNumber,
+        pageSize,
+      });
       if (!response.succeeded) {
         setError(response.message || 'Unable to load products.');
         setProducts([]);
+        setTotalPages(1);
         return;
       }
-      setProducts(Array.isArray(response.data) ? response.data : []);
+      const rows = Array.isArray(response.data) ? response.data : [];
+      setProducts(rows);
+      setTotalPages(
+        typeof response.totalPages === 'number' && response.totalPages > 0
+          ? response.totalPages
+          : Math.max(1, Math.ceil((response.count ?? rows.length) / pageSize)),
+      );
     } catch (fetchError) {
       console.error('Failed to fetch organization products', fetchError);
       setError('Unable to load products.');
       setProducts([]);
+      setTotalPages(1);
     } finally {
       setLoading(false);
     }
-  }, [businessCode]);
+  }, [businessCode, pageNumber, pageSize]);
 
   useEffect(() => {
     void fetchProducts();
   }, [fetchProducts]);
-
-  const totalPages = useMemo(
-    () => Math.max(1, Math.ceil(products.length / pageSize)),
-    [products.length],
-  );
-
-  const paginatedProducts = useMemo(
-    () => products.slice((pageNumber - 1) * pageSize, pageNumber * pageSize),
-    [products, pageNumber],
-  );
 
   const handlePageChange = (nextPage: number): void => {
     if (nextPage < 1 || nextPage > totalPages) return;
@@ -139,7 +142,7 @@ const ProductListTab: React.FC = () => {
                   </td>
                 </tr>
               )}
-              {!loading && !error && paginatedProducts.length === 0 && (
+              {!loading && !error && products.length === 0 && (
                 <tr>
                   <td className="p-6 text-center text-[13px] text-[#686868]" colSpan={9}>
                     No products found.
@@ -148,7 +151,7 @@ const ProductListTab: React.FC = () => {
               )}
               {!loading &&
                 !error &&
-                paginatedProducts.map((row, index) => (
+                products.map((row, index) => (
                   <tr key={row.id} className="hover:bg-[#fafafa]">
                     <td className="px-4 py-3 text-[13px] text-[#686868]">
                       {(pageNumber - 1) * pageSize + index + 1}

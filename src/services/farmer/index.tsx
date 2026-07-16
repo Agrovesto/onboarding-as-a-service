@@ -55,9 +55,9 @@ export const farmerApis = {
         return response.data;
     },
 
-    fetchWalletProviders: async (): Promise<WalletProviders[]> => {
+    fetchWalletProviders: async (params: { businessCode: string }): Promise<WalletProviders[]> => {
         const response = await API.get<WalletProvidersResponse>(
-            `/api/lov/wallet/provider`
+            `/api/lov/wallet/provider?businessCode=${encodeURIComponent(params.businessCode)}`
         );
         const list = response.data.data;
         return Array.isArray(list) ? list : [];

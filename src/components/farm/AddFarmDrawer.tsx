@@ -134,8 +134,9 @@ const AddFarmDrawer = ({ isOpen, onClose, userTypeProp, farmerId: farmerIdProp, 
 
   useEffect(() => {
     const getStates = async () => {
+      if (!bizCode) return;
       try {
-        const response = await sharedApis.getStates();
+        const response = await sharedApis.getStates({ businessCode: bizCode });
         const data = response.data ?? response;
         setStates(Array.isArray(data) ? data : (data as { data?: States[] }).data ?? []);
       } catch (error) {
@@ -145,13 +146,16 @@ const AddFarmDrawer = ({ isOpen, onClose, userTypeProp, farmerId: farmerIdProp, 
     if (isOpen) {
       void getStates();
     }
-  }, [isOpen]);
+  }, [isOpen, bizCode]);
 
   useEffect(() => {
     const getCities = async () => {
-      if (selectedState?.stateId) {
+      if (selectedState?.stateId && bizCode) {
         try {
-          const response = await sharedApis.getCities(Number(selectedState.stateId));
+          const response = await sharedApis.getCities({
+            stateId: Number(selectedState.stateId),
+            businessCode: bizCode,
+          });
           const data = response.data ?? response;
           setCities(Array.isArray(data) ? data : (data as { data?: Cities[] }).data ?? []);
         } catch (error) {
@@ -162,13 +166,16 @@ const AddFarmDrawer = ({ isOpen, onClose, userTypeProp, farmerId: farmerIdProp, 
       }
     };
     void getCities();
-  }, [selectedState]);
+  }, [selectedState, bizCode]);
 
   useEffect(() => {
     const getWards = async () => {
-      if (selectedLga?.lgaId) {
+      if (selectedLga?.lgaId && bizCode) {
         try {
-          const response = await sharedApis.getWards(Number(selectedLga.lgaId));
+          const response = await sharedApis.getWards({
+            lgaId: Number(selectedLga.lgaId),
+            businessCode: bizCode,
+          });
           const data = response.data ?? response;
           setWards(Array.isArray(data) ? data : (data as { data?: Wards[] }).data ?? []);
         } catch (error) {

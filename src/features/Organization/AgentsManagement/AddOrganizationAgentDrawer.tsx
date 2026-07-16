@@ -97,8 +97,9 @@ const AddOrganizationAgentDrawer = ({
   useEffect(() => {
     if (!isOpen) return;
     const loadStates = async (): Promise<void> => {
+      if (!businessCode) return;
       try {
-        const response = await sharedApis.getStates();
+        const response = await sharedApis.getStates({ businessCode });
         const data = response.data ?? response;
         setStates(Array.isArray(data) ? data : (data as { data?: States[] }).data ?? []);
       } catch (error) {
@@ -106,7 +107,7 @@ const AddOrganizationAgentDrawer = ({
       }
     };
     void loadStates();
-  }, [isOpen]);
+  }, [isOpen, businessCode]);
 
   useEffect(() => {
     if (!selectedState?.stateId) {
@@ -117,8 +118,12 @@ const AddOrganizationAgentDrawer = ({
       return;
     }
     const loadCities = async (): Promise<void> => {
+      if (!businessCode) return;
       try {
-        const response = await sharedApis.getCities(Number(selectedState.stateId));
+        const response = await sharedApis.getCities({
+          stateId: Number(selectedState.stateId),
+          businessCode,
+        });
         const data = response.data ?? response;
         setCities(Array.isArray(data) ? data : (data as { data?: Cities[] }).data ?? []);
       } catch (error) {
@@ -126,7 +131,7 @@ const AddOrganizationAgentDrawer = ({
       }
     };
     void loadCities();
-  }, [selectedState]);
+  }, [selectedState, businessCode]);
 
   useEffect(() => {
     if (!selectedLga?.lgaId) {
@@ -135,8 +140,12 @@ const AddOrganizationAgentDrawer = ({
       return;
     }
     const loadWards = async (): Promise<void> => {
+      if (!businessCode) return;
       try {
-        const response = await sharedApis.getWards(Number(selectedLga.lgaId));
+        const response = await sharedApis.getWards({
+          lgaId: Number(selectedLga.lgaId),
+          businessCode,
+        });
         const data = response.data ?? response;
         setWards(Array.isArray(data) ? data : (data as { data?: Wards[] }).data ?? []);
       } catch (error) {
@@ -144,7 +153,7 @@ const AddOrganizationAgentDrawer = ({
       }
     };
     void loadWards();
-  }, [selectedLga]);
+  }, [selectedLga, businessCode]);
 
   const fullName = [firstName, middleName, lastName].filter(Boolean).join(' ').trim();
 

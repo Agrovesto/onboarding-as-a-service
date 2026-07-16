@@ -121,8 +121,9 @@ const OrganizationOnboardingProcess = ({ onGoBack }: OrganizationOnboardingProce
   const isPhoneNumberValid = validatePhoneNumber(formData.phoneNumber ?? '');
 
   const getStates = async () => {
+    if (!bsCd) return;
     try {
-      const response: StatesResponse = await sharedApis.getStates();
+      const response: StatesResponse = await sharedApis.getStates({ businessCode: bsCd });
       setStates(response.data);
     } catch (error) {
       console.error('Error fetching states:', error);
@@ -134,9 +135,12 @@ const OrganizationOnboardingProcess = ({ onGoBack }: OrganizationOnboardingProce
   }, []);
 
   const getCities = async () => {
-    if (!selectedState?.stateId) return;
+    if (!selectedState?.stateId || !bsCd) return;
     try {
-      const response: CitiesResponse = await sharedApis.getCities(Number(selectedState.stateId));
+      const response: CitiesResponse = await sharedApis.getCities({
+        stateId: Number(selectedState.stateId),
+        businessCode: bsCd,
+      });
       setCities(response.data);
     } catch (error) {
       console.error('Error fetching cities:', error);
