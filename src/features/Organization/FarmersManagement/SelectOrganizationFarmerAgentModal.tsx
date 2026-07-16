@@ -38,7 +38,7 @@ const SelectOrganizationFarmerAgentModal = ({
   const [listLoading, setListLoading] = useState<boolean>(false);
   const [listError, setListError] = useState<string | null>(null);
   const [searchTerm, setSearchTerm] = useState<string>('');
-  const [selectedAgentId, setSelectedAgentId] = useState<number | null>(null);
+  const [selectedAgentIds, setSelectedAgentIds] = useState<number[]>([]);
   const [isSubmitting, setIsSubmitting] = useState<boolean>(false);
 
   const excludeSet = useMemo(
@@ -87,10 +87,18 @@ const SelectOrganizationFarmerAgentModal = ({
   useEffect(() => {
     if (!isOpen) {
       setSearchTerm('');
-      setSelectedAgentId(null);
+      setSelectedAgentIds([]);
       setListError(null);
     }
   }, [isOpen]);
+
+  const toggleAgentSelection = (agentId: number): void => {
+    setSelectedAgentIds((current) =>
+      current.includes(agentId)
+        ? current.filter((id) => id !== agentId)
+        : [...current, agentId],
+    );
+  };
 
   const selectableRows = useMemo(
     () => rows.filter((row) => !excludeSet.has(row.agentId)),
@@ -107,8 +115,8 @@ const SelectOrganizationFarmerAgentModal = ({
   }, [selectableRows, searchTerm]);
 
   const handleSubmit = async (): Promise<void> => {
-    if (selectedAgentId == null) {
-      toast.error('Please select an agent.');
+    if (selectedAgentIds.length === 0) {
+      toast.error('Please select at least one agent.');
       return;
     }
     if (!businessCode || !farmerUserId) {
@@ -118,7 +126,7 @@ const SelectOrganizationFarmerAgentModal = ({
 
     setIsSubmitting(true);
     try {
-      const agentIds = [selectedAgentId];
+      const agentIds = selectedAgentIds;
       const result =
         mode === 'assign'
           ? await OrganizationAssignAgentToFarmer({
@@ -196,9 +204,14 @@ const SelectOrganizationFarmerAgentModal = ({
                   </Dialog.Title>
                   <p className="text-[#686868] text-[15px] text-center mb-4">
                     {mode === 'assign'
-                      ? 'Choose an agent to link to this farmer.'
-                      : 'Choose a different agent for this farmer.'}
+                      ? 'Choose one or more agents to link to this farmer.'
+                      : 'Choose one or more agents for this farmer.'}
                   </p>
+                  {selectedAgentIds.length > 0 ? (
+                    <p className="text-center text-[13px] text-[#059669]">
+                      {selectedAgentIds.length} agent{selectedAgentIds.length === 1 ? '' : 's'} selected
+                    </p>
+                  ) : null}
                 </div>
 
                 <div className="border-t border-[#e4e4e6] bg-[#fcfcfc] p-4 space-y-3">
@@ -233,22 +246,35 @@ const SelectOrganizationFarmerAgentModal = ({
                     )}
                     {!listLoading &&
                       !listError &&
-                      filteredRows.map((row) => (
+                      filteredRows.map((row) => {
+                        const isSelected = selectedAgentIds.includes(row.agentId);
+                        return (
                         <button
                           key={row.agentId}
                           type="button"
-                          onClick={() => setSelectedAgentId(row.agentId)}
-                          className={`flex w-full flex-col items-start gap-0.5 border-b border-[#efeff3] px-3 py-3 text-left text-[13px] last:border-b-0 hover:bg-[#f1f1f3] ${
-                            selectedAgentId === row.agentId ? 'bg-[#ecfdf5]' : ''
+                          onClick={() => toggleAgentSelection(row.agentId)}
+                          className={`flex w-full items-start gap-3 border-b border-[#efeff3] px-3 py-3 text-left text-[13px] last:border-b-0 hover:bg-[#f1f1f3] ${
+                            isSelected ? 'bg-[#ecfdf5]' : ''
                           }`}
                         >
-                          <span className="font-medium text-[#1e1e1e]">{row.name}</span>
-                          <span className="text-[#686868]">
-                            ID {row.agentId}
-                            {row.userId ? ` · ${row.userId}` : ''}
+                          <input
+                            type="checkbox"
+                            checked={isSelected}
+                            onChange={() => toggleAgentSelection(row.agentId)}
+                            onClick={(event) => event.stopPropagation()}
+                            className="mt-1 h-4 w-4 rounded border-[#e4e4e6] text-[#059669] focus:ring-[#059669]"
+                            aria-label={`Select ${row.name}`}
+                          />
+                          <span className="flex flex-col items-start gap-0.5">
+                            <span className="font-medium text-[#1e1e1e]">{row.name}</span>
+                            <span className="text-[#686868]">
+                              ID {row.agentId}
+                              {row.userId ? ` · ${row.userId}` : ''}
+                            </span>
                           </span>
                         </button>
-                      ))}
+                        );
+                      })}
                   </div>
                 </div>
 
@@ -264,7 +290,7 @@ const SelectOrganizationFarmerAgentModal = ({
                   <button
                     type="button"
                     onClick={() => void handleSubmit()}
-                    disabled={selectedAgentId == null || isSubmitting}
+                    disabled={selectedAgentIds.length === 0 || isSubmitting}
                     className="flex-1 px-4 py-2 bg-[#059669] rounded-[16px] text-white text-[14px] font-medium hover:bg-[#047857] transition-colors disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-2"
                   >
                     {isSubmitting ? (

@@ -276,7 +276,7 @@ const AddOrganizationFarmerDrawer = ({
       toast.error('Years in agriculture must be a valid non-negative number');
       return false;
     }
-    const ninBvnError = getNinBvnValidationMessage(nin, bvn, 'required');
+    const ninBvnError = getNinBvnValidationMessage(nin, bvn);
     if (ninBvnError) {
       toast.error(ninBvnError);
       return false;
@@ -286,7 +286,7 @@ const AddOrganizationFarmerDrawer = ({
 
   const validateNinRemotely = useCallback(async (): Promise<boolean> => {
     const normalizedNin = normalizeNinBvnInput(nin);
-    if (!normalizedNin) return false;
+    if (!normalizedNin) return true;
     if (verifiedNinValue === normalizedNin) return true;
     setIsNinValidating(true);
     try {
@@ -328,8 +328,8 @@ const AddOrganizationFarmerDrawer = ({
       ] as CreateOrganizationFarmerPayload['valueChainDto']);
 
     const payload: CreateOrganizationFarmerPayload = {
-      bvn: normalizeNinBvnInput(bvn),
-      nin: normalizeNinBvnInput(nin),
+      bvn: normalizeNinBvnInput(bvn) || '',
+      nin: normalizeNinBvnInput(nin) || '',
       phoneNumber: phoneNumber.trim(),
       email: email.trim() || null,
       firstName: firstName.trim(),
@@ -485,7 +485,7 @@ const AddOrganizationFarmerDrawer = ({
 
           <div className="grid grid-cols-2 gap-3">
             <div>
-              <label className="mb-1 block text-[13px] text-[#686868]">BVN</label>
+              <label className="mb-1 block text-[13px] text-[#686868]">BVN (optional)</label>
               <input
                 type="text"
                 inputMode="numeric"
@@ -498,7 +498,7 @@ const AddOrganizationFarmerDrawer = ({
               />
             </div>
             <div>
-              <label className="mb-1 block text-[13px] text-[#686868]">NIN</label>
+              <label className="mb-1 block text-[13px] text-[#686868]">NIN (optional)</label>
               <input
                 type="text"
                 inputMode="numeric"
