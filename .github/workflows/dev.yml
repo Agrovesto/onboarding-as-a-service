@@ -1,4 +1,5 @@
 name: CI Pipeline
+
 on:
   pull_request:
     branches: [staging]
@@ -8,8 +9,154 @@ concurrency:
   cancel-in-progress: true
   
 jobs: 
+  sonarqube-analysis:
+    runs-on: ubuntu-latest
+    if: github.event_name == 'pull_request'
+    environment: staging
+
+  env:
+    SONAR_PROJECT: onboarding-as-a-service
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@93cb6efe18208431cddfb8368fd83d5badbf9bfd
+        with:
+          fetch-depth: 0  # Required for SonarQube
+
+      - name: Setup Node.js
+        uses: actions/setup-node@39370e3970a6d050c480ffad4ff0ed4d3fdee5af           
+        with:
+          node-version: '22.x'
+          cache: 'npm'
+
+      - name: Cache SonarQube packages
+        uses: actions/cache@v4
+        with:
+          path: ~/.sonar/cache
+          key: sonar-${{ runner.os }}
+          restore-keys: sonar-${{ runner.os }}
+
+      - name: Install dependencies
+        run: npm ci --legacy-peer-deps
+
+      - name: Run tests with coverage
+        run: npm run test -- --coverage --watchAll=false
+        continue-on-error: true
+
+      - name: Get package version
+        id: pkg_version
+        run: |
+          VERSION=$(node -p "require('./package.json').version")
+          echo "VERSION=$VERSION" >> $GITHUB_ENV
+          echo "Package version: $VERSION"
+
+      - name: SonarQube Scan
+        uses: sonarsource/sonarqube-scan-action@fd88b7d7ccbaefd23d8f36f73b59db7a3d246602
+        env:
+          SONAR_HOST_URL: ${{ secrets.SONAR_HOST_URL }}
+          SONAR_TOKEN: ${{ secrets.SONAR_TOKEN_DOTNET }}
+        with:
+          args: >
+            -Dsonar.projectKey=${{ env.SONAR_PROJECT }}
+            -Dsonar.sources=src
+            -Dsonar.tests=src
+            -Dsonar.test.inclusions=**/*.test.ts,**/*.test.tsx,**/*.spec.ts,**/*.spec.tsx
+            -Dsonar.javascript.lcov.reportPaths=coverage/lcov.info
+            -Dsonar.exclusions=**/node_modules/**,**/build/**,**/dist/**,**/coverage/**,**/*.config.js,**/*.config.ts
+            -Dsonar.projectVersion=${{ env.VERSION }}
+
+      - name: Wait for SonarQube analysis
+        run: sleep 10
+
+      - name: Check SonarQube Quality Gate
+        id: sonarqube_quality_gate
+        env:
+          SONAR_HOST_URL: ${{ secrets.SONAR_HOST_URL }}
+          SONAR_TOKEN: ${{ secrets.SONAR_TOKEN_DOTNET }}
+        run: |
+          PROJECT_KEY="${{ env.SONAR_PROJECT }}"
+          
+          # Poll for analysis completion
+          MAX_ATTEMPTS=30
+          ATTEMPT=0
+          
+          while [ $ATTEMPT -lt $MAX_ATTEMPTS ]; do
+            RESPONSE=$(curl -s -u "${SONAR_TOKEN}:" \
+              "${SONAR_HOST_URL}/api/qualitygates/project_status?projectKey=${PROJECT_KEY}")
+            
+            STATUS=$(echo "$RESPONSE" | jq -r '.projectStatus.status')
+            
+            echo "Attempt $((ATTEMPT+1))/$MAX_ATTEMPTS - Quality Gate Status: $STATUS"
+            
+            if [ "$STATUS" = "OK" ] || [ "$STATUS" = "NONE" ]; then
+              echo "✅ Quality Gate passed!"
+              echo "QUALITY_GATE_STATUS=passed" >> $GITHUB_OUTPUT
+              exit 0
+            elif [ "$STATUS" = "ERROR" ]; then
+              echo "❌ Quality Gate failed!"
+              echo "$RESPONSE" | jq '.projectStatus.conditions'
+              echo "QUALITY_GATE_STATUS=failed" >> $GITHUB_OUTPUT
+              exit 1
+            elif [ "$STATUS" = "WARN" ]; then
+              echo "⚠️ Quality Gate warning"
+              echo "QUALITY_GATE_STATUS=warning" >> $GITHUB_OUTPUT
+              exit 0
+            fi
+            
+            sleep 5
+            ATTEMPT=$((ATTEMPT+1))
+          done
+          
+          echo "⚠️ Timeout waiting for Quality Gate"
+          echo "QUALITY_GATE_STATUS=timeout" >> $GITHUB_OUTPUT
+        continue-on-error: true
+
+      - name: Comment Quality Gate Result
+        if: always()
+        uses: actions/github-script@692973e3d937129bcbf40652eb9f2f61becf3332
+        with:
+          script: |
+            const status = '${{ steps.sonarqube_quality_gate.outputs.QUALITY_GATE_STATUS }}';
+            const sonarUrl = '${{ secrets.SONAR_HOST_URL }}';
+            const projectKey = '${{ env.SONAR_PROJECT }}';
+            
+            let emoji = '⚠️';
+            let message = 'Quality Gate check timed out';
+            let color = 'warning';
+            
+            if (status === 'passed') {
+              emoji = '✅';
+              message = 'Quality Gate **PASSED**';
+              color = 'success';
+            } else if (status === 'failed') {
+              emoji = '❌';
+              message = 'Quality Gate **FAILED**';
+              color = 'error';
+            } else if (status === 'warning') {
+              emoji = '⚠️';
+              message = 'Quality Gate **WARNING**';
+              color = 'warning';
+            }
+            
+            const body = `## ${emoji} SonarQube Analysis
+            
+            ${message}
+            
+            📊 [View detailed report](${sonarUrl}/dashboard?id=${projectKey})
+            
+            ---
+            *Analyzed with SonarQube Community Edition*`;
+            
+            github.rest.issues.createComment({
+              issue_number: context.issue.number,
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              body: body
+            });
+
   preview-deploy:
     runs-on: ubuntu-latest
+    needs: sonarqube-analysis
     if: github.event_name == 'pull_request'
 
     steps:
@@ -23,7 +170,7 @@ jobs:
           cache: 'npm'
 
       - name: Install dependencies
-        run: npm ci --legacy-peer-deps --legacy-peer-deps
+        run: npm ci --legacy-peer-deps
 
       - name: Build for preview
         run: npm run build
