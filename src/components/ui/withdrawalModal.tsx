@@ -1,12 +1,12 @@
-import { useEffect, useState } from "react";
 import { PlusCircle, Eye, ChevronDown, Search } from "lucide-react";
+import { useEffect, useState } from "react";
+import toast from "react-hot-toast";
+import { useSelector } from "react-redux";
+
 import { Bank, BankResponse } from "@/services/admin/agents/types";
 import { sharedApis } from "@/services/shared";
-import { ApiResponse } from "@/services/admin/warehouses/types";
-import { API } from "@/config";
 import { selectBusinessCode } from "@/states/slices/businessReducer";
-import { useSelector } from "react-redux";
-import toast from "react-hot-toast";
+
 
 type WithdrawModalProps = {
     availableBalance: number;
@@ -34,35 +34,27 @@ export default function WithdrawModal({ availableBalance }: WithdrawModalProps) 
     const [pin, setPin] = useState(["", "", "", ""]);
   
     const getBanks = async () => {
+        if (!businessCode) return;
         try {
-            const response: BankResponse = await sharedApis.getBanks();
+            const response: BankResponse = await sharedApis.getBanks({ businessCode });
             setBanks(response.data);
         } catch (error) {
             console.error("Error fetching banks:", error);
         }
     };
     useEffect(() => {
-        getBanks();
-    }, []);
-    const nameEnquiry = async (params: {
-        env: string;
-        accountNumber: string;
-        bankCode: string;
-    }) => {
-        const response = await API.get<ApiResponse<any>>(
-            `api/lov/resolve-user-account/${params.accountNumber}/${params.bankCode}?env=${params.env}`
-        );
-        return response.data;
-    };
+        void getBanks();
+    }, [businessCode]);
     useEffect(() => {
         const { destinationAccountNumber, destinationBank } = formData;
 
-        if (destinationAccountNumber.length === 10 && destinationBank) {
+        if (destinationAccountNumber.length === 10 && destinationBank && businessCode) {
             setIsVerifying(true);
-            nameEnquiry({
+            void sharedApis.nameEnquiry({
                 env: import.meta.env.VITE_ENV,
                 accountNumber: destinationAccountNumber,
                 bankCode: destinationBank,
+                businessCode,
             })
                 .then((data) => {
                     console.log('data', data.data);
@@ -93,7 +85,7 @@ export default function WithdrawModal({ availableBalance }: WithdrawModalProps) 
                 destinationAccountName: "",
             }));
         }
-    }, [formData.destinationAccountNumber, formData.destinationBank]);
+    }, [formData.destinationAccountNumber, formData.destinationBank, businessCode]);
 
     const filteredBanks = banks?.length
         ? banks.filter((bank: Bank) =>

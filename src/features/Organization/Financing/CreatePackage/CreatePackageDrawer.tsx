@@ -127,9 +127,13 @@ const CreatePackageDrawer: React.FC<CreatePackageDrawerProps> = ({
   }, [businessCode]);
 
   const loadWalletProviders = useCallback(async (): Promise<void> => {
+    if (!businessCode) {
+      setWalletProviders([]);
+      return;
+    }
     setWalletsLoading(true);
     try {
-      const response = await sharedApis.getWalletProviders();
+      const response = await sharedApis.getWalletProviders({ businessCode });
       const rows = Array.isArray(response.data) ? response.data : [];
       setWalletProviders(rows);
     } catch (error) {
@@ -138,7 +142,7 @@ const CreatePackageDrawer: React.FC<CreatePackageDrawerProps> = ({
     } finally {
       setWalletsLoading(false);
     }
-  }, []);
+  }, [businessCode]);
 
   useEffect(() => {
     if (!isOpen) return;

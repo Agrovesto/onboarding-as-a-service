@@ -105,9 +105,13 @@ const InitiateCommitmentPaymentModal: React.FC<InitiateCommitmentPaymentModalPro
   );
 
   const loadWalletProviders = useCallback(async (): Promise<void> => {
+    if (!businessCode) {
+      setWalletProviders([]);
+      return;
+    }
     setWalletProvidersLoading(true);
     try {
-      const list = await farmerApis.fetchWalletProviders();
+      const list = await farmerApis.fetchWalletProviders({ businessCode });
       setWalletProviders(Array.isArray(list) ? list : []);
     } catch (error) {
       console.error('Failed to fetch wallet providers', error);
@@ -116,7 +120,7 @@ const InitiateCommitmentPaymentModal: React.FC<InitiateCommitmentPaymentModalPro
     } finally {
       setWalletProvidersLoading(false);
     }
-  }, []);
+  }, [businessCode]);
 
   useEffect(() => {
     if (!isOpen) {

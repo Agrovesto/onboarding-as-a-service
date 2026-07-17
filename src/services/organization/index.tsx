@@ -115,9 +115,18 @@ export const editAgent = async (
 
 export const getAgents = async (params: {
   businessCode: string;
+  pageNumber?: number;
+  pageSize?: number;
 }): Promise<GetAgentsResponse> => {
+  const searchParams = new URLSearchParams({ businessCode: params.businessCode });
+  if (params.pageNumber != null) {
+    searchParams.set('pageNumber', String(params.pageNumber));
+  }
+  if (params.pageSize != null) {
+    searchParams.set('pageSize', String(params.pageSize));
+  }
   const response = await API.get<GetAgentsResponse>(
-    `/api/v2/organization/agents?businessCode=${params.businessCode}`,
+    `/api/v2/organization/agents?${searchParams.toString()}`,
   );
   return response.data;
 };

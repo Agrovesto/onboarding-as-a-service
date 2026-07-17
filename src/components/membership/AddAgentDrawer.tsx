@@ -89,8 +89,9 @@ const AddAgentDrawer = ({ isOpen, onClose, onSuccess, businessCode }: AddAgentDr
 
   useEffect(() => {
     const fetchStates = async () => {
+      if (!bizCode) return;
       try {
-        const response = await sharedApis.getStates();
+        const response = await sharedApis.getStates({ businessCode: bizCode });
         const data = response.data ?? response;
         setStates(Array.isArray(data) ? data : (data as { data?: States[] }).data ?? []);
       } catch (error) {
@@ -98,7 +99,7 @@ const AddAgentDrawer = ({ isOpen, onClose, onSuccess, businessCode }: AddAgentDr
       }
     };
     if (isOpen) void fetchStates();
-  }, [isOpen]);
+  }, [isOpen, bizCode]);
 
   useEffect(() => {
     if (!selectedState?.stateId) {
@@ -109,8 +110,12 @@ const AddAgentDrawer = ({ isOpen, onClose, onSuccess, businessCode }: AddAgentDr
       return;
     }
     const fetchCities = async () => {
+      if (!bizCode) return;
       try {
-        const response = await sharedApis.getCities(Number(selectedState.stateId));
+        const response = await sharedApis.getCities({
+          stateId: Number(selectedState.stateId),
+          businessCode: bizCode,
+        });
         const data = response.data ?? response;
         setCities(Array.isArray(data) ? data : (data as { data?: Cities[] }).data ?? []);
       } catch (error) {
@@ -118,7 +123,7 @@ const AddAgentDrawer = ({ isOpen, onClose, onSuccess, businessCode }: AddAgentDr
       }
     };
     void fetchCities();
-  }, [selectedState]);
+  }, [selectedState, bizCode]);
 
   useEffect(() => {
     if (!selectedLga?.lgaId) {
@@ -127,8 +132,12 @@ const AddAgentDrawer = ({ isOpen, onClose, onSuccess, businessCode }: AddAgentDr
       return;
     }
     const fetchWards = async () => {
+      if (!bizCode) return;
       try {
-        const response = await sharedApis.getWards(Number(selectedLga.lgaId));
+        const response = await sharedApis.getWards({
+          lgaId: Number(selectedLga.lgaId),
+          businessCode: bizCode,
+        });
         const data = response.data ?? response;
         setWards(Array.isArray(data) ? data : (data as { data?: Wards[] }).data ?? []);
       } catch (error) {
@@ -136,7 +145,7 @@ const AddAgentDrawer = ({ isOpen, onClose, onSuccess, businessCode }: AddAgentDr
       }
     };
     void fetchWards();
-  }, [selectedLga]);
+  }, [selectedLga, bizCode]);
 
   const filteredStates = states.filter((s) =>
     s.state.toLowerCase().includes(stateSearchTerm.toLowerCase())
@@ -211,7 +220,9 @@ const AddAgentDrawer = ({ isOpen, onClose, onSuccess, businessCode }: AddAgentDr
     if (verifiedNinValue !== normalizedNin) {
       setIsNinValidating(true);
       try {
-        const validateNin = createNinRemoteValidator(sharedApis.verifyNin);
+        const validateNin = createNinRemoteValidator((p) =>
+          sharedApis.verifyNin({ ...p, businessCode: bizCode }),
+        );
         const result = await validateNin(nin);
         if (!result.isValid) {
           toast.error(result.message || 'NIN is invalid');
@@ -395,7 +406,9 @@ const AddAgentDrawer = ({ isOpen, onClose, onSuccess, businessCode }: AddAgentDr
                         if (!normalizedNin || normalizedNin === verifiedNinValue) return;
                         setIsNinValidating(true);
                         try {
-                          const validateNin = createNinRemoteValidator(sharedApis.verifyNin);
+                          const validateNin = createNinRemoteValidator((p) =>
+                            sharedApis.verifyNin({ ...p, businessCode: bizCode }),
+                          );
                           const result = await validateNin(nin);
                           if (!result.isValid) {
                             toast.error(result.message || 'NIN is invalid');

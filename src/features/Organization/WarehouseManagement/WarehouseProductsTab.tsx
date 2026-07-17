@@ -112,21 +112,6 @@ const WarehouseProductsTab = ({
     });
   }, [rows, productCategory, productStatus, productSeason]);
 
-  const displayTotalPages = useMemo(() => {
-    if (productCategory !== 'all' || productStatus !== 'all' || productSeason !== 'all') {
-      return Math.max(1, Math.ceil(filteredRows.length / PAGE_SIZE));
-    }
-    return totalPages;
-  }, [filteredRows.length, productCategory, productStatus, productSeason, totalPages]);
-
-  const paginatedRows = useMemo(() => {
-    if (productCategory !== 'all' || productStatus !== 'all' || productSeason !== 'all') {
-      const start = (pageNumber - 1) * PAGE_SIZE;
-      return filteredRows.slice(start, start + PAGE_SIZE);
-    }
-    return filteredRows;
-  }, [filteredRows, pageNumber, productCategory, productStatus, productSeason]);
-
   if (loading && rows.length === 0) {
     return (
       <div className="flex items-center justify-center gap-2 rounded-[14px] border border-[#e4e4e6] bg-white py-20 text-[14px] text-[#686868]">
@@ -162,14 +147,14 @@ const WarehouseProductsTab = ({
             </tr>
           </thead>
           <tbody className="divide-y divide-[#efeff3]">
-            {paginatedRows.length === 0 && (
+            {filteredRows.length === 0 && (
               <tr>
                 <td className="px-4 py-12 text-center text-[13px] text-[#686868]" colSpan={9}>
                   No products match your filters.
                 </td>
               </tr>
             )}
-            {paginatedRows.map((row, index) => (
+            {filteredRows.map((row, index) => (
               <tr key={row.id} className="hover:bg-[#fafafa]">
                 <td className="px-4 py-3 text-[13px] text-[#686868]">
                   {(pageNumber - 1) * PAGE_SIZE + index + 1}
@@ -235,10 +220,10 @@ const WarehouseProductsTab = ({
         </table>
       </div>
 
-      {(paginatedRows.length > 0 || pageNumber > 1) && (
+      {(filteredRows.length > 0 || pageNumber > 1) && (
         <TablePagination
           pageNumber={pageNumber}
-          totalPages={displayTotalPages}
+          totalPages={totalPages}
           onPageChange={setPageNumber}
           variant="numbered"
           showEllipsis={false}
