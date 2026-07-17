@@ -9,13 +9,15 @@ import { Bulk_Upload_Icon, Upload_document_icon } from '@/assets/images';
 import { bulkUploadFarmers } from '@/services/agent';
 import { bulkOnboardMembership } from '@/services/membership';
 import { createOrganizationFarmerBulkUpload, createOrganizationMembershipBulkUpload } from '@/services/organization';
-import type { OrganizationMembershipBulkUploadData } from '@/services/organization/type';
 import { UserType } from '@/utils/functions/Enums';
 import { getApiErrorMessage } from '@/utils/getApiErrorMessage';
 import {
-  flattenMembershipBulkUploadErrorMessages,
-  getOrganizationMembershipBulkUploadOutcome,
+  getOrganizationBulkUploadOutcome,
+  resolveOrganizationFarmerBulkUploadData,
   resolveOrganizationMembershipBulkUploadData,
+  toFarmerBulkUploadUiResult,
+  toMembershipBulkUploadUiResult,
+  type OrganizationBulkUploadUiResult,
 } from '@/utils/membershipBulkUploadErrors';
 
 
@@ -71,16 +73,59 @@ const BulkUploadModal = ({
 
   const [file, setFile] = useState<File | null>(null);
   const [isUploading, setIsUploading] = useState(false);
-  const [uploadResult, setUploadResult] = useState<OrganizationMembershipBulkUploadData | null>(null);
+  const [uploadResult, setUploadResult] = useState<OrganizationBulkUploadUiResult | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [isDownloadingTemplate, setIsDownloadingTemplate] = useState(false);
 
-  const uploadErrorMessages = uploadResult
-    ? flattenMembershipBulkUploadErrorMessages(uploadResult.errors)
-    : [];
+  const uploadErrorMessages = uploadResult?.errorMessages ?? [];
 
   const clearUploadResult = (): void => {
     setUploadResult(null);
+  };
+
+  /**
+   * Applies a parsed organization bulk-upload result to toasts and modal state.
+   *
+   * @param uiResult - Normalized counts and error messages
+   * @param entityPlural - Label used in success/partial toasts (e.g. "farmers")
+   * @returns Always true once a result has been handled
+   */
+  const applyOrganizationBulkUploadUiResult = (
+    uiResult: OrganizationBulkUploadUiResult,
+    entityPlural: string,
+  ): boolean => {
+    setUploadResult(uiResult.errorMessages.length > 0 ? uiResult : null);
+    const outcome = getOrganizationBulkUploadOutcome(uiResult);
+
+    if (outcome === 'failed') {
+      toast.error(
+        uiResult.errorMessages[0] ??
+          `Upload failed. ${uiResult.failureCount} error(s) across ${uiResult.totalRows} row(s).`,
+      );
+      // Refresh list when row errors are returned — some rows may still have succeeded
+      // even if the API omitted successCount.
+      if (uiResult.errorMessages.length > 0) {
+        onSuccess?.();
+      }
+      return true;
+    }
+
+    if (outcome === 'partial') {
+      toast.success(
+        `${uiResult.successCount} ${entityPlural} uploaded. ${uiResult.failureCount} failed.`,
+      );
+      onSuccess?.();
+      return true;
+    }
+
+    toast.success(
+      `${uiResult.successCount} ${entityPlural} uploaded successfully`,
+    );
+    onSuccess?.();
+    onClose();
+    setFile(null);
+    clearUploadResult();
+    return true;
   };
 
   const handleOrganizationMembershipBulkUploadResponse = (
@@ -91,34 +136,24 @@ const BulkUploadModal = ({
       return false;
     }
 
-    setUploadResult(bulkResult.errors.length > 0 ? bulkResult : null);
-    const outcome = getOrganizationMembershipBulkUploadOutcome(bulkResult);
-    const errorMessages = flattenMembershipBulkUploadErrorMessages(bulkResult.errors);
-
-    if (outcome === 'failed') {
-      toast.error(
-        errorMessages[0] ??
-          `Upload failed. ${bulkResult.failureCount} error(s) across ${bulkResult.totalRows} row(s).`,
-      );
-      return true;
-    }
-
-    if (outcome === 'partial') {
-      toast.success(
-        `${bulkResult.successCount} memberships uploaded. ${bulkResult.failureCount} failed.`,
-      );
-      onSuccess?.();
-      return true;
-    }
-
-    toast.success(
-      `${bulkResult.successCount} memberships uploaded successfully`,
+    return applyOrganizationBulkUploadUiResult(
+      toMembershipBulkUploadUiResult(bulkResult),
+      'memberships',
     );
-    onSuccess?.();
-    onClose();
-    setFile(null);
-    clearUploadResult();
-    return true;
+  };
+
+  const handleOrganizationFarmerBulkUploadResponse = (
+    response: unknown,
+  ): boolean => {
+    const bulkResult = resolveOrganizationFarmerBulkUploadData(response);
+    if (bulkResult == null) {
+      return false;
+    }
+
+    return applyOrganizationBulkUploadUiResult(
+      toFarmerBulkUploadUiResult(bulkResult),
+      'farmers',
+    );
   };
   const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const selectedFile = e.target.files?.[0];
@@ -244,12 +279,18 @@ const BulkUploadModal = ({
       } else if (useOrganizationEndpoint) {
         const response = await createOrganizationFarmerBulkUpload(
           { businessCode, userType: UserType.FARMER },
-          formData
+          formData,
         );
+
+        if (handleOrganizationFarmerBulkUploadResponse(response)) {
+          return;
+        }
+
         if (!response.succeeded) {
           toast.error(response.message || 'Failed to upload farmers');
           return;
         }
+
         toast.success(response.message || 'Farmers uploaded successfully');
       } else {
         const cooperativeIds = membershipIds.filter(Boolean);
@@ -265,9 +306,16 @@ const BulkUploadModal = ({
     } catch (error: unknown) {
       console.error(`Error uploading ${entityLabel}:`, error);
 
+      const axiosData = (error as { response?: { data?: unknown } }).response?.data;
+
       if (useOrganizationMembershipEndpoint) {
-        const axiosData = (error as { response?: { data?: unknown } }).response?.data;
         if (handleOrganizationMembershipBulkUploadResponse(axiosData)) {
+          return;
+        }
+      }
+
+      if (useOrganizationEndpoint) {
+        if (handleOrganizationFarmerBulkUploadResponse(axiosData)) {
           return;
         }
       }
