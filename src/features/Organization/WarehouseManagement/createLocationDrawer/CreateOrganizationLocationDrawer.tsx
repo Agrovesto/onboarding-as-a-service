@@ -287,15 +287,16 @@ const CreateOrganizationLocationDrawer = ({
   useEffect(() => {
     if (!isOpen) return;
     const loadStates = async (): Promise<void> => {
+      if (!businessCode) return;
       try {
-        const res = await sharedApis.getStates();
+        const res = await sharedApis.getStates({ businessCode });
         setStates(Array.isArray(res.data) ? res.data : []);
       } catch (error) {
         console.error('Error fetching states:', error);
       }
     };
     void loadStates();
-  }, [isOpen]);
+  }, [isOpen, businessCode]);
 
   useEffect(() => {
     if (!isOpen || !businessCode) {
@@ -382,15 +383,19 @@ const CreateOrganizationLocationDrawer = ({
       return;
     }
     const loadCities = async (): Promise<void> => {
+      if (!businessCode) return;
       try {
-        const res = await sharedApis.getCities(Number(selectedState.stateId));
+        const res = await sharedApis.getCities({
+          stateId: Number(selectedState.stateId),
+          businessCode,
+        });
         setCities(Array.isArray(res.data) ? res.data : []);
       } catch (error) {
         console.error('Error fetching LGAs:', error);
       }
     };
     void loadCities();
-  }, [selectedState]);
+  }, [selectedState, businessCode]);
 
   useEffect(() => {
     if (!form.lgaId || cities.length === 0) return;
@@ -407,15 +412,19 @@ const CreateOrganizationLocationDrawer = ({
       return;
     }
     const loadWards = async (): Promise<void> => {
+      if (!businessCode) return;
       try {
-        const res = await sharedApis.getWards(Number(selectedLga.lgaId));
+        const res = await sharedApis.getWards({
+          lgaId: Number(selectedLga.lgaId),
+          businessCode,
+        });
         setWards(Array.isArray(res.data) ? res.data : []);
       } catch (error) {
         console.error('Error fetching wards:', error);
       }
     };
     void loadWards();
-  }, [selectedLga]);
+  }, [selectedLga, businessCode]);
 
   useEffect(() => {
     const wn = form.wardName.trim().toLowerCase();

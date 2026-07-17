@@ -11,10 +11,22 @@ export const createInputPackage = async (params: { businessCode: string }, paylo
     return response.data;
 }
 
-export const getInputPackages = async (params: { businessCode: string }) => {
-    const response = await API.get<GetPackagesResponse>(`/api/v2/input-financing/packages?businessCode=${params.businessCode}`, {
-    });
-    return response.data;
+export const getInputPackages = async (params: {
+  businessCode: string;
+  pageNumber?: number;
+  pageSize?: number;
+}) => {
+  const searchParams = new URLSearchParams({ businessCode: params.businessCode });
+  if (params.pageNumber != null) {
+    searchParams.set('pageNumber', String(params.pageNumber));
+  }
+  if (params.pageSize != null) {
+    searchParams.set('pageSize', String(params.pageSize));
+  }
+  const response = await API.get<GetPackagesResponse>(
+    `/api/v2/input-financing/packages?${searchParams.toString()}`,
+  );
+  return response.data;
 }
 
 export const getInputPackageById = async (params: { businessCode: string }, id: number) => {

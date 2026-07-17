@@ -41,8 +41,6 @@ type FarmerRow = GetOrganizationFarmersResponse['data'][number];
 
 const numberFormatter: Intl.NumberFormat = new Intl.NumberFormat('en-NG');
 
-const LIST_FETCH_PAGE_SIZE = 1000;
-
 const OrganizationFarmerManagement = () => {
   const businessCode = useAppSelector(selectBusinessCode);
   const [overview, setOverview] = useState<OrganizationFarmerManagementOverviewData | null>(null);
@@ -52,6 +50,7 @@ const OrganizationFarmerManagement = () => {
   const [listLoading, setListLoading] = useState(false);
   const [listError, setListError] = useState<string | null>(null);
   const [totalCount, setTotalCount] = useState<number>(0);
+  const [totalPages, setTotalPages] = useState<number>(1);
   const [searchText, setSearchText] = useState('');
   const [statusFilter, setStatusFilter] = useState<'all' | 'active' | 'inactive'>('all');
   const [dateFilter, setDateFilter] = useState<'none' | 'newest' | 'oldest'>('none');
@@ -92,38 +91,48 @@ const OrganizationFarmerManagement = () => {
     try {
       const response = await getOrganizationFarmers({
         businessCode,
-        pageNumber: 1,
-        pageSize: LIST_FETCH_PAGE_SIZE,
+        pageNumber,
+        pageSize,
       });
       if (!response.succeeded) {
         setListError(response.message || 'Unable to load farmers.');
         setFarmers([]);
         setTotalCount(0);
+        setTotalPages(1);
         return;
       }
       const rows = Array.isArray(response.data) ? response.data : [];
       setFarmers(rows);
       setTotalCount(typeof response.count === 'number' ? response.count : rows.length);
+      setTotalPages(
+        typeof response.totalPages === 'number' && response.totalPages > 0
+          ? response.totalPages
+          : Math.max(1, Math.ceil((response.count ?? rows.length) / pageSize)),
+      );
     } catch (error) {
       console.error('Failed to fetch organization farmers', error);
       setListError('Unable to load farmers.');
       setFarmers([]);
       setTotalCount(0);
+      setTotalPages(1);
     } finally {
       setListLoading(false);
     }
-  }, [businessCode]);
+  }, [businessCode, pageNumber, pageSize]);
 
   useEffect(() => {
     void fetchOverview();
+  }, [fetchOverview]);
+
+  useEffect(() => {
     void fetchFarmers();
-  }, [fetchOverview, fetchFarmers]);
+  }, [fetchFarmers]);
 
   useEffect(() => {
     setPageNumber(1);
   }, [searchText, statusFilter, dateFilter]);
 
-  const filteredFarmers = useMemo(() => {
+  const displayFarmers = useMemo(() => {
     const q = searchText.trim().toLowerCase();
     const filtered = farmers.filter((farmer) => {
       const levelText = String(farmer.level).toLowerCase();
@@ -151,16 +160,6 @@ const OrganizationFarmerManagement = () => {
       return dateFilter === 'newest' ? secondDate - firstDate : firstDate - secondDate;
     });
   }, [farmers, searchText, statusFilter, dateFilter]);
-
-  const totalPages = useMemo(
-    () => Math.max(1, Math.ceil(filteredFarmers.length / pageSize)),
-    [filteredFarmers.length, pageSize],
-  );
-
-  const paginatedFarmers = filteredFarmers.slice(
-    (pageNumber - 1) * pageSize,
-    pageNumber * pageSize,
-  );
 
   const formatCount = (value: number | undefined): string => numberFormatter.format(value ?? 0);
 
@@ -426,7 +425,7 @@ const OrganizationFarmerManagement = () => {
                     </td>
                   </tr>
                 )}
-                {!listLoading && !listError && paginatedFarmers.length === 0 && (
+                {!listLoading && !listError && displayFarmers.length === 0 && (
                   <tr>
                     <td className="p-6 text-center text-[13px] text-[#686868]" colSpan={8}>
                       No farmers found.
@@ -435,7 +434,7 @@ const OrganizationFarmerManagement = () => {
                 )}
                 {!listLoading &&
                   !listError &&
-                  paginatedFarmers.map((row, index) => (
+                  displayFarmers.map((row, index) => (
                     <tr key={row.userId} className="hover:bg-[#fafafa]">
                       <td className="px-4 py-3 text-[13px] text-[#686868]">
                         {(pageNumber - 1) * pageSize + index + 1}

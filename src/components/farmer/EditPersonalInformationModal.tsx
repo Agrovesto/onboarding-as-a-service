@@ -16,6 +16,7 @@ import {
 interface EditPersonalInformationModalProps {
   isOpen: boolean;
   onClose: () => void;
+  businessCode: string;
   currentInfo: {
     name: string;
     gender: string;
@@ -40,6 +41,7 @@ interface EditPersonalInformationModalProps {
 const EditPersonalInformationModal = ({
   isOpen,
   onClose,
+  businessCode,
   currentInfo,
   onSave,
   isSaving = false,
@@ -92,7 +94,9 @@ const EditPersonalInformationModal = ({
     if (verifiedNinValue === normalizedNin) return true;
     setIsNinValidating(true);
     try {
-      const validateNin = createNinRemoteValidator(sharedApis.verifyNin);
+      const validateNin = createNinRemoteValidator((p) =>
+        sharedApis.verifyNin({ ...p, businessCode }),
+      );
       const result = await validateNin(nin);
       if (!result.isValid) {
         toast.error(result.message || 'NIN is invalid');

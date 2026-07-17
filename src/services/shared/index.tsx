@@ -26,21 +26,24 @@ export const sharedApis = {
     env: string;
     accountNumber: string;
     bankCode: string;
+    businessCode: string;
   }) => {
     const response = await API.get<ApiResponse<any>>(
-      `api/lov/resolve-user-account/${params.accountNumber}/${params.bankCode}?env=${params.env}`
+      `api/lov/resolve-user-account/${params.accountNumber}/${params.bankCode}?env=${params.env}&businessCode=${encodeURIComponent(params.businessCode)}`
     );
     return response.data;
   },
 
-  nin: async (params: { nin: string }) => {
+  nin: async (params: { nin: string; businessCode: string }) => {
     const response = await API.get<ApiResponse<NINVerificationResponse>>(
-      `api/lov/nin/${params.nin}`
+      `api/lov/nin/${params.nin}?businessCode=${encodeURIComponent(params.businessCode)}`
     );
     return response.data;
   },
-  verifyNin: async (params: { nin: string }): Promise<NinValidationResult> => {
-    const response = await API.get<ApiResponse<any>>(`api/lov/nin/${params.nin}`);
+  verifyNin: async (params: { nin: string; businessCode: string }): Promise<NinValidationResult> => {
+    const response = await API.get<ApiResponse<any>>(
+      `api/lov/nin/${params.nin}?businessCode=${encodeURIComponent(params.businessCode)}`
+    );
     const payload = response.data as {
       succeeded?: boolean;
       message?: string;
@@ -85,9 +88,9 @@ export const sharedApis = {
     );
     return response.data;
   },
-  getBanks: async () => {
+  getBanks: async (params: { businessCode: string }) => {
     const response = await API.get<BankResponse>(
-      `/api/lov/banks?env=${import.meta.env.VITE_ENV}`
+      `/api/lov/banks?env=${import.meta.env.VITE_ENV}&businessCode=${encodeURIComponent(params.businessCode)}`
     );
     return response.data;
   },
@@ -101,17 +104,23 @@ export const sharedApis = {
     );
     return response;
   },
-  getStates: async () => {
-    const response = await API.get<StatesResponse>(`/api/lov/states`);
+  getStates: async (params: { businessCode: string }) => {
+    const response = await API.get<StatesResponse>(
+      `/api/lov/states?businessCode=${encodeURIComponent(params.businessCode)}`
+    );
     return response.data;
   },
 
-  getCities: async (params: number) => {
-    const response = await API.get<CitiesResponse>(`/api/lov/lga/${params}`);
+  getCities: async (params: { stateId: number; businessCode: string }) => {
+    const response = await API.get<CitiesResponse>(
+      `/api/lov/lga/${params.stateId}?businessCode=${encodeURIComponent(params.businessCode)}`
+    );
     return response.data;
   },
-  getWards: async (params: number) => {
-    const response = await API.get<WardResponse>(`/api/lov/wards/${params}`);
+  getWards: async (params: { lgaId: number; businessCode: string }) => {
+    const response = await API.get<WardResponse>(
+      `/api/lov/wards/${params.lgaId}?businessCode=${encodeURIComponent(params.businessCode)}`
+    );
     return response.data;
   },
   // signUp: async (params: any, payloads: any) => {
@@ -158,8 +167,10 @@ export const sharedApis = {
     );
     return response.data;
   },
-  getWalletProviders: async () => {
-    const response = await API.get<WalletProviderResponse>(`/api/lov/wallet/provider`);
+  getWalletProviders: async (params: { businessCode: string }) => {
+    const response = await API.get<WalletProviderResponse>(
+      `/api/lov/wallet/provider?businessCode=${encodeURIComponent(params.businessCode)}`
+    );
     return response.data;
   },
 

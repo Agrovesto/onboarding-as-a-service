@@ -76,8 +76,9 @@ const AddMembershipDrawer = ({ isOpen, onClose, onSuccess }: AddMembershipDrawer
   // Fetch states on mount
   useEffect(() => {
     const getStates = async () => {
+      if (!businessCode) return;
       try {
-        const response: StatesResponse = await sharedApis.getStates();
+        const response: StatesResponse = await sharedApis.getStates({ businessCode });
         setStates(response.data);
       } catch (error) {
         console.error('Error fetching states:', error);
@@ -86,7 +87,7 @@ const AddMembershipDrawer = ({ isOpen, onClose, onSuccess }: AddMembershipDrawer
     if (isOpen) {
       void getStates();
     }
-  }, [isOpen]);
+  }, [isOpen, businessCode]);
 
   // Fetch membership types when drawer opens
   useEffect(() => {
@@ -109,9 +110,12 @@ const AddMembershipDrawer = ({ isOpen, onClose, onSuccess }: AddMembershipDrawer
   // Fetch cities when state is selected
   useEffect(() => {
     const getCities = async () => {
-      if (selectedState?.stateId) {
+      if (selectedState?.stateId && businessCode) {
         try {
-          const response: CitiesResponse = await sharedApis.getCities(Number(selectedState.stateId));
+          const response: CitiesResponse = await sharedApis.getCities({
+            stateId: Number(selectedState.stateId),
+            businessCode,
+          });
           setCities(response.data);
         } catch (error) {
           console.error('Error fetching cities:', error);
@@ -124,14 +128,17 @@ const AddMembershipDrawer = ({ isOpen, onClose, onSuccess }: AddMembershipDrawer
     if (isOpen && selectedState) {
       void getCities();
     }
-  }, [selectedState, isOpen]);
+  }, [selectedState, isOpen, businessCode]);
 
   // Fetch wards when LGA is selected
   useEffect(() => {
     const getWards = async () => {
-      if (selectedLga?.lgaId) {
+      if (selectedLga?.lgaId && businessCode) {
         try {
-          const response: WardResponse = await sharedApis.getWards(Number(selectedLga.lgaId));
+          const response: WardResponse = await sharedApis.getWards({
+            lgaId: Number(selectedLga.lgaId),
+            businessCode,
+          });
           setWards(response.data);
         } catch (error) {
           console.error('Error fetching wards:', error);
@@ -144,7 +151,7 @@ const AddMembershipDrawer = ({ isOpen, onClose, onSuccess }: AddMembershipDrawer
     if (isOpen && selectedLga) {
       void getWards();
     }
-  }, [selectedLga, isOpen]);
+  }, [selectedLga, isOpen, businessCode]);
 
   // Close dropdowns when clicking outside
   useEffect(() => {

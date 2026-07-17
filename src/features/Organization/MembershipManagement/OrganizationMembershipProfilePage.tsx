@@ -28,21 +28,35 @@ const OrganizationMembershipProfilePage = () => {
     if (!businessCode || !membershipUserId) return;
     setLoading(true);
     try {
-      const [membershipsResponse, overviewResponse] = await Promise.all([
-        getOrganizationMemberships({
+      const overviewPromise = getOrganizationMembershipOverview({ businessCode });
+
+      let selected: GetOrganizationMembershipsResponse['data'][number] | null = null;
+      let pageNumber = 1;
+      let totalPages = 1;
+      const pageSize = 10;
+
+      do {
+        const membershipsResponse = await getOrganizationMemberships({
           businessCode,
-          pageNumber: 1,
-          pageSize: 1000,
-        }),
-        getOrganizationMembershipOverview({ businessCode }),
-      ]);
-      const rows = Array.isArray(membershipsResponse.data) ? membershipsResponse.data : [];
-      const selected = rows.find((row) => {
-        if (row.userId === membershipUserId) return true;
-        if (!membershipId) return false;
-        return String(row.id) === String(membershipId);
-      });
-      setMembership(selected ?? null);
+          pageNumber,
+          pageSize,
+        });
+        const rows = Array.isArray(membershipsResponse.data) ? membershipsResponse.data : [];
+        selected =
+          rows.find((row) => {
+            if (row.userId === membershipUserId) return true;
+            if (!membershipId) return false;
+            return String(row.id) === String(membershipId);
+          }) ?? null;
+        totalPages =
+          typeof membershipsResponse.totalPages === 'number' && membershipsResponse.totalPages > 0
+            ? membershipsResponse.totalPages
+            : 1;
+        pageNumber += 1;
+      } while (selected == null && pageNumber <= totalPages);
+
+      const overviewResponse = await overviewPromise;
+      setMembership(selected);
       setOverview(overviewResponse.succeeded ? overviewResponse.data : null);
     } catch (error) {
       console.error('Failed to fetch organization membership profile', error);

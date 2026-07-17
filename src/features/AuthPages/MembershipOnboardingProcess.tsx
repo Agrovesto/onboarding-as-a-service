@@ -98,13 +98,14 @@ const MembershipOnboardingProcess = ({ onGoBack }: MembershipOnboardingProcessPr
   const isPhoneNumberValid = validatePhoneNumber(formData.phoneNumber ?? '');
 
   const getStatesList = useCallback(async () => {
+    if (!businessCode) return;
     try {
-      const response: StatesResponse = await sharedApis.getStates();
+      const response: StatesResponse = await sharedApis.getStates({ businessCode });
       setStates(response.data);
     } catch (error) {
       console.error('Error fetching states:', error);
     }
-  }, []);
+  }, [businessCode]);
 
   useEffect(() => {
     void getStatesList();
@@ -127,9 +128,12 @@ const MembershipOnboardingProcess = ({ onGoBack }: MembershipOnboardingProcessPr
 
   useEffect(() => {
     const getCities = async () => {
-      if (selectedState?.stateId) {
+      if (selectedState?.stateId && businessCode) {
         try {
-          const response: CitiesResponse = await sharedApis.getCities(Number(selectedState.stateId));
+          const response: CitiesResponse = await sharedApis.getCities({
+            stateId: Number(selectedState.stateId),
+            businessCode,
+          });
           setCities(response.data);
         } catch (error) {
           console.error('Error fetching cities:', error);
@@ -142,13 +146,16 @@ const MembershipOnboardingProcess = ({ onGoBack }: MembershipOnboardingProcessPr
       }
     };
     void getCities();
-  }, [selectedState]);
+  }, [selectedState, businessCode]);
 
   useEffect(() => {
     const getWardsList = async () => {
-      if (selectedLga?.lgaId) {
+      if (selectedLga?.lgaId && businessCode) {
         try {
-          const response: WardResponse = await sharedApis.getWards(Number(selectedLga.lgaId));
+          const response: WardResponse = await sharedApis.getWards({
+            lgaId: Number(selectedLga.lgaId),
+            businessCode,
+          });
           setWards(response.data);
         } catch (error) {
           console.error('Error fetching wards:', error);
@@ -159,7 +166,7 @@ const MembershipOnboardingProcess = ({ onGoBack }: MembershipOnboardingProcessPr
       }
     };
     void getWardsList();
-  }, [selectedLga]);
+  }, [selectedLga, businessCode]);
 
   useEffect(() => {
     const handleClickOutside = (event: MouseEvent) => {

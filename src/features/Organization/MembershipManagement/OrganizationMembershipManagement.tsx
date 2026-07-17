@@ -51,6 +51,7 @@ const OrganizationMembershipManagement = () => {
   const [listLoading, setListLoading] = useState<boolean>(false);
   const [listError, setListError] = useState<string | null>(null);
   const [totalCount, setTotalCount] = useState<number>(0);
+  const [totalPages, setTotalPages] = useState<number>(1);
 
   const [searchText, setSearchText] = useState('');
   const [statusFilter, setStatusFilter] = useState<MembershipStatusFilter>('all');
@@ -92,32 +93,42 @@ const OrganizationMembershipManagement = () => {
     try {
       const response = await getOrganizationMemberships({
         businessCode,
-        pageNumber: 1,
-        pageSize: 1000,
+        pageNumber,
+        pageSize,
       });
       if (!response.succeeded) {
         setListError(response.message || 'Unable to load memberships.');
         setMemberships([]);
         setTotalCount(0);
+        setTotalPages(1);
         return;
       }
       const rows = Array.isArray(response.data) ? response.data : [];
       setMemberships(rows);
       setTotalCount(typeof response.count === 'number' ? response.count : rows.length);
+      setTotalPages(
+        typeof response.totalPages === 'number' && response.totalPages > 0
+          ? response.totalPages
+          : Math.max(1, Math.ceil((response.count ?? rows.length) / pageSize)),
+      );
     } catch (error) {
       console.error('Failed to fetch organization memberships', error);
       setListError('Unable to load memberships.');
       setMemberships([]);
       setTotalCount(0);
+      setTotalPages(1);
     } finally {
       setListLoading(false);
     }
-  }, [businessCode]);
+  }, [businessCode, pageNumber, pageSize]);
 
   useEffect(() => {
     void fetchOverview();
+  }, [fetchOverview]);
+
+  useEffect(() => {
     void fetchMemberships();
-  }, [fetchOverview, fetchMemberships]);
+  }, [fetchMemberships]);
 
   useEffect(() => {
     setPageNumber(1);
@@ -129,7 +140,7 @@ const OrganizationMembershipManagement = () => {
     );
   }, [memberships]);
 
-  const filteredMemberships = useMemo(() => {
+  const displayMemberships = useMemo(() => {
     const q = searchText.trim().toLowerCase();
 
     return memberships.filter((membership) => {
@@ -150,15 +161,6 @@ const OrganizationMembershipManagement = () => {
       return matchesStatus && matchesLocation && matchesSearch;
     });
   }, [memberships, searchText, statusFilter, locationFilter]);
-
-  const totalPages = useMemo(
-    () => Math.max(1, Math.ceil(filteredMemberships.length / pageSize)),
-    [filteredMemberships.length],
-  );
-  const paginatedMemberships = filteredMemberships.slice(
-    (pageNumber - 1) * pageSize,
-    pageNumber * pageSize,
-  );
 
   const handlePageChange = (nextPage: number): void => {
     if (nextPage < 1 || nextPage > totalPages) return;
@@ -403,7 +405,7 @@ const OrganizationMembershipManagement = () => {
                     </td>
                   </tr>
                 )}
-                {!listLoading && !listError && paginatedMemberships.length === 0 && (
+                {!listLoading && !listError && displayMemberships.length === 0 && (
                   <tr>
                     <td className="p-6 text-center text-[13px] text-[#686868]" colSpan={10}>
                       No memberships found.
@@ -412,7 +414,7 @@ const OrganizationMembershipManagement = () => {
                 )}
                 {!listLoading &&
                   !listError &&
-                  paginatedMemberships.map((row, index) => (
+                  displayMemberships.map((row, index) => (
                     <tr key={row.userId} className="hover:bg-[#fafafa]">
                       <td className="px-4 py-3 text-[13px] text-[#686868]">{(pageNumber - 1) * pageSize + index + 1}</td>
                       <td className="px-4 py-3 text-[13px] text-[#1e1e1e]">{row.name}</td>
