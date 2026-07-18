@@ -1173,3 +1173,25 @@ export interface OrganizationMembershipBulkUploadResponse {
     message: string;
     data: OrganizationMembershipBulkUploadData;
 }
+
+/** Row-level validation error from organization farmer bulk onboard. */
+export interface OrganizationFarmerBulkUploadRowError {
+    rowIndex: number;
+    phoneNumber: string;
+    reason: string;
+}
+
+/** Summary payload returned by POST /api/v2/organization/bulk-onboard (farmers). */
+export interface OrganizationFarmerBulkUploadData {
+    totalRows: number;
+    successCount: number;
+    failureCount: number;
+    errors: OrganizationFarmerBulkUploadRowError[];
+}
+
+export interface OrganizationFarmerBulkUploadResponse {
+    code: string;
+    succeeded: boolean;
+    message: string;
+    data: OrganizationFarmerBulkUploadData;
+}
