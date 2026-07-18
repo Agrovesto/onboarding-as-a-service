@@ -75,6 +75,7 @@ const OrganizationAgentsManagement = () => {
   const [locationSort, setLocationSort] = useState<LocationSortOption>('name_asc');
   const [pageNumber, setPageNumber] = useState<number>(1);
   const pageSize = 10;
+  const [agentsTotalPages, setAgentsTotalPages] = useState<number>(1);
   const [isAddAgentDrawerOpen, setIsAddAgentDrawerOpen] = useState<boolean>(false);
   const [isCreateLocationDrawerOpen, setIsCreateLocationDrawerOpen] = useState<boolean>(false);
   const [isCreateRoleModalOpen, setIsCreateRoleModalOpen] = useState<boolean>(false);
@@ -106,8 +107,12 @@ const OrganizationAgentsManagement = () => {
     setAgentsLoading(true);
     setAgentsError(null);
     try {
-      const response: GetAgentsResponse = await getAgents({ businessCode });
-      const mappedRows: AgentRow[] = response.data.map((agent) => ({
+      const response: GetAgentsResponse = await getAgents({
+        businessCode,
+        pageNumber,
+        pageSize,
+      });
+      const mappedRows: AgentRow[] = (Array.isArray(response.data) ? response.data : []).map((agent) => ({
         agentId: agent.agentId,
         userId: agent.userId,
         name: agent.name,
@@ -119,14 +124,20 @@ const OrganizationAgentsManagement = () => {
         productSold: agent.productSold,
       }));
       setAgents(mappedRows);
+      setAgentsTotalPages(
+        typeof response.totalPages === 'number' && response.totalPages > 0
+          ? response.totalPages
+          : Math.max(1, Math.ceil((response.count ?? mappedRows.length) / pageSize)),
+      );
     } catch (error) {
       console.error('Failed to fetch organization agents', error);
       setAgentsError('Unable to load agent records.');
       setAgents([]);
+      setAgentsTotalPages(1);
     } finally {
       setAgentsLoading(false);
     }
-  }, [businessCode]);
+  }, [businessCode, pageNumber, pageSize]);
 
   // fetch organization locations
   const fetchLocations = useCallback(async (): Promise<void> => {
@@ -145,11 +156,15 @@ const OrganizationAgentsManagement = () => {
     }
   }, [businessCode]);
 
-  // fetch agent management overview and agents on component mount
+  // fetch agent management overview on mount
   useEffect(() => {
     void fetchOverview();
+  }, [fetchOverview]);
+
+  useEffect(() => {
+    if (activeTab !== 'agents') return;
     void fetchAgents();
-  }, [fetchOverview, fetchAgents]);
+  }, [activeTab, fetchAgents]);
 
   // fetch organization locations on active tab change
   useEffect(() => {
@@ -162,7 +177,7 @@ const OrganizationAgentsManagement = () => {
     setPageNumber(1);
   }, [agentSearchText, locationSearchText, activeTab, agentSort, locationSort, locationStatusFilter, locationTypeFilter]);
 
-  // filter agents based on search text
+  // filter agents based on search text (current API page only)
   const filteredAgents = useMemo(() => {
     const normalizedSearch = agentSearchText.trim().toLowerCase();
     const searchedRows = !normalizedSearch
@@ -228,14 +243,16 @@ const OrganizationAgentsManagement = () => {
     return Array.from(unique).sort((a, b) => a.localeCompare(b, 'en'));
   }, [locations]);
 
-  // calculate total pages based on active tab and filtered data length
+  // calculate total pages based on active tab
   const totalPages = useMemo(() => {
-    const len = activeTab === 'agents' ? filteredAgents.length : filteredLocations.length;
-    return Math.max(1, Math.ceil(len / pageSize));
-  }, [activeTab, filteredAgents.length, filteredLocations.length, pageSize]);
+    if (activeTab === 'agents') {
+      return Math.max(1, agentsTotalPages);
+    }
+    return Math.max(1, Math.ceil(filteredLocations.length / pageSize));
+  }, [activeTab, agentsTotalPages, filteredLocations.length, pageSize]);
 
-  // paginate agents and locations based on page number and page size
-  const paginatedAgents = filteredAgents.slice((pageNumber - 1) * pageSize, pageNumber * pageSize);
+  // Agents use server pages; locations remain client-paged until locations API supports paging
+  const paginatedAgents = filteredAgents;
   const paginatedLocations = filteredLocations.slice((pageNumber - 1) * pageSize, pageNumber * pageSize);
 
   const formatCount = (value: number | undefined): string => numberFormatter.format(value ?? 0);

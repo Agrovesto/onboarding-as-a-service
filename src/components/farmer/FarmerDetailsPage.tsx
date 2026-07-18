@@ -876,6 +876,7 @@ const FarmerDetailsPage = ({ basePath }: FarmerDetailsPageProps) => {
       <EditLocationModal
         isOpen={isEditLocationModalOpen}
         onClose={() => setIsEditLocationModalOpen(false)}
+        businessCode={businessCode ?? ''}
         currentLocation={{
           state: locationInfo.state || '',
           lga: locationInfo.lga || '',
@@ -889,6 +890,7 @@ const FarmerDetailsPage = ({ basePath }: FarmerDetailsPageProps) => {
       <EditPersonalInformationModal
         isOpen={isEditPersonalInfoModalOpen}
         onClose={() => setIsEditPersonalInfoModalOpen(false)}
+        businessCode={businessCode ?? ''}
         currentInfo={{
           name: personalInfo.name || '',
           gender: personalInfo.gender || '',

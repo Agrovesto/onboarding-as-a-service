@@ -31,6 +31,7 @@ export enum UserType {
   };
 
   
+  // get the super role from the roles array and return the highest priority role
   export const getSuperRole = (roles: string[]): UserType => {
     return roles
       .map(role => role as UserType)

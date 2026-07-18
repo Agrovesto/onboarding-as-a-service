@@ -95,8 +95,9 @@ const AddFarmerDrawer = ({ isOpen, onClose, membershipId }: AddFarmerDrawerProps
   // Fetch states on mount
   useEffect(() => {
     const getStates = async () => {
+      if (!businessCode) return;
       try {
-        const response = await sharedApis.getStates();
+        const response = await sharedApis.getStates({ businessCode });
         setStates(response.data);
       } catch (error) {
         console.error('Error fetching states:', error);
@@ -105,14 +106,17 @@ const AddFarmerDrawer = ({ isOpen, onClose, membershipId }: AddFarmerDrawerProps
     if (isOpen) {
       void getStates();
     }
-  }, [isOpen]);
+  }, [isOpen, businessCode]);
 
   // Fetch cities when state is selected
   useEffect(() => {
     const getCities = async () => {
-      if (selectedState?.stateId) {
+      if (selectedState?.stateId && businessCode) {
         try {
-          const response = await sharedApis.getCities(Number(selectedState.stateId));
+          const response = await sharedApis.getCities({
+            stateId: Number(selectedState.stateId),
+            businessCode,
+          });
           setCities(response.data);
         } catch (error) {
           console.error('Error fetching cities:', error);
@@ -120,14 +124,17 @@ const AddFarmerDrawer = ({ isOpen, onClose, membershipId }: AddFarmerDrawerProps
       }
     };
     void getCities();
-  }, [selectedState]);
+  }, [selectedState, businessCode]);
 
   // Fetch wards when LGA is selected
   useEffect(() => {
     const getWards = async () => {
-      if (selectedLga?.lgaId) {
+      if (selectedLga?.lgaId && businessCode) {
         try {
-          const response = await sharedApis.getWards(Number(selectedLga.lgaId));
+          const response = await sharedApis.getWards({
+            lgaId: Number(selectedLga.lgaId),
+            businessCode,
+          });
           setWards(response.data);
         } catch (error) {
           console.error('Error fetching wards:', error);
@@ -135,7 +142,7 @@ const AddFarmerDrawer = ({ isOpen, onClose, membershipId }: AddFarmerDrawerProps
       }
     };
     void getWards();
-  }, [selectedLga]);
+  }, [selectedLga, businessCode]);
 
   // Fetch cooperatives (skip when membershipId is set - we assign to that membership instead)
   useEffect(() => {
@@ -175,7 +182,9 @@ const AddFarmerDrawer = ({ isOpen, onClose, membershipId }: AddFarmerDrawerProps
     if (verifiedNinValue === normalizedNin) return true;
     setIsNinValidating(true);
     try {
-      const validateNin = createNinRemoteValidator(sharedApis.verifyNin);
+      const validateNin = createNinRemoteValidator((p) =>
+        sharedApis.verifyNin({ ...p, businessCode: businessCode ?? '' }),
+      );
       const result = await validateNin(nin);
       if (!result.isValid) {
         toast.error(result.message || 'NIN is invalid');

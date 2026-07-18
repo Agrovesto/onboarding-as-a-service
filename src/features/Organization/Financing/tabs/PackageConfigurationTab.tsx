@@ -1,5 +1,5 @@
 import { Plus } from 'lucide-react';
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 
 import TableRowActionMenu from '../components/TableRowActionMenu';
@@ -46,6 +46,7 @@ const PackageConfigurationTab: React.FC = () => {
   const [loading, setLoading] = useState<boolean>(false);
   const [error, setError] = useState<string | null>(null);
   const [pageNumber, setPageNumber] = useState<number>(1);
+  const [totalPages, setTotalPages] = useState<number>(1);
   const [isCreateOpen, setIsCreateOpen] = useState<boolean>(false);
   const [editPackageId, setEditPackageId] = useState<number | null>(null);
   const pageSize = 10;
@@ -55,35 +56,37 @@ const PackageConfigurationTab: React.FC = () => {
     setLoading(true);
     setError(null);
     try {
-      const response = await getInputPackages({ businessCode });
+      const response = await getInputPackages({
+        businessCode,
+        pageNumber,
+        pageSize,
+      });
       if (!response.succeeded) {
         setError(response.message || 'Unable to load financing packages.');
         setPackages([]);
+        setTotalPages(1);
         return;
       }
-      setPackages(Array.isArray(response.data) ? response.data : []);
+      const rows = Array.isArray(response.data) ? response.data : [];
+      setPackages(rows);
+      setTotalPages(
+        typeof response.totalPages === 'number' && response.totalPages > 0
+          ? response.totalPages
+          : Math.max(1, Math.ceil((response.count ?? rows.length) / pageSize)),
+      );
     } catch (fetchError) {
       console.error('Failed to fetch input financing packages', fetchError);
       setError('Unable to load financing packages.');
       setPackages([]);
+      setTotalPages(1);
     } finally {
       setLoading(false);
     }
-  }, [businessCode]);
+  }, [businessCode, pageNumber, pageSize]);
 
   useEffect(() => {
     void fetchPackages();
   }, [fetchPackages]);
-
-  const totalPages = useMemo(
-    () => Math.max(1, Math.ceil(packages.length / pageSize)),
-    [packages.length],
-  );
-
-  const paginatedPackages = useMemo(
-    () => packages.slice((pageNumber - 1) * pageSize, pageNumber * pageSize),
-    [packages, pageNumber],
-  );
 
   const handlePageChange = (nextPage: number): void => {
     if (nextPage < 1 || nextPage > totalPages) return;
@@ -167,7 +170,7 @@ const PackageConfigurationTab: React.FC = () => {
                   </td>
                 </tr>
               )}
-              {!loading && !error && paginatedPackages.length === 0 && (
+              {!loading && !error && packages.length === 0 && (
                 <tr>
                   <td className="p-6 text-center text-[13px] text-[#686868]" colSpan={11}>
                     No financing packages found.
@@ -176,7 +179,7 @@ const PackageConfigurationTab: React.FC = () => {
               )}
               {!loading &&
                 !error &&
-                paginatedPackages.map((row, index) => (
+                packages.map((row, index) => (
                   <tr key={row.id} className="hover:bg-[#fafafa]">
                     <td className="px-4 py-3 text-[13px] text-[#686868]">
                       {(pageNumber - 1) * pageSize + index + 1}

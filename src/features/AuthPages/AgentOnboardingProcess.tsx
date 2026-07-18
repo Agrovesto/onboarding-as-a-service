@@ -139,8 +139,9 @@ const AgentOnboardingProcess = ({ onGoBack }: AgentOnboardingProcessProps) => {
   const isPhoneNumberValid = validatePhoneNumber(formData.phoneNumber || "");
 
   const getStates = async () => {
+    if (!bsCd) return;
     try {
-      const response: StatesResponse = await sharedApis.getStates();
+      const response: StatesResponse = await sharedApis.getStates({ businessCode: bsCd });
       setStates(response.data);
     } catch (error) {
       console.error("Error fetching states:", error);
@@ -169,10 +170,12 @@ const AgentOnboardingProcess = ({ onGoBack }: AgentOnboardingProcessProps) => {
     : [];
 
   const getWards = async () => {
+    if (!bsCd || !selectedLga?.lgaId) return;
     try {
-      const response: WardResponse = await sharedApis.getWards(
-        Number(selectedLga?.lgaId)
-      );
+      const response: WardResponse = await sharedApis.getWards({
+        lgaId: Number(selectedLga.lgaId),
+        businessCode: bsCd,
+      });
       setWards(response.data);
     } catch (error) {
       console.error("Error fetching wards:", error);
@@ -186,10 +189,12 @@ const AgentOnboardingProcess = ({ onGoBack }: AgentOnboardingProcessProps) => {
   }, [selectedLga]);
 
   const getCities = async () => {
+    if (!bsCd || !selectedState?.stateId) return;
     try {
-      const response: CitiesResponse = await sharedApis.getCities(
-        Number(selectedState?.stateId)
-      );
+      const response: CitiesResponse = await sharedApis.getCities({
+        stateId: Number(selectedState.stateId),
+        businessCode: bsCd,
+      });
       setCities(response.data);
     } catch (error) {
       console.error("Error fetching cities:", error);

@@ -53,8 +53,12 @@ const MembershipAgentsList = () => {
     if (!businessCode) return;
     setIsLoading(true);
     try {
-      const response = await getMembershipAgents({ businessCode });
-      const raw = response as unknown as { data?: unknown; totalPages?: number };
+      const response = await getMembershipAgents({
+        businessCode,
+        pageNumber,
+        pageSize,
+      });
+      const raw = response as unknown as { data?: unknown; totalPages?: number; count?: number };
       const inner = raw.data;
       const list = Array.isArray(inner) ? inner : (inner as { data?: unknown[] } | undefined)?.data ?? [];
       const rows: AgentRow[] = list.map((a: {
@@ -79,15 +83,21 @@ const MembershipAgentsList = () => {
         lga: a.lga ?? '',
       }));
       setAgents(rows);
-      const total = Array.isArray(inner) ? 1 : (inner as { totalPages?: number } | undefined)?.totalPages ?? raw.totalPages ?? 1;
-      setTotalPages(total);
+      setTotalPages(
+        typeof response.totalPages === 'number' && response.totalPages > 0
+          ? response.totalPages
+          : typeof raw.totalPages === 'number' && raw.totalPages > 0
+            ? raw.totalPages
+            : Math.max(1, Math.ceil((response.count ?? raw.count ?? rows.length) / pageSize)),
+      );
     } catch (error) {
       console.error('Error fetching membership agents:', error);
       setAgents([]);
+      setTotalPages(1);
     } finally {
       setIsLoading(false);
     }
-  }, [businessCode]);
+  }, [businessCode, pageNumber, pageSize]);
 
   useEffect(() => {
     void getAgents();
@@ -124,10 +134,6 @@ const MembershipAgentsList = () => {
     : searchFiltered;
 
   const displayAgents = dateFiltered;
-  const paginatedAgents = displayAgents.slice((pageNumber - 1) * pageSize, pageNumber * pageSize);
-  const effectiveTotalPages = hasDateFilter || search.trim()
-    ? Math.max(1, Math.ceil(displayAgents.length / pageSize))
-    : totalPages;
 
   useEffect(() => {
     setPageNumber(1);
@@ -243,7 +249,7 @@ const MembershipAgentsList = () => {
                 <div className="animate-spin rounded-full h-8 w-8 border-t-2 border-b-2 border-[#059669]" />
               </div>
             )}
-            {!isLoading && paginatedAgents.length > 0 && paginatedAgents.map((agent, index) => (
+            {!isLoading && displayAgents.length > 0 && displayAgents.map((agent, index) => (
               <div key={agent.agentUserId || index} className="grid grid-cols-8 items-center hover:bg-[#fafafa]">
                 <div className="px-4 py-[14px] text-left text-[#686868] text-[13px]">{getSerialNumber(index)}</div>
                 <div className="px-4 py-[14px] text-left text-[#686868] text-[13px] break-words">{formatAgentId(agent.agentUserId)}</div>
@@ -288,7 +294,7 @@ const MembershipAgentsList = () => {
                 </div>
               </div>
             ))}
-            {!isLoading && paginatedAgents.length === 0 && (
+            {!isLoading && displayAgents.length === 0 && (
               <div className="p-8 text-center text-[#686868] text-[13px]">No agents found</div>
             )}
           </div>
@@ -298,7 +304,7 @@ const MembershipAgentsList = () => {
           {isLoading && (
             <div className="p-8 text-center text-[#686868] text-[13px]">Loading...</div>
           )}
-          {!isLoading && paginatedAgents.length > 0 && paginatedAgents.map((agent, index) => (
+          {!isLoading && displayAgents.length > 0 && displayAgents.map((agent, index) => (
             <div key={agent.agentUserId || index} className="bg-white border border-[#e4e4e6] rounded-[12px] p-4">
               <div className="flex items-center justify-between mb-4">
                 <span className="text-[#686868] text-[14px] font-medium">#{getSerialNumber(index)}</span>
@@ -356,14 +362,14 @@ const MembershipAgentsList = () => {
               </div>
             </div>
           ))}
-          {!isLoading && paginatedAgents.length === 0 && (
+          {!isLoading && displayAgents.length === 0 && (
             <div className="p-8 text-center text-[#686868] text-[13px]">No agents found</div>
           )}
         </div>
 
         <TablePagination
           pageNumber={pageNumber}
-          totalPages={effectiveTotalPages}
+          totalPages={totalPages}
           onPageChange={setPageNumber}
           variant="simple"
           className="my-8"

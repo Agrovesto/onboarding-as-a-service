@@ -106,10 +106,18 @@ export const createMembershipAgent = async (params: {
 
 export const getMembershipAgents = async (params: {
     businessCode: string;
-}): Promise<ApiResponse<MembershipAgentListItem[]>> => {
-    const response = await API.get<ApiResponse<MembershipAgentListItem[]>>(
-        `/api/v2/memberships/agents?businessCode=${params.businessCode}`
-    );
+    pageNumber?: number;
+    pageSize?: number;
+}): Promise<ApiResponse<MembershipAgentListItem[]> & { count?: number; totalPages?: number }> => {
+    const searchParams = new URLSearchParams({ businessCode: params.businessCode });
+    if (params.pageNumber != null) searchParams.set('pageNumber', String(params.pageNumber));
+    if (params.pageSize != null) searchParams.set('pageSize', String(params.pageSize));
+    const response = await API.get<
+        ApiResponse<MembershipAgentListItem[]> & {
+            count?: number;
+            totalPages?: number;
+        }
+    >(`/api/v2/memberships/agents?${searchParams.toString()}`);
     return response.data;
 };
 

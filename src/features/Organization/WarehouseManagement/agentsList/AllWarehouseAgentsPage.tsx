@@ -31,6 +31,7 @@ const AllWarehouseAgentsPage = () => {
   const [searchText, setSearchText] = useState('');
   const [agentSort, setAgentSort] = useState<AgentSortOption>('name_asc');
   const [pageNumber, setPageNumber] = useState(1);
+  const [totalPages, setTotalPages] = useState(1);
 
   const loadAgents = useCallback(async (): Promise<void> => {
     if (!businessCode) {
@@ -41,21 +42,32 @@ const AllWarehouseAgentsPage = () => {
     setLoading(true);
     setError(null);
     try {
-      const response = await getAgents({ businessCode });
+      const response = await getAgents({
+        businessCode,
+        pageNumber,
+        pageSize: PAGE_SIZE,
+      });
       if (!response.succeeded) {
         setError(response.message || 'Unable to load agents.');
         setAgents([]);
+        setTotalPages(1);
         return;
       }
       setAgents(Array.isArray(response.data) ? response.data : []);
+      setTotalPages(
+        typeof response.totalPages === 'number' && response.totalPages > 0
+          ? response.totalPages
+          : Math.max(1, Math.ceil((response.count ?? 0) / PAGE_SIZE)),
+      );
     } catch (loadError) {
       console.error('getAgents failed', loadError);
       setError('Unable to load agents.');
       setAgents([]);
+      setTotalPages(1);
     } finally {
       setLoading(false);
     }
-  }, [businessCode]);
+  }, [businessCode, pageNumber]);
 
   useEffect(() => {
     void loadAgents();
@@ -65,7 +77,7 @@ const AllWarehouseAgentsPage = () => {
     setPageNumber(1);
   }, [searchText, agentSort]);
 
-  const filteredAgents = useMemo(() => {
+  const paginatedAgents = useMemo(() => {
     const query = searchText.trim().toLowerCase();
     const searched = !query
       ? agents
@@ -85,13 +97,6 @@ const AllWarehouseAgentsPage = () => {
     }
     return sorted;
   }, [agents, searchText, agentSort]);
-
-  const totalPages = Math.max(1, Math.ceil(filteredAgents.length / PAGE_SIZE));
-
-  const paginatedAgents = filteredAgents.slice(
-    (pageNumber - 1) * PAGE_SIZE,
-    pageNumber * PAGE_SIZE,
-  );
 
   const handlePageChange = (nextPage: number): void => {
     if (nextPage < 1 || nextPage > totalPages) {
