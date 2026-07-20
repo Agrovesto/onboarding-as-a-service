@@ -47,6 +47,7 @@ export {default as Linked_to_Cooperatives_Icon} from './linked-to-copperative-ic
 export {default as Not_Linked_to_Cooperatives_Icon} from './not-linked-to-coop-icon.svg';
 export {default as Unlink_Icon} from './unlink-icon.svg';
 export {default as Linked_Icon} from './linked-icon.svg';
+export {default as Linked_Icon_v3} from './linked-icon_v3.svg';
 export {default as User_sharing_Icon} from './user-sharing-icon.svg';
 export {default as Pencil_Icon} from './edit-icon.svg';
 export {default as Link_Coop_Icon} from './add-circle.svg';

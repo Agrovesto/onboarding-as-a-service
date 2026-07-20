@@ -89,7 +89,7 @@ const MembershipDashboard = () => {
           }}
           membershipId={user?.id}
         />
-        <div className="p-4 mt-6 bg-[#fef2f2] border border-[#fecaca] rounded-[12px] text-[#991b1b] text-[14px]">
+        <div className="p-4 m-4 mt-6 bg-[#fef2f2] border border-[#fecaca] rounded-[12px] text-[#991b1b] text-[14px]">
           {fetchError}
           <button
             type="button"

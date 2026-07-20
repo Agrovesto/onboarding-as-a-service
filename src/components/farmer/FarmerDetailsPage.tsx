@@ -802,7 +802,7 @@ const FarmerDetailsPage = ({ basePath }: FarmerDetailsPageProps) => {
       )}
 
       {activeTab === 'wallet' && (
-        <div className="bg-white border border-[#e4e4e6] rounded-[16px] p-6">
+        <div className="bg-white border border-[#e4e4e6] rounded-[16px] p-6 m-4">
           {isWalletLoading ? (
             <div className="flex items-center justify-center py-12">
               <div className="text-[#686868] text-[13px]">Loading wallet information...</div>
@@ -835,7 +835,7 @@ const FarmerDetailsPage = ({ basePath }: FarmerDetailsPageProps) => {
       )}
 
       {activeTab === 'activity' && (
-        <div className="bg-white border border-[#e4e4e6] rounded-[16px] p-6">
+        <div className="bg-white border border-[#e4e4e6] rounded-[16px] p-6 m-4">
           <div className="text-center py-12">
             <p className="text-[#686868] text-[13px]">Activity logs not available in this view</p>
           </div>
