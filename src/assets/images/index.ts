@@ -73,3 +73,10 @@ export {default as Farm_Green_Icon} from './farm-green-icon.svg';
 export {default as Volume_Sold_Icon} from './volume-sold-icon.svg';
 export {default as Revenue_Icon} from './revenue-icon.svg';
 export {default as Average_Sale_Value_Icon} from './average-sale-value-icon.svg';
+
+// providers logos
+export {default as Provider_Icon_Paga} from './providers/paga.png';
+export {default as Provider_Icon_Palmpay} from './providers/palm.png';
+export {default as Provider_Icon_Etranzact} from './providers/etrans.png';
+export {default as Provider_Icon_Momo} from './providers/momo.png';
+export {default as Provider_Icon_Opay} from './providers/opay.png';

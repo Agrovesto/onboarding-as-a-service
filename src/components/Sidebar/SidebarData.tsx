@@ -419,7 +419,7 @@ export interface SidebarSection {
 export const organizeAgentLinks = (): SidebarSection[] => {
   return [
     {
-      title: "MAIN",
+      title: "OVERVIEW",
       links: [
         {
           label: "Dashboard",
@@ -428,6 +428,11 @@ export const organizeAgentLinks = (): SidebarSection[] => {
           iconInActive: <img src={Dashboard_Inactive_Icon} alt="Dashboard Inactive Icon" />,
           alt: "Overview",
         },
+      ],
+    },
+    {
+      title: "OPERATIONS",
+      links: [
         {
           label: "Farmers",
           path: "/agent/farmers",
@@ -441,6 +446,13 @@ export const organizeAgentLinks = (): SidebarSection[] => {
           icon: <img src={Coop_Active_Icon} alt="Coop Active Icon" />,
           iconInActive: <img src={Coop_Inactive_Icon} alt="Coop Inactive Icon" />,
           alt: "Cooperatives",
+        },
+        {
+          label: "Wallet",
+          path: "/agent/wallet",
+          icon: <Wallet2Icon className="w-4 h-4" />,
+          iconInActive: <Wallet2Icon className="w-4 h-4" />,
+          alt: "Wallet",
         },
       ],
     },

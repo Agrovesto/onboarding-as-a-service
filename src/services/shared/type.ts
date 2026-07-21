@@ -475,14 +475,23 @@ export interface WalletProviderResponse {
   code: string;
   succeeded: boolean;
   message: string;
-  data: WalletProvider[];
+  data: WalletProviderResponseData[];
 }
-
+export interface WalletProviderResponseData {
+  businessWalletProviderId: number;
+  businessCode: string;
+  providerId: number;
+  status: number;
+  isDefault: boolean;
+  walletProvider: WalletProvider;
+  parameters: any[];
+}
 export interface WalletProvider {
   providerId: number;
   code: string;
   name: string;
   status: number;
+  walletProviderParameters?: any[];
 }
 
 export type GetInputFinancingCategoriesResponse = {

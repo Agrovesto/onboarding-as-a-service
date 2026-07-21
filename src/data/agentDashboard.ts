@@ -7,6 +7,8 @@ import AgentInputFinancingSubscriberDetailPage from "@/features/Agent/Financing/
 import MembershipList from "@/features/Agent/MembershipManagement/MembershipList";
 import ViewMembership from "@/features/Agent/MembershipManagement/ViewMembership";
 import Overview from "@/features/Agent/overview";
+import AgentWalletOverviewPage from "@/features/Agent/Wallet/AgentWalletOverviewPage";
+import AgentWalletPage from "@/features/Agent/Wallet/AgentWalletPage";
 
 export const agentDashboardRoutes = [
   {
@@ -71,4 +73,16 @@ export const agentDashboardRoutes = [
     path: "agent/input-financing/subscriber/:subscriptionId",
     element: AgentInputFinancingSubscriberDetailPage,
   },
+  {
+    id: 13,
+    name: "Wallet",
+    path: "agent/wallet",
+    element: AgentWalletPage,
+  },
+  {
+    id: 14,
+    name: 'Wallet Overview',
+    path: 'agent/wallet/:walletId',
+    element: AgentWalletOverviewPage,
+  }
 ];
