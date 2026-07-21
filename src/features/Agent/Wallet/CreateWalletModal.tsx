@@ -490,7 +490,7 @@ const CreateWalletModal = ({ isOpen, onClose, onSuccess }: CreateWalletModalProp
 
     <Modal
       width="539px"
-      isOpen={!isSuccessModalOpen}
+      isOpen={isSuccessModalOpen}
       onClose={reset}
     >
       <div

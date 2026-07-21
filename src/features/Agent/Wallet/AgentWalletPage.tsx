@@ -8,6 +8,7 @@ import { useSelector } from 'react-redux';
 import { useNavigate } from 'react-router-dom';
 
 import CreateWalletModal from './CreateWalletModal';
+import TopUpWalletModal from './TopUpWalletModalx';
 
 import StatCard from '@/components/dashboard/StatCard';
 import { agentManagementApis } from '@/services/agent';
@@ -77,6 +78,8 @@ const AgentWalletPage = () => {
   const [loading, setLoading] = useState(true);
   const [activeTab, setActiveTab] = useState<'wallets' | 'obligations' | 'history'>('wallets');
   const [createModalOpen, setCreateModalOpen] = useState(false);
+  const [topUpModalOpen, setTopUpModalOpen] = useState(false);
+  const [defaultTopupId, setDefaultTopupId] = useState<number | undefined>(undefined);
 
   const bizCode = businessCode ?? import.meta.env.VITE_BSCD ?? '';
   const organizationCode = organizations[0]?.organizationCode ?? '';
@@ -141,6 +144,7 @@ const AgentWalletPage = () => {
         <div className="flex items-center gap-2">
           <button
             type="button"
+            onClick={()=>{setTopUpModalOpen(true); setDefaultTopupId(undefined)}}
             className="flex items-center gap-2 px-4 py-3 border border-[#e4e4e6] rounded-[16px] text-[#686868] text-[14px] font-medium hover:bg-[#f1f1f3] transition-colors"
           >
             <Banknote_Plus_Icon className="w-4 h-4" />
@@ -247,6 +251,7 @@ const AgentWalletPage = () => {
                                 <td className="py-3 flex items-center gap-2">
                                   <button
                                     type="button"
+                                    onClick={()=>{setTopUpModalOpen(true); setDefaultTopupId(w.id)}}
                                     className="flex items-center gap-1 px-3 py-2 border border-[#e4e4e6] rounded-[12px] text-[#686868] text-[13px] hover:bg-[#f1f1f3]"
                                   >
                                     <Banknote_Plus_Icon className="w-4 h-4" />
@@ -298,6 +303,17 @@ const AgentWalletPage = () => {
           void fetchSummary();
         }}
       />
+
+      <TopUpWalletModal
+        isOpen={topUpModalOpen}
+        wallets={wallets}
+        defaultWalletId={defaultTopupId}
+        onClose={() => setTopUpModalOpen(false)}
+        onSuccess={() => {
+          setTopUpModalOpen(false);
+          void fetchWallets();
+          void fetchSummary();
+        }}/>
     </div>
   );
 };

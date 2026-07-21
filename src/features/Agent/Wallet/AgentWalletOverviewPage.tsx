@@ -5,6 +5,12 @@ import { useSelector } from 'react-redux';
 import { Link, useParams } from 'react-router-dom';
 
 import { farmerApis } from '@/services/farmer';
+import { agentManagementApis } from '@/services/agent';
+import type {
+  AgentWalletListItem,
+  AgentWalletSummaryResponse,
+  AgentWalletsResponse,
+} from '@/services/agent/type';
 import type {
   FarmerWalletListItem,
   FarmerWalletSummaryResponse,
@@ -14,6 +20,7 @@ import { selectBusinessCode } from '@/states/slices/businessReducer';
 import { Arrow_Data_Transfer_Horizontal_Icon, Banknote_Plus_Icon, Money_Send_01_Icon, Wallet_Stack_Icon } from '@/components/iconSvgs';
 import WalletTransactionTable from '@/components/ui/WalletTransactionTable';
 import { DUMMY_TRANSACTIONS } from '@/data/dummyData';
+import TopUpWalletModal from './TopUpWalletModalx';
 
 function walletTypeDisplayName(walletType: string): string {
   const map: Record<string, string> = {
@@ -52,9 +59,34 @@ const AgentWalletOverviewPage = () => {
   const [summary, setSummary] = useState<FarmerWalletSummaryResponse | null>(null);
   const [loading, setLoading] = useState(true);
   const [activeTab, setActiveTab] = useState<'overview' | 'history'>('overview');
+  const [defaultTopupId, setDefaultTopupId] = useState<number | undefined>(undefined);
+  const [topUpModalOpen, setTopUpModalOpen] = useState(false);
+  const [wallets, setWallets] = useState<AgentWalletListItem[]>([]);
 
   const bizCode = businessCode ?? import.meta.env.VITE_BSCD ?? '';
   const organizationCode = organizations[0]?.organizationCode ?? '';
+
+  
+  const fetchWallets = useCallback(async () => {
+    if (!bizCode) return;
+    try {
+      const body = (await agentManagementApis.agentWallets({
+        businessCode: bizCode,
+      }));
+      const raw = body.data;
+      const list = Array.isArray(raw) ? raw : [];
+      setWallets(list);
+    } catch (error) {
+      console.error('Error fetching wallets:', error);
+      toast.error('Failed to load wallets');
+      setWallets([]);
+    }
+  }, [bizCode]);
+
+  useEffect(() => {
+    setLoading(true);
+    void Promise.all([fetchWallets()]).finally(() => setLoading(false));
+  }, [fetchWallets]);
 
   const loadPage = useCallback(async () => {
     if (!bizCode) {
@@ -142,7 +174,7 @@ const AgentWalletOverviewPage = () => {
   const transferAmount = summary?.availableForTransfer ?? 0;
 
   const secondaryBtnClass =
-    'inline-flex items-center gap-2 rounded-[12px] border border-[#e4e4e6] bg-white px-4 py-3 text-[13px] font-medium text-[#1e1e1e] shadow-[0px_1px_2px_0px_rgba(16,24,40,0.05)] hover:bg-[#fafafa] transition-colors';
+    'inline-flex items-center justify-center gap-2 rounded-[12px] border border-[#e4e4e6] bg-white px-4 py-3 text-[13px] font-medium text-[#1e1e1e] shadow-[0px_1px_2px_0px_rgba(16,24,40,0.05)] hover:bg-[#fafafa] transition-colors';
 
   return (
     <div className="w-full min-h-full lg:min-h-[calc(100vh-100px)] bg-[#fcfcfc] flex flex-col">
@@ -178,7 +210,7 @@ const AgentWalletOverviewPage = () => {
               <div className="rounded-[12px] border border-[#e4e4e6] bg-white shadow-[0px_1px_2px_0px_rgba(255,255,255,0.05)] p-5 lg:p-6">
                 <div className="flex flex-col gap-10">
                   <div className="flex flex-col gap-6 lg:flex-row lg:items-start lg:justify-between">
-                    <div className="flex flex-col gap-6 sm:flex-row sm:flex-wrap sm:items-start lg:gap-10">
+                    <div className="flex flex-col gap-6 lg:gap-10">
                       <div className="flex items-start gap-3">
                         <div
                           className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-[#EFEFF3] text-[#686868]"
@@ -193,9 +225,40 @@ const AgentWalletOverviewPage = () => {
                           </p>
                         </div>
                       </div>
+                      <div className="flex gap-10">
+                        <div>
+                          <p className="text-[13px] text-[#686868]">Wallet Number</p>
+                          <div className="mt-1 flex items-center gap-2">
+                            <span className="font-mono text-[15px] font-semibold text-[#1e1e1e]">
+                              {wallet.walletNumber || 'N/A'}
+                            </span>
+                            <button
+                              type="button"
+                              onClick={() => copyToClipboard(wallet.walletNumber, 'Wallet number')}
+                              className="rounded-md p-1.5 text-[#686868] transition-colors hover:bg-[#f1f1f3] hover:text-[#059669]"
+                              aria-label="Copy wallet number"
+                            >
+                              <Copy className="h-4 w-4" />
+                            </button>
+                          </div>
+                        </div>
+                        <div>
+                          <p className="text-[13px] text-[#686868]">Status</p>
+                          <div className="mt-2">
+                            <span
+                              className={`inline-flex items-center rounded-full px-3 py-1 text-[13px] font-medium ${wallet.isActive
+                                ? 'bg-[#E8F6ED] text-[#16A34A]'
+                                : 'bg-[#f1f1f3] text-[#686868]'
+                                }`}
+                            >
+                              {wallet.isActive ? 'Active' : 'Inactive'}
+                            </span>
+                          </div>
+                        </div>
+                      </div>
                     </div>
-                    <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap lg:justify-end">
-                      <button type="button" className={secondaryBtnClass}>
+                    <div className="grid grid-cols-2 sm:flex gap-2 sm:flex-row sm:flex-wrap lg:justify-end">
+                      <button type="button" className={`${secondaryBtnClass}  col-span-2`}>
                         <Arrow_Data_Transfer_Horizontal_Icon className="h-4 w-4 shrink-0 text-[#686868]" />
                         Transfer to Another Wallet
                       </button>
@@ -205,6 +268,7 @@ const AgentWalletOverviewPage = () => {
                       </button>
                       <button
                         type="button"
+                        onClick={() => {setTopUpModalOpen(true); setDefaultTopupId(wallet.id);}}
                         className="inline-flex items-center gap-2 rounded-[12px] border border-[#059669] bg-[#059669] px-4 py-3 text-[13px] font-medium text-white shadow-[0px_1px_2px_0px_rgba(12,156,111,0.48)] transition-colors hover:bg-[#047857]"
                       >
                         <Banknote_Plus_Icon color={'white'} className="h-4 w-4 shrink-0" />
@@ -212,37 +276,7 @@ const AgentWalletOverviewPage = () => {
                       </button>
                     </div>
                   </div>
-                  <div className="flex gap-10">
-                    <div>
-                      <p className="text-[13px] text-[#686868]">Wallet Number</p>
-                      <div className="mt-1 flex items-center gap-2">
-                        <span className="font-mono text-[15px] font-semibold text-[#1e1e1e]">
-                          {wallet.walletNumber || 'N/A'}
-                        </span>
-                        <button
-                          type="button"
-                          onClick={() => copyToClipboard(wallet.walletNumber, 'Wallet number')}
-                          className="rounded-md p-1.5 text-[#686868] transition-colors hover:bg-[#f1f1f3] hover:text-[#059669]"
-                          aria-label="Copy wallet number"
-                        >
-                          <Copy className="h-4 w-4" />
-                        </button>
-                      </div>
-                    </div>
-                    <div>
-                      <p className="text-[13px] text-[#686868]">Status</p>
-                      <div className="mt-2">
-                        <span
-                          className={`inline-flex items-center rounded-full px-3 py-1 text-[13px] font-medium ${wallet.isActive
-                            ? 'bg-[#E8F6ED] text-[#16A34A]'
-                            : 'bg-[#f1f1f3] text-[#686868]'
-                            }`}
-                        >
-                          {wallet.isActive ? 'Active' : 'Inactive'}
-                        </span>
-                      </div>
-                    </div>
-                  </div>
+
                 </div>
               </div>
 
@@ -287,6 +321,15 @@ const AgentWalletOverviewPage = () => {
           )}
         </div>
       </div>
+      
+      <TopUpWalletModal
+        isOpen={topUpModalOpen}
+        wallets={wallets}
+        defaultWalletId={defaultTopupId}
+        onClose={() => setTopUpModalOpen(false)}
+        onSuccess={() => {
+          setTopUpModalOpen(false);
+        }}/>
     </div>
   );
 };
