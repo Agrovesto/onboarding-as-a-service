@@ -19,7 +19,7 @@ import type {
 } from '@/services/agent/type';
 import { selectUser, selectOrganizations } from '@/states/slices/authReducer';
 import { selectBusinessCode } from '@/states/slices/businessReducer';
-import { Banknote_Plus_Icon, Total_Wallet_Balance } from '@/components/iconSvgs';
+import { Banknote_Plus_Icon, Money_Send_01_Icon } from '@/components/iconSvgs';
 import { Provider_Icon_Paga, Provider_Icon_Palmpay, Provider_Icon_Etranzact, Provider_Icon_Momo, Provider_Icon_Opay, Total_Wallet_Balance_Icon } from '@/assets/images';
 import WalletTransactionTable from '@/components/ui/WalletTransactionTable';
 import { DUMMY_TRANSACTIONS } from '@/data/dummyData'
@@ -144,6 +144,13 @@ const AgentWalletPage = () => {
         <div className="flex items-center gap-2">
           <button
             type="button"
+            className="flex items-center gap-2 px-4 py-3 border border-[#e4e4e6] rounded-[16px] text-[#686868] text-[14px] font-medium hover:bg-[#f1f1f3] transition-colors"
+          >
+            <Money_Send_01_Icon className="w-4 h-4" />
+            Bulk Fund Farmer
+          </button>
+          <button
+            type="button"
             onClick={()=>{setTopUpModalOpen(true); setDefaultTopupId(undefined)}}
             className="flex items-center gap-2 px-4 py-3 border border-[#e4e4e6] rounded-[16px] text-[#686868] text-[14px] font-medium hover:bg-[#f1f1f3] transition-colors"
           >
@@ -200,17 +207,18 @@ const AgentWalletPage = () => {
                     <table className="w-full text-left text-[13px] border-separate border-spacing-0">
                       <thead className="text-[#686868] bg-[#FAFAFA]">
                         <tr>
-                            <th className="py-3 pl-4 pr-4 border-y border-l border-[#E4E4E6] rounded-l-xl"> S/n</th>
-                            <th className="py-3 pr-4 border-y border-[#E4E4E6]">Wallet Name</th>
-                            <th className="py-3 pr-4 border-y border-[#E4E4E6]">Current Balance</th>
-                            <th className="py-3 pr-4 border-y border-[#E4E4E6]">Date Added</th>
-                            <th className="py-3 pr-4 border-y border-r border-[#E4E4E6] rounded-r-xl">Action</th>
+                          <th className="py-3 pl-4 pr-4 border-y border-l border-[#E4E4E6] rounded-l-xl">S/n</th>
+                          <th className="py-3 pr-4 border-y border-[#E4E4E6]">Wallet Name</th>
+                          <th className="py-3 pr-4 border-y border-[#E4E4E6]">Current Balance</th>
+                          <th className="py-3 pr-4 border-y border-[#E4E4E6]">Status</th>
+                          <th className="py-3 pr-4 border-y border-[#E4E4E6]">Date Added</th>
+                          <th className="py-3 pr-4 border-y border-r border-[#E4E4E6] rounded-r-xl">Action</th>
                         </tr>
-                    </thead>
+                      </thead>
                       <tbody>
                         {wallets.length === 0 ? (
                           <tr>
-                            <td colSpan={5} className="py-8 text-center text-[#686868]">
+                            <td colSpan={6} className="py-8 text-center text-[#686868]">
                               No wallets yet. Create a wallet to get started.
                             </td>
                           </tr>
@@ -219,31 +227,49 @@ const AgentWalletPage = () => {
                             const walletType = walletDisplayName(w);
                             const iconSrc = getWalletProviderIconSrc(walletType || '');
 
+                            // TODO: Replace with real API status property when available (e.g., w.status === 'ACTIVE' or w.isActive)
+                            const isActive = (w as any).isActive ?? true;
+
                             return (
                               <tr key={w.id} className="border-b border-[#efeff3] hover:bg-[#fafafa]">
                                 <td className="py-3 pl-4 pr-4 text-[#686868]">{idx + 1}</td>
                                 <td className="py-3 pr-4 text-[#1e1e1e] font-medium">
-                                  {/* Container aligning provider image + display name */}
                                   <div className="flex items-center gap-2">
-                                    {
-                                      iconSrc ?
+                                    {iconSrc ? (
                                       <img 
                                         src={iconSrc} 
                                         alt={w.walletType || ''} 
                                         className="w-5 h-5 object-contain rounded-full"
                                       />
-                                      :
+                                    ) : (
                                       <img 
                                         src={Total_Wallet_Balance_Icon} 
                                         alt={w.walletType || ''} 
                                         className="w-8 h-8 object-contain rounded-full"
                                       />
-                                    }
+                                    )}
                                     <span>{walletDisplayName(w)}</span>
                                   </div>
                                 </td>
                                 <td className="py-3 pr-4 text-[#686868]">
                                   {formatWalletBalance(w)}
+                                </td>
+                                {/* Status Badge Column */}
+                                <td className="py-3 pr-4">
+                                  <span
+                                    className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[12px] font-medium ${
+                                      isActive
+                                        ? 'bg-[#E6F4EA] text-[#059669]'
+                                        : 'bg-[#F1F1F3] text-[#686868]'
+                                    }`}
+                                  >
+                                    <span
+                                      className={`w-1.5 h-1.5 rounded-full ${
+                                        isActive ? 'bg-[#059669]' : 'bg-[#686868]'
+                                      }`}
+                                    />
+                                    {isActive ? 'Active' : 'Inactive'}
+                                  </span>
                                 </td>
                                 <td className="py-3 pr-4 text-[#686868]">
                                   {w.createdAt ? formatDate(w.createdAt) : 'N/A'}
@@ -251,7 +277,10 @@ const AgentWalletPage = () => {
                                 <td className="py-3 flex items-center gap-2">
                                   <button
                                     type="button"
-                                    onClick={()=>{setTopUpModalOpen(true); setDefaultTopupId(w.id)}}
+                                    onClick={() => {
+                                      setTopUpModalOpen(true);
+                                      setDefaultTopupId(w.id);
+                                    }}
                                     className="flex items-center gap-1 px-3 py-2 border border-[#e4e4e6] rounded-[12px] text-[#686868] text-[13px] hover:bg-[#f1f1f3]"
                                   >
                                     <Banknote_Plus_Icon className="w-4 h-4" />
@@ -282,7 +311,7 @@ const AgentWalletPage = () => {
                   </p>
                   <div className="overflow-x-auto">
                     <WalletTransactionTable 
-                      transactions={DUMMY_TRANSACTIONS.slice(0,5)} 
+                      transactions={DUMMY_TRANSACTIONS.sort((a, b) => b.id - a.id).slice(0,5)} 
                       pageSize={5}
                       paginationVariant="numbered"
                     />

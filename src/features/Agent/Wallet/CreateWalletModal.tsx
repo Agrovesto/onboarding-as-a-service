@@ -214,7 +214,7 @@ const CreateWalletModal = ({ isOpen, onClose, onSuccess }: CreateWalletModalProp
   const goToWallet = () => {
     reset();
     void onSuccess();
-    void navigate('/farmer/wallet');
+    void navigate('/agent/wallet');
   };
 
   const displayAccountName = ((): string => {

@@ -241,7 +241,7 @@ const TopUpWalletModal = ({ isOpen, onClose, onSuccess, wallets, defaultWalletId
   const goToWallet = () => {
     reset();
     void onSuccess();
-    void navigate('/farmer/wallet');
+    void navigate('/agent/wallet');
   };
 
   return (

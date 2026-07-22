@@ -4,23 +4,19 @@ import toast from 'react-hot-toast';
 import { useSelector } from 'react-redux';
 import { Link, useParams } from 'react-router-dom';
 
-import { farmerApis } from '@/services/farmer';
 import { agentManagementApis } from '@/services/agent';
 import type {
   AgentWalletListItem,
   AgentWalletSummaryResponse,
   AgentWalletsResponse,
 } from '@/services/agent/type';
-import type {
-  FarmerWalletListItem,
-  FarmerWalletSummaryResponse,
-} from '@/services/farmer/type';
 import { selectOrganizations, selectUser } from '@/states/slices/authReducer';
 import { selectBusinessCode } from '@/states/slices/businessReducer';
 import { Arrow_Data_Transfer_Horizontal_Icon, Banknote_Plus_Icon, Money_Send_01_Icon, Wallet_Stack_Icon } from '@/components/iconSvgs';
 import WalletTransactionTable from '@/components/ui/WalletTransactionTable';
 import { DUMMY_TRANSACTIONS } from '@/data/dummyData';
 import TopUpWalletModal from './TopUpWalletModalx';
+import BankTransferModal from './Banktransfermodal';
 
 function walletTypeDisplayName(walletType: string): string {
   const map: Record<string, string> = {
@@ -34,7 +30,7 @@ function walletTypeDisplayName(walletType: string): string {
   return map[walletType.toUpperCase() ?? ''] ?? walletType ?? 'Wallet';
 }
 
-function walletDisplayName(w: FarmerWalletListItem): string {
+function walletDisplayName(w: AgentWalletListItem): string {
   const name = w.providerName.trim();
   if (name && name.length > 0) {
     if (/^momo$/i.test(name)) return 'MTN MoMo Wallet';
@@ -55,12 +51,13 @@ const AgentWalletOverviewPage = () => {
   const businessCode = useSelector(selectBusinessCode);
   const user = useSelector(selectUser);
   const organizations = useSelector(selectOrganizations);
-  const [wallet, setWallet] = useState<FarmerWalletListItem | null>(null);
-  const [summary, setSummary] = useState<FarmerWalletSummaryResponse | null>(null);
+  const [wallet, setWallet] = useState<AgentWalletListItem | null>(null);
+  const [summary, setSummary] = useState<AgentWalletSummaryResponse | null>(null);
   const [loading, setLoading] = useState(true);
   const [activeTab, setActiveTab] = useState<'overview' | 'history'>('overview');
   const [defaultTopupId, setDefaultTopupId] = useState<number | undefined>(undefined);
   const [topUpModalOpen, setTopUpModalOpen] = useState(false);
+  const [bankTransferModalOpen, setBankTransferModalOpen] = useState(false);
   const [wallets, setWallets] = useState<AgentWalletListItem[]>([]);
 
   const bizCode = businessCode ?? import.meta.env.VITE_BSCD ?? '';
@@ -95,7 +92,7 @@ const AgentWalletOverviewPage = () => {
     }
     setLoading(true);
     try {
-      const body = (await farmerApis.farmerWallets({
+      const body = (await agentManagementApis.agentWallets({
         businessCode: bizCode,
       }));
       const raw = body.data;
@@ -106,15 +103,15 @@ const AgentWalletOverviewPage = () => {
 
       if (user?.id) {
         try {
-          const sumRes = await farmerApis.farmerWalletSummary({
+          const sumRes = await agentManagementApis.agentWalletSummary({
             businessCode: bizCode,
             organizationCode,
             userId: user.id,
           });
           const data =
-            (sumRes as { data?: FarmerWalletSummaryResponse }).data ?? sumRes;
+            (sumRes as { data?: AgentWalletSummaryResponse }).data ?? sumRes;
           if (data && typeof data === 'object') {
-            setSummary(data as FarmerWalletSummaryResponse);
+            setSummary(data as AgentWalletSummaryResponse);
           } else {
             setSummary(null);
           }
@@ -262,7 +259,7 @@ const AgentWalletOverviewPage = () => {
                         <Arrow_Data_Transfer_Horizontal_Icon className="h-4 w-4 shrink-0 text-[#686868]" />
                         Transfer to Another Wallet
                       </button>
-                      <button type="button" className={secondaryBtnClass}>
+                      <button type="button" className={secondaryBtnClass} onClick={() => {setBankTransferModalOpen(true); setDefaultTopupId(wallet.id);}}>
                         <Money_Send_01_Icon className="h-4 w-4 shrink-0 text-[#686868]" />
                         Transfer to Bank
                       </button>
@@ -312,7 +309,7 @@ const AgentWalletOverviewPage = () => {
           {activeTab === 'history' && (
             <div className="overflow-x-auto">
               <WalletTransactionTable 
-                transactions={DUMMY_TRANSACTIONS} 
+                transactions={DUMMY_TRANSACTIONS.sort((a, b) => b.id - a.id)} 
                 //!replace message after demo: emptyMessage="No transactions yet. Transaction history will appear when the backend endpoint is provided."
                 pageSize={10}
                 paginationVariant="numbered"
@@ -329,6 +326,15 @@ const AgentWalletOverviewPage = () => {
         onClose={() => setTopUpModalOpen(false)}
         onSuccess={() => {
           setTopUpModalOpen(false);
+        }}/>
+
+      <BankTransferModal
+        isOpen={bankTransferModalOpen}
+        wallets={wallets}
+        defaultWalletId={defaultTopupId}
+        onClose={() => setBankTransferModalOpen(false)}
+        onSuccess={() => {
+          setBankTransferModalOpen(false);
         }}/>
     </div>
   );
