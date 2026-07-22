@@ -8,7 +8,7 @@ import { useSelector } from 'react-redux';
 import { useNavigate } from 'react-router-dom';
 
 import CreateWalletModal from './CreateWalletModal';
-import TopUpWalletModal from './TopUpWalletModalx';
+import TopUpWalletModal from './TopUpWalletModal';
 
 import StatCard from '@/components/dashboard/StatCard';
 import { agentManagementApis } from '@/services/agent';
@@ -23,6 +23,7 @@ import { Banknote_Plus_Icon, Money_Send_01_Icon } from '@/components/iconSvgs';
 import { Provider_Icon_Paga, Provider_Icon_Palmpay, Provider_Icon_Etranzact, Provider_Icon_Momo, Provider_Icon_Opay, Total_Wallet_Balance_Icon } from '@/assets/images';
 import WalletTransactionTable from '@/components/ui/WalletTransactionTable';
 import { DUMMY_TRANSACTIONS } from '@/data/dummyData'
+import SendFundsModal from './SendFundsModal';
 
 // Helper function to return the matching image src based on provider type
 function getWalletProviderIconSrc(walletType: string): string | null {
@@ -79,6 +80,7 @@ const AgentWalletPage = () => {
   const [activeTab, setActiveTab] = useState<'wallets' | 'obligations' | 'history'>('wallets');
   const [createModalOpen, setCreateModalOpen] = useState(false);
   const [topUpModalOpen, setTopUpModalOpen] = useState(false);
+  const [sendFundsModalOpen, setSendFundsModalOpen] = useState(false);
   const [defaultTopupId, setDefaultTopupId] = useState<number | undefined>(undefined);
 
   const bizCode = businessCode ?? import.meta.env.VITE_BSCD ?? '';
@@ -142,27 +144,35 @@ const AgentWalletPage = () => {
           </p>
         </div>
         <div className="flex items-center gap-2">
-          <button
+          {activeTab === 'wallets' && <button
             type="button"
             className="flex items-center gap-2 px-4 py-3 border border-[#e4e4e6] rounded-[16px] text-[#686868] text-[14px] font-medium hover:bg-[#f1f1f3] transition-colors"
           >
             <Money_Send_01_Icon className="w-4 h-4" />
             Bulk Fund Farmer
-          </button>
+          </button>}
           <button
             type="button"
-            onClick={()=>{setTopUpModalOpen(true); setDefaultTopupId(undefined)}}
+            onClick={() => { setTopUpModalOpen(true); setDefaultTopupId(undefined) }}
             className="flex items-center gap-2 px-4 py-3 border border-[#e4e4e6] rounded-[16px] text-[#686868] text-[14px] font-medium hover:bg-[#f1f1f3] transition-colors"
           >
             <Banknote_Plus_Icon className="w-4 h-4" />
             Top Up Wallet
           </button>
+          {activeTab !== 'wallets' && <button
+            type="button"
+            onClick={() => setSendFundsModalOpen(true)}
+            className="flex items-center gap-2 px-4 py-3 border border-[#e4e4e6] rounded-[16px] text-[#686868] text-[14px] font-medium hover:bg-[#f1f1f3] transition-colors"
+          >
+            <Money_Send_01_Icon className="w-4 h-4" />
+            Send Funds
+          </button>}
           <button
             type="button"
             onClick={() => setCreateModalOpen(true)}
             className="flex items-center gap-2 bg-[#059669] text-white rounded-[16px] px-4 py-3 text-[14px] font-medium hover:bg-[#047857] transition-colors"
           >
-            <PlusCircle className="w-4 h-4 text-white" /> 
+            <PlusCircle className="w-4 h-4 text-white" />
             Create Wallet
           </button>
         </div>
@@ -236,15 +246,15 @@ const AgentWalletPage = () => {
                                 <td className="py-3 pr-4 text-[#1e1e1e] font-medium">
                                   <div className="flex items-center gap-2">
                                     {iconSrc ? (
-                                      <img 
-                                        src={iconSrc} 
-                                        alt={w.walletType || ''} 
+                                      <img
+                                        src={iconSrc}
+                                        alt={w.walletType || ''}
                                         className="w-5 h-5 object-contain rounded-full"
                                       />
                                     ) : (
-                                      <img 
-                                        src={Total_Wallet_Balance_Icon} 
-                                        alt={w.walletType || ''} 
+                                      <img
+                                        src={Total_Wallet_Balance_Icon}
+                                        alt={w.walletType || ''}
                                         className="w-8 h-8 object-contain rounded-full"
                                       />
                                     )}
@@ -257,16 +267,14 @@ const AgentWalletPage = () => {
                                 {/* Status Badge Column */}
                                 <td className="py-3 pr-4">
                                   <span
-                                    className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[12px] font-medium ${
-                                      isActive
+                                    className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[12px] font-medium ${isActive
                                         ? 'bg-[#E6F4EA] text-[#059669]'
                                         : 'bg-[#F1F1F3] text-[#686868]'
-                                    }`}
+                                      }`}
                                   >
                                     <span
-                                      className={`w-1.5 h-1.5 rounded-full ${
-                                        isActive ? 'bg-[#059669]' : 'bg-[#686868]'
-                                      }`}
+                                      className={`w-1.5 h-1.5 rounded-full ${isActive ? 'bg-[#059669]' : 'bg-[#686868]'
+                                        }`}
                                     />
                                     {isActive ? 'Active' : 'Inactive'}
                                   </span>
@@ -310,8 +318,8 @@ const AgentWalletPage = () => {
                     All wallet credits, deductions, and repayments.
                   </p>
                   <div className="overflow-x-auto">
-                    <WalletTransactionTable 
-                      transactions={DUMMY_TRANSACTIONS.sort((a, b) => b.id - a.id).slice(0,5)} 
+                    <WalletTransactionTable
+                      transactions={DUMMY_TRANSACTIONS.sort((a, b) => b.id - a.id).slice(0, 5)}
                       pageSize={5}
                       paginationVariant="numbered"
                     />
@@ -342,7 +350,17 @@ const AgentWalletPage = () => {
           setTopUpModalOpen(false);
           void fetchWallets();
           void fetchSummary();
-        }}/>
+        }} />
+      
+      <SendFundsModal
+        isOpen={sendFundsModalOpen}
+        wallets={wallets}
+        onClose={() => setSendFundsModalOpen(false)}
+        onSuccess={() => {
+          setSendFundsModalOpen(false);
+          void fetchWallets();
+          void fetchSummary();
+        }} />
     </div>
   );
 };

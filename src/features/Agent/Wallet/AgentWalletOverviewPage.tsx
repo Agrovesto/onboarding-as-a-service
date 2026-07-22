@@ -15,8 +15,9 @@ import { selectBusinessCode } from '@/states/slices/businessReducer';
 import { Arrow_Data_Transfer_Horizontal_Icon, Banknote_Plus_Icon, Money_Send_01_Icon, Wallet_Stack_Icon } from '@/components/iconSvgs';
 import WalletTransactionTable from '@/components/ui/WalletTransactionTable';
 import { DUMMY_TRANSACTIONS } from '@/data/dummyData';
-import TopUpWalletModal from './TopUpWalletModalx';
+import TopUpWalletModal from './TopUpWalletModal';
 import BankTransferModal from './Banktransfermodal';
+import WalletTransferModal from './WalletTransferModal';
 
 function walletTypeDisplayName(walletType: string): string {
   const map: Record<string, string> = {
@@ -55,15 +56,16 @@ const AgentWalletOverviewPage = () => {
   const [summary, setSummary] = useState<AgentWalletSummaryResponse | null>(null);
   const [loading, setLoading] = useState(true);
   const [activeTab, setActiveTab] = useState<'overview' | 'history'>('overview');
-  const [defaultTopupId, setDefaultTopupId] = useState<number | undefined>(undefined);
+  const [defaultSourceWalletId, setDefaultSourceWalletId] = useState<number | undefined>(undefined);
   const [topUpModalOpen, setTopUpModalOpen] = useState(false);
   const [bankTransferModalOpen, setBankTransferModalOpen] = useState(false);
+  const [walletTransferModalOpen, setWalletTransferModalOpen] = useState(false);
   const [wallets, setWallets] = useState<AgentWalletListItem[]>([]);
 
   const bizCode = businessCode ?? import.meta.env.VITE_BSCD ?? '';
   const organizationCode = organizations[0]?.organizationCode ?? '';
 
-  
+
   const fetchWallets = useCallback(async () => {
     if (!bizCode) return;
     try {
@@ -255,17 +257,17 @@ const AgentWalletOverviewPage = () => {
                       </div>
                     </div>
                     <div className="grid grid-cols-2 sm:flex gap-2 sm:flex-row sm:flex-wrap lg:justify-end">
-                      <button type="button" className={`${secondaryBtnClass}  col-span-2`}>
+                      <button type="button" className={`${secondaryBtnClass}  col-span-2`} onClick={() => { setWalletTransferModalOpen(true); setDefaultSourceWalletId(wallet.id); }}>
                         <Arrow_Data_Transfer_Horizontal_Icon className="h-4 w-4 shrink-0 text-[#686868]" />
                         Transfer to Another Wallet
                       </button>
-                      <button type="button" className={secondaryBtnClass} onClick={() => {setBankTransferModalOpen(true); setDefaultTopupId(wallet.id);}}>
+                      <button type="button" className={secondaryBtnClass} onClick={() => { setBankTransferModalOpen(true); setDefaultSourceWalletId(wallet.id); }}>
                         <Money_Send_01_Icon className="h-4 w-4 shrink-0 text-[#686868]" />
                         Transfer to Bank
                       </button>
                       <button
                         type="button"
-                        onClick={() => {setTopUpModalOpen(true); setDefaultTopupId(wallet.id);}}
+                        onClick={() => { setTopUpModalOpen(true); setDefaultSourceWalletId(wallet.id); }}
                         className="inline-flex items-center gap-2 rounded-[12px] border border-[#059669] bg-[#059669] px-4 py-3 text-[13px] font-medium text-white shadow-[0px_1px_2px_0px_rgba(12,156,111,0.48)] transition-colors hover:bg-[#047857]"
                       >
                         <Banknote_Plus_Icon color={'white'} className="h-4 w-4 shrink-0" />
@@ -308,8 +310,8 @@ const AgentWalletOverviewPage = () => {
 
           {activeTab === 'history' && (
             <div className="overflow-x-auto">
-              <WalletTransactionTable 
-                transactions={DUMMY_TRANSACTIONS.sort((a, b) => b.id - a.id)} 
+              <WalletTransactionTable
+                transactions={DUMMY_TRANSACTIONS.sort((a, b) => b.id - a.id)}
                 //!replace message after demo: emptyMessage="No transactions yet. Transaction history will appear when the backend endpoint is provided."
                 pageSize={10}
                 paginationVariant="numbered"
@@ -318,24 +320,33 @@ const AgentWalletOverviewPage = () => {
           )}
         </div>
       </div>
-      
+
       <TopUpWalletModal
         isOpen={topUpModalOpen}
         wallets={wallets}
-        defaultWalletId={defaultTopupId}
+        defaultWalletId={defaultSourceWalletId}
         onClose={() => setTopUpModalOpen(false)}
         onSuccess={() => {
           setTopUpModalOpen(false);
-        }}/>
+        }} />
 
       <BankTransferModal
         isOpen={bankTransferModalOpen}
         wallets={wallets}
-        defaultWalletId={defaultTopupId}
+        defaultWalletId={defaultSourceWalletId}
         onClose={() => setBankTransferModalOpen(false)}
         onSuccess={() => {
           setBankTransferModalOpen(false);
-        }}/>
+        }} />
+
+      <WalletTransferModal
+        isOpen={walletTransferModalOpen}
+        wallets={wallets}
+        defaultSourceWalletId={defaultSourceWalletId}
+        onClose={() => setWalletTransferModalOpen(false)}
+        onSuccess={() => {
+          setWalletTransferModalOpen(false);
+        }} />
     </div>
   );
 };
