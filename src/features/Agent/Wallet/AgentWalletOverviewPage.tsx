@@ -1,4 +1,5 @@
 import { ArrowLeftRight, ChevronRight, Copy, CreditCard, PlusSquare, Wallet } from 'lucide-react';
+import moment from 'moment';
 import { useCallback, useEffect, useState } from 'react';
 import toast from 'react-hot-toast';
 import { useSelector } from 'react-redux';
@@ -10,11 +11,12 @@ import type {
   AgentWalletSummaryResponse,
   AgentWalletsResponse,
 } from '@/services/agent/type';
+import { sharedApis } from '@/services/shared';
+import type { WalletTransactionItem } from '@/services/shared/type';
 import { selectOrganizations, selectUser } from '@/states/slices/authReducer';
 import { selectBusinessCode } from '@/states/slices/businessReducer';
 import { Arrow_Data_Transfer_Horizontal_Icon, Banknote_Plus_Icon, Money_Send_01_Icon, Wallet_Stack_Icon } from '@/components/iconSvgs';
-import WalletTransactionTable from '@/components/ui/WalletTransactionTable';
-import { DUMMY_TRANSACTIONS } from '@/data/dummyData';
+import WalletTransactionTable, { Transaction } from '@/components/ui/WalletTransactionTable';
 import TopUpWalletModal from './TopUpWalletModal';
 import BankTransferModal from './Banktransfermodal';
 import WalletTransferModal from './WalletTransferModal';
@@ -25,7 +27,8 @@ function walletTypeDisplayName(walletType: string): string {
     PAGA: 'Paga',
     OPAY: 'Opay',
     PALMPAY: 'Palmpay',
-    ETRANSACT: 'Etranzact',//!name mismatch
+    ETRANZACT: 'Etranzact',
+    ETRANSACT: 'Etransact',//!to account for name mismatch
     FLUTTERWAVE: 'Flutterwave Wallet',
   };
   return map[walletType.toUpperCase() ?? ''] ?? walletType ?? 'Wallet';
@@ -61,6 +64,13 @@ const AgentWalletOverviewPage = () => {
   const [bankTransferModalOpen, setBankTransferModalOpen] = useState(false);
   const [walletTransferModalOpen, setWalletTransferModalOpen] = useState(false);
   const [wallets, setWallets] = useState<AgentWalletListItem[]>([]);
+
+  // Transaction history state
+  const [transactions, setTransactions] = useState<Transaction[]>([]);
+  const [loadingTxns, setLoadingTxns] = useState(false);
+  const [currentPage, setCurrentPage] = useState<number>(1);
+  const [totalPages, setTotalPages] = useState<number>(1);
+  const PAGE_SIZE = 10;
 
   const bizCode = businessCode ?? import.meta.env.VITE_BSCD ?? '';
   const organizationCode = organizations[0]?.organizationCode ?? '';
@@ -136,6 +146,50 @@ const AgentWalletOverviewPage = () => {
   useEffect(() => {
     void loadPage();
   }, [loadPage]);
+
+  const fetchTransactions = useCallback(async (page: number = 1) => {
+    if (!bizCode || !walletId) return;
+    setLoadingTxns(true);
+    try {
+      const id = parseInt(walletId, 10);
+      const res = await sharedApis.getWalletTransactions({
+        businessCode: bizCode,
+        id,
+        pageNumber: page,
+        pageSize: PAGE_SIZE,
+      });
+
+      const list: WalletTransactionItem[] = res?.data ?? [];
+      setTotalPages(res?.totalPages && res.totalPages > 0 ? res.totalPages : 1);
+
+      const formatted: Transaction[] = list.map((tx) => ({
+        id: tx.transactionId,
+        type: tx.transactionType?.toLowerCase() === 'credit' ? 'Credit' : 'Debit',
+        amount: `₦${(tx.amount || 0).toLocaleString('en-NG')}`,
+        description: tx.description || 'Transaction',
+        date: tx.timestamp ? moment(tx.timestamp).format('DD MMM YYYY, hh:mm A') : 'N/A',
+        balanceAfter: `₦${(tx.balanceAfter || 0).toLocaleString('en-NG')}`,
+      }));
+
+      setTransactions(formatted);
+    } catch (error) {
+      console.error('Error fetching transactions:', error);
+      toast.error('Failed to load wallet transactions');
+      setTransactions([]);
+    } finally {
+      setLoadingTxns(false);
+    }
+  }, [bizCode, walletId]);
+
+  useEffect(() => {
+    if (activeTab === 'history') {
+      void fetchTransactions(currentPage);
+    }
+  }, [activeTab, currentPage, fetchTransactions]);
+
+  const handlePageChange = (newPage: number) => {
+    setCurrentPage(newPage);
+  };
 
   const copyToClipboard = (text: string, label: string): void => {
     navigator.clipboard.writeText(text).then(
@@ -311,9 +365,12 @@ const AgentWalletOverviewPage = () => {
           {activeTab === 'history' && (
             <div className="overflow-x-auto">
               <WalletTransactionTable
-                transactions={DUMMY_TRANSACTIONS.sort((a, b) => b.id - a.id)}
-                //!replace message after demo: emptyMessage="No transactions yet. Transaction history will appear when the backend endpoint is provided."
-                pageSize={10}
+                transactions={transactions}
+                pageSize={PAGE_SIZE}
+                currentPage={currentPage}
+                totalPages={totalPages}
+                onPageChange={handlePageChange}
+                isLoading={loadingTxns}
                 paginationVariant="numbered"
               />
             </div>

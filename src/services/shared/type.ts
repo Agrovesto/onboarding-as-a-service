@@ -505,3 +505,76 @@ export type GetInputFinancingCategoriesResponse = {
       businessCode: string;
   }[];
 }
+
+export interface WalletContext {
+  contextType: string;
+  contextReferenceId: string;
+  isDefault: boolean;
+}
+
+export interface WalletListItem {
+  id: number;
+  userId: string;
+  walletProviderId: number;
+  providerName: string;
+  walletNumber: string;
+  walletBalance: number;
+  currency: string;
+  isActive: boolean;
+  belongToBusinessCode: string;
+  contexts: WalletContext[];
+  // Optional/fallback fields in case other endpoints reuse this type
+  accountName?: string;
+  walletType?: string;
+  createdAt?: string;
+}
+
+export interface WalletsResponse {
+  code: string;
+  succeeded: boolean;
+  message: string;
+  count: number;
+  pageNumber: number;
+  pageSize: number;
+  totalPages: number;
+  data: WalletListItem[];
+}
+
+export interface CreateWalletPayload {
+  walletProviderCode: string;
+  isDefault: boolean;
+  phoneNumber: string;
+  fullName: string;
+  nin: string;
+  dob: string;
+  transactionPin: string;
+}
+
+export interface WalletSummaryResponse {
+    totalBalance?: number;
+    outstandingInputDebt?: number;
+    nextRepaymentDue?: number;
+    availableBalance?: number;
+    reservedForObligations?: number;
+    availableForTransfer?: number;
+}
+
+export interface WalletTransactionItem {
+  transactionId: number;
+  amount: number;
+  balanceAfter: number;
+  transactionType: 'Debit' | 'Credit' | string;
+  timestamp: string;
+  description: string;
+}
+
+export interface WalletTransactionsResponse {
+  code: string;
+  succeeded: boolean;
+  message: string;
+  data: WalletTransactionItem[];
+  totalPages: number;
+  pageSize: number;
+  pageNumber: number;
+  count: number;
+}

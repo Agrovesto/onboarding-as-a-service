@@ -11,18 +11,13 @@ import CreateWalletModal from './CreateWalletModal';
 import TopUpWalletModal from './TopUpWalletModal';
 
 import StatCard from '@/components/dashboard/StatCard';
-import { agentManagementApis } from '@/services/agent';
-import type {
-  AgentWalletListItem,
-  AgentWalletSummaryResponse,
-  AgentWalletsResponse,
-} from '@/services/agent/type';
+import { sharedApis } from '@/services/shared';
+import type { WalletSummaryResponse, WalletListItem, WalletTransactionItem } from '@/services/shared/type';
 import { selectUser, selectOrganizations } from '@/states/slices/authReducer';
 import { selectBusinessCode } from '@/states/slices/businessReducer';
 import { Banknote_Plus_Icon, Money_Send_01_Icon } from '@/components/iconSvgs';
 import { Provider_Icon_Paga, Provider_Icon_Palmpay, Provider_Icon_Etranzact, Provider_Icon_Momo, Provider_Icon_Opay, Total_Wallet_Balance_Icon } from '@/assets/images';
 import WalletTransactionTable from '@/components/ui/WalletTransactionTable';
-import { DUMMY_TRANSACTIONS } from '@/data/dummyData'
 import SendFundsModal from './SendFundsModal';
 import BulkFundFarmersDrawer from './BulkFundFarmersDrawer';
 
@@ -38,7 +33,9 @@ function getWalletProviderIconSrc(walletType: string): string | null {
       return Provider_Icon_Opay;
     case 'PALMPAY':
       return Provider_Icon_Palmpay;
-    case 'ETRANSACT'://!name mismatch
+    case 'ETRANZACT':
+      return Provider_Icon_Etranzact;
+    case 'ETRANSACT'://!to account for potential name mismatch
       return Provider_Icon_Etranzact;
     default:
       return null;
@@ -52,19 +49,20 @@ function walletTypeDisplayName(walletType: string): string {
     OPAY: 'Opay',
     PALMPAY: 'Palmpay',
     ETRANZACT: 'Etranzact',
+    ETRANSACT: 'Etransact',//!to account for potential name mismatch
     FLUTTERWAVE: 'Flutterwave Wallet',
   };
   return map[walletType?.toUpperCase() ?? ''] ?? walletType ?? 'Wallet';
 }
 
-function walletDisplayName(w: AgentWalletListItem): string {
+function walletDisplayName(w: WalletListItem): string {
   const name = w.providerName.trim();
   if (name && name.length > 0) return name;
   if (w.walletType?.trim()) return walletTypeDisplayName(w.walletType);
   return 'Wallet';
 }
 
-function formatWalletBalance(w: AgentWalletListItem): string {
+function formatWalletBalance(w: WalletListItem): string {
   const n = Number(w.walletBalance) || 0;
   if (w.currency === 'NGN') return `₦${n.toLocaleString('en-NG')}`;
   return `${w.currency} ${n.toLocaleString('en-NG')}`;
@@ -75,8 +73,10 @@ const AgentWalletPage = () => {
   const businessCode = useSelector(selectBusinessCode);
   const user = useSelector(selectUser);
   const organizations = useSelector(selectOrganizations);
-  const [wallets, setWallets] = useState<AgentWalletListItem[]>([]);
-  const [summary, setSummary] = useState<AgentWalletSummaryResponse | null>(null);
+  const [wallets, setWallets] = useState<WalletListItem[]>([]);
+  const [summary, setSummary] = useState<WalletSummaryResponse | null>(null);
+  const [transactions, setTransactions] = useState<any[]>([]);
+  const [loadingTxns, setLoadingTxns] = useState(false);
   const [loading, setLoading] = useState(true);
   const [activeTab, setActiveTab] = useState<'wallets' | 'obligations' | 'history'>('wallets');
   const [createModalOpen, setCreateModalOpen] = useState(false);
@@ -88,12 +88,12 @@ const AgentWalletPage = () => {
   const bizCode = businessCode ?? import.meta.env.VITE_BSCD ?? '';
   const organizationCode = organizations[0]?.organizationCode ?? '';
 
-
   const fetchWallets = useCallback(async () => {
     if (!bizCode) return;
     try {
-      const body = (await agentManagementApis.agentWallets({
+      const body = (await sharedApis.getUserWallets({
         businessCode: bizCode,
+        userId: user?.id ?? '',
       }));
       const raw = body.data;
       const list = Array.isArray(raw) ? raw : [];
@@ -103,33 +103,85 @@ const AgentWalletPage = () => {
       toast.error('Failed to load wallets');
       setWallets([]);
     }
-  }, [bizCode]);
+  }, [bizCode, user?.id]);
 
   const fetchSummary = useCallback(async () => {
     if (!bizCode || !user?.id) return;
     try {
-      const response = await agentManagementApis.agentWalletSummary({
+      const response = await sharedApis.getWalletSummary({
         businessCode: bizCode,
         organizationCode,
         userId: user.id,
       });
-      const data = (response as { data?: AgentWalletSummaryResponse }).data ?? response;
-      if (data && typeof data === 'object') setSummary(data as AgentWalletSummaryResponse);
+      const data = (response as { data?: WalletSummaryResponse }).data ?? response;
+      if (data && typeof data === 'object') setSummary(data as WalletSummaryResponse);
     } catch {
       setSummary(null);
     }
   }, [bizCode, user?.id, organizationCode]);
+
+  const [currentTransactionPage, setCurrentTransactionPage] = useState<number>(1);
+  const [totalTransactionPages, setTotalTransactionPages] = useState<number>(1);
+  const PAGE_SIZE = 5;
+
+  const fetchTransactions = useCallback(async (page: number = 1) => {
+    if (!bizCode || wallets.length === 0) return;
+    setLoadingTxns(true);
+    try {
+      const primaryWalletId = wallets[0].id;
+      const res = await sharedApis.getWalletTransactions({
+        businessCode: bizCode,
+        id: primaryWalletId,
+        pageNumber: page,
+        pageSize: PAGE_SIZE,
+      });
+
+      const list: WalletTransactionItem[] = res?.data ?? [];
+      setTotalTransactionPages(res?.totalPages && res.totalPages > 0 ? res.totalPages : 1);
+
+      const formatted = list.map((tx) => ({
+        id: tx.transactionId,
+        type: tx.transactionType?.toLowerCase() === 'credit' ? 'Credit' : 'Debit',
+        amount: `₦${(tx.amount || 0).toLocaleString('en-NG')}`,
+        description: tx.description || 'Transaction',
+        date: tx.timestamp ? moment(tx.timestamp).format('DD MMM YYYY, hh:mm A') : 'N/A',
+        balanceAfter: `₦${(tx.balanceAfter || 0).toLocaleString('en-NG')}`,
+      }));
+
+      setTransactions(formatted);
+    } catch (error) {
+      console.error('Error fetching transactions:', error);
+      toast.error('Failed to load wallet transactions');
+      setTransactions([]);
+    } finally {
+      setLoadingTxns(false);
+    }
+  }, [bizCode, wallets]);
+
+  useEffect(() => {
+    if (activeTab === 'history') {
+      void fetchTransactions(currentTransactionPage);
+    }
+  }, [activeTab, currentTransactionPage, fetchTransactions]);
+
+  const handlePageChange = (newPage: number) => {
+    setCurrentTransactionPage(newPage);
+};
 
   useEffect(() => {
     setLoading(true);
     void Promise.all([fetchWallets(), fetchSummary()]).finally(() => setLoading(false));
   }, [fetchWallets, fetchSummary]);
 
+  useEffect(() => {
+    if (activeTab === 'history') {
+      void fetchTransactions();
+    }
+  }, [activeTab, fetchTransactions]);
+
   const totalBalance =
     summary?.totalBalance ??
     wallets.reduce((sum, w) => sum + (Number(w.walletBalance) || 0), 0);
-  const outstandingDebt = summary?.outstandingInputDebt ?? 0;
-  const nextRepayment = summary?.nextRepaymentDue ?? 0;
 
   const formatDate = (dateStr: string) => {
     if (!dateStr) return 'N/A';
@@ -140,36 +192,29 @@ const AgentWalletPage = () => {
     <div className="w-full ">
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 mb-6 p-4 lg:p-6">
         <div>
-
           <p className="text-[#686868] text-[16px] mt-1">
             Manage your balances, pay for inputs, and transfer funds securely
           </p>
         </div>
         <div className="flex items-center gap-2">
-          {activeTab === 'wallets' && <button
-            type="button"
-            onClick={() => setBulkFundFarmersDrawerOpen(true)}
-            className="flex items-center gap-2 px-4 py-3 border border-[#e4e4e6] rounded-[16px] text-[#686868] text-[14px] font-medium hover:bg-[#f1f1f3] transition-colors"
-          >
-            <Money_Send_01_Icon className="w-4 h-4" />
-            Bulk Fund Farmer
-          </button>}
+          {activeTab === 'wallets' && (
+            <button
+              type="button"
+              onClick={() => setBulkFundFarmersDrawerOpen(true)}
+              className="flex items-center gap-2 px-4 py-3 border border-[#e4e4e6] rounded-[16px] text-[#686868] text-[14px] font-medium hover:bg-[#f1f1f3] transition-colors"
+            >
+              <Money_Send_01_Icon className="w-4 h-4" />
+              Bulk Fund Farmer
+            </button>
+          )}
           <button
             type="button"
-            onClick={() => { setTopUpModalOpen(true); setDefaultTopupId(undefined) }}
+            onClick={() => { setTopUpModalOpen(true); setDefaultTopupId(undefined); }}
             className="flex items-center gap-2 px-4 py-3 border border-[#e4e4e6] rounded-[16px] text-[#686868] text-[14px] font-medium hover:bg-[#f1f1f3] transition-colors"
           >
             <Banknote_Plus_Icon className="w-4 h-4" />
             Top Up Wallet
           </button>
-          {activeTab !== 'wallets' && <button
-            type="button"
-            onClick={() => setSendFundsModalOpen(true)}
-            className="flex items-center gap-2 px-4 py-3 border border-[#e4e4e6] rounded-[16px] text-[#686868] text-[14px] font-medium hover:bg-[#f1f1f3] transition-colors"
-          >
-            <Money_Send_01_Icon className="w-4 h-4" />
-            Send Funds
-          </button>}
           <button
             type="button"
             onClick={() => setCreateModalOpen(true)}
@@ -196,21 +241,36 @@ const AgentWalletPage = () => {
             />
           </div>
 
-          <div className="bg-white border-t border-[#e4e4e6]  overflow-hidden">
-            <div className="flex border-b border-[#e4e4e6]">
-              {(['wallets', 'history'] as const).map((tab) => (
-                <button
-                  key={tab}
-                  type="button"
-                  onClick={() => setActiveTab(tab)}
-                  className={`px-4 py-3 text-[13px] font-medium border-b-2 transition-colors ${activeTab === tab
-                    ? 'border-[#059669] text-[#059669]'
-                    : 'border-transparent text-[#686868] hover:text-[#1e1e1e]'
+          <div className="bg-white border-t border-[#e4e4e6] overflow-hidden">
+            <div className="flex h-[57px] items-center justify-between border-b border-[#e4e4e6] px-2">
+              <div className="flex h-full items-center">
+                {(['wallets', 'history'] as const).map((tab) => (
+                  <button
+                    key={tab}
+                    type="button"
+                    onClick={() => setActiveTab(tab)}
+                    className={`h-full border-b-2 px-4 text-[13px] font-medium transition-colors ${
+                      activeTab === tab
+                        ? 'border-[#059669] text-[#059669]'
+                        : 'border-transparent text-[#686868] hover:text-[#1e1e1e]'
                     }`}
-                >
-                  {tab === 'wallets' ? 'Wallets' : 'Transaction History'}
-                </button>
-              ))}
+                  >
+                    {tab === 'wallets' ? 'Wallets' : 'Transaction History'}
+                  </button>
+                ))}
+              </div>
+              <div className="flex items-center gap-2">
+                {activeTab !== 'wallets' && (
+                  <button
+                    type="button"
+                    onClick={() => setSendFundsModalOpen(true)}
+                    className="flex items-center gap-2 rounded-[16px] border border-[#e4e4e6] px-4 py-2 text-[14px] font-medium text-[#686868] transition-colors hover:bg-[#f1f1f3]"
+                  >
+                    <Money_Send_01_Icon className="h-4 w-4" />
+                    Send Funds
+                  </button>
+                )}
+              </div>
             </div>
 
             <div className="p-4 lg:p-6">
@@ -239,8 +299,6 @@ const AgentWalletPage = () => {
                           wallets.map((w, idx) => {
                             const walletType = walletDisplayName(w);
                             const iconSrc = getWalletProviderIconSrc(walletType || '');
-
-                            // TODO: Replace with real API status property when available (e.g., w.status === 'ACTIVE' or w.isActive)
                             const isActive = (w as any).isActive ?? true;
 
                             return (
@@ -267,17 +325,18 @@ const AgentWalletPage = () => {
                                 <td className="py-3 pr-4 text-[#686868]">
                                   {formatWalletBalance(w)}
                                 </td>
-                                {/* Status Badge Column */}
                                 <td className="py-3 pr-4">
                                   <span
-                                    className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[12px] font-medium ${isActive
+                                    className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[12px] font-medium ${
+                                      isActive
                                         ? 'bg-[#E6F4EA] text-[#059669]'
                                         : 'bg-[#F1F1F3] text-[#686868]'
-                                      }`}
+                                    }`}
                                   >
                                     <span
-                                      className={`w-1.5 h-1.5 rounded-full ${isActive ? 'bg-[#059669]' : 'bg-[#686868]'
-                                        }`}
+                                      className={`w-1.5 h-1.5 rounded-full ${
+                                        isActive ? 'bg-[#059669]' : 'bg-[#686868]'
+                                      }`}
                                     />
                                     {isActive ? 'Active' : 'Inactive'}
                                   </span>
@@ -321,11 +380,21 @@ const AgentWalletPage = () => {
                     All wallet credits, deductions, and repayments.
                   </p>
                   <div className="overflow-x-auto">
-                    <WalletTransactionTable
-                      transactions={DUMMY_TRANSACTIONS.sort((a, b) => b.id - a.id).slice(0, 5)}
-                      pageSize={5}
-                      paginationVariant="numbered"
-                    />
+                    {loadingTxns ? (
+                      <div className="flex items-center justify-center py-12">
+                        <div className="animate-spin rounded-full h-8 w-8 border-t-2 border-b-2 border-[#059669]" />
+                      </div>
+                    ) : (
+                      <WalletTransactionTable
+                        transactions={transactions}
+                        pageSize={PAGE_SIZE}
+                        currentPage={currentTransactionPage}
+                        totalPages={totalTransactionPages}
+                        onPageChange={handlePageChange}
+                        isLoading={loadingTxns}
+                        paginationVariant="numbered"
+                      />
+                    )}
                   </div>
                 </div>
               )}
@@ -353,8 +422,9 @@ const AgentWalletPage = () => {
           setTopUpModalOpen(false);
           void fetchWallets();
           void fetchSummary();
-        }} />
-      
+        }}
+      />
+
       <SendFundsModal
         isOpen={sendFundsModalOpen}
         wallets={wallets}
@@ -363,13 +433,15 @@ const AgentWalletPage = () => {
           setSendFundsModalOpen(false);
           void fetchWallets();
           void fetchSummary();
-        }} />
+        }}
+      />
 
-        <BulkFundFarmersDrawer 
-          isOpen={bulkFundFarmersDrawerOpen} 
-          onClose={() => setBulkFundFarmersDrawerOpen(false)} 
-          onSuccess={() => void fetchWallets()} 
-          wallets={wallets} />
+      <BulkFundFarmersDrawer
+        isOpen={bulkFundFarmersDrawerOpen}
+        onClose={() => setBulkFundFarmersDrawerOpen(false)}
+        onSuccess={() => void fetchWallets()}
+        wallets={wallets}
+      />
     </div>
   );
 };

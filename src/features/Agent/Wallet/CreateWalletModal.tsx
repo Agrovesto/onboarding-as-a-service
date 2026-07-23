@@ -21,19 +21,24 @@ import { AgentWalletListItem } from '@/services/agent/type';
 
 
 function formatCreateWalletError(error: unknown): string {
+  if (!error) return 'An unexpected error occurred. Please try again.';
+
   const ax = error as {
     response?: { data?: { errors?: Record<string, string[]>; title?: string; message?: string } };
+    message?: string;
   };
+
   const errors = ax.response?.data?.errors;
   if (errors && typeof errors === 'object') {
     const messages = Object.values(errors).flat().filter(Boolean);
     if (messages.length > 0) return messages.join(' ');
   }
-  return (
-    ax.response?.data?.title ??
-    ax.response?.data?.message ??
-    'Failed to create wallet. Please try again.'
-  );
+
+  if (ax.response?.data?.title) return ax.response.data.title;
+  if (ax.response?.data?.message) return ax.response.data.message;
+  if (ax.message) return ax.message;
+
+  return 'Failed to create wallet. Please try again.';
 }
 
 
@@ -78,7 +83,7 @@ const CreateWalletModal = ({ isOpen, onClose, onSuccess }: CreateWalletModalProp
         return Provider_Icon_Opay;
       case 'PALMPAY':
         return Provider_Icon_Palmpay;
-      case 'ETRANSACT'://!name mismatch
+      case 'ETRANSACT'://!to account for potential name mismatch
         return Provider_Icon_Etranzact;
       default:
         return null;
@@ -91,7 +96,7 @@ const CreateWalletModal = ({ isOpen, onClose, onSuccess }: CreateWalletModalProp
       PAGA: 'Paga',
       OPAY: 'Opay',
       PALMPAY: 'Palmpay',
-      ETRANZACT: 'Etranzact',
+      ETRANSACT: 'Etranzact',
       FLUTTERWAVE: 'Flutterwave Wallet',
     };
     return map[walletType?.toUpperCase() ?? ''] ?? walletType ?? 'Wallet';
@@ -112,7 +117,7 @@ const CreateWalletModal = ({ isOpen, onClose, onSuccess }: CreateWalletModalProp
       }
       try {
         const res = await sharedApis.getWalletProviders({ businessCode: bizCode });
-        const list = res.data.map((item) => item.walletProvider) ?? [];
+        const list = res.data?.map((item) => item.walletProvider) ?? [];
         setWalletProviders(Array.isArray(list) ? list : []);
       } catch (error) {
         console.error('Fetch wallet providers error:', error);
@@ -191,7 +196,7 @@ const CreateWalletModal = ({ isOpen, onClose, onSuccess }: CreateWalletModalProp
         dob: dob.trim(),
         transactionPin: transactionPin.trim(),
       };
-      const response = await agentManagementApis.createAgentWallet(
+      const response = await sharedApis.createUserWallet(
         {
           businessCode: bizCode,
           organizationCode,
@@ -199,10 +204,19 @@ const CreateWalletModal = ({ isOpen, onClose, onSuccess }: CreateWalletModalProp
         },
         payload
       );
-      const body = response as { data?: { accountName?: string; walletAccountNumber?: string } };
-      setSuccessDetails(body.data ?? null);
-      setIsSuccessModalOpen(true);
-      closeDrawerOnly();
+      const body = response as unknown as {
+        succeeded?: boolean;
+        message?: string;
+        data?: { accountName?: string; walletAccountNumber?: string };
+      };
+
+      if (body?.succeeded) {
+        setSuccessDetails(body.data ?? null);
+        setIsSuccessModalOpen(true);
+        closeDrawerOnly();
+      } else {
+        toast.error(body?.message ?? 'Failed to create wallet. Please try again.');
+      }
     } catch (error) {
       console.error('Create wallet error:', error);
       toast.error(formatCreateWalletError(error));
