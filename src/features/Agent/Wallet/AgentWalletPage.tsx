@@ -24,6 +24,7 @@ import { Provider_Icon_Paga, Provider_Icon_Palmpay, Provider_Icon_Etranzact, Pro
 import WalletTransactionTable from '@/components/ui/WalletTransactionTable';
 import { DUMMY_TRANSACTIONS } from '@/data/dummyData'
 import SendFundsModal from './SendFundsModal';
+import BulkFundFarmersDrawer from './BulkFundFarmersDrawer';
 
 // Helper function to return the matching image src based on provider type
 function getWalletProviderIconSrc(walletType: string): string | null {
@@ -81,6 +82,7 @@ const AgentWalletPage = () => {
   const [createModalOpen, setCreateModalOpen] = useState(false);
   const [topUpModalOpen, setTopUpModalOpen] = useState(false);
   const [sendFundsModalOpen, setSendFundsModalOpen] = useState(false);
+  const [bulkFundFarmersDrawerOpen, setBulkFundFarmersDrawerOpen] = useState(false);
   const [defaultTopupId, setDefaultTopupId] = useState<number | undefined>(undefined);
 
   const bizCode = businessCode ?? import.meta.env.VITE_BSCD ?? '';
@@ -146,6 +148,7 @@ const AgentWalletPage = () => {
         <div className="flex items-center gap-2">
           {activeTab === 'wallets' && <button
             type="button"
+            onClick={() => setBulkFundFarmersDrawerOpen(true)}
             className="flex items-center gap-2 px-4 py-3 border border-[#e4e4e6] rounded-[16px] text-[#686868] text-[14px] font-medium hover:bg-[#f1f1f3] transition-colors"
           >
             <Money_Send_01_Icon className="w-4 h-4" />
@@ -361,6 +364,12 @@ const AgentWalletPage = () => {
           void fetchWallets();
           void fetchSummary();
         }} />
+
+        <BulkFundFarmersDrawer 
+          isOpen={bulkFundFarmersDrawerOpen} 
+          onClose={() => setBulkFundFarmersDrawerOpen(false)} 
+          onSuccess={() => void fetchWallets()} 
+          wallets={wallets} />
     </div>
   );
 };

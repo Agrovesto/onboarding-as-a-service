@@ -8,6 +8,8 @@ import { AgentWalletListItem } from '@/services/agent/type';
 
 import Modal from '@/components/ui/modal';
 
+import { Profile_Inactive_Icon } from '@/assets/images';
+
 /* ------------------------------------------------------------------ */
 /*  Types                                                               */
 /* ------------------------------------------------------------------ */
@@ -324,6 +326,7 @@ const SendFundsModal = ({ isOpen, onClose, onSuccess, wallets,  }: SendFundsModa
                                                 key={r.id}
                                                 className="inline-flex items-center gap-1.5 rounded-full border border-[#e4e4e6] bg-white px-3 py-1.5 text-[12px] text-[#1e1e1e]"
                                             >
+                                                <img src={r.avatarUrl ?? Profile_Inactive_Icon} alt="" className="h-4 w-4 rounded-full" />
                                                 {r.name}
                                                 <button
                                                     type="button"
