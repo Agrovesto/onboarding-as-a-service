@@ -6,8 +6,8 @@ import ViewFarmerFarmDetails from '@/features/Farmer/Farms/ViewFarmerFarmDetails
 import FarmerMembershipDetailsPage from '@/features/Farmer/Membership/FarmerMembershipDetailsPage';
 import FarmerMembershipListPage from '@/features/Farmer/Membership/FarmerMembershipListPage';
 import FarmerDashboard from '@/features/Farmer/overview';
-import FarmerWalletOverviewPage from '@/features/Farmer/Wallet/FarmerWalletOverviewPage';
 import FarmerWalletPage from '@/features/Farmer/Wallet/FarmerWalletPage';
+import WalletOverviewPage from '@/features/shared/Wallet/WalletOverviewPage';
 
 interface FarmerRoute {
   id: number;
@@ -51,7 +51,7 @@ export const farmerDashboardRoutes: FarmerRoute[] = [
     id: 6,
     name: 'Wallet Overview',
     path: 'farmer/wallet/:walletId',
-    element: FarmerWalletOverviewPage,
+    element: WalletOverviewPage,
   },
   {
     id: 7,

@@ -7,7 +7,7 @@ import {
 } from "../admin/agents/types";
 import { ApiResponse } from "../admin/warehouses/types";
 
-import { FarmerCredit, FarmerDetailDto, GetInputFinancingCategoriesResponse, NINVerificationResponse, NinValidationResult, WalletProviderResponse } from "./type";
+import { CreateWalletPayload, FarmerCredit, FarmerDetailDto, GetInputFinancingCategoriesResponse, NINVerificationResponse, NinValidationResult, WalletProviderResponse, WalletTransactionsResponse, WalletsResponse } from "./type";
 
 import { API } from "@/config";
 
@@ -167,12 +167,99 @@ export const sharedApis = {
     );
     return response.data;
   },
+
+  /*-------------------------------------------------------------*/
+  //-----------------------------WALLET HELPERS ------------------------------
+  /*-------------------------------------------------------------*/
   getWalletProviders: async (params: { businessCode: string }) => {
     const response = await API.get<WalletProviderResponse>(
       `/api/lov/wallet/provider?businessCode=${encodeURIComponent(params.businessCode)}`
     );
     return response.data;
   },
+
+  getUserWallets: async ({
+    businessCode,
+    userId,
+    id,
+    pageNumber = 1,
+    pageSize = 20,
+  }: {
+    businessCode: string;
+    userId: string;
+    id?: string | number;
+    pageNumber?: number;
+    pageSize?: number;
+  }): Promise<WalletsResponse> => {
+    const env = import.meta.env.VITE_DEMO as string;
+    const query = new URLSearchParams({
+      businessCode,
+      UserId: userId,
+      Env: env,
+      ...(id !== undefined && id !== null ? { id: id.toString() } : {}),
+      pageNumber: pageNumber.toString(),
+      pageSize: pageSize.toString(),
+    }).toString();
+
+    // console.log("getUserWallets query:", `/api/v2/wallet/user-wallet?${query}`); // Debugging line
+
+    const response = await API.get<WalletsResponse>(
+      `/api/v2/wallet/user-wallet?${query}`
+    );
+    return response.data;
+  },
+
+  createUserWallet: async (
+    params: {
+      businessCode: string;
+      organizationCode: string;
+      userId: string;
+    }, 
+    payload: CreateWalletPayload
+  ) => {
+    const env = import.meta.env.VITE_DEMO as string;
+    const response = await API.post<ApiResponse<unknown>>(
+      `/api/v2/wallet/create?businessCode=${params.businessCode}&organizationCode=${params.organizationCode}&userId=${params.userId}&env=${env}`,
+      payload
+    );
+    return response.data;
+  },
+
+  getWalletSummary: async (params: {
+    businessCode: string;
+    organizationCode: string;
+    userId: string;
+  }) => {
+    const env = import.meta.env.VITE_DEMO as string;
+    const response = await API.get<ApiResponse<any>>(
+      `/api/v2/farmer/wallet-summary?businessCode=${params.businessCode}&organizationCode=${params.organizationCode}&userId=${params.userId}&env=${env}`
+    );
+    return response.data;
+  },
+
+  getWalletTransactions: async (params: {
+    businessCode: string;
+    id: number | string;
+    pageNumber?: number;
+    pageSize?: number;
+  }): Promise<WalletTransactionsResponse> => {
+    const query = new URLSearchParams({
+      businessCode: params.businessCode,
+      id: params.id.toString(),
+      pageNumber: (params.pageNumber ?? 1).toString(),
+      pageSize: (params.pageSize ?? 5).toString(),
+    }).toString();
+
+    const response = await API.get<WalletTransactionsResponse>(
+      `/api/v2/farmer/user-wallet-transaction?${query}`
+    );
+    return response.data;
+  },
+
+  /*-------------------------------------------------------------*/
+
+
+
 
   getInputFinancingCategories: async (params: { businessCode: string }) => {
     const response = await API.get<GetInputFinancingCategoriesResponse>(`/api/lov/inputfinancing-categories?businessCode=${params.businessCode}`);

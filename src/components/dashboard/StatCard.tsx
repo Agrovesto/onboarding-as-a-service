@@ -6,6 +6,8 @@ interface StatCardProps {
   title: string;
   value: string | number;
   icon?: React.ReactNode;
+  icon_title_vertical?: boolean;
+  icon_bg_color?: string;
   footer?: React.ReactNode;
   onSeeMore?: () => void;
 }
@@ -14,15 +16,17 @@ const StatCard: React.FC<StatCardProps> = ({
   title,
   value,
   icon,
+  icon_title_vertical = false,
+  icon_bg_color,
   footer,
   onSeeMore,
 }) => {
   return (
     <div className="bg-[#fefefe] border border-[#e4e4e6] rounded-[16px] shadow-[0px_1px_4px_2px_rgba(0,0,0,0.02)] w-full h-[164px] flex flex-col relative overflow-hidden">
       {/* Header with Icon and Title */}
-      <div className="px-4 py-3 flex items-center gap-2">
+      <div className={`px-4 py-3 flex ${icon_title_vertical ? 'flex-col items-start gap-2' : 'items-center gap-2'}`}>
 
-        <div className="w-7 h-7 rounded-full bg-[#f1f1f3] flex items-center justify-center">
+        <div className={`w-7 h-7 rounded-full flex items-center justify-center ${icon_bg_color || 'bg-[#f1f1f3]'}`}>
           {icon}
         </div>
 

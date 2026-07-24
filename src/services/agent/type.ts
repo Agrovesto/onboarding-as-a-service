@@ -276,3 +276,61 @@ export interface CreateMembershipPayload {
     capturedBy?: string;
     accuracy?: string | null;
   }
+
+  
+/** Context row on a agent wallet (e.g. Personal + default flag). */
+export interface AgentWalletContext {
+    contextType: string;
+    contextReferenceId: string;
+    isDefault: boolean;
+}
+
+/** Single wallet row from GET /api/v2/agent/wallets. */
+export interface AgentWalletListItem {
+    id: number;
+    userId: string;
+    walletProviderId: number;
+    providerName: string;
+    walletNumber: string;
+    walletBalance: number;
+    currency: string;
+    isActive: boolean;
+    belongToBusinessCode: string;
+    contexts: AgentWalletContext[];
+    /** Present on some API versions; omit when not returned. */
+    createdAt?: string;
+    walletType?: string;
+}
+
+/** Full envelope for agent wallets list API. */
+export interface AgentWalletsResponse {
+    code: string;
+    succeeded: boolean;
+    message: string;
+    data: AgentWalletListItem[];
+    count: number;
+    pageSize: number;
+    pageNumber: number;
+    totalPages: number;
+}
+
+/** Body for POST /api/v2/agent/create-wallet (camelCase for ASP.NET Core JSON). */
+export interface CreateAgentWalletPayload {
+  walletProviderCode: string;
+  isDefault: boolean;
+  phoneNumber: string;
+  fullName: string;
+  nin: string;
+  dob: string;
+  transactionPin: string;
+}
+
+/** Wallet summary for farmer wallet page (total balance, outstanding debt, next repayment) */
+export interface AgentWalletSummaryResponse {
+    totalBalance?: number;
+    outstandingInputDebt?: number;
+    nextRepaymentDue?: number;
+    availableBalance?: number;
+    reservedForObligations?: number;
+    availableForTransfer?: number;
+}
