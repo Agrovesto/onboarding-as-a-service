@@ -7,8 +7,8 @@ import toast from 'react-hot-toast';
 import { useSelector } from 'react-redux';
 import { useNavigate } from 'react-router-dom';
 
-import CreateWalletModal from './CreateWalletModal';
-import TopUpWalletModal from './TopUpWalletModal';
+import CreateWalletModal from '@/features/shared/Wallet/CreateWalletModal';
+import TopUpWalletModal from '@/features/shared/Wallet/TopUpWalletModal';
 
 import StatCard from '@/components/dashboard/StatCard';
 import { sharedApis } from '@/services/shared';
@@ -18,8 +18,8 @@ import { selectBusinessCode } from '@/states/slices/businessReducer';
 import { Banknote_Plus_Icon, Money_Send_01_Icon } from '@/components/iconSvgs';
 import { Provider_Icon_Paga, Provider_Icon_Palmpay, Provider_Icon_Etranzact, Provider_Icon_Momo, Provider_Icon_Opay, Total_Wallet_Balance_Icon } from '@/assets/images';
 import WalletTransactionTable from '@/components/ui/WalletTransactionTable';
-import SendFundsModal from './SendFundsModal';
-import BulkFundFarmersDrawer from './BulkFundFarmersDrawer';
+import SendFundsModal from '@/features/shared/Wallet/SendFundsModal';
+import BulkFundFarmersDrawer from '@/features/shared/Wallet/BulkFundFarmersDrawer';
 
 // Helper function to return the matching image src based on provider type
 function getWalletProviderIconSrc(walletType: string): string | null {

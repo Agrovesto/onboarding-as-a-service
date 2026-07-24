@@ -167,28 +167,27 @@ export const sharedApis = {
     );
     return response.data;
   },
+
+  /*-------------------------------------------------------------*/
+  //-----------------------------WALLET HELPERS ------------------------------
+  /*-------------------------------------------------------------*/
   getWalletProviders: async (params: { businessCode: string }) => {
     const response = await API.get<WalletProviderResponse>(
       `/api/lov/wallet/provider?businessCode=${encodeURIComponent(params.businessCode)}`
     );
     return response.data;
   },
-// export interface GetWalletsParams {
-//   businessCode: string;
-//   userId: string;
-//   env?: string;
-//   pageNumber?: number;
-//   pageSize?: number;
-// }
 
   getUserWallets: async ({
     businessCode,
     userId,
+    id,
     pageNumber = 1,
     pageSize = 20,
   }: {
     businessCode: string;
     userId: string;
+    id?: string | number;
     pageNumber?: number;
     pageSize?: number;
   }): Promise<WalletsResponse> => {
@@ -197,9 +196,12 @@ export const sharedApis = {
       businessCode,
       UserId: userId,
       Env: env,
+      ...(id !== undefined && id !== null ? { id: id.toString() } : {}),
       pageNumber: pageNumber.toString(),
       pageSize: pageSize.toString(),
     }).toString();
+
+    // console.log("getUserWallets query:", `/api/v2/wallet/user-wallet?${query}`); // Debugging line
 
     const response = await API.get<WalletsResponse>(
       `/api/v2/wallet/user-wallet?${query}`
@@ -253,6 +255,11 @@ export const sharedApis = {
     );
     return response.data;
   },
+
+  /*-------------------------------------------------------------*/
+
+
+
 
   getInputFinancingCategories: async (params: { businessCode: string }) => {
     const response = await API.get<GetInputFinancingCategoriesResponse>(`/api/lov/inputfinancing-categories?businessCode=${params.businessCode}`);

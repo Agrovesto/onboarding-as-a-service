@@ -6,13 +6,8 @@ import { useSelector } from 'react-redux';
 import { Link, useParams } from 'react-router-dom';
 
 import { agentManagementApis } from '@/services/agent';
-import type {
-  AgentWalletListItem,
-  AgentWalletSummaryResponse,
-  AgentWalletsResponse,
-} from '@/services/agent/type';
 import { sharedApis } from '@/services/shared';
-import type { WalletTransactionItem } from '@/services/shared/type';
+import type { WalletListItem, WalletSummaryResponse, WalletTransactionItem } from '@/services/shared/type';
 import { selectOrganizations, selectUser } from '@/states/slices/authReducer';
 import { selectBusinessCode } from '@/states/slices/businessReducer';
 import { Arrow_Data_Transfer_Horizontal_Icon, Banknote_Plus_Icon, Money_Send_01_Icon, Wallet_Stack_Icon } from '@/components/iconSvgs';
@@ -34,7 +29,7 @@ function walletTypeDisplayName(walletType: string): string {
   return map[walletType.toUpperCase() ?? ''] ?? walletType ?? 'Wallet';
 }
 
-function walletDisplayName(w: AgentWalletListItem): string {
+function walletDisplayName(w: WalletListItem): string {
   const name = w.providerName.trim();
   if (name && name.length > 0) {
     if (/^momo$/i.test(name)) return 'MTN MoMo Wallet';
@@ -50,20 +45,20 @@ function formatNgnDetailed(amount: number): string {
   return `₦${n.toLocaleString('en-NG', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 }
 
-const AgentWalletOverviewPage = () => {
+const WalletOverviewPage = () => {
   const { walletId } = useParams<{ walletId: string }>();
   const businessCode = useSelector(selectBusinessCode);
   const user = useSelector(selectUser);
   const organizations = useSelector(selectOrganizations);
-  const [wallet, setWallet] = useState<AgentWalletListItem | null>(null);
-  const [summary, setSummary] = useState<AgentWalletSummaryResponse | null>(null);
+  const [wallet, setWallet] = useState<WalletListItem | null>(null);
+  const [summary, setSummary] = useState<WalletSummaryResponse | null>(null);
   const [loading, setLoading] = useState(true);
   const [activeTab, setActiveTab] = useState<'overview' | 'history'>('overview');
   const [defaultSourceWalletId, setDefaultSourceWalletId] = useState<number | undefined>(undefined);
   const [topUpModalOpen, setTopUpModalOpen] = useState(false);
   const [bankTransferModalOpen, setBankTransferModalOpen] = useState(false);
   const [walletTransferModalOpen, setWalletTransferModalOpen] = useState(false);
-  const [wallets, setWallets] = useState<AgentWalletListItem[]>([]);
+  const [wallets, setWallets] = useState<WalletListItem[]>([]);
 
   // Transaction history state
   const [transactions, setTransactions] = useState<Transaction[]>([]);
@@ -104,14 +99,30 @@ const AgentWalletOverviewPage = () => {
     }
     setLoading(true);
     try {
-      const body = (await agentManagementApis.agentWallets({
+      const body = await sharedApis.getUserWallets({
         businessCode: bizCode,
-      }));
+        userId: user?.id ?? '',
+      });
+
       const raw = body.data;
       const wallets = Array.isArray(raw) ? raw : [];
       const id = walletId ? parseInt(walletId, 10) : NaN;
       const found = wallets.find((wItem) => wItem.id === id) ?? null;
       setWallet(found);
+
+      // TODO: Switch to direct ID query when individual wallet fetch is supported by backend
+      /*
+      const id = walletId ? parseInt(walletId, 10) : undefined;
+      const body = await sharedApis.getUserWallets({
+        businessCode: bizCode,
+        userId: user?.id ?? '',
+        ...(id !== undefined ? { id } : {}),
+      });
+      const raw = body.data;
+      const wallets = Array.isArray(raw) ? raw : [];
+      const found = wallets.length > 0 ? wallets[0] : null;
+      setWallet(found);
+      */
 
       if (user?.id) {
         try {
@@ -121,9 +132,9 @@ const AgentWalletOverviewPage = () => {
             userId: user.id,
           });
           const data =
-            (sumRes as { data?: AgentWalletSummaryResponse }).data ?? sumRes;
+            (sumRes as { data?: WalletSummaryResponse }).data ?? sumRes;
           if (data && typeof data === 'object') {
-            setSummary(data as AgentWalletSummaryResponse);
+            setSummary(data as WalletSummaryResponse);
           } else {
             setSummary(null);
           }
@@ -408,4 +419,4 @@ const AgentWalletOverviewPage = () => {
   );
 };
 
-export default AgentWalletOverviewPage;
+export default WalletOverviewPage;
