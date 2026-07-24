@@ -3,7 +3,7 @@ import moment from 'moment';
 import { useCallback, useEffect, useState } from 'react';
 import toast from 'react-hot-toast';
 import { useSelector } from 'react-redux';
-import { Link, useParams } from 'react-router-dom';
+import { Link, useNavigate, useParams, useLocation } from 'react-router-dom';
 
 import { agentManagementApis } from '@/services/agent';
 import { sharedApis } from '@/services/shared';
@@ -222,7 +222,8 @@ const WalletOverviewPage = () => {
       <div className="w-full p-4 lg:p-6">
         <p className="text-[#686868]">Wallet not found.</p>
         <Link
-          to="/agent/wallet"
+          to=".."
+          relative="path"
           className="mt-2 inline-block text-[14px] font-medium text-[#059669]"
         >
           Back to Wallet
@@ -243,7 +244,7 @@ const WalletOverviewPage = () => {
   return (
     <div className="w-full min-h-full lg:min-h-[calc(100vh-100px)] bg-[#fcfcfc] flex flex-col">
       <nav className="flex items-center gap-2 text-[13px] p-4 bg-white border-b border-[#e4e4e6]">
-        <Link to="/agent/wallet" className="text-[#686868] hover:text-[#059669]">
+        <Link to=".." relative="path" className="text-[#686868] hover:text-[#059669]">
           Wallet
         </Link>
         <ChevronRight className="h-4 w-4 shrink-0 text-[#686868]" aria-hidden />

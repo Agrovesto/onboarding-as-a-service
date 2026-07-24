@@ -7,8 +7,11 @@ import toast from 'react-hot-toast';
 import { useSelector } from 'react-redux';
 import { useNavigate } from 'react-router-dom';
 
+//modals and drawers
 import CreateWalletModal from '@/features/shared/Wallet/CreateWalletModal';
 import TopUpWalletModal from '@/features/shared/Wallet/TopUpWalletModal';
+import SendFundsModal from '@/features/shared/Wallet/SendFundsModal';
+import BulkFundFarmersDrawer from '@/features/shared/Wallet/BulkFundFarmersDrawer';
 
 import StatCard from '@/components/dashboard/StatCard';
 import { sharedApis } from '@/services/shared';
@@ -18,11 +21,9 @@ import { selectBusinessCode } from '@/states/slices/businessReducer';
 import { Banknote_Plus_Icon, Money_Send_01_Icon } from '@/components/iconSvgs';
 import { Provider_Icon_Paga, Provider_Icon_Palmpay, Provider_Icon_Etranzact, Provider_Icon_Momo, Provider_Icon_Opay, Total_Wallet_Balance_Icon } from '@/assets/images';
 import WalletTransactionTable from '@/components/ui/WalletTransactionTable';
-import SendFundsModal from '@/features/shared/Wallet/SendFundsModal';
-import BulkFundFarmersDrawer from '@/features/shared/Wallet/BulkFundFarmersDrawer';
 
 // Helper function to return the matching image src based on provider type
-function getWalletProviderIconSrc(walletType: string): string | null {
+export function getWalletProviderIconSrc(walletType: string): string | null {
   const type = walletType?.toUpperCase() ?? '';
   switch (type) {
     case 'MOMO':
@@ -55,14 +56,14 @@ function walletTypeDisplayName(walletType: string): string {
   return map[walletType?.toUpperCase() ?? ''] ?? walletType ?? 'Wallet';
 }
 
-function walletDisplayName(w: WalletListItem): string {
+export function walletDisplayName(w: WalletListItem): string {
   const name = w.providerName.trim();
   if (name && name.length > 0) return name;
   if (w.walletType?.trim()) return walletTypeDisplayName(w.walletType);
   return 'Wallet';
 }
 
-function formatWalletBalance(w: WalletListItem): string {
+export function formatWalletBalance(w: WalletListItem): string {
   const n = Number(w.walletBalance) || 0;
   if (w.currency === 'NGN') return `₦${n.toLocaleString('en-NG')}`;
   return `${w.currency} ${n.toLocaleString('en-NG')}`;
@@ -79,11 +80,13 @@ const AgentWalletPage = () => {
   const [loadingTxns, setLoadingTxns] = useState(false);
   const [loading, setLoading] = useState(true);
   const [activeTab, setActiveTab] = useState<'wallets' | 'obligations' | 'history'>('wallets');
+  const [defaultTopupId, setDefaultTopupId] = useState<number | undefined>(undefined);
+
+  //modal states
   const [createModalOpen, setCreateModalOpen] = useState(false);
   const [topUpModalOpen, setTopUpModalOpen] = useState(false);
   const [sendFundsModalOpen, setSendFundsModalOpen] = useState(false);
   const [bulkFundFarmersDrawerOpen, setBulkFundFarmersDrawerOpen] = useState(false);
-  const [defaultTopupId, setDefaultTopupId] = useState<number | undefined>(undefined);
 
   const bizCode = businessCode ?? import.meta.env.VITE_BSCD ?? '';
   const organizationCode = organizations[0]?.organizationCode ?? '';
