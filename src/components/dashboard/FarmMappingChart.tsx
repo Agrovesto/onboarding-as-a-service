@@ -3,6 +3,7 @@ import React from 'react';
 import { BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer, Cell } from 'recharts';
 
 import { Farm_Mapping_Progress_Icon } from '@/assets/images';
+import { Arrow_Big_Up_Icon } from '@/components/iconSvgs';
 
 interface FarmMappingChartProps {
   totalFarms: number;
@@ -19,6 +20,12 @@ const FarmMappingChart: React.FC<FarmMappingChartProps> = ({
   percentageChange = 0,
   onContinueMapping,
 }) => {
+
+  // simlulation data for testing
+  // mappedFarms = 3000;
+  // unmappedFarms = 4000;
+  // totalFarms = 7000;
+  
   const mappedPercentage = totalFarms > 0 ? Math.round((mappedFarms / totalFarms) * 100) : 0;
   const unmappedPercentage = totalFarms > 0 ? Math.round((unmappedFarms / totalFarms) * 100) : 0;
 
@@ -39,14 +46,23 @@ const FarmMappingChart: React.FC<FarmMappingChartProps> = ({
       {/* Content */}
       <div className="flex-1 p-4 flex flex-col">
         {/* Stats */}
-        <div className="mb-4 flex items-center gap-1">
+        <div className="mb-2 flex items-center gap-1">
           <span className="text-[#333] text-[20px] font-semibold">{totalFarms}</span>
           {percentageChange !== 0 && (
-            <div className={`flex items-center gap-1 px-1.5 py-0.5 rounded-[30px] ${percentageChange > 0 ? 'bg-[rgba(76,175,80,0.2)]' : 'bg-[rgba(244,67,54,0.2)]'
-              }`}>
-              <span className={`text-[13.33px] font-medium ${percentageChange > 0 ? 'text-[#4caf50]' : 'text-[#f44336]'
-                }`}>
-                {percentageChange > 0 ? '+' : ''}{percentageChange}%
+            <div
+              className={`flex items-center gap-1 px-1.5 py-0.5 rounded-[30px] ${
+                percentageChange > 0 ? 'bg-[rgba(76,175,80,0.2)]' : 'bg-[rgba(244,67,54,0.2)]'
+              }`}
+            >
+              <div className={`${percentageChange < 0 ? 'rotate-180' : ''} text-2xl`}>
+                <Arrow_Big_Up_Icon className="w-5 h-5" color={percentageChange > 0 ? '#4CAF50' : '#F44336'} />
+              </div>
+              <span
+                className={`text-[13.33px] font-medium ${
+                  percentageChange > 0 ? 'text-[#4caf50]' : 'text-[#f44336]'
+                }`}
+              >
+                {Math.abs(percentageChange)}%
               </span>
             </div>
           )}
@@ -54,37 +70,78 @@ const FarmMappingChart: React.FC<FarmMappingChartProps> = ({
         <p className="text-[#989898] text-[13px] font-medium mb-6">Total farms</p>
 
         {/* Bar Chart Visualization */}
-        <div className="flex-1 flex flex-col items-center gap-2">
-          {/* Mapped Bar */}
-          <div className="flex-1 gap-6 flex  items-center w-full">
-            <span className="text-[#666] text-[10px] font-medium ">Mapped</span>
-            <div className="w-full flex gap-6 items-center">
-              <div
-                className="bg-[#059669] rounded-tr-[6px] rounded-br-[6px] w-full "
-                style={{ height: `${(mappedFarms / totalFarms) * 100}%`, minHeight: '23px' }}
-              >
-                <span className="text-[8px] text-white font-medium px-1">
-                  {mappedFarms} ({mappedPercentage}%)
-                </span>
+        <div className="w-full flex flex-col gap-3 relative pt-2">
+          {/* Bars Container */}
+          <div className="w-full flex flex-col gap-3 relative z-10">
+            {/* Mapped Row */}
+            <div className="flex items-center gap-4 w-full">
+              <span className="w-16 text-[#666] text-xs font-medium shrink-0">Mapped</span>
+              <div className="flex-1 flex items-center relative h-7">
+                {mappedPercentage > 0 && (
+                  <div
+                    className="bg-[#059669] rounded-r-lg h-full flex items-center justify-end px-2.5 transition-all duration-300"
+                    style={{ width: `${mappedPercentage}%` }}
+                  >
+                    {mappedPercentage >= 15 && (
+                      <span className="text-[10px] text-white font-medium whitespace-nowrap">
+                        {mappedFarms} ({mappedPercentage}%)
+                      </span>
+                    )}
+                  </div>
+                )}
+                {mappedPercentage < 15 && (
+                  <span className="text-[10px] text-[#333] font-medium ml-2 whitespace-nowrap">
+                    {mappedFarms} ({mappedPercentage}%)
+                  </span>
+                )}
               </div>
             </div>
 
+            {/* Unmapped Row */}
+            <div className="flex items-center gap-4 w-full">
+              <span className="w-16 text-[#666] text-xs font-medium shrink-0">Unmapped</span>
+              <div className="flex-1 flex items-center relative h-7">
+                {unmappedPercentage > 0 && (
+                  <div
+                    className="bg-[#b2ded1] rounded-r-lg h-full flex items-center justify-end px-2.5 transition-all duration-300"
+                    style={{ width: `${unmappedPercentage}%` }}
+                  >
+                    {unmappedPercentage >= 15 && (
+                      <span className="text-[10px] text-[#059669] font-medium whitespace-nowrap">
+                        {unmappedFarms} ({unmappedPercentage}%)
+                      </span>
+                    )}
+                  </div>
+                )}
+                {unmappedPercentage < 15 && (
+                  <span className="text-[10px] text-[#059669] font-medium ml-2 whitespace-nowrap">
+                    {unmappedFarms} ({unmappedPercentage}%)
+                  </span>
+                )}
+              </div>
+            </div>
           </div>
 
-          {/* Unmapped Bar */}
-          <div className="flex-1 gap-6 flex  items-start w-full">
-            <div className="w-full flex gap-6 items-center">
-              <span className="text-[#666] text-[10px] font-medium ">Unmapped</span>
-              <div
-                className="bg-[#b2ded1] rounded-tr-[6px] rounded-br-[6px] w-full mb-1"
-                style={{ height: `${(unmappedFarms / totalFarms) * 100}%`, minHeight: '23px' }}
-              >
-                <span className="text-[8px] text-[#059669] font-medium px-1">
-                  {unmappedFarms} ({unmappedPercentage}%)
-                </span>
-              </div>
-            </div>
+          {/* Grid Lines + Axis Container */}
+          <div className="flex items-center gap-4 w-full relative pt-2 border-t border-[#f0f0f0]">
+            <div className="w-16 shrink-0" /> {/* Spacer for to move first fmarker to after labels */}
 
+            {/* Linear Scale Markers */}
+            <div className="flex-1 relative h-4 text-[10px] text-[#888] font-normal">
+              {[0, 20, 40, 60, 80, 100].map((val) => (
+                <div
+                  key={val}
+                  className="absolute top-0 flex flex-col items-center -translate-x-1/2"
+                  style={{ left: `${val}%` }}
+                >
+                  {/* Dashed Vertical Line */}
+                  <div className="absolute bottom-full mb-2 w-px h-24 border-r border-dashed border-[#e5e7eb] pointer-events-none z-0" />
+                  
+                  {/* Number */}
+                  <span className="relative z-10">{val}</span>
+                </div>
+              ))}
+            </div>
           </div>
         </div>
       </div>

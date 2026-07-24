@@ -859,3 +859,35 @@ export const Add_Agent_Icon = () => {
 
     )
 }
+
+export interface ArrowBigUpIconProps {
+    color?: string;
+    width?: number | string;
+    height?: number | string;
+    className?: string;
+}
+
+export const Arrow_Big_Up_Icon: React.FC<ArrowBigUpIconProps> = ({
+    color = '#4CAF50',
+    width = 14,
+    height = 14,
+    className = '',
+}) => {
+    return (
+        <svg
+            width={width}
+            height={height}
+            viewBox="0 0 14 14"
+            fill="none"
+            xmlns="http://www.w3.org/2000/svg"
+            className={className}
+        >
+        <path
+            d="M8.75521 10.5V7H11.0885L7.00521 2.91667L2.92188 7H5.25521V10.5H8.75521Z"
+            stroke={color}
+            strokeLinecap="round"
+            strokeLinejoin="round"
+        />
+        </svg>
+    );
+};
