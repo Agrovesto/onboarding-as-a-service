@@ -542,6 +542,13 @@ export const organizeMembershipLinks = (): SidebarSection[] => {
           iconInActive: <img src={Warehouse_Inactive_Icon} alt="Warehouse Management Icon" />,
           alt: 'Warehouse Management',
         },
+        {
+          label: "Wallet",
+          path: "/membership/wallet",
+          icon: <Wallet2Icon className="w-4 h-4" />,
+          iconInActive: <Wallet2Icon className="w-4 h-4" />,
+          alt: "Wallet",
+        },
       ],
     },
     {

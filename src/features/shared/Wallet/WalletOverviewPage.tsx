@@ -8,36 +8,15 @@ import { Link, useNavigate, useParams, useLocation } from 'react-router-dom';
 import { agentManagementApis } from '@/services/agent';
 import { sharedApis } from '@/services/shared';
 import type { WalletListItem, WalletSummaryResponse, WalletTransactionItem } from '@/services/shared/type';
-import { selectOrganizations, selectUser } from '@/states/slices/authReducer';
+import { selectActiveRole, selectOrganizations, selectUser } from '@/states/slices/authReducer';
 import { selectBusinessCode } from '@/states/slices/businessReducer';
 import { Arrow_Data_Transfer_Horizontal_Icon, Banknote_Plus_Icon, Money_Send_01_Icon, Wallet_Stack_Icon } from '@/components/iconSvgs';
 import WalletTransactionTable, { Transaction } from '@/components/ui/WalletTransactionTable';
 import TopUpWalletModal from './TopUpWalletModal';
 import BankTransferModal from './Banktransfermodal';
 import WalletTransferModal from './WalletTransferModal';
+import { getWalletProviderIconSrc, walletDisplayName } from '@/utils/wallets';
 
-function walletTypeDisplayName(walletType: string): string {
-  const map: Record<string, string> = {
-    MTN_MOMO: 'MTN MoMo Wallet',
-    PAGA: 'Paga',
-    OPAY: 'Opay',
-    PALMPAY: 'Palmpay',
-    ETRANZACT: 'Etranzact',
-    ETRANSACT: 'Etransact',//!to account for name mismatch
-    FLUTTERWAVE: 'Flutterwave Wallet',
-  };
-  return map[walletType.toUpperCase() ?? ''] ?? walletType ?? 'Wallet';
-}
-
-function walletDisplayName(w: WalletListItem): string {
-  const name = w.providerName.trim();
-  if (name && name.length > 0) {
-    if (/^momo$/i.test(name)) return 'MTN MoMo Wallet';
-    return name;
-  }
-  if (w.walletType?.trim()) return walletTypeDisplayName(w.walletType);
-  return 'Wallet';
-}
 
 /** NGN with two decimals (matches design: ₦120,000.00). */
 function formatNgnDetailed(amount: number): string {
@@ -54,6 +33,7 @@ const WalletOverviewPage = () => {
   const [summary, setSummary] = useState<WalletSummaryResponse | null>(null);
   const [loading, setLoading] = useState(true);
   const [activeTab, setActiveTab] = useState<'overview' | 'history'>('overview');
+  const [activeOverviewTab, setActiveOverviewTab] = useState<'balance-summary' | 'linked-packages'>('balance-summary');
   const [defaultSourceWalletId, setDefaultSourceWalletId] = useState<number | undefined>(undefined);
   const [topUpModalOpen, setTopUpModalOpen] = useState(false);
   const [bankTransferModalOpen, setBankTransferModalOpen] = useState(false);
@@ -70,6 +50,15 @@ const WalletOverviewPage = () => {
   const bizCode = businessCode ?? import.meta.env.VITE_BSCD ?? '';
   const organizationCode = organizations[0]?.organizationCode ?? '';
 
+  const activeRole = useSelector(selectActiveRole);
+
+  // dummy data
+  const DUMMY_LINKED_PACKAGES = [
+    { id: 1, packageName: 'Maize Growth 2026', activeLoans: 76, outstandingPortfolio: 4200000 },
+    { id: 2, packageName: 'Maize Growth 2026', activeLoans: 42, outstandingPortfolio: 4200000 },
+    { id: 3, packageName: 'Vegetable Boost', activeLoans: 89, outstandingPortfolio: 4200000 },
+    { id: 4, packageName: 'Vegetable Boost', activeLoans: 27, outstandingPortfolio: 4200000 },
+  ];
 
   const fetchWallets = useCallback(async () => {
     if (!bizCode) return;
@@ -345,8 +334,27 @@ const WalletOverviewPage = () => {
                 </div>
               </div>
 
-              {/* Balance section card */}
-              <div className="overflow-hidden rounded-[12px] border border-[#e4e4e6] bg-white shadow-[0px_1px_2px_0px_rgba(255,255,255,0.05)]">
+              
+              {/* overview section tabs | availble for memership role */}
+              {activeRole?.toLowerCase() === 'membership' && (
+              <div className="flex border-b border-[#e4e4e6] px-4 -mx-6 bg-white">
+                {(['balance-summary', 'linked-packages'] as const).map((tab) => (
+                  <button
+                    key={tab}
+                    type="button"
+                    onClick={() => setActiveOverviewTab(tab)}
+                    className={`border-b-2 px-4 py-3 text-[13px] font-medium transition-colors ${activeOverviewTab === tab
+                      ? 'border-[#059669] text-[#059669]'
+                      : 'border-transparent text-[#686868] hover:text-[#1e1e1e]'
+                      }`}
+                  >
+                    {tab === 'balance-summary' ? 'Balance Summary' : 'Linked Packages'}
+                  </button>
+                ))}
+              </div>)}
+
+              {/* Balance section tab */}
+              {activeOverviewTab === 'balance-summary' && (<div className="overflow-hidden rounded-[12px] border border-[#e4e4e6] bg-white shadow-[0px_1px_2px_0px_rgba(255,255,255,0.05)]">
                 <div className="border-b border-[#e4e4e6] bg-[#fafafa] px-4 py-3 lg:px-5">
                   <p className="text-[13px] font-medium text-[#686868]">Balance Section</p>
                 </div>
@@ -370,7 +378,47 @@ const WalletOverviewPage = () => {
                     </p>
                   </div>
                 </div>
-              </div>
+              </div>)}
+
+              {/* Linked Packages tab  */}
+              {activeRole?.toLowerCase() === 'membership' && activeOverviewTab === 'linked-packages' && (
+                <div className="overflow-x-auto">
+                  <table className="w-full text-left text-[13px] border-separate border-spacing-0">
+                    <thead className="text-[#686868] bg-[#FAFAFA]">
+                      <tr>
+                        <th className="py-3 pl-4 pr-4 border-y border-l border-[#E4E4E6] rounded-l-xl">S/n</th>
+                        <th className="py-3 pr-4 border-y border-[#E4E4E6]">Package Name</th>
+                        <th className="py-3 pr-4 border-y border-[#E4E4E6]">Active Loans</th>
+                        <th className="py-3 pr-4 border-y border-r border-[#E4E4E6] rounded-r-xl">Outstanding Portfolio</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {DUMMY_LINKED_PACKAGES.length === 0 ? (
+                        <tr>
+                          <td colSpan={4} className="py-8 text-center text-[#686868]">
+                            No linked packages found.
+                          </td>
+                        </tr>
+                      ) : (
+                        DUMMY_LINKED_PACKAGES.map((item, idx) => (
+                          <tr key={item.id} className="border-b border-[#efeff3] hover:bg-[#fafafa]">
+                            <td className="py-3 pl-4 pr-4 text-[#686868]">{idx + 1}</td>
+                            <td className="py-3 pr-4 text-[#1e1e1e] font-medium">
+                              {item.packageName}
+                            </td>
+                            <td className="py-3 pr-4 text-[#686868]">
+                              {item.activeLoans}
+                            </td>
+                            <td className="py-3 pr-4 text-[#686868]">
+                              ₦{item.outstandingPortfolio.toLocaleString('en-NG')}
+                            </td>
+                          </tr>
+                        ))
+                      )}
+                    </tbody>
+                  </table>
+                </div>
+              )}
             </div>
           )}
 

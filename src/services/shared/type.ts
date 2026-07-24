@@ -523,10 +523,11 @@ export interface WalletListItem {
   isActive: boolean;
   belongToBusinessCode: string;
   contexts: WalletContext[];
+  createdAt?: string;
   // Optional/fallback fields in case other endpoints reuse this type
   accountName?: string;
   walletType?: string;
-  createdAt?: string;
+  NoOfLlinkedPackages?: number;
 }
 
 export interface WalletsResponse {

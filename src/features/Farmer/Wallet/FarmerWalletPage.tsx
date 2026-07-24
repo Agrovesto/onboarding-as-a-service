@@ -19,48 +19,8 @@ import { Provider_Icon_Paga, Provider_Icon_Palmpay, Provider_Icon_Etranzact, Pro
 import { WalletListItem, WalletSummaryResponse, WalletTransactionItem } from '@/services/shared/type';
 import WalletTransactionTable from '@/components/ui/WalletTransactionTable';
 import { Banknote_Plus_Icon } from '@/components/iconSvgs';
+import { getWalletProviderIconSrc, walletDisplayName } from '@/utils/wallets';
 
-
-// Helper function to return the matching image src based on provider type
-function getWalletProviderIconSrc(walletType: string): string | null {
-  const type = walletType?.toUpperCase() ?? '';
-  switch (type) {
-    case 'MOMO':
-      return Provider_Icon_Momo;
-    case 'PAGA':
-      return Provider_Icon_Paga;
-    case 'OPAY':
-      return Provider_Icon_Opay;
-    case 'PALMPAY':
-      return Provider_Icon_Palmpay;
-    case 'ETRANZACT':
-      return Provider_Icon_Etranzact;
-    case 'ETRANSACT'://!to account for potential name mismatch
-      return Provider_Icon_Etranzact;
-    default:
-      return null;
-  }
-}
-
-function walletTypeDisplayName(walletType: string): string {
-  const map: Record<string, string> = {
-    MTN_MOMO: 'MTN MoMo',
-    PAGA: 'Paga',
-    OPAY: 'Opay',
-    PALMPAY: 'Palmpay',
-    ETRANZACT: 'Etranzact',
-    ETRANSACT: 'Etransact',//to account for potential name mismatch
-    FLUTTERWAVE: 'Flutterwave Wallet',
-  };
-  return map[walletType.toUpperCase() ?? ''] ?? walletType ?? 'Wallet';
-}
-
-function walletDisplayName(w: WalletListItem): string {
-  const name = w.providerName.trim();
-  if (name && name.length > 0) return name;
-  if (w.walletType?.trim()) return walletTypeDisplayName(w.walletType);
-  return 'Wallet';
-}
 
 function formatWalletBalance(w: WalletListItem): string {
   const n = Number(w.walletBalance) || 0;
