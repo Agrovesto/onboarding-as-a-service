@@ -1,7 +1,7 @@
 /* eslint-disable @typescript-eslint/no-unnecessary-condition */
 /* eslint-disable jsx-a11y/click-events-have-key-events */
 import { ArrowRight, CheckCircle2, ChevronDown, Pencil, PlusCircle, Wallet } from 'lucide-react';
-import { useCallback, useEffect, useLayoutEffect, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import toast from 'react-hot-toast';
 import { useSelector } from 'react-redux';
 import { useNavigate } from 'react-router-dom';
@@ -41,6 +41,87 @@ function formatCreateWalletError(error: unknown): string {
   return 'Failed to create wallet. Please try again.';
 }
 
+const PIN_LENGTH = 4;
+const PIN_REVEAL_MS = 500;
+
+interface PinBoxesProps {
+  value: string;
+  onChange: (value: string) => void;
+  ariaLabel: string;
+}
+
+/** 4-digit PIN input that briefly shows the digit just typed before masking it. */
+function PinBoxes({ value, onChange, ariaLabel }: PinBoxesProps) {
+  const [revealIndex, setRevealIndex] = useState<number | null>(null);
+  const [isFocused, setIsFocused] = useState(false);
+  const revealTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const inputRef = useRef<HTMLInputElement | null>(null);
+  const activeIndex = Math.min(value.length, PIN_LENGTH - 1);
+
+  useEffect(() => {
+    return () => {
+      if (revealTimeoutRef.current) clearTimeout(revealTimeoutRef.current);
+    };
+  }, []);
+
+  const handleChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const digits = e.target.value.replace(/\D/g, '').slice(0, PIN_LENGTH);
+    const isAddingDigit = digits.length > value.length;
+    onChange(digits);
+
+    if (revealTimeoutRef.current) clearTimeout(revealTimeoutRef.current);
+
+    if (isAddingDigit && digits.length > 0) {
+      const idx = digits.length - 1;
+      setRevealIndex(idx);
+      revealTimeoutRef.current = setTimeout(() => {
+        setRevealIndex(null);
+      }, PIN_REVEAL_MS);
+    } else {
+      setRevealIndex(null);
+    }
+  };
+
+  return (
+    <div className="relative w-fit">
+      <input
+        ref={inputRef}
+        type="text"
+        inputMode="numeric"
+        autoComplete="one-time-code"
+        value={value}
+        onChange={handleChange}
+        onFocus={() => setIsFocused(true)}
+        onBlur={() => setIsFocused(false)}
+        maxLength={PIN_LENGTH}
+        aria-label={ariaLabel}
+        className="absolute inset-0 h-full w-full cursor-text opacity-0"
+      />
+      <div className="pointer-events-none flex gap-2">
+        {Array.from({ length: PIN_LENGTH }).map((_, i) => {
+          const char = value[i];
+          const isRevealed = i === revealIndex && char !== undefined;
+          const isActive = isFocused && i === activeIndex;
+          return (
+            <div
+              key={i}
+              className={`flex h-12 w-12 items-center justify-center rounded-[12px] border text-[16px] font-medium text-[#1e1e1e] transition-shadow ${
+                isActive
+                  ? 'border-[#059669] ring-2 ring-[#059669]/30'
+                  : char !== undefined
+                    ? 'border-[#059669]'
+                    : 'border-[#e4e4e6]'
+              }`}
+            >
+              {char !== undefined ? (isRevealed ? char : '•') : ''}
+            </div>
+          );
+        })}
+      </div>
+    </div>
+  );
+}
+
 
 interface CreateWalletModalProps {
   isOpen: boolean;
@@ -62,6 +143,7 @@ const CreateWalletModal = ({ isOpen, onClose, onSuccess }: CreateWalletModalProp
   const [nin, setNin] = useState('');
   const [dob, setDob] = useState('');
   const [transactionPin, setTransactionPin] = useState('');
+  const [confirmPin, setConfirmPin] = useState('');
   const [isDefault, setIsDefault] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [successDetails, setSuccessDetails] = useState<{ accountName?: string; walletAccountNumber?: string } | null>(null);
@@ -137,6 +219,7 @@ const CreateWalletModal = ({ isOpen, onClose, onSuccess }: CreateWalletModalProp
     setNin('');
     setDob('');
     setTransactionPin('');
+    setConfirmPin('');
     setIsDefault(false);
     setSubmitting(false);
     setSuccessDetails(null);
@@ -160,7 +243,8 @@ const CreateWalletModal = ({ isOpen, onClose, onSuccess }: CreateWalletModalProp
   }, [isOpen, reset]);
 
   const canContinueStep1 = !!provider;
-  const pinOk = /^\d{4,6}$/.test(transactionPin.trim());
+  const pinOk = /^\d{4}$/.test(transactionPin.trim());
+  const pinsMatch = pinOk && transactionPin.trim() === confirmPin.trim();
   // const canContinueStep2 =
   //   phone.trim().length > 0 &&
   //   fullName.trim().length > 0 &&
@@ -171,7 +255,8 @@ const CreateWalletModal = ({ isOpen, onClose, onSuccess }: CreateWalletModalProp
     fullName.trim().length > 0 &&
     isNinBvnComplete(nin) &&
     dob.trim().length > 0 &&
-    pinOk;
+    pinOk &&
+    pinsMatch;
 
   const maskNin = (value: string) => {
     if (value.length < 4) return value;
@@ -253,7 +338,7 @@ const CreateWalletModal = ({ isOpen, onClose, onSuccess }: CreateWalletModalProp
             <div className="flex flex-col items-center py-6 gap-1">
               <div className="p-1 bg-[#22FFB90D] rounded-2xl mb-2">
                 <div className="p-3 bg-white border-[1.3px] border-[#008F62] rounded-2xl drop-shadow-[0px_1px_4px_2px_rgba(0,0,0,0.02)]">
-                  <Wallet_Stack_Icon className='w-6 h-6' />
+                  <Wallet_Stack_Icon color="#008F62" className='w-6 h-6' />
                 </div>
               </div>
               <h2 className="text-[#1e1e1e] text-[18px] font-semibold">Create Wallet</h2>
@@ -389,26 +474,24 @@ const CreateWalletModal = ({ isOpen, onClose, onSuccess }: CreateWalletModalProp
               </div>
               <div>
                 <label className="block text-[#686868] text-[13px] font-medium mb-2">Transaction PIN</label>
-                <input
-                  type="password"
-                  inputMode="numeric"
-                  autoComplete="new-password"
-                  value={transactionPin}
-                  onChange={(e) => setTransactionPin(e.target.value.replace(/\D/g, '').slice(0, 6))}
-                  placeholder="4–6 digits"
-                  className="w-full px-4 py-3 border border-[#e4e4e6] rounded-[12px] text-[13px] text-[#1e1e1e] outline-none focus:border-[#059669] focus:ring-1 focus:ring-[#059669]"
-                  aria-label="Transaction PIN"
-                />
-                <p className="text-[#989898] text-[12px] mt-1">Use 4–6 digits for wallet transactions.</p>
+                <PinBoxes value={transactionPin} onChange={setTransactionPin} ariaLabel="Transaction PIN" />
+                <p className="text-[#989898] text-[12px] mt-1">Use 4 digits for wallet transactions.</p>
+              </div>
+              <div>
+                <label className="block text-[#686868] text-[13px] font-medium mb-2">Confirm Transaction PIN</label>
+                <PinBoxes value={confirmPin} onChange={setConfirmPin} ariaLabel="Confirm transaction PIN" />
+                {confirmPin.length === PIN_LENGTH && !pinsMatch && (
+                  <p className="text-red-500 text-[12px] mt-1">PINs do not match.</p>
+                )}
               </div>
             </div>
             <div className="flex gap-2 mt-6">
               <button
                 type="button"
-                onClick={handleClose}
+                onClick={() => setStep(1)}
                 className="flex-1 px-4 py-3 border border-[#e4e4e6] rounded-[16px] text-[#686868] text-[14px] font-medium"
               >
-                Cancel
+                Back
               </button>
               <button
                 type="button"
@@ -424,19 +507,14 @@ const CreateWalletModal = ({ isOpen, onClose, onSuccess }: CreateWalletModalProp
 
         {step === 3 && (
           <>
-                      <div className="flex flex-col items-center py-6 gap-1">
+            <div className="flex flex-col items-center py-6 gap-1">
               <div className="p-1 bg-[#22FFB90D] rounded-2xl mb-2">
                 <div className="p-3 bg-white border-[1.3px] border-[#008F62] rounded-2xl drop-shadow-[0px_1px_4px_2px_rgba(0,0,0,0.02)]">
-                  <Wallet_Stack_Icon className='w-6 h-6' />
+                  <Wallet_Stack_Icon color="#008F62" className='w-6 h-6' />
                 </div>
               </div>
-              <h2 className="text-[#1e1e1e] text-[18px] font-semibold">Create Wallet</h2>
-              <p className="text-[#686868] text-[13px] mt-1 mb-4">Choose a wallet provider to get started.</p>
+              <h2 className="text-[#1e1e1e] text-[18px] font-semibold">Confirm Wallet Details</h2>
             </div>
-            <h2 className="text-[#1e1e1e] text-[18px] font-semibold flex items-center gap-2">
-              <Wallet className="w-5 h-5 text-[#059669]" />
-              Confirm Wallet Details
-            </h2>
             <div className="text-[#686868] text-[13px] mt-1 -mb-4 bg-[#FCFCFC]">
               <div className="mt-4 p-4 border border-[#e4e4e6] rounded-[12px] bg-[#fafafa] space-y-3">
                 <div className="flex justify-between text-[13px]">
@@ -477,16 +555,16 @@ const CreateWalletModal = ({ isOpen, onClose, onSuccess }: CreateWalletModalProp
                 </div>
               </div>
             </div>
-            <p className="text-[#686868] text-[12px] mt-4">
+            <p className="text-[#686868] bg-[#EFEFF3] p-2 rounded-lg text-[12px] mt-8 text-center">
               Verify all details are accurate to avoid delays in wallet activation.
             </p>
             <div className="flex gap-2 mt-6">
               <button
                 type="button"
-                onClick={handleClose}
+                onClick={() => setStep(2)}
                 className="flex-1 px-4 py-3 border border-[#e4e4e6] rounded-[16px] text-[#686868] text-[14px] font-medium"
               >
-                Cancel
+                Back
               </button>
               <button
                 type="button"
