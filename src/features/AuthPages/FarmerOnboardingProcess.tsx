@@ -481,15 +481,10 @@ const FarmerOnboardingProcess = ({ onGoBack }: FarmerOnboardingProcessProps) => 
         businessCode: bsCd,
       };
 
-      const payload: CreateAccountPayloadTypes = {};
-
-      if (selectedTab === "email") {
-        payload.email = formData.email;
-        payload.password = formData.password;
-      } else {
-        payload.phoneNumber = formData.phoneNumber;
-        payload.pin = formData.pin;
-      }
+      const payload: CreateAccountPayloadTypes =
+        selectedTab === "email"
+          ? { email: formData.email, password: formData.password }
+          : { phoneNumber: formData.phoneNumber, pin: formData.pin };
 
       const response = await authApis.CreateAccount(params, payload);
       const outcome = interpretCreateAccountResponse(response);

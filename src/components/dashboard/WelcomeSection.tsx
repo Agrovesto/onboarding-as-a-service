@@ -17,7 +17,7 @@ const WelcomeSection: React.FC<WelcomeSectionProps> = ({
   onActionClick,
   greeting,
 }) => {
-  const titleText = greeting ? `${greeting}, ${userName ?? 'User'}!` : `Welcome back, ${userName ?? 'User'}!`;
+  const titleText = greeting ? `${greeting}, ${userName || 'User'}!` : `Welcome back, ${userName || 'User'}!`;
   return (
     <div className="p-4 flex flex-col sm:flex-row items-start sm:items-center justify-between mb-6 gap-4">
       <div className="flex flex-col gap-[6px]">

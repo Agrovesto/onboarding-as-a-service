@@ -106,6 +106,34 @@ export enum UserType {
     [UserType.SALES]: '/',
     [UserType.FINANCE]: '/',
   };
+
+  /**
+   * POV path prefixes mapped to dashboard roles.
+   * Longer/more specific prefixes are listed first so `/membership/agents`
+   * resolves to Membership, not Agent.
+   */
+  const DASHBOARD_PATH_PREFIXES: ReadonlyArray<{ prefix: string; role: UserType }> = [
+    { prefix: '/organization', role: UserType.ORGANIZATION },
+    { prefix: '/membership', role: UserType.MEMBERSHIP },
+    { prefix: '/agent', role: UserType.AGENT },
+    { prefix: '/farmer', role: UserType.FARMER },
+  ];
+
+  /**
+   * Returns the dashboard {@link UserType} required for a pathname, or null
+   * when the path is not under a known POV prefix.
+   *
+   * @param pathname - Current location pathname (e.g. `/farmer/farms`)
+   * @returns Matching dashboard role, or null
+   */
+  export function getDashboardRoleForPath(pathname: string): UserType | null {
+    for (const { prefix, role } of DASHBOARD_PATH_PREFIXES) {
+      if (pathname === prefix || pathname.startsWith(`${prefix}/`)) {
+        return role;
+      }
+    }
+    return null;
+  }
   
 
   export enum SubscriberType {

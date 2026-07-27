@@ -1,6 +1,6 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 /* eslint-disable @typescript-eslint/no-unused-vars */
- 
+
 import { motion } from "framer-motion";
 import { Loader2 } from "lucide-react";
 import React, { useState, useEffect, useMemo } from "react";
@@ -31,9 +31,6 @@ import {
   setOrganizations,
   setUser,
 } from "@/states/slices/authReducer";
-
-
-
 import { setBusinessCode } from "@/states/slices/businessReducer";
 import { getSuperRole } from "@/utils/functions/Enums";
 import { handleNavigation } from "@/utils/functions/Navigation";
@@ -127,9 +124,9 @@ const Login = () => {
   const handleButtonDisable = () => {
     if (selectedTab === "email") {
       return emailError || !email || !password;
-    } 
-      return phoneNumberError || !phoneNumber || !pin;
-    
+    }
+    return phoneNumberError || !phoneNumber || !pin;
+
   };
 
 
@@ -144,21 +141,11 @@ const Login = () => {
 
     setIsLoading(true);
 
-    // Build payload based on login method
+    // Only send credentials for the active method (plus loginMethod for the API)
     const payload: LoginPayloadTypes =
       selectedTab === "email"
-        ? {
-            email: email || "",
-            password: password || "",
-            loginMethod: 0,
-  
-          
-          }
-        : {
-            phonenumber: phoneNumber || "",
-            pin: pin || "",
-            loginMethod: 1,
-          };
+        ? { email, password, loginMethod: 0 }
+        : { phonenumber: phoneNumber, pin, loginMethod: 1 };
 
     try {
       const params = {
@@ -232,21 +219,19 @@ const Login = () => {
 
         <div className="flex bg-[#f7f7f7] border border-[#E9E9E9] rounded-[12px] p-[4px] tabs">
           <button
-            className={`flex-1 py-2 text-center ${
-              selectedTab === "phone"
+            className={`flex-1 py-2 text-center ${selectedTab === "phone"
                 ? "bg-white border rounded-[10px] border-[#ECECF0] text-[#1E1E1E] text-[16px] leading-[21.12px] font-regular"
                 : "text-[#686868] text-[16px] leading-[21.12px] font-regular"
-            }`}
+              }`}
             onClick={() => handleTabSwitch("phone")}
           >
             Phone Number
           </button>
           <button
-            className={`flex-1 py-2 text-center ${
-              selectedTab === "email"
+            className={`flex-1 py-2 text-center ${selectedTab === "email"
                 ? "bg-white border rounded-[10px] border-[#ECECF0] text-[#1E1E1E] text-[16px] leading-[21.12px] font-regular"
                 : "text-[#686868] text-[16px] leading-[21.12px] font-regular"
-            }`}
+              }`}
             onClick={() => handleTabSwitch("email")}
           >
             Email Address
@@ -273,9 +258,8 @@ const Login = () => {
                     placeholder="Enter email address"
                     value={email.trim()}
                     onChange={handleEmailChange}
-                    className={`  w-full border rounded-[12px] border-[#E4E4E6] p-[16px] pl-10 focus:outline-none shadow-[0px_1px_2px_0px_rgba(16,24,40,0.05)] focus:ring-0 focus:border-green-500 ${
-                      emailError ? "border-red-500" : ""
-                    }`}
+                    className={`  w-full border rounded-[12px] border-[#E4E4E6] p-[16px] pl-10 focus:outline-none shadow-[0px_1px_2px_0px_rgba(16,24,40,0.05)] focus:ring-0 focus:border-green-500 ${emailError ? "border-red-500" : ""
+                      }`}
                   />
                 </div>
 
@@ -347,9 +331,8 @@ const Login = () => {
                     placeholder="Phone Number"
                     value={phoneNumber.trim()}
                     onChange={handlePhoneNumberChange}
-                    className={`  w-full border rounded-[12px] border-[#E4E4E6] p-[16px] pl-10 focus:outline-none shadow-[0px_1px_2px_0px_rgba(16,24,40,0.05)] focus:ring-0 focus:border-green-500 ${
-                      phoneNumberError ? "border-red-500" : ""
-                    }`}
+                    className={`  w-full border rounded-[12px] border-[#E4E4E6] p-[16px] pl-10 focus:outline-none shadow-[0px_1px_2px_0px_rgba(16,24,40,0.05)] focus:ring-0 focus:border-green-500 ${phoneNumberError ? "border-red-500" : ""
+                      }`}
                   />
                   {phoneNumberError && (
                     <p className="text-red-500 text-sm">

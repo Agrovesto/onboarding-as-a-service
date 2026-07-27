@@ -80,6 +80,7 @@ const MembershipDashboard = () => {
           subtitle="Here is a summary of what is happening in your membership."
           actionButtonText="Add Farmers"
           onActionClick={() => setIsDrawerOpen(true)}
+          greeting="Hello"
         />
         <AddFarmerDrawer
           isOpen={isDrawerOpen}
@@ -126,7 +127,7 @@ const MembershipDashboard = () => {
           title="Total Agents"
           value={totalAgents}
           icon={<img src={People_Icon} alt="Total Agents" className="" />}
-          onSeeMore={() => navigate('/membership/activities')}
+          onSeeMore={() => navigate('/membership/agents')}
         />
         <StatCard
           title="Total Farmers"
