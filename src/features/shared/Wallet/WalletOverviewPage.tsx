@@ -33,8 +33,11 @@ const WalletOverviewPage = () => {
   const [summary, setSummary] = useState<WalletSummaryResponse | null>(null);
   const [loading, setLoading] = useState(true);
   const [activeTab, setActiveTab] = useState<'overview' | 'history'>('overview');
-  const [activeOverviewTab, setActiveOverviewTab] = useState<'balance-summary' | 'linked-packages'>('balance-summary');
-  const [defaultSourceWalletId, setDefaultSourceWalletId] = useState<number | undefined>(undefined);
+  const activeRole = useSelector(selectActiveRole)?.toLowerCase();
+  const isMembershipOrOrg = activeRole === 'membership' || activeRole === 'organization';
+  const [activeOverviewTab, setActiveOverviewTab] = useState<
+    'balance-summary-basic' | 'balance-summary' | 'linked-packages'
+  >(isMembershipOrOrg ? 'balance-summary' : 'balance-summary-basic');  const [defaultSourceWalletId, setDefaultSourceWalletId] = useState<number | undefined>(undefined);
   const [topUpModalOpen, setTopUpModalOpen] = useState(false);
   const [bankTransferModalOpen, setBankTransferModalOpen] = useState(false);
   const [walletTransferModalOpen, setWalletTransferModalOpen] = useState(false);
@@ -49,8 +52,6 @@ const WalletOverviewPage = () => {
 
   const bizCode = businessCode ?? import.meta.env.VITE_BSCD ?? '';
   const organizationCode = organizations[0]?.organizationCode ?? '';
-
-  const activeRole = useSelector(selectActiveRole);
 
   // dummy data
   const DUMMY_LINKED_PACKAGES = [
@@ -336,7 +337,7 @@ const WalletOverviewPage = () => {
 
               
               {/* overview section tabs | availble for memership role */}
-              {activeRole?.toLowerCase() === 'membership' && (
+              {(activeRole === 'membership' || activeRole === 'organization') && (
               <div className="flex border-b border-[#e4e4e6] px-4 -mx-6 bg-white">
                 {(['balance-summary', 'linked-packages'] as const).map((tab) => (
                   <button
@@ -354,7 +355,7 @@ const WalletOverviewPage = () => {
               </div>)}
 
               {/* Balance section tab */}
-              {activeOverviewTab === 'balance-summary' && (<div className="overflow-hidden rounded-[12px] border border-[#e4e4e6] bg-white shadow-[0px_1px_2px_0px_rgba(255,255,255,0.05)]">
+              {activeOverviewTab === 'balance-summary-basic' && (<div className="overflow-hidden rounded-[12px] border border-[#e4e4e6] bg-white shadow-[0px_1px_2px_0px_rgba(255,255,255,0.05)]">
                 <div className="border-b border-[#e4e4e6] bg-[#fafafa] px-4 py-3 lg:px-5">
                   <p className="text-[13px] font-medium text-[#686868]">Balance Section</p>
                 </div>
@@ -380,8 +381,40 @@ const WalletOverviewPage = () => {
                 </div>
               </div>)}
 
+              {activeOverviewTab === 'balance-summary' && (<div className="overflow-hidden rounded-[12px] border border-[#e4e4e6] bg-white shadow-[0px_1px_2px_0px_rgba(255,255,255,0.05)]">
+                <div className="border-b border-[#e4e4e6] bg-[#fafafa] px-4 py-3 lg:px-5">
+                  <p className="text-[13px] font-medium text-[#686868]">Balance Section</p>
+                </div>
+                <div className="grid grid-cols-1 gap-8 p-5 md:grid-cols-4 md:gap-6 lg:p-6">
+                  <div>
+                    <p className="text-[13px] text-[#686868]">Available Balance</p>
+                    <p className="mt-2 text-[18px] font-semibold text-[#1e1e1e]">
+                      {formatNgnDetailed(availableBalanceAmount)}
+                    </p>
+                  </div>
+                  <div>
+                    <p className="text-[13px] text-[#686868]">Pending Settlement</p>
+                    <p className="mt-2 text-[18px] font-semibold text-[#1e1e1e]">
+                      {formatNgnDetailed(reservedAmount)}
+                    </p>
+                  </div>
+                  <div>
+                    <p className="text-[13px] text-[#686868]">Total Inflow (All Time)</p>
+                    <p className="mt-2 text-[18px] font-semibold text-[#1e1e1e]">
+                      {formatNgnDetailed(transferAmount)}
+                    </p>
+                  </div>
+                  <div>
+                    <p className="text-[13px] text-[#686868]">Total Outflow (All Time)</p>
+                    <p className="mt-2 text-[18px] font-semibold text-[#1e1e1e]">
+                      {formatNgnDetailed(transferAmount)}
+                    </p>
+                  </div>
+                </div>
+              </div>)}
+
               {/* Linked Packages tab  */}
-              {activeRole?.toLowerCase() === 'membership' && activeOverviewTab === 'linked-packages' && (
+              {activeOverviewTab === 'linked-packages' && (
                 <div className="overflow-x-auto">
                   <table className="w-full text-left text-[13px] border-separate border-spacing-0">
                     <thead className="text-[#686868] bg-[#FAFAFA]">
