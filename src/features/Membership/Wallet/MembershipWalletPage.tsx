@@ -20,13 +20,8 @@ import { WalletListItem, WalletSummaryResponse, WalletTransactionItem } from '@/
 import WalletTransactionTable from '@/components/ui/WalletTransactionTable';
 import { Agreement_01_Icon, Banknote_Plus_Icon, Download_06_Icon, Upload_06_Icon, Wallet_02_Icon } from '@/components/iconSvgs';
 import { getWalletProviderIconSrc, walletDisplayName } from '@/utils/wallets';
+import { formatWalletBalance } from '@/utils/wallets';
 
-
-function formatWalletBalance(w: WalletListItem): string {
-  const n = Number(w.walletBalance) || 0;
-  if (w.currency === 'NGN') return `₦${n.toLocaleString('en-NG')}`;
-  return `${w.currency} ${n.toLocaleString('en-NG')}`;
-}
 
 const MembershipWalletPage = () => {
   const navigate = useNavigate();

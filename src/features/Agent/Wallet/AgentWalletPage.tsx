@@ -22,13 +22,8 @@ import { Banknote_Plus_Icon, Money_Send_01_Icon } from '@/components/iconSvgs';
 import { Provider_Icon_Paga, Provider_Icon_Palmpay, Provider_Icon_Etranzact, Provider_Icon_Momo, Provider_Icon_Opay, Total_Wallet_Balance_Icon } from '@/assets/images';
 import WalletTransactionTable from '@/components/ui/WalletTransactionTable';
 import { getWalletProviderIconSrc, walletDisplayName } from '@/utils/wallets';
+import { formatWalletBalance } from '@/utils/wallets';
 
-
-export function formatWalletBalance(w: WalletListItem): string {
-  const n = Number(w.walletBalance) || 0;
-  if (w.currency === 'NGN') return `₦${n.toLocaleString('en-NG')}`;
-  return `${w.currency} ${n.toLocaleString('en-NG')}`;
-}
 
 const AgentWalletPage = () => {
   const navigate = useNavigate();

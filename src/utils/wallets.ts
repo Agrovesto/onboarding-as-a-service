@@ -57,3 +57,11 @@ export function walletDisplayName(w: WalletListItem): string {
     if (w.walletType?.trim()) return walletTypeDisplayName(w.walletType);
     return 'Wallet';
 }
+
+
+// format wallet balance
+export function formatWalletBalance(w: WalletListItem): string {
+    const n = Number(w.walletBalance) || 0;
+    if (w.currency === 'NGN') return `₦${n.toLocaleString('en-NG')}`;
+    return `${w.currency} ${n.toLocaleString('en-NG')}`;
+}
