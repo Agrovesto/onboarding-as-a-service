@@ -20,13 +20,7 @@ import { WalletListItem, WalletSummaryResponse, WalletTransactionItem } from '@/
 import WalletTransactionTable from '@/components/ui/WalletTransactionTable';
 import { Banknote_Plus_Icon } from '@/components/iconSvgs';
 import { getWalletProviderIconSrc, walletDisplayName } from '@/utils/wallets';
-
-
-function formatWalletBalance(w: WalletListItem): string {
-  const n = Number(w.walletBalance) || 0;
-  if (w.currency === 'NGN') return `₦${n.toLocaleString('en-NG')}`;
-  return `${w.currency} ${n.toLocaleString('en-NG')}`;
-}
+import { formatWalletBalance } from '@/utils/wallets';
 
 const FarmerWalletPage = () => {
   const navigate = useNavigate();

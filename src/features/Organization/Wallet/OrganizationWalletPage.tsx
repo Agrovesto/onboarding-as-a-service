@@ -21,13 +21,8 @@ import WalletTransactionTable from '@/components/ui/WalletTransactionTable';
 import { Agreement_01_Icon, Banknote_Plus_Icon, Download_06_Icon, Money_Send_01_Icon, Upload_06_Icon, Wallet_02_Icon } from '@/components/iconSvgs';
 import { getWalletProviderIconSrc, walletDisplayName } from '@/utils/wallets';
 import BulkFundFarmersDrawer from '@/features/shared/Wallet/BulkFundFarmersDrawer';
+import { formatWalletBalance } from '@/utils/wallets';
 
-
-function formatWalletBalance(w: WalletListItem): string {
-  const n = Number(w.walletBalance) || 0;
-  if (w.currency === 'NGN') return `₦${n.toLocaleString('en-NG')}`;
-  return `${w.currency} ${n.toLocaleString('en-NG')}`;
-}
 
 const OrganizationWalletPage = () => {
   const navigate = useNavigate();
