@@ -5,16 +5,17 @@ import toast from 'react-hot-toast';
 import { useSelector } from 'react-redux';
 import { Link, useNavigate, useParams, useLocation } from 'react-router-dom';
 
+import BankTransferModal from './Banktransfermodal';
+import TopUpWalletModal from './TopUpWalletModal';
+import WalletTransferModal from './WalletTransferModal';
+
+import { Arrow_Data_Transfer_Horizontal_Icon, Banknote_Plus_Icon, Money_Send_01_Icon, Wallet_Stack_Icon } from '@/components/iconSvgs';
+import WalletTransactionTable, { Transaction } from '@/components/ui/WalletTransactionTable';
 import { agentManagementApis } from '@/services/agent';
 import { sharedApis } from '@/services/shared';
 import type { WalletListItem, WalletSummaryResponse, WalletTransactionItem } from '@/services/shared/type';
 import { selectActiveRole, selectOrganizations, selectUser } from '@/states/slices/authReducer';
 import { selectBusinessCode } from '@/states/slices/businessReducer';
-import { Arrow_Data_Transfer_Horizontal_Icon, Banknote_Plus_Icon, Money_Send_01_Icon, Wallet_Stack_Icon } from '@/components/iconSvgs';
-import WalletTransactionTable, { Transaction } from '@/components/ui/WalletTransactionTable';
-import TopUpWalletModal from './TopUpWalletModal';
-import BankTransferModal from './Banktransfermodal';
-import WalletTransferModal from './WalletTransferModal';
 import { getWalletProviderIconSrc, walletDisplayName } from '@/utils/wallets';
 
 

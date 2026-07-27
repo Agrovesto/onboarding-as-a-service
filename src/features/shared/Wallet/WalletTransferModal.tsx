@@ -1,14 +1,13 @@
 /* eslint-disable @typescript-eslint/no-unnecessary-condition */
 /* eslint-disable jsx-a11y/click-events-have-key-events */
 import { ChevronDown, Lock, Repeat } from 'lucide-react';
-import { Arrow_Data_Transfer_Horizontal_Icon, Check_Circle_Icon } from '@/components/iconSvgs';
 import { useCallback, useLayoutEffect, useState } from 'react';
 import toast from 'react-hot-toast';
 import { useNavigate } from 'react-router-dom';
 
-import { AgentWalletListItem } from '@/services/agent/type';
-
+import { Arrow_Data_Transfer_Horizontal_Icon, Check_Circle_Icon } from '@/components/iconSvgs';
 import Modal from '@/components/ui/modal';
+import { AgentWalletListItem } from '@/services/agent/type';
 
 /* ------------------------------------------------------------------ */
 /*  Types                                                               */

@@ -7,8 +7,8 @@ import AgentInputFinancingSubscriberDetailPage from "@/features/Agent/Financing/
 import MembershipList from "@/features/Agent/MembershipManagement/MembershipList";
 import ViewMembership from "@/features/Agent/MembershipManagement/ViewMembership";
 import Overview from "@/features/Agent/overview";
-import WalletOverviewPage from "@/features/shared/Wallet/WalletOverviewPage";
 import AgentWalletPage from "@/features/Agent/Wallet/AgentWalletPage";
+import WalletOverviewPage from "@/features/shared/Wallet/WalletOverviewPage";
 
 export const agentDashboardRoutes = [
   {

@@ -1,5 +1,5 @@
 /* eslint-disable @typescript-eslint/no-unsafe-assignment */
-/* eslint-disable no-nested-ternary */
+ 
 import { Banknote, Calendar, CreditCard, Eye, FileText, Plus, PlusCircle, Wallet, Wallet2Icon } from 'lucide-react';
 import moment from 'moment';
 import { useCallback, useEffect, useState } from 'react';
@@ -8,21 +8,19 @@ import { useSelector } from 'react-redux';
 import { useNavigate } from 'react-router-dom';
 
 //modals and drawers
-import CreateWalletModal from '@/features/shared/Wallet/CreateWalletModal';
-import TopUpWalletModal from '@/features/shared/Wallet/TopUpWalletModal';
-import SendFundsModal from '@/features/shared/Wallet/SendFundsModal';
-import BulkFundFarmersDrawer from '@/features/shared/Wallet/BulkFundFarmersDrawer';
-
+import { Provider_Icon_Paga, Provider_Icon_Palmpay, Provider_Icon_Etranzact, Provider_Icon_Momo, Provider_Icon_Opay, Total_Wallet_Balance_Icon } from '@/assets/images';
 import StatCard from '@/components/dashboard/StatCard';
+import { Banknote_Plus_Icon, Money_Send_01_Icon } from '@/components/iconSvgs';
+import WalletTransactionTable from '@/components/ui/WalletTransactionTable';
+import BulkFundFarmersDrawer from '@/features/shared/Wallet/BulkFundFarmersDrawer';
+import CreateWalletModal from '@/features/shared/Wallet/CreateWalletModal';
+import SendFundsModal from '@/features/shared/Wallet/SendFundsModal';
+import TopUpWalletModal from '@/features/shared/Wallet/TopUpWalletModal';
 import { sharedApis } from '@/services/shared';
 import type { WalletSummaryResponse, WalletListItem, WalletTransactionItem } from '@/services/shared/type';
 import { selectUser, selectOrganizations } from '@/states/slices/authReducer';
 import { selectBusinessCode } from '@/states/slices/businessReducer';
-import { Banknote_Plus_Icon, Money_Send_01_Icon } from '@/components/iconSvgs';
-import { Provider_Icon_Paga, Provider_Icon_Palmpay, Provider_Icon_Etranzact, Provider_Icon_Momo, Provider_Icon_Opay, Total_Wallet_Balance_Icon } from '@/assets/images';
-import WalletTransactionTable from '@/components/ui/WalletTransactionTable';
-import { getWalletProviderIconSrc, walletDisplayName } from '@/utils/wallets';
-import { formatWalletBalance } from '@/utils/wallets';
+import { getWalletProviderIconSrc, walletDisplayName , formatWalletBalance } from '@/utils/wallets';
 
 
 const AgentWalletPage = () => {

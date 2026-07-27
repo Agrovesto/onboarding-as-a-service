@@ -156,14 +156,37 @@ export interface CreateMembershipFarmerPayload {
   valueChainDto: Array<{ valueChainType: string; items: string[] }>;
 }
 
-export interface MembershipBulkOnboardResponse {
-  data: {
-    total: number;
-    successful: number;
-    failed: number;
-    errors: string[];
-  };
+export interface MembershipBulkOnboardRowError {
+  rowIndex: number;
+  phoneNumber?: string | null;
+  reason: string;
 }
+
+/** Summary returned by membership farmer bulk onboard (field names vary by API version). */
+export interface MembershipBulkOnboardSummary {
+  totalRows: number;
+  succeeded: number;
+  failed: number;
+  errors: MembershipBulkOnboardRowError[];
+}
+
+/**
+ * Membership bulk onboard may return the summary at the root or nested under `data`.
+ * Older clients also expected `total` / `successful` / string[] errors.
+ */
+export type MembershipBulkOnboardResponse =
+  | MembershipBulkOnboardSummary
+  | {
+      code?: string;
+      succeeded?: boolean;
+      message?: string;
+      data: MembershipBulkOnboardSummary | {
+        total?: number;
+        successful?: number;
+        failed?: number;
+        errors?: Array<string | MembershipBulkOnboardRowError>;
+      };
+    };
 
 export interface CreateMembershipAgentPayload {
     firstName: string,

@@ -135,7 +135,7 @@ const CreatePackageDrawer: React.FC<CreatePackageDrawerProps> = ({
     try {
       const response = await sharedApis.getWalletProviders({ businessCode });
       const rows = Array.isArray(response.data) ? response.data : [];
-      setWalletProviders(rows);
+      setWalletProviders(rows.map((row) => row.walletProvider));
     } catch (error) {
       console.error('getWalletProviders failed', error);
       setWalletProviders([]);

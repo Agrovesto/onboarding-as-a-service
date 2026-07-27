@@ -1,14 +1,13 @@
 /* eslint-disable @typescript-eslint/no-unnecessary-condition */
 /* eslint-disable jsx-a11y/click-events-have-key-events */
 import { CheckCircle2, ChevronDown, Lock, Upload } from 'lucide-react';
-import {Check_Circle_Icon} from '@/components/iconSvgs';
 import { useCallback, useEffect, useLayoutEffect, useState } from 'react';
 import toast from 'react-hot-toast';
 import { useNavigate } from 'react-router-dom';
 
-import { AgentWalletListItem } from '@/services/agent/type';
-
+import {Check_Circle_Icon} from '@/components/iconSvgs';
 import Modal from '@/components/ui/modal';
+import { AgentWalletListItem } from '@/services/agent/type';
 
 /* ------------------------------------------------------------------ */
 /*  Types                                                               */

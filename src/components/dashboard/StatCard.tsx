@@ -26,7 +26,7 @@ const StatCard: React.FC<StatCardProps> = ({
       {/* Header with Icon and Title */}
       <div className={`px-4 py-3 flex ${icon_title_vertical ? 'flex-col items-start gap-2' : 'items-center gap-2'}`}>
 
-        <div className={`w-7 h-7 rounded-full flex items-center justify-center ${icon_bg_color || 'bg-[#f1f1f3]'}`}>
+        <div className={`w-7 h-7 rounded-full flex items-center justify-center ${icon_bg_color ?? 'bg-[#f1f1f3]'}`}>
           {icon}
         </div>
 

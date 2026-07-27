@@ -80,6 +80,7 @@ const MembershipDashboard = () => {
           subtitle="Here is a summary of what is happening in your membership."
           actionButtonText="Add Farmers"
           onActionClick={() => setIsDrawerOpen(true)}
+          greeting="Hello"
         />
         <AddFarmerDrawer
           isOpen={isDrawerOpen}
@@ -89,7 +90,7 @@ const MembershipDashboard = () => {
           }}
           membershipId={user?.id}
         />
-        <div className="p-4 mt-6 bg-[#fef2f2] border border-[#fecaca] rounded-[12px] text-[#991b1b] text-[14px]">
+        <div className="p-4 m-4 mt-6 bg-[#fef2f2] border border-[#fecaca] rounded-[12px] text-[#991b1b] text-[14px]">
           {fetchError}
           <button
             type="button"
@@ -126,7 +127,7 @@ const MembershipDashboard = () => {
           title="Total Agents"
           value={totalAgents}
           icon={<img src={People_Icon} alt="Total Agents" className="" />}
-          onSeeMore={() => navigate('/membership/activities')}
+          onSeeMore={() => navigate('/membership/agents')}
         />
         <StatCard
           title="Total Farmers"

@@ -6,18 +6,18 @@ import toast from 'react-hot-toast';
 import { useSelector } from 'react-redux';
 import { useNavigate } from 'react-router-dom';
 
+import { Provider_Icon_Paga, Provider_Icon_Palmpay, Provider_Icon_Etranzact, Provider_Icon_Momo, Provider_Icon_Opay, Total_Wallet_Balance_Icon } from '@/assets/images';
+import { Wallet_Stack_Icon, Pencil_Edit_02_Icon } from '@/components/iconSvgs';
 import Drawer from '@/components/ui/Drawer';
 import Modal from '@/components/ui/modal';
-import { sharedApis } from '@/services/shared';
 import { agentManagementApis } from '@/services/agent';
+import { AgentWalletListItem } from '@/services/agent/type';
 import type { CreateFarmerWalletPayload } from '@/services/farmer/type';
+import { sharedApis } from '@/services/shared';
 import { WalletProvider } from '@/services/shared/type';
 import { selectOrganizations, selectUser } from '@/states/slices/authReducer';
 import { selectBusinessCode } from '@/states/slices/businessReducer';
 import { getNinValidationMessage, isNinBvnComplete, normalizeNinBvnInput } from '@/utils/ninBvn';
-import { Wallet_Stack_Icon, Pencil_Edit_02_Icon } from '@/components/iconSvgs';
-import { Provider_Icon_Paga, Provider_Icon_Palmpay, Provider_Icon_Etranzact, Provider_Icon_Momo, Provider_Icon_Opay, Total_Wallet_Balance_Icon } from '@/assets/images';
-import { AgentWalletListItem } from '@/services/agent/type';
 
 
 function formatCreateWalletError(error: unknown): string {

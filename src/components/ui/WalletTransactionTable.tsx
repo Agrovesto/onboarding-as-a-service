@@ -1,4 +1,5 @@
 import React from 'react';
+
 import TablePagination, { TablePaginationVariant } from './TablePagination';
 
 export interface Transaction {

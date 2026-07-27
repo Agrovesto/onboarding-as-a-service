@@ -8,19 +8,17 @@ import { useSelector } from 'react-redux';
 import { useNavigate } from 'react-router-dom';
 
 //modals and drawers
+import { Provider_Icon_Paga, Provider_Icon_Palmpay, Provider_Icon_Etranzact, Provider_Icon_Momo, Provider_Icon_Opay, Total_Wallet_Balance_Icon } from '@/assets/images';
+import StatCard from '@/components/dashboard/StatCard';
+import { Banknote_Plus_Icon } from '@/components/iconSvgs';
+import WalletTransactionTable from '@/components/ui/WalletTransactionTable';
 import CreateWalletModal from '@/features/shared/Wallet/CreateWalletModal';
 import TopUpWalletModal from '@/features/shared/Wallet/TopUpWalletModal';
-
-import StatCard from '@/components/dashboard/StatCard';
 import { sharedApis } from '@/services/shared';
+import { WalletListItem, WalletSummaryResponse, WalletTransactionItem } from '@/services/shared/type';
 import { selectUser, selectOrganizations } from '@/states/slices/authReducer';
 import { selectBusinessCode } from '@/states/slices/businessReducer';
-import { Provider_Icon_Paga, Provider_Icon_Palmpay, Provider_Icon_Etranzact, Provider_Icon_Momo, Provider_Icon_Opay, Total_Wallet_Balance_Icon } from '@/assets/images';
-import { WalletListItem, WalletSummaryResponse, WalletTransactionItem } from '@/services/shared/type';
-import WalletTransactionTable from '@/components/ui/WalletTransactionTable';
-import { Banknote_Plus_Icon } from '@/components/iconSvgs';
-import { getWalletProviderIconSrc, walletDisplayName } from '@/utils/wallets';
-import { formatWalletBalance } from '@/utils/wallets';
+import { getWalletProviderIconSrc, walletDisplayName , formatWalletBalance } from '@/utils/wallets';
 
 const FarmerWalletPage = () => {
   const navigate = useNavigate();

@@ -12,6 +12,7 @@ import SplashScreen from "./features/AuthPages/SplashScreen";
 import { useAppSelector } from "./hooks";
 import MainRoutes from "./Routes";
 import { PrivateRoutes } from "./Routes/private";
+import RoleRouteGuard from "./Routes/RoleRouteGuard";
 import { globalLoading } from "./states/slices/authReducer";
 function App() {
   const isLoading = useAppSelector(globalLoading);
@@ -21,7 +22,9 @@ function App() {
         <Route
           element={
             <PrivateRoutes>
-              <MainRoutes />
+              <RoleRouteGuard>
+                <MainRoutes />
+              </RoleRouteGuard>
             </PrivateRoutes>
           }
           path="/*"
