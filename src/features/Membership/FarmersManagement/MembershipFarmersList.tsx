@@ -1,5 +1,5 @@
 /* eslint-disable @typescript-eslint/no-unnecessary-condition */
-import { ChevronDown, Filter, MoreHorizontal, Search, Eye } from 'lucide-react';
+import { ChevronDown, Filter, MoreHorizontal, Search, Eye, Upload } from 'lucide-react';
 import moment from 'moment';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
@@ -293,6 +293,7 @@ const MembershipFarmersList = () => {
                   onClick={() => setIsBulkUploadOpen(true)}
                   className="bg-white px-[16px] py-[10px] w-full border border-[#e4e4e6] rounded-[16px] flex items-center gap-2 hover:bg-[#f1f1f3]"
                 >
+                  <Upload className="w-4 h-4 text-[#686868]" />
                   <span className="text-[#686868] text-[14px] font-medium">Bulk upload</span>
                 </button>
                 <button
@@ -549,7 +550,7 @@ const MembershipFarmersList = () => {
                       <span className="text-[#686868] text-[13px]">{farmId}</span>
                     </div>
                     <div className="px-4 py-[14px] text-left">
-                      <span className="text-[#686868] text-[13px]">{farm.landSize ?? 'N/A'}</span>
+                      <span className="text-[#686868] text-[13px] break-words">{farm.landSize ?? 'N/A'}</span>
                     </div>
                     <div className="px-4 py-[14px] text-left">
                       <span className="text-[#686868] text-[13px]">{farm.documentStatus ?? 'N/A'}</span>

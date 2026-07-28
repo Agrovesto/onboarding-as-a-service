@@ -1,5 +1,5 @@
 /* eslint-disable @typescript-eslint/no-unsafe-assignment */
-/* eslint-disable no-nested-ternary */
+
 import { Banknote, Calendar, CreditCard, Eye, FileText, Plus, PlusCircle, Wallet, Wallet2Icon } from 'lucide-react';
 import moment from 'moment';
 import { useCallback, useEffect, useState } from 'react';
@@ -7,22 +7,19 @@ import toast from 'react-hot-toast';
 import { useSelector } from 'react-redux';
 import { useNavigate } from 'react-router-dom';
 
-//modals and drawers
-import CreateWalletModal from '@/features/shared/Wallet/CreateWalletModal';
-import TopUpWalletModal from '@/features/shared/Wallet/TopUpWalletModal';
-import SendFundsModal from '@/features/shared/Wallet/SendFundsModal';
-import BulkFundFarmersDrawer from '@/features/shared/Wallet/BulkFundFarmersDrawer';
-
+// modals and drawers
 import StatCard from '@/components/dashboard/StatCard';
+import { Banknote_Plus_Icon, Money_Send_01_Icon, Wallet_02_Icon } from '@/components/iconSvgs';
+import WalletTransactionTable from '@/components/ui/WalletTransactionTable';
+import WalletListTable from '@/components/ui/WalletListTable';
+import BulkFundFarmersDrawer from '@/features/shared/Wallet/BulkFundFarmersDrawer';
+import CreateWalletModal from '@/features/shared/Wallet/CreateWalletModal';
+import SendFundsModal from '@/features/shared/Wallet/SendFundsModal';
+import TopUpWalletModal from '@/features/shared/Wallet/TopUpWalletModal';
 import { sharedApis } from '@/services/shared';
 import type { WalletSummaryResponse, WalletListItem, WalletTransactionItem } from '@/services/shared/type';
 import { selectUser, selectOrganizations } from '@/states/slices/authReducer';
 import { selectBusinessCode } from '@/states/slices/businessReducer';
-import { Banknote_Plus_Icon, Money_Send_01_Icon } from '@/components/iconSvgs';
-import { Provider_Icon_Paga, Provider_Icon_Palmpay, Provider_Icon_Etranzact, Provider_Icon_Momo, Provider_Icon_Opay, Total_Wallet_Balance_Icon } from '@/assets/images';
-import WalletTransactionTable from '@/components/ui/WalletTransactionTable';
-import { getWalletProviderIconSrc, walletDisplayName } from '@/utils/wallets';
-import { formatWalletBalance } from '@/utils/wallets';
 
 
 const AgentWalletPage = () => {
@@ -38,7 +35,7 @@ const AgentWalletPage = () => {
   const [activeTab, setActiveTab] = useState<'wallets' | 'obligations' | 'history'>('wallets');
   const [defaultTopupId, setDefaultTopupId] = useState<number | undefined>(undefined);
 
-  //modal states
+  // modal states
   const [createModalOpen, setCreateModalOpen] = useState(false);
   const [topUpModalOpen, setTopUpModalOpen] = useState(false);
   const [sendFundsModalOpen, setSendFundsModalOpen] = useState(false);
@@ -125,33 +122,22 @@ const AgentWalletPage = () => {
 
   const handlePageChange = (newPage: number) => {
     setCurrentTransactionPage(newPage);
-};
+  };
 
   useEffect(() => {
     setLoading(true);
     void Promise.all([fetchWallets(), fetchSummary()]).finally(() => setLoading(false));
   }, [fetchWallets, fetchSummary]);
 
-  useEffect(() => {
-    if (activeTab === 'history') {
-      void fetchTransactions();
-    }
-  }, [activeTab, fetchTransactions]);
-
   const totalBalance =
     summary?.totalBalance ??
     wallets.reduce((sum, w) => sum + (Number(w.walletBalance) || 0), 0);
 
-  const formatDate = (dateStr: string) => {
-    if (!dateStr) return 'N/A';
-    return moment(dateStr).format('DD MMM YYYY');
-  };
-
   return (
-    <div className="w-full ">
-      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 mb-6 p-4 lg:p-6">
+    <div className="w-full">
+      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 p-4 lg:p-6 pb-0 lg:pb-0 bg-[#fcfcfc]">
         <div>
-          <p className="text-[#686868] text-[16px] mt-1">
+          <p className="text-[#686868] text-[16px]">
             Manage your balances, pay for inputs, and transfer funds securely
           </p>
         </div>
@@ -160,7 +146,7 @@ const AgentWalletPage = () => {
             <button
               type="button"
               onClick={() => setBulkFundFarmersDrawerOpen(true)}
-              className="flex items-center gap-2 px-4 py-3 border border-[#e4e4e6] rounded-[16px] text-[#686868] text-[14px] font-medium hover:bg-[#f1f1f3] transition-colors"
+              className="flex items-center gap-2 px-4 py-3 bg-white border border-[#e4e4e6] rounded-[16px] text-[#686868] text-[14px] font-medium hover:bg-[#f1f1f3] transition-colors"
             >
               <Money_Send_01_Icon className="w-4 h-4" />
               Bulk Fund Farmer
@@ -169,7 +155,7 @@ const AgentWalletPage = () => {
           <button
             type="button"
             onClick={() => { setTopUpModalOpen(true); setDefaultTopupId(undefined); }}
-            className="flex items-center gap-2 px-4 py-3 border border-[#e4e4e6] rounded-[16px] text-[#686868] text-[14px] font-medium hover:bg-[#f1f1f3] transition-colors"
+            className="flex items-center gap-2 px-4 py-3 bg-white border border-[#e4e4e6] rounded-[16px] text-[#686868] text-[14px] font-medium hover:bg-[#f1f1f3] transition-colors"
           >
             <Banknote_Plus_Icon className="w-4 h-4" />
             Top Up Wallet
@@ -177,7 +163,7 @@ const AgentWalletPage = () => {
           <button
             type="button"
             onClick={() => setCreateModalOpen(true)}
-            className="flex items-center gap-2 bg-[#059669] text-white rounded-[16px] px-4 py-3 text-[14px] font-medium hover:bg-[#047857] transition-colors"
+            className="flex items-center gap-2 bg-[#059669] border border-[#10D194] text-white rounded-[16px] px-4 py-3 text-[14px] font-medium hover:bg-[#047857] transition-colors"
           >
             <PlusCircle className="w-4 h-4 text-white" />
             Create Wallet
@@ -191,11 +177,12 @@ const AgentWalletPage = () => {
         </div>
       ) : (
         <>
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 mb-6 p-4 lg:p-6">
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 p-4 lg:p-6 bg-[#fcfcfc]">
             <StatCard
               title="Total Wallet Balance"
               value={`₦${totalBalance.toLocaleString('en-NG')}`}
-              icon={<Wallet className="w-4 h-4 text-[#686868]" />}
+              icon={<Wallet_02_Icon color="#AC7F5E" className="w-4 h-4 text-[#686868]" />}
+              icon_bg_color="bg-[#F6EFEA]"
               footer={<span className="text-[#686868] text-[13px]">Across all wallets</span>}
             />
           </div>
@@ -234,104 +221,14 @@ const AgentWalletPage = () => {
 
             <div className="p-4 lg:p-6">
               {activeTab === 'wallets' && (
-                <>
-                  <div className="overflow-x-auto">
-                    <table className="w-full text-left text-[13px] border-separate border-spacing-0">
-                      <thead className="text-[#686868] bg-[#FAFAFA]">
-                        <tr>
-                          <th className="py-3 pl-4 pr-4 border-y border-l border-[#E4E4E6] rounded-l-xl">S/n</th>
-                          <th className="py-3 pr-4 border-y border-[#E4E4E6]">Wallet Name</th>
-                          <th className="py-3 pr-4 border-y border-[#E4E4E6]">Current Balance</th>
-                          <th className="py-3 pr-4 border-y border-[#E4E4E6]">Status</th>
-                          <th className="py-3 pr-4 border-y border-[#E4E4E6]">Date Added</th>
-                          <th className="py-3 pr-4 border-y border-r border-[#E4E4E6] rounded-r-xl">Action</th>
-                        </tr>
-                      </thead>
-                      <tbody>
-                        {wallets.length === 0 ? (
-                          <tr>
-                            <td colSpan={6} className="py-8 text-center text-[#686868]">
-                              No wallets yet. Create a wallet to get started.
-                            </td>
-                          </tr>
-                        ) : (
-                          wallets.map((w, idx) => {
-                            const walletType = walletDisplayName(w);
-                            const iconSrc = getWalletProviderIconSrc(walletType || '');
-                            const isActive = (w as any).isActive ?? true;
-
-                            return (
-                              <tr key={w.id} className="border-b border-[#efeff3] hover:bg-[#fafafa]">
-                                <td className="py-3 pl-4 pr-4 text-[#686868]">{idx + 1}</td>
-                                <td className="py-3 pr-4 text-[#1e1e1e] font-medium">
-                                  <div className="flex items-center gap-2">
-                                    {iconSrc ? (
-                                      <img
-                                        src={iconSrc}
-                                        alt={w.walletType || ''}
-                                        className="w-5 h-5 object-contain rounded-full"
-                                      />
-                                    ) : (
-                                      <img
-                                        src={Total_Wallet_Balance_Icon}
-                                        alt={w.walletType || ''}
-                                        className="w-8 h-8 object-contain rounded-full"
-                                      />
-                                    )}
-                                    <span>{walletDisplayName(w)}</span>
-                                  </div>
-                                </td>
-                                <td className="py-3 pr-4 text-[#686868]">
-                                  {formatWalletBalance(w)}
-                                </td>
-                                <td className="py-3 pr-4">
-                                  <span
-                                    className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[12px] font-medium ${
-                                      isActive
-                                        ? 'bg-[#E6F4EA] text-[#059669]'
-                                        : 'bg-[#F1F1F3] text-[#686868]'
-                                    }`}
-                                  >
-                                    <span
-                                      className={`w-1.5 h-1.5 rounded-full ${
-                                        isActive ? 'bg-[#059669]' : 'bg-[#686868]'
-                                      }`}
-                                    />
-                                    {isActive ? 'Active' : 'Inactive'}
-                                  </span>
-                                </td>
-                                <td className="py-3 pr-4 text-[#686868]">
-                                  {w.createdAt ? formatDate(w.createdAt) : 'N/A'}
-                                </td>
-                                <td className="py-3 flex items-center gap-2">
-                                  <button
-                                    type="button"
-                                    onClick={() => {
-                                      setTopUpModalOpen(true);
-                                      setDefaultTopupId(w.id);
-                                    }}
-                                    className="flex items-center gap-1 px-3 py-2 border border-[#e4e4e6] rounded-[12px] text-[#686868] text-[13px] hover:bg-[#f1f1f3]"
-                                  >
-                                    <Banknote_Plus_Icon className="w-4 h-4" />
-                                    Top Up
-                                  </button>
-                                  <button
-                                    type="button"
-                                    onClick={() => navigate(`/agent/wallet/${w.id}`)}
-                                    className="flex items-center gap-1 px-3 py-2 border border-[#e4e4e6] rounded-[12px] text-[#686868] text-[13px] hover:bg-[#f1f1f3]"
-                                  >
-                                    <Eye className="w-4 h-4" />
-                                    View Details
-                                  </button>
-                                </td>
-                              </tr>
-                            );
-                          })
-                        )}
-                      </tbody>
-                    </table>
-                  </div>
-                </>
+                <WalletListTable
+                  wallets={wallets}
+                  isLoading={loading}
+                  onTopUpClick={(walletId) => {
+                    setTopUpModalOpen(true);
+                    setDefaultTopupId(walletId);
+                  }}
+                />
               )}
               {activeTab === 'history' && (
                 <div>

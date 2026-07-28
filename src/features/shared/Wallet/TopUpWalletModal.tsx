@@ -5,8 +5,8 @@ import { useCallback, useLayoutEffect, useState } from 'react';
 import toast from 'react-hot-toast';
 import { useNavigate } from 'react-router-dom';
 
-import Modal from '@/components/ui/modal';
 import { Wallet_Stack_Icon, Pencil_Edit_02_Icon, Hash_Icon } from '@/components/iconSvgs';
+import Modal from '@/components/ui/modal';
 import {AgentWalletListItem} from '@/services/agent/type';
 
 /* ------------------------------------------------------------------ */

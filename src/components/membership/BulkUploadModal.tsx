@@ -253,13 +253,14 @@ const BulkUploadModal = ({
           { businessCode, userType: UserType.FARMER },
           formData
         );
-        const { total, successful, failed, errors } = response.data;
-        if (failed > 0 && errors.length > 0) {
-          toast.success(`${successful} farmers uploaded. ${failed} failed.`);
-          errors.slice(0, 3).forEach((msg) => toast.error(msg));
-        } else {
-          toast.success(`${successful || total} farmers uploaded successfully`);
+
+        // Same row-error shape as org farmer bulk (`rowIndex` / `reason`), with
+        // `succeeded`/`failed` count aliases handled by the shared resolver.
+        if (handleOrganizationFarmerBulkUploadResponse(response)) {
+          return;
         }
+
+        toast.success(`Farmers uploaded successfully`);
       } else if (useOrganizationMembershipEndpoint) {
         const response = await createOrganizationMembershipBulkUpload(
           { businessCode, userType: UserType.MEMBERSHIP },
@@ -307,6 +308,12 @@ const BulkUploadModal = ({
       console.error(`Error uploading ${entityLabel}:`, error);
 
       const axiosData = (error as { response?: { data?: unknown } }).response?.data;
+
+      if (useMembershipEndpoint) {
+        if (handleOrganizationFarmerBulkUploadResponse(axiosData)) {
+          return;
+        }
+      }
 
       if (useOrganizationMembershipEndpoint) {
         if (handleOrganizationMembershipBulkUploadResponse(axiosData)) {

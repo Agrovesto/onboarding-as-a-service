@@ -1,16 +1,15 @@
 /* eslint-disable @typescript-eslint/no-unnecessary-condition */
-/* eslint-disable jsx-a11y/click-events-have-key-events */
+ 
 import { ChevronDown, CreditCard, Lock, Pencil, Search, Users2, Wallet, Wallet2, X } from 'lucide-react';
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import toast from 'react-hot-toast';
 
-import { AgentWalletListItem } from '@/services/agent/type';
-
-import Drawer from '@/components/ui/Drawer';
-import TablePagination from '@/components/ui/TablePagination';
 
 import { Profile_Inactive_Icon } from '@/assets/images';
 import { Total_Farmers_Icon, Payment_1_Icon, Wallet_Stack_Icon, Truck_Icon, User_Group_02_Icon, Money_02_Icon, Wallet_Cards_Icon, Wallet_02_Icon } from '@/components/iconSvgs';
+import Drawer from '@/components/ui/Drawer';
+import TablePagination from '@/components/ui/TablePagination';
+import { AgentWalletListItem } from '@/services/agent/type';
 
 /* ------------------------------------------------------------------ */
 /*  Types                                                             */

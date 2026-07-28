@@ -1,6 +1,6 @@
-import { Fragment, ReactNode } from 'react';
 import { Dialog, Transition } from '@headlessui/react';
 import { X } from 'lucide-react';
+import { Fragment, ReactNode } from 'react';
 
 interface DrawerProps {
   isOpen: boolean;

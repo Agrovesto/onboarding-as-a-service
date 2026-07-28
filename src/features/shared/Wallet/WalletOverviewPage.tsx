@@ -5,16 +5,17 @@ import toast from 'react-hot-toast';
 import { useSelector } from 'react-redux';
 import { Link, useNavigate, useParams, useLocation } from 'react-router-dom';
 
+import BankTransferModal from './Banktransfermodal';
+import TopUpWalletModal from './TopUpWalletModal';
+import WalletTransferModal from './WalletTransferModal';
+
+import { Arrow_Data_Transfer_Horizontal_Icon, Banknote_Plus_Icon, Money_Send_01_Icon, Wallet_Stack_Icon } from '@/components/iconSvgs';
+import WalletTransactionTable, { Transaction } from '@/components/ui/WalletTransactionTable';
 import { agentManagementApis } from '@/services/agent';
 import { sharedApis } from '@/services/shared';
 import type { WalletListItem, WalletSummaryResponse, WalletTransactionItem } from '@/services/shared/type';
 import { selectActiveRole, selectOrganizations, selectUser } from '@/states/slices/authReducer';
 import { selectBusinessCode } from '@/states/slices/businessReducer';
-import { Arrow_Data_Transfer_Horizontal_Icon, Banknote_Plus_Icon, Money_Send_01_Icon, Wallet_Stack_Icon } from '@/components/iconSvgs';
-import WalletTransactionTable, { Transaction } from '@/components/ui/WalletTransactionTable';
-import TopUpWalletModal from './TopUpWalletModal';
-import BankTransferModal from './Banktransfermodal';
-import WalletTransferModal from './WalletTransferModal';
 import { getWalletProviderIconSrc, walletDisplayName } from '@/utils/wallets';
 
 
@@ -324,7 +325,7 @@ const WalletOverviewPage = () => {
                       <button
                         type="button"
                         onClick={() => { setTopUpModalOpen(true); setDefaultSourceWalletId(wallet.id); }}
-                        className="inline-flex items-center gap-2 rounded-[12px] border border-[#059669] bg-[#059669] px-4 py-3 text-[13px] font-medium text-white shadow-[0px_1px_2px_0px_rgba(12,156,111,0.48)] transition-colors hover:bg-[#047857]"
+                        className="inline-flex items-center gap-2 rounded-[12px] border border-[#10D194] bg-[#059669] px-4 py-3 text-[13px] font-medium text-white shadow-[0px_1px_2px_0px_rgba(12,156,111,0.48)] transition-colors hover:bg-[#047857]"
                       >
                         <Banknote_Plus_Icon color={'white'} className="h-4 w-4 shrink-0" />
                         Top Up

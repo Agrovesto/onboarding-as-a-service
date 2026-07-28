@@ -4,7 +4,7 @@ import { useEffect, useState, useRef, useCallback, useMemo } from 'react';
 import { useSelector } from 'react-redux';
 import { Link, useNavigate } from 'react-router-dom';
 
-import { Plus_Icon, Linked_Icon, Unlink_Icon } from '@/assets/images';
+import { Plus_Icon, Linked_Icon, Unlink_Icon, Linked_Icon_v3 } from '@/assets/images';
 import AddFarmDrawer from '@/components/farm/AddFarmDrawer';
 import AddFarmerDrawer from '@/components/farmer/AddFarmerDrawer';
 import TablePagination from '@/components/ui/TablePagination';
@@ -718,7 +718,7 @@ const FarmersList = () => {
                         <div className="px-4 py-[14px] flex items-center justify-left">
                           <div className="bg-white border border-[#efeff3] rounded-[40px] px-2 py-[2px] flex items-center gap-1">
                             <img
-                              src={isLinked ? Linked_Icon : Unlink_Icon}
+                              src={isLinked ? Linked_Icon_v3 : Unlink_Icon}
                               alt={isLinked ? 'Linked' : 'Not linked'}
                               className="w-[15px] h-[15px]"
                             />

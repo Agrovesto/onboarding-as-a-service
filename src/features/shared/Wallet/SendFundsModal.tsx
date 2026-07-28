@@ -4,11 +4,11 @@ import { ChevronDown, Search, X, Pencil, Send } from 'lucide-react';
 import { useCallback, useLayoutEffect, useMemo, useState } from 'react';
 import toast from 'react-hot-toast';
 
+import { Profile_Inactive_Icon } from '@/assets/images';
+import Modal from '@/components/ui/modal';
 import { AgentWalletListItem } from '@/services/agent/type';
 
-import Modal from '@/components/ui/modal';
 
-import { Profile_Inactive_Icon } from '@/assets/images';
 
 /* ------------------------------------------------------------------ */
 /*  Types                                                               */

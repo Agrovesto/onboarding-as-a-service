@@ -7,9 +7,9 @@ import MembershipFarmLandMeasurementView from '@/features/Membership/FarmersMana
 import ViewMembershipFarmDetails from '@/features/Membership/FarmersManagement/ViewMembershipFarmDetails';
 import ViewMembershipFarmer from '@/features/Membership/FarmersManagement/ViewMembershipFarmer';
 import MembershipDashboard from '@/features/Membership/overview/MembershipDashboard';
+import MembershipWalletPage from '@/features/Membership/Wallet/MembershipWalletPage';
 import MembershipWarehouseManagement from '@/features/Membership/WarehouseManagement/MembershipWarehouseManagement';
 import WalletOverviewPage from '@/features/shared/Wallet/WalletOverviewPage';
-import MembershipWalletPage from '@/features/Membership/Wallet/MembershipWalletPage';
 
 interface MembershipRoute {
   id: number;

@@ -1283,3 +1283,35 @@ export const Upload_06_Icon: React.FC<IconProps> = ({
         </svg>
     );
 };
+
+
+export const Invoice_01_Icon: React.FC<IconProps> = ({
+    color = '#5C2E6B',
+    width = 14,
+    height = 14,
+    className = '',
+}) => {
+    return (
+        <svg width={width} height={height} viewBox="0 0 14 14" fill="none" xmlns="http://www.w3.org/2000/svg" className={className}>
+            <path d="M2.33594 10.878V4.69962C2.33594 3.03478 2.33594 2.20236 2.8485 1.68517C3.36106 1.16797 4.18602 1.16797 5.83594 1.16797H8.16927C9.81917 1.16797 10.6441 1.16797 11.1567 1.68517C11.6693 2.20236 11.6693 3.03478 11.6693 4.69962V10.878C11.6693 11.7598 11.6693 12.2007 11.3998 12.3743C10.9594 12.6579 10.2787 12.0631 9.93625 11.8472C9.65333 11.6688 9.51193 11.5796 9.3549 11.5745C9.18526 11.5689 9.0413 11.6544 8.73563 11.8472L7.62094 12.5502C7.32023 12.7398 7.1699 12.8346 7.0026 12.8346C6.8353 12.8346 6.68498 12.7398 6.38427 12.5502L5.2696 11.8472C4.98669 11.6688 4.84524 11.5796 4.68825 11.5745C4.51861 11.5689 4.37465 11.6544 4.06894 11.8472C3.72657 12.0631 3.04578 12.6579 2.60541 12.3743C2.33594 12.2007 2.33594 11.7598 2.33594 10.878Z" stroke={color} strokeLinecap="round" strokeLinejoin="round" />
+            <path d="M6.41406 6.41797H4.66406" stroke={color} strokeLinecap="round" strokeLinejoin="round" />
+            <path d="M8.16406 4.08203H4.66406" stroke={color} strokeLinecap="round" strokeLinejoin="round" />
+        </svg>
+    );
+};
+
+export const Calendar_05_Icon: React.FC<IconProps> = ({
+    color = '#5C2E6B',
+    width = 14,
+    height = 14,
+    className = '',
+}) => {
+    return (
+        <svg width={width} height={height} viewBox="0 0 14 14" fill="none" xmlns="http://www.w3.org/2000/svg" className={className}>
+            <path d="M9.33073 1.16797V3.5013M4.66406 1.16797V3.5013" stroke={color} strokeLinecap="round" strokeLinejoin="round" />
+            <path d="M7.58333 2.33203H6.41667C4.21678 2.33203 3.11684 2.33203 2.43342 3.01545C1.75 3.69887 1.75 4.79881 1.75 6.9987V8.16536C1.75 10.3652 1.75 11.4652 2.43342 12.1486C3.11684 12.832 4.21678 12.832 6.41667 12.832H7.58333C9.7832 12.832 10.8832 12.832 11.5666 12.1486C12.25 11.4652 12.25 10.3652 12.25 8.16536V6.9987C12.25 4.79881 12.25 3.69887 11.5666 3.01545C10.8832 2.33203 9.7832 2.33203 7.58333 2.33203Z" stroke={color} strokeLinecap="round" strokeLinejoin="round" />
+            <path d="M1.75 5.83203H12.25" stroke={color} strokeLinecap="round" strokeLinejoin="round" />
+            <path d="M9.03906 9.04167V10.2083M9.91406 9.625C9.91406 10.1082 9.5223 10.5 9.03906 10.5C8.55583 10.5 8.16406 10.1082 8.16406 9.625C8.16406 9.14177 8.55583 8.75 9.03906 8.75C9.5223 8.75 9.91406 9.14177 9.91406 9.625Z" stroke={color} strokeLinecap="round" strokeLinejoin="round" />
+        </svg>
+    );
+};

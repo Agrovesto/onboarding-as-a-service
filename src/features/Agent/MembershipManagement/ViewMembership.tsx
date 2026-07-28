@@ -452,21 +452,25 @@ const ViewMembership = () => {
                   title="Total Farmers"
                   value={totalFarmers}
                   icon={<img src={Total_Farmers_Icon} alt="Total Farmers" className="" />}
+                  icon_title_vertical={true}
                 />
                 <StatCard
                   title="Total Farms"
                   value={totalFarms}
                   icon={<img src={Farms_Icon} alt="Total Farms" className="" />}
+                  icon_title_vertical={true}
                 />
                 <StatCard
                   title="Farms Mapped"
                   value={completedFarms}
                   icon={<img src={Farms_Icon} alt="Farms Mapped" className="" />}
+                  icon_title_vertical={true}
                 />
                 <StatCard
                   title="Mapping Progress"
                   value={mappingProgressPercentage}
                   icon={<img src={Farm_Mapping_Progress_Icon} alt="Mapping Progress" className="" />}
+                  icon_title_vertical={true}
                 />
               </div>
 

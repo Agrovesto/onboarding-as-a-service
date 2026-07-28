@@ -564,7 +564,8 @@ export interface WalletTransactionItem {
   transactionId: number;
   amount: number;
   balanceAfter: number;
-  transactionType: 'Debit' | 'Credit' | string;
+  /** Typically `"Debit"` or `"Credit"`; API may return other labels. */
+  transactionType: string;
   timestamp: string;
   description: string;
 }
