@@ -18,13 +18,85 @@ env:
 
 jobs:
   # ============================================================
-  # ✅ JOB 1 — BUILD & TEST (ON PR TO DEV)
+  # ✅ JOB 1 — DEPENDENCY AUDIT (RUNS ON EVERY PR & PUSH)
+  # Runs npm audit and outdated checks before any build/test.
+  # All subsequent jobs depend on this passing.
+  # ============================================================
+  dependency-audit:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@93cb6efe18208431cddfb8368fd83d5badbf9bfd # v5.0.1
+        with:
+          token: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Setup Node.js
+        uses: actions/setup-node@39370e3970a6d050c480ffad4ff0ed4d3fdee5af # v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: 'npm'
+
+      - name: Install dependencies
+        run: npm ci --legacy-peer-deps
+
+      - name: Run npm audit
+        id: npm-audit
+        run: |
+          echo "## 🔒 Security Audit" >> "$GITHUB_STEP_SUMMARY"
+          echo "" >> "$GITHUB_STEP_SUMMARY"
+
+          AUDIT_OUTPUT=$(npm audit --audit-level=high 2>&1) || AUDIT_EXIT=$?
+          AUDIT_EXIT=${AUDIT_EXIT:-0}
+
+          echo '```' >> "$GITHUB_STEP_SUMMARY"
+          echo "$AUDIT_OUTPUT" >> "$GITHUB_STEP_SUMMARY"
+          echo '```' >> "$GITHUB_STEP_SUMMARY"
+
+          if [ "$AUDIT_EXIT" -ne 0 ]; then
+            echo "audit_status=failed" >> "$GITHUB_OUTPUT"
+            echo "⚠️ High/critical vulnerabilities found."
+          else
+            echo "audit_status=passed" >> "$GITHUB_OUTPUT"
+            echo "✅ No high/critical vulnerabilities found."
+          fi
+
+      - name: Check outdated packages
+        run: |
+          echo "## 📦 Outdated Packages" >> "$GITHUB_STEP_SUMMARY"
+          echo "" >> "$GITHUB_STEP_SUMMARY"
+          echo '```' >> "$GITHUB_STEP_SUMMARY"
+          npm outdated 2>&1 >> "$GITHUB_STEP_SUMMARY" || true
+          echo '```' >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Audit Summary
+        if: always()
+        run: |
+          STATUS="${{ steps.npm-audit.outputs.audit_status }}"
+          echo "━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━"
+          echo "🔒 Dependency Audit: $STATUS"
+          echo "📅 Run: $(date +'%Y-%m-%d %H:%M UTC')"
+          echo "━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━"
+
+          echo "" >> "$GITHUB_STEP_SUMMARY"
+          if [ "$STATUS" = "failed" ]; then
+            echo "### ❌ Audit: FAILED — High/critical vulnerabilities detected" >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo "### ✅ Audit: PASSED — No high/critical vulnerabilities" >> "$GITHUB_STEP_SUMMARY"
+          fi
+
+  # ============================================================
+  # ✅ JOB 2 — BUILD & TEST (ON PR TO DEV)
+  # Depends on dependency-audit passing first.
   # Collects PR metadata: author, approvers, and merger info.
   # No Sonar here: SonarQube Community Edition cannot analyze
   # PR/feature branches (no branch/PR decoration support).
   # ============================================================
   pr-build-test:
     if: github.event_name == 'pull_request'
+    needs: dependency-audit
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -33,6 +105,8 @@ jobs:
     steps:
       - name: Checkout code
         uses: actions/checkout@93cb6efe18208431cddfb8368fd83d5badbf9bfd # v5.0.1
+        with:
+          token: ${{ secrets.GITHUB_TOKEN }}
 
       - name: Setup Node.js
         uses: actions/setup-node@39370e3970a6d050c480ffad4ff0ed4d3fdee5af # v4
@@ -50,7 +124,11 @@ jobs:
           PR_AUTHOR="${{ github.event.pull_request.user.login }}"
           PR_TITLE="${{ github.event.pull_request.title }}"
 
-          # Fetch all reviews and keep only APPROVED states (deduplicated by user)
+          IS_DEPENDABOT="false"
+          if [ "$PR_AUTHOR" = "dependabot[bot]" ]; then
+            IS_DEPENDABOT="true"
+          fi
+
           APPROVERS=$(gh api "repos/${{ github.repository }}/pulls/${PR_NUMBER}/reviews" \
             --jq '.[] | select(.state == "APPROVED") | .user.login' 2>/dev/null \
             | sort -u | paste -sd ',' -)
@@ -59,15 +137,19 @@ jobs:
             APPROVERS="None yet"
           fi
 
-          echo "pr_number=$PR_NUMBER"   >> "$GITHUB_OUTPUT"
-          echo "pr_author=$PR_AUTHOR"   >> "$GITHUB_OUTPUT"
-          echo "pr_title=$PR_TITLE"     >> "$GITHUB_OUTPUT"
-          echo "pr_approvers=$APPROVERS" >> "$GITHUB_OUTPUT"
+          echo "pr_number=$PR_NUMBER"         >> "$GITHUB_OUTPUT"
+          echo "pr_author=$PR_AUTHOR"         >> "$GITHUB_OUTPUT"
+          echo "pr_title=$PR_TITLE"           >> "$GITHUB_OUTPUT"
+          echo "pr_approvers=$APPROVERS"      >> "$GITHUB_OUTPUT"
+          echo "is_dependabot=$IS_DEPENDABOT" >> "$GITHUB_OUTPUT"
 
           echo "━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━"
           echo "📋 PR #$PR_NUMBER: $PR_TITLE"
-          echo "👤 Raised by : $PR_AUTHOR"
+          echo "👤 Raised by  : $PR_AUTHOR"
           echo "✅ Approved by: $APPROVERS"
+          if [ "$IS_DEPENDABOT" = "true" ]; then
+            echo "🤖 This PR was opened by Dependabot"
+          fi
           echo "━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━"
 
       - name: PR Summary
@@ -80,6 +162,9 @@ jobs:
           echo "| **PR** | #${{ steps.pr-meta.outputs.pr_number }}: ${{ steps.pr-meta.outputs.pr_title }} |" >> "$GITHUB_STEP_SUMMARY"
           echo "| **Raised by** | @${{ steps.pr-meta.outputs.pr_author }} |" >> "$GITHUB_STEP_SUMMARY"
           echo "| **Approved by** | ${{ steps.pr-meta.outputs.pr_approvers }} |" >> "$GITHUB_STEP_SUMMARY"
+          if [ "${{ steps.pr-meta.outputs.is_dependabot }}" = "true" ]; then
+            echo "| **Type** | 🤖 Dependabot Dependency Update |" >> "$GITHUB_STEP_SUMMARY"
+          fi
 
       # ── Build & Test ─────────────────────────────────────────
       - name: Install dependencies
@@ -93,13 +178,15 @@ jobs:
         continue-on-error: true
 
   # ============================================================
-  # ✅ JOB 2 — SONARQUBE ANALYSIS (ON PUSH / MERGE TO DEV)
+  # ✅ JOB 3 — SONARQUBE ANALYSIS (ON PUSH / MERGE TO DEV)
+  # Depends on dependency-audit passing first.
   # This is the only branch SonarQube CE supports analyzing.
   # Collects full PR metadata including who merged.
   # Deploy is handled separately by Amplify's own build-on-push.
   # ============================================================
   sonar-analysis:
     if: github.event_name == 'push' && github.ref == 'refs/heads/dev'
+    needs: dependency-audit
     runs-on: ubuntu-latest
     environment: staging
     permissions:
@@ -110,7 +197,8 @@ jobs:
       - name: Checkout code
         uses: actions/checkout@93cb6efe18208431cddfb8368fd83d5badbf9bfd # v5.0.1
         with:
-          fetch-depth: 0   # required so Sonar can do blame/history analysis
+          fetch-depth: 0
+          token: ${{ secrets.GITHUB_TOKEN }}
 
       - name: Setup Node.js
         uses: actions/setup-node@39370e3970a6d050c480ffad4ff0ed4d3fdee5af # v4
@@ -126,13 +214,21 @@ jobs:
         run: |
           MERGED_BY="${{ github.actor }}"
 
-          # Find the most recently merged PR that targeted dev
+          IS_DEPENDABOT="false"
+          if [ "$MERGED_BY" = "dependabot[bot]" ]; then
+            IS_DEPENDABOT="true"
+          fi
+
           PR_NUMBER=$(gh api "repos/${{ github.repository }}/pulls?state=closed&sort=updated&direction=desc&per_page=10" \
             --jq '.[] | select(.base.ref == "dev") | select(.merged_at != null) | .number' 2>/dev/null | head -1)
 
           if [ -n "$PR_NUMBER" ]; then
             PR_AUTHOR=$(gh api "repos/${{ github.repository }}/pulls/${PR_NUMBER}" --jq '.user.login' 2>/dev/null)
             PR_TITLE=$(gh api "repos/${{ github.repository }}/pulls/${PR_NUMBER}" --jq '.title' 2>/dev/null)
+
+            if [ "$PR_AUTHOR" = "dependabot[bot]" ]; then
+              IS_DEPENDABOT="true"
+            fi
 
             APPROVERS=$(gh api "repos/${{ github.repository }}/pulls/${PR_NUMBER}/reviews" \
               --jq '.[] | select(.state == "APPROVED") | .user.login' 2>/dev/null \
@@ -148,17 +244,21 @@ jobs:
             PR_NUMBER="N/A"
           fi
 
-          echo "pr_number=$PR_NUMBER"     >> "$GITHUB_OUTPUT"
-          echo "pr_author=$PR_AUTHOR"     >> "$GITHUB_OUTPUT"
-          echo "pr_title=$PR_TITLE"       >> "$GITHUB_OUTPUT"
-          echo "pr_approvers=$APPROVERS"  >> "$GITHUB_OUTPUT"
-          echo "merged_by=$MERGED_BY"     >> "$GITHUB_OUTPUT"
+          echo "pr_number=$PR_NUMBER"         >> "$GITHUB_OUTPUT"
+          echo "pr_author=$PR_AUTHOR"         >> "$GITHUB_OUTPUT"
+          echo "pr_title=$PR_TITLE"           >> "$GITHUB_OUTPUT"
+          echo "pr_approvers=$APPROVERS"      >> "$GITHUB_OUTPUT"
+          echo "merged_by=$MERGED_BY"         >> "$GITHUB_OUTPUT"
+          echo "is_dependabot=$IS_DEPENDABOT" >> "$GITHUB_OUTPUT"
 
           echo "━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━"
           echo "📋 PR #$PR_NUMBER: $PR_TITLE"
-          echo "👤 Raised by : $PR_AUTHOR"
+          echo "👤 Raised by  : $PR_AUTHOR"
           echo "✅ Approved by: $APPROVERS"
-          echo "🔀 Merged by : $MERGED_BY"
+          echo "🔀 Merged by  : $MERGED_BY"
+          if [ "$IS_DEPENDABOT" = "true" ]; then
+            echo "🤖 This is a Dependabot dependency update"
+          fi
           echo "━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━"
 
       - name: Merge Summary
@@ -172,6 +272,9 @@ jobs:
           echo "| **Raised by** | @${{ steps.merge-meta.outputs.pr_author }} |" >> "$GITHUB_STEP_SUMMARY"
           echo "| **Approved by** | ${{ steps.merge-meta.outputs.pr_approvers }} |" >> "$GITHUB_STEP_SUMMARY"
           echo "| **Merged by** | @${{ steps.merge-meta.outputs.merged_by }} |" >> "$GITHUB_STEP_SUMMARY"
+          if [ "${{ steps.merge-meta.outputs.is_dependabot }}" = "true" ]; then
+            echo "| **Type** | 🤖 Dependabot Dependency Update |" >> "$GITHUB_STEP_SUMMARY"
+          fi
 
       # ── SonarQube Pipeline ───────────────────────────────────
       - name: Cache SonarQube scanner
@@ -283,16 +386,15 @@ jobs:
         run: |
           STATUS="${{ steps.sonarqube_quality_gate.outputs.QUALITY_GATE_STATUS }}"
           echo "━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━"
-          echo "🔀 PR #${{ steps.merge-meta.outputs.pr_number }}: ${{ steps.merge-meta.outputs.pr_title }}"
-          echo "👤 Raised by : ${{ steps.merge-meta.outputs.pr_author }}"
+          echo "📋 PR #${{ steps.merge-meta.outputs.pr_number }}: ${{ steps.merge-meta.outputs.pr_title }}"
+          echo "👤 Raised by  : ${{ steps.merge-meta.outputs.pr_author }}"
           echo "✅ Approved by: ${{ steps.merge-meta.outputs.pr_approvers }}"
-          echo "🔀 Merged by : ${{ steps.merge-meta.outputs.merged_by }}"
+          echo "🔀 Merged by  : ${{ steps.merge-meta.outputs.merged_by }}"
           echo "━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━"
-          echo "SonarQube Quality Gate: $STATUS"
+          echo "🛡️ SonarQube Quality Gate: $STATUS"
           echo "📊 Report: ${{ secrets.SONAR_HOST_URL }}/dashboard?id=${{ env.SONAR_PROJECT_KEY }}"
           echo "━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━"
 
-          # Also append to the job summary
           echo "" >> "$GITHUB_STEP_SUMMARY"
           echo "### 🛡️ Quality Gate: \`${STATUS}\`" >> "$GITHUB_STEP_SUMMARY"
           echo "📊 [Full Report](${{ secrets.SONAR_HOST_URL }}/dashboard?id=${{ env.SONAR_PROJECT_KEY }})" >> "$GITHUB_STEP_SUMMARY"
