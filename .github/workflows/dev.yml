@@ -26,6 +26,7 @@ jobs:
     runs-on: ubuntu-latest
     permissions:
       contents: read
+      security-events: read
 
     steps:
       - name: Checkout code
@@ -33,60 +34,40 @@ jobs:
         with:
           token: ${{ secrets.GITHUB_TOKEN }}
 
-      - name: Setup Node.js
-        uses: actions/setup-node@39370e3970a6d050c480ffad4ff0ed4d3fdee5af # v4
+      - name: Set Dependabot flag
+        id: is_dependabot
+        run: |
+          if [[ "${{ github.event.pull_request.user.login }}" == "dependabot[bot]" ]]; then
+            echo "is_dependabot=true" >> $GITHUB_OUTPUT
+            echo " Detected Dependabot PR"
+          else
+            echo "is_dependabot=false" >> $GITHUB_OUTPUT
+            echo " Not a Dependabot PR"
+          fi
+
+      - name: Skip check for Dependabot PRs
+        if: steps.is_dependabot.outputs.is_dependabot == 'true'
+        run: |
+          echo " Skipping security check for Dependabot PR - Dependabot PRs address vulnerabilities"
+          echo "severity,package,version,advisory" > security-report.csv
+          exit 0
+
+      - name: Check Dependabot Alerts
+        if: steps.is_dependabot.outputs.is_dependabot != 'true'
+        uses: Posture-Cybersecurity/dependabot-security-checker@bd2a587f9cf780759d2b84c5fa6948d1c2342be0 # sha for v1.1.5
         with:
-          node-version: ${{ env.NODE_VERSION }}
-          cache: 'npm'
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          severities: 'critical,high'
+          output-file: 'security-report.csv'
+          fail-on-alerts: 'false'
 
-      - name: Install dependencies
-        run: npm ci --legacy-peer-deps
-
-      - name: Run npm audit
-        id: npm-audit
-        run: |
-          echo "## 🔒 Security Audit" >> "$GITHUB_STEP_SUMMARY"
-          echo "" >> "$GITHUB_STEP_SUMMARY"
-
-          AUDIT_OUTPUT=$(npm audit --audit-level=high 2>&1) || AUDIT_EXIT=$?
-          AUDIT_EXIT=${AUDIT_EXIT:-0}
-
-          echo '```' >> "$GITHUB_STEP_SUMMARY"
-          echo "$AUDIT_OUTPUT" >> "$GITHUB_STEP_SUMMARY"
-          echo '```' >> "$GITHUB_STEP_SUMMARY"
-
-          if [ "$AUDIT_EXIT" -ne 0 ]; then
-            echo "audit_status=failed" >> "$GITHUB_OUTPUT"
-            echo "⚠️ High/critical vulnerabilities found."
-          else
-            echo "audit_status=passed" >> "$GITHUB_OUTPUT"
-            echo "✅ No high/critical vulnerabilities found."
-          fi
-
-      - name: Check outdated packages
-        run: |
-          echo "## 📦 Outdated Packages" >> "$GITHUB_STEP_SUMMARY"
-          echo "" >> "$GITHUB_STEP_SUMMARY"
-          echo '```' >> "$GITHUB_STEP_SUMMARY"
-          npm outdated 2>&1 >> "$GITHUB_STEP_SUMMARY" || true
-          echo '```' >> "$GITHUB_STEP_SUMMARY"
-
-      - name: Audit Summary
+      - name: Upload Security Report
         if: always()
-        run: |
-          STATUS="${{ steps.npm-audit.outputs.audit_status }}"
-          echo "━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━"
-          echo "🔒 Dependency Audit: $STATUS"
-          echo "📅 Run: $(date +'%Y-%m-%d %H:%M UTC')"
-          echo "━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━"
-
-          echo "" >> "$GITHUB_STEP_SUMMARY"
-          if [ "$STATUS" = "failed" ]; then
-            echo "### ❌ Audit: FAILED — High/critical vulnerabilities detected" >> "$GITHUB_STEP_SUMMARY"
-          else
-            echo "### ✅ Audit: PASSED — No high/critical vulnerabilities" >> "$GITHUB_STEP_SUMMARY"
-          fi
-
+        uses: actions/upload-artifact@bbbca2ddaa5d8feaa63e36b76fdaad77386f024f # sha for v7.0.0
+        with:
+          name: security-report-${{ github.run_number }}
+          path: security-report.csv
+          if-no-files-found: ignore
   # ============================================================
   # ✅ JOB 2 — BUILD & TEST (ON PR TO DEV)
   # Depends on dependency-audit passing first.
@@ -298,7 +279,7 @@ jobs:
 
       - name: Run tests with coverage
         run: npm run test -- --coverage --watchAll=false
-        continue-on-error: true
+        continue-on-error: false
 
       - name: Verify coverage report exists
         run: |
