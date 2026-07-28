@@ -7,7 +7,7 @@ import { useSelector } from 'react-redux';
 import { useNavigate } from 'react-router-dom';
 
 import { Provider_Icon_Paga, Provider_Icon_Palmpay, Provider_Icon_Etranzact, Provider_Icon_Momo, Provider_Icon_Opay, Total_Wallet_Balance_Icon } from '@/assets/images';
-import { Wallet_Stack_Icon, Pencil_Edit_02_Icon } from '@/components/iconSvgs';
+import { Wallet_Stack_Icon, Pencil_Edit_02_Icon, Wallet_02_Icon } from '@/components/iconSvgs';
 import Drawer from '@/components/ui/Drawer';
 import Modal from '@/components/ui/modal';
 import { agentManagementApis } from '@/services/agent';
@@ -17,7 +17,7 @@ import { sharedApis } from '@/services/shared';
 import { WalletProvider } from '@/services/shared/type';
 import { selectOrganizations, selectUser } from '@/states/slices/authReducer';
 import { selectBusinessCode } from '@/states/slices/businessReducer';
-import { getNinValidationMessage, isNinBvnComplete, normalizeNinBvnInput } from '@/utils/ninBvn';
+import { getNinValidationMessage, isNinBvnComplete, normalizeNinBvnInput, sanitizeNinBvnDigits } from '@/utils/ninBvn';
 
 
 function formatCreateWalletError(error: unknown): string {
@@ -412,11 +412,9 @@ const CreateWalletModal = ({ isOpen, onClose, onSuccess }: CreateWalletModalProp
                     className="w-16 h-16 object-contain"
                   />
                   :
-                  <img 
-                    src={Total_Wallet_Balance_Icon} 
-                    alt={provider?.name || ''} 
-                    className="w-16 h-16 object-contain"
-                  />
+                  <div className="p-3 bg-white border-[1.3px] border-[#008F62] rounded-2xl drop-shadow-[0px_1px_4px_2px_rgba(0,0,0,0.02)]">
+                    <Wallet_02_Icon color="#008F62" className='w-6 h-6' />
+                  </div>
                 }
               </div>
               <h2 className="text-[#1e1e1e] text-[18px] font-semibold">
@@ -452,11 +450,12 @@ const CreateWalletModal = ({ isOpen, onClose, onSuccess }: CreateWalletModalProp
               <div>
                 <label className="block text-[#686868] text-[13px] font-medium mb-2">National Identification Number (NIN)</label>
                 <input
-                  type="number"
-                  min={10000000000}
-                  max={99999999999}
+                  type="text"
+                  inputMode="numeric"
+                  pattern="[0-9]*"
                   value={nin}
-                  onChange={(e) => setNin(e.target.value)}
+                  onChange={(e) => setNin(sanitizeNinBvnDigits(e.target.value))}
+
                   placeholder="11-digit NIN"
                   className="w-full px-4 py-3 border border-[#e4e4e6] rounded-[12px] text-[13px] text-[#1e1e1e] outline-none focus:border-[#059669] focus:ring-1 focus:ring-[#059669]"
                   aria-label="NIN"
@@ -468,7 +467,7 @@ const CreateWalletModal = ({ isOpen, onClose, onSuccess }: CreateWalletModalProp
                   type="date"
                   value={dob}
                   onChange={(e) => setDob(e.target.value)}
-                  className="w-full px-4 py-3 border border-[#e4e4e6] rounded-[12px] text-[13px] text-[#1e1e1e] outline-none focus:border-[#059669] focus:ring-1 focus:ring-[#059669]"
+                  className="dob-input w-full px-4 py-3 border border-[#e4e4e6] rounded-[12px] text-[13px] text-[#1e1e1e] outline-none focus:border-[#059669] focus:ring-1 focus:ring-[#059669]"
                   aria-label="Date of birth"
                 />
               </div>
