@@ -103,6 +103,7 @@ jobs:
     runs-on: ubuntu-latest
     environment: staging
     permissions:
+      contents: read
       pull-requests: read
 
     steps:
