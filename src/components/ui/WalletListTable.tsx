@@ -13,11 +13,6 @@ export interface WalletListTableProps {
   wallets: WalletListItem[];
   isLoading?: boolean;
   onTopUpClick?: (walletId: number) => void;
-  /**
-   * Builds the route for the "View Details" button. Defaults to the agent
-   * wallet details route. Pass a different builder for other contexts,
-   * e.g. `(id) => \`/farmer/wallet/\${id}\``.
-   */
   getViewDetailsPath?: (walletId: number) => string;
   className?: string;
   variant?: 'basic' | 'extended';
@@ -92,11 +87,6 @@ export const WalletListTable: React.FC<WalletListTableProps> = ({
                     : 'bg-[#F1F1F3] text-[#686868]'
                   }`}
               >
-                {/* <span
-                    className={`w-1.5 h-1.5 rounded-full ${
-                      isActive ? 'bg-[#059669]' : 'bg-[#686868]'
-                    }`}
-                  /> */}
                 {isActive ? 'Active' : 'Inactive'}
               </span>
             );
@@ -105,7 +95,6 @@ export const WalletListTable: React.FC<WalletListTableProps> = ({
         {
           key: 'default',
           header: 'Default',
-          // need clarification: will this reflect the default wallet across different wallet types?
           accessor: (w: WalletListItem) => (w.contexts?.[0]?.isDefault ? 'Yes' : '-'),
         },
       ]
@@ -123,11 +112,6 @@ export const WalletListTable: React.FC<WalletListTableProps> = ({
                     : 'bg-[#F1F1F3] text-[#686868]'
                   }`}
               >
-                {/* <span
-                    className={`w-1.5 h-1.5 rounded-full ${
-                      isActive ? 'bg-[#059669]' : 'bg-[#686868]'
-                    }`}
-                  /> */}
                 {isActive ? 'Active' : 'Inactive'}
               </span>
             );

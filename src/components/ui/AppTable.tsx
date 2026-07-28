@@ -1,14 +1,7 @@
 import React from 'react';
 import TablePagination from './TablePagination';
 import {TablePaginationProps} from './TablePagination';
-/**
- * Column definition for AppTable.
- *
- * - `render` gives you full control over the cell (icons, badges, dropdowns,
- *   action buttons, anything). If omitted, `accessor` is used instead.
- * - `accessor` can be a key of the row object, or a function for simple
- *   derived values that don't need custom markup.
- */
+
 export interface AppTableColumn<T> {
     /** Unique key for the column (also used as React key) */
     key: string;
@@ -66,50 +59,6 @@ function getCellContent<T>(
     if (column.accessor) return (row as any)[column.accessor];
     return null;
 }
-
-/**
- * Shared table component used across the app for wallets, transactions,
- * and any other tabular data. Pass `columns` to control what's shown,
- * including custom action buttons, dropdowns, badges, or icons via `render`.
- *
- * @example
- * <AppTable
- *   columns={[
- *     {
- *       key: 'name',
- *       header: 'Wallet Name',
- *       render: (w) => (
- *         <div className="flex items-center gap-2">
- *           <img src={w.iconUrl} className="w-5 h-5 rounded-full" alt="" />
- *           <span>{w.name}</span>
- *         </div>
- *       ),
- *     },
- *     { key: 'balance', header: 'Current Balance', accessor: 'balance' },
- *     {
- *       key: 'actions',
- *       header: 'Action',
- *       render: (w) => (
- *         <button type="button" onClick={() => topUp(w.id)}>
- *           Top Up
- *         </button>
- *       ),
- *     },
- *   ]}
- *   data={wallets}
- *   rowKey={(w) => w.id}
- *   showSerialNumber
- *   serialNumberOffset={(currentPage - 1) * pageSize}
- *   emptyMessage="No wallets yet. Create a wallet to get started."
- *   pagination={{
- *     pageNumber: currentPage,
- *     totalPages: totalPages,
- *     onPageChange: (page) => setCurrentPage(page),
- *     variant: 'numbered',
- *   }}
- * />
- */
-
 
 export function AppTable<T>({
     columns,
