@@ -1,5 +1,5 @@
 import React from 'react';
-import DataTable, { DataTableColumn } from './DataTable';
+import AppTable, { AppTableColumn } from './AppTable';
 import { TablePaginationVariant } from './TablePagination';
 
 export interface Transaction {
@@ -31,7 +31,7 @@ export interface TransactionTableProps {
   className?: string;
 }
 
-const transactionColumns: DataTableColumn<Transaction>[] = [
+const transactionColumns: AppTableColumn<Transaction>[] = [
   { key: 'date', header: 'Date', accessor: 'date' },
   { key: 'description', header: 'Description', accessor: 'description' },
   { key: 'type', header: 'Type', accessor: 'type' },
@@ -53,7 +53,7 @@ export const WalletTransactionTable: React.FC<TransactionTableProps> = ({
   const serialNumberOffset = (currentPage - 1) * pageSize;
 
   return (
-    <DataTable<Transaction>
+    <AppTable<Transaction>
       columns={transactionColumns}
       data={transactions}
       rowKey={(item) => item.id}
@@ -66,12 +66,12 @@ export const WalletTransactionTable: React.FC<TransactionTableProps> = ({
       pagination={
         onPageChange
           ? {
-              pageNumber: currentPage,
-              totalPages: totalPages,
-              onPageChange: onPageChange,
-              variant: paginationVariant,
-              disabled: isLoading,
-            }
+            pageNumber: currentPage,
+            totalPages: totalPages,
+            onPageChange: onPageChange,
+            variant: paginationVariant,
+            disabled: isLoading,
+          }
           : undefined
       }
     />

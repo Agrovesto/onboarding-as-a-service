@@ -3,7 +3,7 @@ import { Eye } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import moment from 'moment';
 
-import DataTable, { DataTableColumn } from '@/components/ui/DataTable';
+import AppTable, { AppTableColumn } from '@/components/ui/AppTable';
 import { Banknote_Plus_Icon } from '@/components/iconSvgs';
 import { Total_Wallet_Balance_Icon } from '@/assets/images';
 import type { WalletListItem } from '@/services/shared/type';
@@ -38,7 +38,7 @@ export const WalletListTable: React.FC<WalletListTableProps> = ({
     return moment(dateStr).format('DD MMM YYYY');
   };
 
-  const columns: DataTableColumn<WalletListItem>[] = [
+  const columns: AppTableColumn<WalletListItem>[] = [
     {
       key: 'walletName',
       header: 'Wallet Name',
@@ -74,67 +74,65 @@ export const WalletListTable: React.FC<WalletListTableProps> = ({
     // Conditionally include extended columns
     ...(variant === 'extended'
       ? [
-          {
-            key: 'linkedPackages',
-            header: 'Linked Packages',
-            accessor: (w: WalletListItem) => w.NoOfLlinkedPackages ?? 0,
-          },
-          {
-            key: 'status',
-            header: 'Status',
-            render: (w: WalletListItem) => {
-              const isActive = (w as any).isActive ?? true;
+        {
+          key: 'linkedPackages',
+          header: 'Linked Packages',
+          accessor: (w: WalletListItem) => w.NoOfLlinkedPackages ?? 0,
+        },
+        {
+          key: 'status',
+          header: 'Status',
+          render: (w: WalletListItem) => {
+            const isActive = (w as any).isActive ?? true;
 
-              return (
-                <span
-                  className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[12px] font-medium ${
-                    isActive
-                      ? 'bg-[#E6F4EA] text-[#059669]'
-                      : 'bg-[#F1F1F3] text-[#686868]'
+            return (
+              <span
+                className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[12px] font-medium ${isActive
+                    ? 'bg-[#E6F4EA] text-[#059669]'
+                    : 'bg-[#F1F1F3] text-[#686868]'
                   }`}
-                >
-                  {/* <span
+              >
+                {/* <span
                     className={`w-1.5 h-1.5 rounded-full ${
                       isActive ? 'bg-[#059669]' : 'bg-[#686868]'
                     }`}
                   /> */}
-                  {isActive ? 'Active' : 'Inactive'}
-                </span>
-              );
-            },
+                {isActive ? 'Active' : 'Inactive'}
+              </span>
+            );
           },
-          {
-            key: 'default',
-            header: 'Default',
-            // need clarification: will this reflect the default wallet across different wallet types?
-            accessor: (w: WalletListItem) => (w.contexts?.[0]?.isDefault ? 'Yes' : '-'),
-          },
-        ]
+        },
+        {
+          key: 'default',
+          header: 'Default',
+          // need clarification: will this reflect the default wallet across different wallet types?
+          accessor: (w: WalletListItem) => (w.contexts?.[0]?.isDefault ? 'Yes' : '-'),
+        },
+      ]
       : [
-          {
-            key: 'status',
-            header: 'Status',
-            render: (w: WalletListItem) => {
-              const isActive = (w as any).isActive ?? true;
+        {
+          key: 'status',
+          header: 'Status',
+          render: (w: WalletListItem) => {
+            const isActive = (w as any).isActive ?? true;
 
-              return (
-                <span
-                  className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[12px] font-medium ${
-                    isActive
-                      ? 'bg-[#E6F4EA] text-[#059669]'
-                      : 'bg-[#F1F1F3] text-[#686868]'
+            return (
+              <span
+                className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[12px] font-medium ${isActive
+                    ? 'bg-[#E6F4EA] text-[#059669]'
+                    : 'bg-[#F1F1F3] text-[#686868]'
                   }`}
-                >
-                  {/* <span
+              >
+                {/* <span
                     className={`w-1.5 h-1.5 rounded-full ${
                       isActive ? 'bg-[#059669]' : 'bg-[#686868]'
                     }`}
                   /> */}
-                  {isActive ? 'Active' : 'Inactive'}
-                </span>
-              );
-            },
+                {isActive ? 'Active' : 'Inactive'}
+              </span>
+            );
           },
+        },
       ]),
     {
       key: 'dateAdded',
@@ -176,7 +174,7 @@ export const WalletListTable: React.FC<WalletListTableProps> = ({
   ];
 
   return (
-    <DataTable<WalletListItem>
+    <AppTable<WalletListItem>
       columns={columns}
       data={wallets}
       rowKey={(w) => w.id}

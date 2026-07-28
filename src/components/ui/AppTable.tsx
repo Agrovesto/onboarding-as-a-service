@@ -2,14 +2,14 @@ import React from 'react';
 import TablePagination from './TablePagination';
 import {TablePaginationProps} from './TablePagination';
 /**
- * Column definition for DataTable.
+ * Column definition for AppTable.
  *
  * - `render` gives you full control over the cell (icons, badges, dropdowns,
  *   action buttons, anything). If omitted, `accessor` is used instead.
  * - `accessor` can be a key of the row object, or a function for simple
  *   derived values that don't need custom markup.
  */
-export interface DataTableColumn<T> {
+export interface AppTableColumn<T> {
     /** Unique key for the column (also used as React key) */
     key: string;
     /** Column header label */
@@ -26,8 +26,8 @@ export interface DataTableColumn<T> {
     width?: string;
 }
 
-export interface DataTableProps<T> {
-    columns: DataTableColumn<T>[];
+export interface AppTableProps<T> {
+    columns: AppTableColumn<T>[];
     data: T[];
     /** Unique key extractor for each row */
     rowKey: (row: T, index: number) => string | number;
@@ -56,7 +56,7 @@ export interface DataTableProps<T> {
 }
 
 function getCellContent<T>(
-    column: DataTableColumn<T>,
+    column: AppTableColumn<T>,
     row: T,
     index: number,
     serialNumber: number
@@ -73,7 +73,7 @@ function getCellContent<T>(
  * including custom action buttons, dropdowns, badges, or icons via `render`.
  *
  * @example
- * <DataTable
+ * <AppTable
  *   columns={[
  *     {
  *       key: 'name',
@@ -111,7 +111,7 @@ function getCellContent<T>(
  */
 
 
-export function DataTable<T>({
+export function AppTable<T>({
     columns,
     data,
     rowKey,
@@ -125,7 +125,7 @@ export function DataTable<T>({
     pagination,
     className = '',
     rowClassName = '',
-}: DataTableProps<T>) {
+}: AppTableProps<T>) {
     const colSpan = columns.length + (showSerialNumber ? 1 : 0);
 
     return (
@@ -216,4 +216,4 @@ export function DataTable<T>({
     );
 }
 
-export default DataTable;
+export default AppTable;
