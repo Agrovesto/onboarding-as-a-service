@@ -450,11 +450,11 @@ const CreateWalletModal = ({ isOpen, onClose, onSuccess }: CreateWalletModalProp
               <div>
                 <label className="block text-[#686868] text-[13px] font-medium mb-2">National Identification Number (NIN)</label>
                 <input
-                  type="number"
-                  min={10000000000}
-                  max={99999999999}
+                  type="text"
+                  inputMode="numeric"
+                  pattern="[0-9]*"
                   value={nin}
-                  onChange={(e) => setNin(e.target.value)}
+                  onChange={(e) => setNin(e.target.value.replace(/\D/g, '').slice(0, 11))}
                   placeholder="11-digit NIN"
                   className="w-full px-4 py-3 border border-[#e4e4e6] rounded-[12px] text-[13px] text-[#1e1e1e] outline-none focus:border-[#059669] focus:ring-1 focus:ring-[#059669]"
                   aria-label="NIN"
