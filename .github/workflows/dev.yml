@@ -26,7 +26,7 @@ jobs:
     runs-on: ubuntu-latest
     permissions:
       contents: read
-      security-events: read
+      # security-events: read
 
     steps:
       - name: Checkout code
@@ -59,7 +59,7 @@ jobs:
           github-token: ${{ secrets.GITHUB_TOKEN }}
           severities: 'critical,high'
           output-file: 'security-report.csv'
-          fail-on-alerts: 'false'
+          fail-on-alerts: 'true'
 
       - name: Upload Security Report
         if: always()
@@ -156,7 +156,7 @@ jobs:
 
       - name: Run tests
         run: npm run test -- --coverage --watchAll=false
-        continue-on-error: true
+        # continue-on-error: true
 
   # ============================================================
   # ✅ JOB 3 — SONARQUBE ANALYSIS (ON PUSH / MERGE TO DEV)
@@ -279,7 +279,7 @@ jobs:
 
       - name: Run tests with coverage
         run: npm run test -- --coverage --watchAll=false
-        continue-on-error: false
+        # continue-on-error: false
 
       - name: Verify coverage report exists
         run: |
@@ -288,7 +288,7 @@ jobs:
             exit 1
           fi
           echo "✅ Coverage report found."
-        continue-on-error: true
+        # continue-on-error: true
 
       - name: SonarQube scan
         uses: sonarsource/sonarqube-scan-action@fd88b7d7ccbaefd23d8f36f73b59db7a3d246602 # v4
