@@ -1,4 +1,5 @@
 import React from 'react';
+
 import AppTable, { AppTableColumn } from './AppTable';
 import { TablePaginationVariant } from './TablePagination';
 

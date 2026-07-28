@@ -1,7 +1,20 @@
 import React from 'react';
+<<<<<<< HEAD
 import TablePagination from './TablePagination';
 import {TablePaginationProps} from './TablePagination';
 
+=======
+
+import TablePagination, {TablePaginationProps} from './TablePagination';
+/**
+ * Column definition for AppTable.
+ *
+ * - `render` gives you full control over the cell (icons, badges, dropdowns,
+ *   action buttons, anything). If omitted, `accessor` is used instead.
+ * - `accessor` can be a key of the row object, or a function for simple
+ *   derived values that don't need custom markup.
+ */
+>>>>>>> b1097b0 (feat(test): add Vitest and Testing Library setup)
 export interface AppTableColumn<T> {
     /** Unique key for the column (also used as React key) */
     key: string;

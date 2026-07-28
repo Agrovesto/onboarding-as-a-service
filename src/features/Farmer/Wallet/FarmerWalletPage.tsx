@@ -8,6 +8,7 @@ import { useSelector } from 'react-redux';
 
 //modals and drawers
 import StatCard from '@/components/dashboard/StatCard';
+import { Calendar_05_Icon, Invoice_01_Icon, Wallet_02_Icon } from '@/components/iconSvgs';
 import WalletListTable from '@/components/ui/WalletListTable';
 import WalletTransactionTable from '@/components/ui/WalletTransactionTable';
 import CreateWalletModal from '@/features/shared/Wallet/CreateWalletModal';
@@ -16,7 +17,6 @@ import { sharedApis } from '@/services/shared';
 import { WalletListItem, WalletSummaryResponse, WalletTransactionItem } from '@/services/shared/type';
 import { selectUser, selectOrganizations } from '@/states/slices/authReducer';
 import { selectBusinessCode } from '@/states/slices/businessReducer';
-import { Calendar_05_Icon, Invoice_01_Icon, Wallet_02_Icon } from '@/components/iconSvgs';
 
 const FarmerWalletPage = () => {
   const businessCode = useSelector(selectBusinessCode);

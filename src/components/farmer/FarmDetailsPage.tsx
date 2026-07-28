@@ -143,7 +143,7 @@ const FarmDetailsPage = ({
             mappingStatus: found.mappingStatus,
             currentMeasurement: found.landSize != null ? `${found.landSize} hectares` : undefined,
             landDocuments: found.documentStatus ? [{ status: found.documentStatus }] : undefined,
-          } as FarmDetailsDto);
+          });
         } else {
           setFarm(null);
         }

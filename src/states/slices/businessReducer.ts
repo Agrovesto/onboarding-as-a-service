@@ -18,7 +18,7 @@ export const businessSlice = createSlice({
     businessLogo: null,
     businessWebsite: null,
     signage: null,
-  } as BusinessState,
+  },
   reducers: {
     setBusinessCode: (state, action: PayloadAction<string | null>) => {
       state.businessCode = action.payload;

@@ -143,7 +143,7 @@ const FarmerFarmsList = () => {
     return () => document.removeEventListener('mousedown', handleClickOutside);
   }, []);
 
-  const normalizedFarms = farms.map((f) => ({ ...f, statusKey: normalizeStatus(f.mappingStatus) } as FarmListItem & { statusKey: FarmStatusTab }));
+  const normalizedFarms = farms.map((f) => ({ ...f, statusKey: normalizeStatus(f.mappingStatus) }));
   const completedCount = normalizedFarms.filter((f) => f.statusKey === 'completed').length;
   const inCaptureCount = normalizedFarms.filter((f) => f.statusKey === 'in_capture').length;
   const unmappedCount = normalizedFarms.filter((f) => f.statusKey === 'unmapped').length;

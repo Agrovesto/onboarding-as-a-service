@@ -1,8 +1,10 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
-import { MarketDataLog, UpdateFarmerLocation } from "@/services/agent/type";
 import { API } from "../../../config";
-import { FarmersResponse, FarmResponse } from "./types";
 import { ApiResponse } from "../warehouses/types";
+
+import { FarmersResponse, FarmResponse } from "./types";
+
+import { MarketDataLog, UpdateFarmerLocation } from "@/services/agent/type";
 import { ActivityLogDto } from "@/services/shared/mandetype";
 
 export const farmerApis = {
