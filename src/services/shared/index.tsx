@@ -242,19 +242,59 @@ export const sharedApis = {
     id: number | string;
     pageNumber?: number;
     pageSize?: number;
+    /** 'all' | 'credit' | 'debit' — 'all' is simply omitted from the query */
+    type?: 'all' | 'credit' | 'debit';
+    /** yyyy-mm-dd */
+    dateFrom?: string;
+    /** yyyy-mm-dd */
+    dateTo?: string;
+    search?: string;
   }): Promise<WalletTransactionsResponse> => {
     const query = new URLSearchParams({
       businessCode: params.businessCode,
       id: params.id.toString(),
       pageNumber: (params.pageNumber ?? 1).toString(),
       pageSize: (params.pageSize ?? 5).toString(),
-    }).toString();
+    });
+    if (params.type && params.type !== 'all') query.append('transactionType', params.type);
+    if (params.dateFrom) query.append('startDate', params.dateFrom);
+    if (params.dateTo) query.append('endDate', params.dateTo);
+    if (params.search) query.append('search', params.search);
 
     const response = await API.get<WalletTransactionsResponse>(
-      `/api/v2/farmer/user-wallet-transaction?${query}`
+      `/api/v2/farmer/user-wallet-transaction?${query.toString()}`
     );
     return response.data;
   },
+
+  //pending BE implementation
+  exportWalletTransactions: async (params: {
+    businessCode: string;
+    id: number | string;
+    type?: 'all' | 'credit' | 'debit';
+    dateFrom?: string;
+    dateTo?: string;
+    search?: string;
+    format?: 'csv' | 'xlsx';
+  }): Promise<Blob> => {
+    const query = new URLSearchParams({
+      businessCode: params.businessCode,
+      id: params.id.toString(),
+      format: params.format ?? 'csv',
+    });
+    if (params.type && params.type !== 'all') query.append('transactionType', params.type);
+    if (params.dateFrom) query.append('startDate', params.dateFrom);
+    if (params.dateTo) query.append('endDate', params.dateTo);
+    if (params.search) query.append('search', params.search);
+
+    const response = await API.get(
+      `/api/v2/farmer/user-wallet-transaction/export?${query.toString()}`,
+      { responseType: 'blob' }
+    );
+    return response.data as Blob;
+  },
+
+  
 
   /*-------------------------------------------------------------*/
 

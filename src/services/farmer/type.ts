@@ -231,4 +231,13 @@ export interface WalletProviders {
 }
 
 
- 
+export interface InputObligationItem {
+    id: number;
+    inputReference: string;
+    name: string;
+    totalCost: number;
+    amountPaid: number;
+    remainigBalance: number;
+    date: string;
+    repaymentProgress: number;
+} 

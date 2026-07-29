@@ -1,0 +1,87 @@
+import { useState } from 'react';
+
+export interface ValidatedInputProps {
+    label: string;
+    value: string;
+    onChange: (value: string) => void;
+    type?: string;
+    inputMode?: React.HTMLAttributes<HTMLInputElement>['inputMode'];
+    pattern?: string;
+    placeholder?: string;
+    ariaLabel?: string;
+    /** Extra classes on the wrapping <div>. */
+    className?: string;
+    /** Extra classes merged onto the <input> itself. */
+    inputClassName?: string;
+    /** Shown under the input when there is no error. */
+    helperText?: string;
+    /** Returns an error message (or null/undefined if valid) for the current value. */
+    validate?: (value: string) => string | null | undefined;
+    /** Externally-controlled error, takes precedence over `validate` when provided. */
+    error?: string | null;
+    required?: boolean;
+    onBlur?: () => void;
+}
+
+/**
+ * Labeled text input with built-in validation display.
+ * Errors (from `validate` or `error`) only appear once the field has been
+ * blurred at least once — nothing looks broken while the user is still typing.
+ */
+export default function ValidatedInput({
+    label,
+    value,
+    onChange,
+    type = 'text',
+    inputMode,
+    pattern,
+    placeholder,
+    ariaLabel,
+    className = '',
+    inputClassName = '',
+    helperText,
+    validate,
+    error: externalError,
+    required,
+    onBlur,
+}: ValidatedInputProps) {
+    const [touched, setTouched] = useState(false);
+
+    const computedError = externalError ?? (validate ? (validate(value) ?? null) : null);
+    const displayError = touched ? computedError : null;
+
+    const handleBlur = () => {
+        setTouched(true);
+        onBlur?.();
+    };
+
+    return (
+        <div className={className}>
+            <label className="block text-[#686868] text-[13px] font-medium mb-2">
+                {label}
+                {required && <span className="text-red-500"> *</span>}
+            </label>
+            <input
+                type={type}
+                inputMode={inputMode}
+                pattern={pattern}
+                value={value}
+                onChange={(e) => onChange(e.target.value)}
+                onBlur={handleBlur}
+                placeholder={placeholder}
+                aria-label={ariaLabel ?? label}
+                aria-invalid={!!displayError}
+                className={`w-full px-4 py-3 border rounded-[12px] text-[13px] text-[#1e1e1e] outline-none focus:ring-1 ${
+                    displayError
+                        ? 'border-red-400 focus:border-red-400 focus:ring-red-400'
+                        : 'border-[#e4e4e6] focus:border-[#059669] focus:ring-[#059669]'
+                } ${inputClassName}`}
+            />
+            {displayError ? (
+                <p className="text-red-500 text-[12px] mt-1">{displayError}</p>
+            ) : helperText ? (
+                <p className="text-[#989898] text-[12px] mt-1">{helperText}</p>
+            ) : null}
+        </div>
+    );
+}
