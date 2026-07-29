@@ -10,7 +10,7 @@ import TopUpWalletModal from './TopUpWalletModal';
 import WalletTransferModal from './WalletTransferModal';
 
 import { Arrow_Data_Transfer_Horizontal_Icon, Banknote_Plus_Icon, Money_Send_01_Icon, Wallet_Stack_Icon } from '@/components/iconSvgs';
-import WalletTransactionTable, { Transaction } from '@/components/ui/WalletTransactionTable';
+import WalletTransactionTable, { DEFAULT_TRANSACTION_FILTERS, Transaction, TransactionFilters } from '@/components/ui/WalletTransactionTable';
 import { agentManagementApis } from '@/services/agent';
 import { sharedApis } from '@/services/shared';
 import type { WalletListItem, WalletSummaryResponse, WalletTransactionItem } from '@/services/shared/type';
@@ -36,9 +36,8 @@ const WalletOverviewPage = () => {
   const [activeTab, setActiveTab] = useState<'overview' | 'history'>('overview');
   const activeRole = useSelector(selectActiveRole)?.toLowerCase();
   const isMembershipOrOrg = activeRole === 'membership' || activeRole === 'organization';
-  const [activeOverviewTab, setActiveOverviewTab] = useState<
-    'balance-summary-basic' | 'balance-summary' | 'linked-packages'
-  >(isMembershipOrOrg ? 'balance-summary' : 'balance-summary-basic');  const [defaultSourceWalletId, setDefaultSourceWalletId] = useState<number | undefined>(undefined);
+  const [activeOverviewTab, setActiveOverviewTab] = useState<'balance-summary-basic' | 'balance-summary' | 'linked-packages'>(isMembershipOrOrg ? 'balance-summary' : 'balance-summary-basic');  
+  const [defaultSourceWalletId, setDefaultSourceWalletId] = useState<number | undefined>(undefined);
   const [topUpModalOpen, setTopUpModalOpen] = useState(false);
   const [bankTransferModalOpen, setBankTransferModalOpen] = useState(false);
   const [walletTransferModalOpen, setWalletTransferModalOpen] = useState(false);
@@ -50,6 +49,20 @@ const WalletOverviewPage = () => {
   const [currentPage, setCurrentPage] = useState<number>(1);
   const [totalPages, setTotalPages] = useState<number>(1);
   const PAGE_SIZE = 10;
+
+  const [txnFilters, setTxnFilters] = useState<TransactionFilters>(DEFAULT_TRANSACTION_FILTERS);
+
+  const handleFilterChange = (next: TransactionFilters) => {
+    setTxnFilters(next);
+    setCurrentPage(1); // refetch from page 1 on any filter change
+  };
+
+  const handleExport = async (filters: TransactionFilters) => {
+    const id = parseInt(walletId!, 10);
+    const res = await sharedApis.exportWalletTransactions({ businessCode: bizCode, id, ...filters });
+    // e.g. open res.data.downloadUrl, or trigger a blob download
+    toast.success('Export started');
+  };
 
   const bizCode = businessCode ?? import.meta.env.VITE_BSCD ?? '';
   const organizationCode = organizations[0]?.organizationCode ?? '';
@@ -149,7 +162,7 @@ const WalletOverviewPage = () => {
     void loadPage();
   }, [loadPage]);
 
-  const fetchTransactions = useCallback(async (page: number = 1) => {
+  const fetchTransactions = useCallback(async (page: number = 1, filters: TransactionFilters = txnFilters) => {
     if (!bizCode || !walletId) return;
     setLoadingTxns(true);
     try {
@@ -159,6 +172,10 @@ const WalletOverviewPage = () => {
         id,
         pageNumber: page,
         pageSize: PAGE_SIZE,
+        type: filters.type,
+        dateFrom: filters.dateFrom || undefined,
+        dateTo: filters.dateTo || undefined,
+        search: filters.search || undefined,
       });
 
       const list: WalletTransactionItem[] = res?.data ?? [];
@@ -181,13 +198,13 @@ const WalletOverviewPage = () => {
     } finally {
       setLoadingTxns(false);
     }
-  }, [bizCode, walletId]);
+  }, [bizCode, walletId, txnFilters]);
 
   useEffect(() => {
     if (activeTab === 'history') {
-      void fetchTransactions(currentPage);
+      void fetchTransactions(currentPage, txnFilters);
     }
-  }, [activeTab, currentPage, fetchTransactions]);
+  }, [activeTab, currentPage, fetchTransactions, txnFilters]);
 
   const handlePageChange = (newPage: number) => {
     setCurrentPage(newPage);
@@ -466,6 +483,11 @@ const WalletOverviewPage = () => {
                 onPageChange={handlePageChange}
                 isLoading={loadingTxns}
                 paginationVariant="numbered"
+                showFilters
+                showExport
+                filters={txnFilters}
+                onFilterChange={handleFilterChange}
+                onExport={handleExport}
               />
             </div>
           )}
