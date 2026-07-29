@@ -1,6 +1,6 @@
-import { Fragment } from 'react';
 import { Dialog, Transition } from '@headlessui/react';
 import { X, AlertTriangle } from 'lucide-react';
+import { Fragment } from 'react';
 
 interface RemoveMembershipModalProps {
   isOpen: boolean;

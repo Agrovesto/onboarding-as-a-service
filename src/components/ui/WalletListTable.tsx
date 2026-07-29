@@ -1,11 +1,11 @@
-import React from 'react';
 import { Eye } from 'lucide-react';
-import { useNavigate } from 'react-router-dom';
 import moment from 'moment';
+import React from 'react';
+import { useNavigate } from 'react-router-dom';
 
-import AppTable, { AppTableColumn } from '@/components/ui/AppTable';
-import { Banknote_Plus_Icon } from '@/components/iconSvgs';
 import { Total_Wallet_Balance_Icon } from '@/assets/images';
+import { Banknote_Plus_Icon } from '@/components/iconSvgs';
+import AppTable, { AppTableColumn } from '@/components/ui/AppTable';
 import type { WalletListItem } from '@/services/shared/type';
 import { getWalletProviderIconSrc, walletDisplayName, formatWalletBalance } from '@/utils/wallets';
 

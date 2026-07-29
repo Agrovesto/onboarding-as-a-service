@@ -10,8 +10,8 @@ import { useNavigate } from 'react-router-dom';
 // modals and drawers
 import StatCard from '@/components/dashboard/StatCard';
 import { Banknote_Plus_Icon, Money_Send_01_Icon, Wallet_02_Icon } from '@/components/iconSvgs';
-import WalletTransactionTable from '@/components/ui/WalletTransactionTable';
 import WalletListTable from '@/components/ui/WalletListTable';
+import WalletTransactionTable from '@/components/ui/WalletTransactionTable';
 import BulkFundFarmersDrawer from '@/features/shared/Wallet/BulkFundFarmersDrawer';
 import CreateWalletModal from '@/features/shared/Wallet/CreateWalletModal';
 import SendFundsModal from '@/features/shared/Wallet/SendFundsModal';

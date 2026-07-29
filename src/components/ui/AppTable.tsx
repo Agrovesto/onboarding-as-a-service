@@ -1,6 +1,6 @@
 import React from 'react';
-import TablePagination from './TablePagination';
-import {TablePaginationProps} from './TablePagination';
+
+import TablePagination, {TablePaginationProps} from './TablePagination';
 
 export interface AppTableColumn<T> {
     /** Unique key for the column (also used as React key) */

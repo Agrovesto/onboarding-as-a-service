@@ -1,5 +1,6 @@
 import React from "react";
 import { Navigate, useLocation } from "react-router-dom";
+
 import { Store } from "@/states/store";
 
 interface PrivateRoutesProps {
@@ -9,7 +10,7 @@ interface PrivateRoutesProps {
 export const PrivateRoutes = (props: PrivateRoutesProps) => {
   const { children } = props;
 
-  const token = Store.getState().auths.token;
+  const {token} = Store.getState().auths;
   const location = useLocation();
 
   if (!token || token === null) {
