@@ -32,9 +32,7 @@ function InputFinancingTabBar<T extends string>({
 
   return (
     <div
-      className={`flex items-center gap-3 border-b border-[#e4e4e6] ${
-        isPrimary ? 'mb-0' : 'mb-4'
-      }`}
+      className={`flex bg-white items-center gap-3 border-y border-[#e4e4e6] `}
     >
       {items.map((item) => {
         const isActive = activeTab === item.id;
@@ -44,13 +42,11 @@ function InputFinancingTabBar<T extends string>({
             key={item.id}
             type="button"
             onClick={() => onTabChange(item.id)}
-            className={`px-4 py-2 font-medium ${
-              isPrimary ? 'text-[16px]' : 'text-[14px]'
-            } ${
-              isActive
+            className={`px-4 py-3 font-medium ${isPrimary ? 'text-[16px]' : 'text-[14px]'
+              } ${isActive
                 ? 'border-b-2 border-[#059669] text-[#059669]'
                 : 'text-[#989898]'
-            }`}
+              }`}
           >
             {item.label}
           </button>

@@ -1,5 +1,9 @@
-const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-const PHONE_NUMBER_DIGIT_LENGTH = 11;
+import { emailRegex } from '@/helperFunction/utils';
+import {
+  getPhoneNumberValidationMessage,
+  sanitizePhoneNumber,
+  validatePhoneNumber,
+} from '@/utils/phoneNumber';
 
 /**
  * Strips non-digits and caps agent phone input at 11 characters.
@@ -7,9 +11,8 @@ const PHONE_NUMBER_DIGIT_LENGTH = 11;
  * @param value - Raw phone input
  * @returns Sanitized phone digits
  */
-export const sanitizeAgentPhoneNumber = (value: string): string => {
-  return value.replace(/\D/g, '').slice(0, PHONE_NUMBER_DIGIT_LENGTH);
-};
+export const sanitizeAgentPhoneNumber = (value: string): string =>
+  sanitizePhoneNumber(value);
 
 /**
  * Returns whether an agent phone number is exactly 11 digits.
@@ -17,9 +20,8 @@ export const sanitizeAgentPhoneNumber = (value: string): string => {
  * @param value - Sanitized phone value
  * @returns True when valid
  */
-export const isValidAgentPhoneNumber = (value: string): boolean => {
-  return value.length === PHONE_NUMBER_DIGIT_LENGTH;
-};
+export const isValidAgentPhoneNumber = (value: string): boolean =>
+  validatePhoneNumber(value);
 
 /**
  * Validates optional agent email format.
@@ -32,7 +34,7 @@ export const getAgentEmailValidationError = (email: string): string | null => {
   if (trimmed === '') {
     return null;
   }
-  if (!EMAIL_PATTERN.test(trimmed)) {
+  if (!emailRegex.test(trimmed)) {
     return 'Enter a valid email address';
   }
   return null;
@@ -44,12 +46,5 @@ export const getAgentEmailValidationError = (email: string): string | null => {
  * @param phoneNumber - Sanitized phone input
  * @returns Error message or null when valid
  */
-export const getAgentPhoneValidationError = (phoneNumber: string): string | null => {
-  if (!phoneNumber.trim()) {
-    return 'Phone number is required';
-  }
-  if (!isValidAgentPhoneNumber(phoneNumber.trim())) {
-    return 'Phone number must be exactly 11 digits';
-  }
-  return null;
-};
+export const getAgentPhoneValidationError = (phoneNumber: string): string | null =>
+  getPhoneNumberValidationMessage(phoneNumber, 'required');

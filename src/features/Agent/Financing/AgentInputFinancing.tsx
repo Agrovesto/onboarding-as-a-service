@@ -1,4 +1,4 @@
-import { Plus } from 'lucide-react';
+import { Plus, PlusCircle } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 
 import OverviewCard from '@/components/dashboard/OverviewCard';
@@ -81,8 +81,8 @@ const AgentInputFinancingContent: React.FC = () => {
   );
 
   return (
-    <div className="w-full p-4 lg:p-6">
-      <div className="mb-6 flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
+    <div className="w-full">
+      <div className="mb-6 flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between p-4 lg:p-6">
         <div>
           <h1 className="text-[20px] font-semibold text-[#1e1e1e]">Input Financing</h1>
           <p className="mt-2 max-w-[640px] text-[14px] text-[#686868]">
@@ -95,12 +95,12 @@ const AgentInputFinancingContent: React.FC = () => {
           onClick={() => setIsAddSubscriberOpen(true)}
           className="inline-flex shrink-0 items-center gap-2 self-start rounded-[14px] border border-[#059669] bg-[#059669] px-4 py-2 text-[14px] text-white shadow-[0px_1px_2px_0px_rgba(12,156,111,0.48)] hover:bg-[#047857]"
         >
-          <Plus className="h-4 w-4" />
+          <PlusCircle className="h-4 w-4" />
           Add Subscribers
         </button>
       </div>
 
-      <div className="mb-6 grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-5">
+      <div className="mb-6 grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-5 p-4 lg:p-6">
         {overviewCards.map((stat, index) => (
           <OverviewCard
             key={stat.title}
@@ -113,13 +113,13 @@ const AgentInputFinancingContent: React.FC = () => {
         ))}
       </div>
 
-      <div className="rounded-[16px] border border-[#e4e4e6] bg-white">
-        <SubscribersTab
-          addSubscriberOpen={isAddSubscriberOpen}
-          onAddSubscriberOpenChange={setIsAddSubscriberOpen}
-          showRowAddButton={false}
-        />
-      </div>
+
+      <SubscribersTab
+        addSubscriberOpen={isAddSubscriberOpen}
+        onAddSubscriberOpenChange={setIsAddSubscriberOpen}
+        showRowAddButton={false}
+      />
+
     </div>
   );
 };

@@ -17,7 +17,7 @@ import {
   Edit_Icon,
 } from '@/assets/images';
 import { AuthWrapper } from '@/components/auth';
-import { emailRegex, sanitizePhoneNumber, validatePhoneNumber } from '@/helperFunction/utils';
+import { emailRegex, sanitizePhoneNumber, validatePhoneNumber , PHONE_NUMBER_INVALID_MESSAGE} from '@/helperFunction/utils';
 import { useAppDispatch } from '@/hooks';
 import {
   Cities,
@@ -229,7 +229,7 @@ const OrganizationOnboardingProcess = ({ onGoBack }: OrganizationOnboardingProce
       }
     } else {
       if (!formData.phoneNumber || !isPhoneNumberValid) {
-        toast.error('Please enter a valid phone number (11 digits)');
+        toast.error(PHONE_NUMBER_INVALID_MESSAGE);
         return;
       }
       if (!formData.pin || formData.pin.length < 4 || formData.pin.length > 6) {
@@ -298,7 +298,7 @@ const OrganizationOnboardingProcess = ({ onGoBack }: OrganizationOnboardingProce
       return;
     }
     if (!managerPhone.trim() || !validatePhoneNumber(managerPhone)) {
-      toast.error('Please enter a valid manager phone number (11 digits)');
+      toast.error(PHONE_NUMBER_INVALID_MESSAGE);
       return;
     }
     if (!managerRole) {
@@ -374,7 +374,7 @@ const OrganizationOnboardingProcess = ({ onGoBack }: OrganizationOnboardingProce
         return;
       }
       if (!managerPhone.trim() || !validatePhoneNumber(managerPhone)) {
-        toast.error('Please enter a valid phone number (11 digits)');
+        toast.error(PHONE_NUMBER_INVALID_MESSAGE);
         return;
       }
       if (!managerRole) {
@@ -562,7 +562,7 @@ const OrganizationOnboardingProcess = ({ onGoBack }: OrganizationOnboardingProce
                           }`}
                       />
                       {phoneNumberTouched && phoneNumberError && (
-                        <p className="text-[14px] text-red-600 mt-1">Please enter a valid phone number (11 digits)</p>
+                        <p className="text-[14px] text-red-600 mt-1">{PHONE_NUMBER_INVALID_MESSAGE}</p>
                       )}
                     </div>
                   </div>

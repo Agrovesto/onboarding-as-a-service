@@ -14,7 +14,7 @@ const OVERVIEW_VIEW_TYPES: SubscriberType[] = [
   SubscriberType.ALL,
   SubscriberType.PENDING_APPROVAL,
   SubscriberType.PENDING_COMMITMENT,
-  SubscriberType.PENDING_DISBURSEMENT,
+  SubscriberType.INPUT_RELEASED,
   SubscriberType.ACTIVE,
 ];
 

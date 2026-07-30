@@ -9,6 +9,7 @@ export type SubscriberStatusTab =
   | 'pending-approval'
   | 'pending-commitment'
   | 'commitment-paid'
+  | 'input-released'
   | 'active'
   | 'completed'
   | 'defaulted'
@@ -31,8 +32,10 @@ export const SUBSCRIBER_STATUS_DESCRIPTIONS: Record<SubscriberStatusTab, string>
     'These subscribers have been approved but are yet to complete their commitment payment.',
   'commitment-paid':
     'These subscribers have completed their commitment payment and are awaiting input release.',
-  active: 'These subscribers are actively enrolled and receiving input financing.',
-  completed: 'These subscribers have fully completed their financing cycle.',
+  'input-released':
+    'These subscribers have received their inputs and are now in repayment phase',
+  active: 'Subscribers actively repaying their financed inputs',
+  completed: 'Subscribers who have fully completed repayments and closed their packages.',
   defaulted: 'These subscribers have defaulted on their repayment obligations.',
   rejected: 'These subscribers were rejected during the approval process.',
 };
@@ -45,8 +48,10 @@ export const AGENT_SUBSCRIBER_STATUS_DESCRIPTIONS: Record<SubscriberStatusTab, s
     'Approved subscribers who still need to complete their commitment payment.',
   'commitment-paid':
     'Subscribers who have paid their commitment and are awaiting input release.',
-  active: 'Subscribers you enrolled who are actively receiving input financing.',
-  completed: 'Subscribers who have fully completed their financing cycle.',
+    'input-released':
+    'Subscribers who have received their inputs and are now in repayment phase',
+  active: 'Subscribers actively repaying their financed inputs',
+  completed: 'Subscribers who have fully completed repayments and closed their packages',
   rejected: 'Subscribers whose applications were rejected by the organization.',
   defaulted: 'Subscribers who have defaulted on their repayment obligations.',
 };
@@ -63,6 +68,7 @@ const AGENT_SUBSCRIBER_STATUS_TABS: SubscriberStatusTabItem[] = [
   { id: 'pending-approval', label: 'Pending Approval' },
   { id: 'pending-commitment', label: 'Pending Commitment' },
   { id: 'commitment-paid', label: 'Commitment Paid' },
+  { id: 'input-released', label: 'Input Released' },
   { id: 'active', label: 'Active' },
   { id: 'completed', label: 'Completed' },
   { id: 'rejected', label: 'Rejected' },

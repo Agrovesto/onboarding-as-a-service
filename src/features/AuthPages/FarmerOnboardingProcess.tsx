@@ -18,7 +18,7 @@ import {
   Edit_Icon,
 } from "@/assets/images";
 import { AuthWrapper } from "@/components/auth";
-import { emailRegex, sanitizePhoneNumber, validatePhoneNumber } from "@/helperFunction/utils";
+import { emailRegex, sanitizePhoneNumber, validatePhoneNumber , PHONE_NUMBER_INVALID_MESSAGE} from "@/helperFunction/utils";
 import { useAppDispatch } from "@/hooks";
 import {
   Cities,
@@ -331,7 +331,7 @@ const FarmerOnboardingProcess = ({ onGoBack }: FarmerOnboardingProcessProps) => 
     const isValid = validatePhoneNumber(formData.phoneNumber ?? "");
     setPhoneNumberError(!isValid);
     if (!isValid && formData.phoneNumber) {
-      toast.error("Please enter a valid phone number (11 digits)");
+      toast.error(PHONE_NUMBER_INVALID_MESSAGE);
     }
   };
 
@@ -364,7 +364,7 @@ const FarmerOnboardingProcess = ({ onGoBack }: FarmerOnboardingProcessProps) => 
     const profilePhoneNumber =
       UpdateProfileFormData.phoneNumber || formData.phoneNumber || "";
     if (!validatePhoneNumber(profilePhoneNumber)) {
-      toast.error("Please enter a valid phone number (11 digits)");
+      toast.error(PHONE_NUMBER_INVALID_MESSAGE);
       return;
     }
 
@@ -457,7 +457,7 @@ const FarmerOnboardingProcess = ({ onGoBack }: FarmerOnboardingProcessProps) => 
         return;
       }
       if (!isPhoneNumberValid) {
-        toast.error("Please enter a valid phone number (11 digits)");
+        toast.error(PHONE_NUMBER_INVALID_MESSAGE);
         return;
       }
       if (!formData.pin) {
@@ -916,7 +916,7 @@ const FarmerOnboardingProcess = ({ onGoBack }: FarmerOnboardingProcessProps) => 
                       />
                       {phoneNumberTouched && phoneNumberError && (
                         <p className="text-[14px] text-red-600 mt-1">
-                          Please enter a valid phone number (11 digits)
+                          {PHONE_NUMBER_INVALID_MESSAGE}
                         </p>
                       )}
                     </div>

@@ -58,7 +58,7 @@ const AddSubscriberDrawer: React.FC<AddSubscriberDrawerProps> = ({
   const { isAgent } = useInputFinancingContextOptional();
   const user = useAppSelector(selectUser);
   const [step, setStep] = useState<AddSubscriberStep>('form');
-  const [subscriberKind, setSubscriberKind] = useState<SubscriberKind>('farmer');
+  const [subscriberKind, setSubscriberKind] = useState<SubscriberKind | null>(null);
   const [subscribers, setSubscribers] = useState<SubscriberSelectOption[]>([]);
   const [packages, setPackages] = useState<InputPackageOption[]>([]);
   const [selectedSubscriberUserId, setSelectedSubscriberUserId] = useState<string>('');
@@ -73,7 +73,7 @@ const AddSubscriberDrawer: React.FC<AddSubscriberDrawerProps> = ({
 
   const resetDrawerState = useCallback((): void => {
     setStep('form');
-    setSubscriberKind('farmer');
+    setSubscriberKind(null);
     setSubscribers([]);
     setPackages([]);
     setSelectedSubscriberUserId('');
@@ -112,7 +112,11 @@ const AddSubscriberDrawer: React.FC<AddSubscriberDrawerProps> = ({
   }, [businessCode]);
 
   const loadSubscribers = useCallback(async (): Promise<void> => {
-    if (!businessCode) return;
+    if (!businessCode || !subscriberKind) {
+      setSubscribers([]);
+      setSubscribersLoading(false);
+      return;
+    }
     setSubscribersLoading(true);
     try {
       if (isAgent) {
@@ -157,7 +161,10 @@ const AddSubscriberDrawer: React.FC<AddSubscriberDrawerProps> = ({
   }, [isOpen, businessCode, loadSubscribers, loadPackages]);
 
   const filteredPackages = useMemo(
-    () => filterPackagesForSubscriberKind(packages, subscriberKind),
+    () =>
+      subscriberKind == null
+        ? []
+        : filterPackagesForSubscriberKind(packages, subscriberKind),
     [packages, subscriberKind],
   );
 
@@ -183,6 +190,7 @@ const AddSubscriberDrawer: React.FC<AddSubscriberDrawerProps> = ({
 
   const canContinue =
     Boolean(businessCode) &&
+    subscriberKind != null &&
     selectedSubscriberUserId.trim() !== '' &&
     selectedPackageId > 0 &&
     !subscribersLoading &&
@@ -198,7 +206,7 @@ const AddSubscriberDrawer: React.FC<AddSubscriberDrawerProps> = ({
   };
 
   const handleContinue = async (): Promise<void> => {
-    if (!businessCode || !canContinue) return;
+    if (!businessCode || !subscriberKind || !canContinue) return;
 
     setDetailLoading(true);
     try {
@@ -218,7 +226,9 @@ const AddSubscriberDrawer: React.FC<AddSubscriberDrawerProps> = ({
   };
 
   const handleSubmit = async (): Promise<void> => {
-    if (!businessCode || !selectedSubscriberUserId || selectedPackageId <= 0) return;
+    if (!businessCode || !subscriberKind || !selectedSubscriberUserId || selectedPackageId <= 0) {
+      return;
+    }
 
     setIsSubmitting(true);
     try {
@@ -327,17 +337,22 @@ const AddSubscriberDrawer: React.FC<AddSubscriberDrawerProps> = ({
                     id="select-subscriber"
                     value={selectedSubscriberUserId}
                     onChange={(event) => setSelectedSubscriberUserId(event.target.value)}
-                    className={FIELD_SELECT_CLASS}
+                    disabled={subscriberKind == null}
+                    className={`${FIELD_SELECT_CLASS} ${
+                      selectedSubscriberUserId === '' ? 'text-[#9ca3af]' : ''
+                    }`}
                   >
                     <option value="">Select</option>
                     {subscriberOptions.map((option) => (
-                      <option key={option.value} value={option.value}>
+                      <option key={option.value} value={option.value} className="text-[#1e1e1e]">
                         {option.label}
                       </option>
                     ))}
                   </select>
                 )}
-                {!subscribersLoading && subscriberOptions.length === 0 ? (
+                {subscriberKind != null &&
+                !subscribersLoading &&
+                subscriberOptions.length === 0 ? (
                   <p className="mt-1 text-[12px] text-[#9ca3af]">
                     No {subscriberKind === 'farmer' ? 'farmers' : 'memberships'} found.
                   </p>
@@ -362,17 +377,22 @@ const AddSubscriberDrawer: React.FC<AddSubscriberDrawerProps> = ({
                         event.target.value === '' ? 0 : Number(event.target.value),
                       );
                     }}
-                    className={FIELD_SELECT_CLASS}
+                    disabled={subscriberKind == null}
+                    className={`${FIELD_SELECT_CLASS} ${
+                      selectedPackageId <= 0 ? 'text-[#9ca3af]' : ''
+                    }`}
                   >
                     <option value="">Select</option>
                     {filteredPackages.map((pkg) => (
-                      <option key={pkg.id} value={pkg.id}>
+                      <option key={pkg.id} value={pkg.id} className="text-[#1e1e1e]">
                         {pkg.name}
                       </option>
                     ))}
                   </select>
                 )}
-                {!packagesLoading && filteredPackages.length === 0 ? (
+                {subscriberKind != null &&
+                !packagesLoading &&
+                filteredPackages.length === 0 ? (
                   <p className="mt-1 text-[12px] text-[#9ca3af]">
                     No compatible active packages found.
                   </p>

@@ -161,21 +161,31 @@ export type GetSubscribersForInputFinancingResponse = {
     succeeded: boolean;
     message: string;
     data: {
+        roi: number;
         packageId: number;
         subscriptionId: number;
         subscriberUserId: string;
         subscriberName: string;
         subscriptionType: number;
+        subscriptionTypeName: string;
+        riskLevel: string;
         createdBy: string;
         location: string;
         packageName: string;
+        repaymentMethod: string;
+        commitmentBalance: number;
         commitmentValue: number;
         totalFinancingValue: number;
         subscribedOn: string;
+        rejectedOn: string;
         commitmentStatus: string;
-        status: number;
+        subscriptionStatus: string;
+        subscriptionStatusName: string;
         commitment: number | null;
         repayment: number | null;
+        totalRepaymentValue: number;
+        repaymentBalance: number;
+        commitmentPaid: number;
     }[];
     code: string;
     traceId: string;
@@ -210,6 +220,9 @@ export type GetSubscriptionDetailForInputFinancingResponse = {
             enrollmentDate: string;
             package: string;
             warehouseAssigned: string;
+            releaseDate?: string;
+            completionDate?: string;
+            totalDuration?: string;
         },
         package: {
 
@@ -243,7 +256,23 @@ export type GetSubscriptionDetailForInputFinancingResponse = {
             amountPaid: number;
             paymentMethod: string;
             recordedBy: string;
-        }[]
+        }[],
+        /** Completed-status installment schedule when provided by the API. */
+        repaymentBreakdown?: {
+            installment: number;
+            dueDate: string;
+            amount: number;
+            gracePeriod: string;
+        }[] | null,
+        /** Completed-status ledger entries when provided by the API. */
+        ledgerHistory?: {
+            date: string;
+            type: string;
+            channel: string;
+            amount: number;
+            balanceAfter: number;
+            receiptUrl?: string | null;
+        }[] | null,
     },
     code: string;
     traceId: string;

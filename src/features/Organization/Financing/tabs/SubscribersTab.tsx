@@ -20,13 +20,11 @@ import {
 } from '../data/inputFinancingMockData';
 import {
   EXPORT_FORMAT_OPTIONS,
-  formatInputFinancingCurrency,
-  formatInputFinancingDate,
-  formatSubscriptionTypeLabel,
   getSubscriberStatusTone,
   SUBSCRIBER_STATUS_LABELS,
   SUBSCRIBER_STATUS_TO_VIEW_TYPE,
 } from '../utils/inputFinancingHelpers';
+import { getSubscriberListCellValue } from '../utils/subscriberListTableCells';
 
 import StatusBadge from '@/components/common/StatusBadge';
 import TablePagination from '@/components/common/TablePagination';
@@ -40,6 +38,7 @@ import type { GetSubscribersForInputFinancingResponse } from '@/services/organiz
 import { selectBusinessCode } from '@/states/slices/businessReducer';
 import { downloadFileFromResponse } from '@/utils/downloadFileFromResponse';
 import { ExportFormat } from '@/utils/functions/Enums';
+import { getApiErrorMessage } from '@/utils/getApiErrorMessage';
 
 type SubscriberRow = GetSubscribersForInputFinancingResponse['data'][number];
 
@@ -68,7 +67,6 @@ const SubscribersTab: React.FC<SubscribersTabProps> = ({
   const { pov, isAgent, getSubscriberDetailPath } = useInputFinancingContextOptional();
   const statusDescriptions = useMemo(() => getSubscriberStatusDescriptions(pov), [pov]);
   const statusTabs = useMemo(() => getSubscriberStatusTabs(pov), [pov]);
-  const tableColumns = useMemo(() => getSubscriberTableColumns(pov), [pov]);
 
   const [activeStatusTab, setActiveStatusTab] = useState<SubscriberStatusTab>('pending-approval');
   const [subscribers, setSubscribers] = useState<SubscriberRow[]>([]);
@@ -82,6 +80,10 @@ const SubscribersTab: React.FC<SubscribersTabProps> = ({
   const [reviewSubscriberName, setReviewSubscriberName] = useState<string>('');
   const [paymentRow, setPaymentRow] = useState<SubscriberRow | null>(null);
   const pageSize = 10;
+  const tableColumns = useMemo(
+    () => getSubscriberTableColumns(pov, activeStatusTab),
+    [pov, activeStatusTab],
+  );
 
   const isAddSubscriberOpen = addSubscriberOpen ?? internalAddSubscriberOpen;
 
@@ -108,7 +110,7 @@ const SubscribersTab: React.FC<SubscribersTabProps> = ({
         pageSize,
       });
       if (!response.succeeded) {
-        setError(response.message || 'Unable to load subscribers.');
+        setError(response.message.trim() || 'Unable to load subscribers.');
         setSubscribers([]);
         setTotalPages(1);
         return;
@@ -119,7 +121,7 @@ const SubscribersTab: React.FC<SubscribersTabProps> = ({
       );
     } catch (fetchError) {
       console.error('Failed to fetch input financing subscribers', fetchError);
-      setError('Unable to load subscribers.');
+      setError(getApiErrorMessage(fetchError, 'Unable to load subscribers.'));
       setSubscribers([]);
       setTotalPages(1);
     } finally {
@@ -156,6 +158,7 @@ const SubscribersTab: React.FC<SubscribersTabProps> = ({
           SUBSCRIBER_STATUS_LABELS[activeStatusTab],
           `${activeStatusTab}_subscriptions`,
           pov,
+          activeStatusTab,
         );
         toast.success('Export downloaded.');
       } catch (exportError) {
@@ -193,6 +196,7 @@ const SubscribersTab: React.FC<SubscribersTabProps> = ({
           packageName: row.packageName,
           subscriberUserId: row.subscriberUserId,
           subscribedOn: row.subscribedOn,
+          rejectedOn: row.rejectedOn,
         },
       },
     );
@@ -207,55 +211,49 @@ const SubscribersTab: React.FC<SubscribersTabProps> = ({
     row: SubscriberRow,
     index: number,
   ): React.ReactNode => {
-    switch (columnId) {
-      case 'sn':
-        return (pageNumber - 1) * pageSize + index + 1;
-      case 'subscriberName':
-        return <span className="text-[#1e1e1e]">{row.subscriberName}</span>;
-      case 'type':
-        return formatSubscriptionTypeLabel(row.subscriptionType);
-      case 'createdBy':
-        return row.createdBy;
-      case 'location':
-        return row.location;
-      case 'package':
-        return row.packageName;
-      case 'commitment':
-        return formatInputFinancingCurrency(row.commitmentValue);
-      case 'totalFinancing':
-        return formatInputFinancingCurrency(row.totalFinancingValue);
-      case 'dateSubmitted':
-        return formatInputFinancingDate(row.subscribedOn);
-      case 'status':
-        return <StatusBadge label={statusLabel} tone={statusTone} />;
-      case 'action':
-        return (
-          <TableRowActionMenu
-            tabType="subscribers"
-            onView={() => handleViewSubscriber(row)}
-            onReview={
-              isAgent && activeStatusTab === 'pending-approval'
-                ? () => {
-                    setReviewSubscriptionId(row.subscriptionId);
-                    setReviewSubscriberName(row.subscriberName);
-                  }
-                : undefined
-            }
-            onInitiatePayment={
-              isAgent && activeStatusTab === 'pending-commitment'
-                ? () => setPaymentRow(row)
-                : undefined
-            }
-            initiatePaymentLabel={
-              isAgent && activeStatusTab === 'pending-commitment'
-                ? 'Collect Commitment'
-                : undefined
-            }
-          />
-        );
-      default:
-        return '—';
+    if (columnId === 'status') {
+      return <StatusBadge label={statusLabel} tone={statusTone} />;
     }
+
+    if (columnId === 'action') {
+      return (
+        <TableRowActionMenu
+          tabType="subscribers"
+          onView={() => handleViewSubscriber(row)}
+          onReview={
+            isAgent && activeStatusTab === 'pending-approval'
+              ? () => {
+                setReviewSubscriptionId(row.subscriptionId);
+                setReviewSubscriberName(row.subscriberName);
+              }
+              : undefined
+          }
+          onInitiatePayment={
+            isAgent && activeStatusTab === 'pending-commitment'
+              ? () => setPaymentRow(row)
+              : undefined
+          }
+          initiatePaymentLabel={
+            isAgent && activeStatusTab === 'pending-commitment'
+              ? 'Collect Commitment'
+              : undefined
+          }
+        />
+      );
+    }
+
+    if (columnId === 'subscriberName') {
+      return (
+        <span className="text-[#1e1e1e]">
+          {getSubscriberListCellValue(columnId, row)}
+        </span>
+      );
+    }
+
+    return getSubscriberListCellValue(columnId, row, {
+      serialNumber: (pageNumber - 1) * pageSize + index + 1,
+      statusLabel,
+    });
   };
 
   const getCellClassName = (columnId: SubscriberTableColumnId): string => {
@@ -265,15 +263,24 @@ const SubscribersTab: React.FC<SubscribersTabProps> = ({
     if (columnId === 'createdBy' || columnId === 'package') {
       return `${BODY_CELL_CLASS} max-w-[120px] truncate`;
     }
-    if (columnId === 'totalFinancing') {
+    if (
+      columnId === 'totalFinancing' ||
+      columnId === 'inputValue' ||
+      columnId === 'totalRepayable' ||
+      columnId === 'totalRepaid' ||
+      columnId === 'outstandingBalance'
+    ) {
       return `${BODY_CELL_CLASS} max-w-[100px] truncate`;
+    }
+    if (columnId === 'riskLevel') {
+      return `${BODY_CELL_CLASS} text-[#1e1e1e]`;
     }
     return BODY_CELL_CLASS;
   };
 
   return (
     <div className="bg-white">
-      <div className="px-4 pt-4">
+      <div className="">
         <InputFinancingTabBar
           items={statusTabs}
           activeTab={activeStatusTab}
@@ -283,7 +290,7 @@ const SubscribersTab: React.FC<SubscribersTabProps> = ({
       </div>
 
       <div className="flex flex-col gap-4 p-4 lg:flex-row lg:items-center lg:justify-between">
-        <p className="text-[16px] font-medium text-[#686868]">
+        <p className="text-[13px] font-medium text-[#686868]">
           {statusDescriptions[activeStatusTab]}
         </p>
         <div className="flex flex-wrap items-center gap-3">
@@ -390,8 +397,8 @@ const SubscribersTab: React.FC<SubscribersTabProps> = ({
         subscriberName={paymentRow?.subscriberName}
         packageName={paymentRow?.packageName}
         totalCommitmentRequired={paymentRow?.commitmentValue ?? 0}
-        amountPaidSoFar={0}
-        outstandingBalance={paymentRow?.commitmentValue ?? 0}
+        amountPaidSoFar={paymentRow?.commitmentPaid ?? 0}
+        outstandingBalance={paymentRow?.commitmentBalance ?? 0}
         onClose={() => setPaymentRow(null)}
         onSuccess={() => void fetchSubscribers()}
       />

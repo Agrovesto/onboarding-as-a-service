@@ -1,7 +1,5 @@
 export const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-export const phoneNumberRegex = /^\d{11}$/;
 export const pinRegex = /^\d{6}$/;
-export const PHONE_NUMBER_DIGIT_LENGTH = 11;
 
 // validate password
 export const validatePassword = (password: string) => {
@@ -29,17 +27,17 @@ export const validatePassword = (password: string) => {
   return null;
 };
 
-// validate phone number
-export const validatePhoneNumber = (phoneNumber: string) => {
-  return phoneNumberRegex.test(phoneNumber);
-};
+/** @deprecated Import from `@/utils/phoneNumber` — re-exported for existing call sites. */
+export {
+  PHONE_NUMBER_DIGIT_LENGTH,
+  PHONE_NUMBER_INVALID_MESSAGE,
+  PHONE_NUMBER_REQUIRED_MESSAGE,
+  getPhoneNumberValidationMessage,
+  phoneNumberRegex,
+  sanitizePhoneNumber,
+  validatePhoneNumber,
+} from '@/utils/phoneNumber';
 
-export const sanitizePhoneNumber = (
-  phoneNumber: string,
-  maxLength: number = PHONE_NUMBER_DIGIT_LENGTH
-): string => {
-  return phoneNumber.replace(/\D/g, '').slice(0, maxLength);
-};
 export const validateEmail = (email: string) => {
   return emailRegex.test(email);
 };
@@ -47,4 +45,3 @@ export const validateEmail = (email: string) => {
 export const validatePin = (pin: string) => {
   return pinRegex.test(pin);
 };
-

@@ -1,3 +1,5 @@
+import type { SubscriberStatusTab } from '../data/inputFinancingMockData';
+
 import type { InputFinancingPov } from './inputFinancingPov';
 
 /** Column identifiers for the subscribers table. */
@@ -9,9 +11,22 @@ export type SubscriberTableColumnId =
   | 'location'
   | 'package'
   | 'commitment'
+  | 'inputValue'
+  | 'equityPaid'
+  | 'totalRepayable'
+  | 'totalRepaid'
+  | 'outstandingBalance'
+  | 'riskLevel'
+  | 'recoveryMethod'
+  | 'duration'
+  | 'roi'
   | 'totalFinancing'
   | 'dateSubmitted'
   | 'status'
+  | 'commitmentPaid'
+  | 'financingValue'
+  | 'submissionDate'
+  | 'rejectionDate'
   | 'action';
 
 export interface SubscriberTableColumn {
@@ -35,13 +50,80 @@ const ORGANIZATION_SUBSCRIBER_COLUMNS: SubscriberTableColumn[] = [
   { id: 'action', label: 'Action' },
 ];
 
-/** Agent POV columns — simplified table per Figma node 1672:66451. */
-const AGENT_SUBSCRIBER_COLUMNS: SubscriberTableColumn[] = [
+const PENDING_APPROVAL_COLUMNS: SubscriberTableColumn[] = [
   { id: 'sn', label: 'S/n' },
   { id: 'subscriberName', label: 'Subscriber Name' },
   { id: 'type', label: 'Type' },
   { id: 'package', label: 'Package' },
   { id: 'commitment', label: 'Commitment (₦)' },
+  { id: 'action', label: 'Action' },
+];
+
+const PENDING_COMMITMENT_COLUMNS: SubscriberTableColumn[] = [
+  { id: 'sn', label: 'S/n' },
+  { id: 'subscriberName', label: 'Subscriber Name' },
+  { id: 'type', label: 'Type' },
+  { id: 'package', label: 'Package' },
+  { id: 'commitment', label: 'Commitment (₦)' },
+  { id: 'commitmentPaid', label: 'Amount Paid (₦)' },
+  { id: 'action', label: 'Action' },
+];
+
+const COMMITMENT_PAID_COLUMNS: SubscriberTableColumn[] = [
+  { id: 'sn', label: 'S/n' },
+  { id: 'subscriberName', label: 'Subscriber Name' },
+  { id: 'type', label: 'Type' },
+  { id: 'package', label: 'Package' },
+  { id: 'commitment', label: 'Commitment (₦)' },
+  { id: 'commitmentPaid', label: 'Amount Paid (₦)' },
+  { id: 'action', label: 'Action' },
+];
+
+const INPUT_RELEASED_COLUMNS: SubscriberTableColumn[] = [
+  { id: 'sn', label: 'S/n' },
+  { id: 'subscriberName', label: 'Subscriber Name' },
+  { id: 'type', label: 'Type' },
+  { id: 'package', label: 'Package' },
+  { id: 'inputValue', label: 'Input Value' },
+  { id: 'equityPaid', label: 'Equity Paid' },
+  { id: 'outstandingBalance', label: 'Outstanding Balance' },
+  { id: 'riskLevel', label: 'Risk Level' },
+  { id: 'action', label: 'Action' },
+];
+
+const ACTIVE_COLUMNS: SubscriberTableColumn[] = [
+  { id: 'sn', label: 'S/n' },
+  { id: 'subscriberName', label: 'Subscriber Name' },
+  { id: 'type', label: 'Type' },
+  { id: 'package', label: 'Package' },
+  { id: 'inputValue', label: 'Input Value' },
+  { id: 'totalRepayable', label: 'Total Repayable' },
+  { id: 'outstandingBalance', label: 'Outstanding' },
+  { id: 'riskLevel', label: 'Risk Level' },
+  { id: 'action', label: 'Action' },
+];
+
+const COMPLETED_COLUMNS: SubscriberTableColumn[] = [
+  { id: 'sn', label: 'S/n' },
+  { id: 'subscriberName', label: 'Subscriber Name' },
+  { id: 'type', label: 'Type' },
+  { id: 'package', label: 'Package' },
+  { id: 'inputValue', label: 'Input Value' },
+  { id: 'totalRepaid', label: 'Total Repaid' },
+  { id: 'recoveryMethod', label: 'Recovery Meth' },
+  { id: 'duration', label: 'Duration' },
+  { id: 'roi', label: 'ROI' },
+  { id: 'action', label: 'Action' },
+];
+
+const REJECTED_COLUMNS: SubscriberTableColumn[] = [
+  { id: 'sn', label: 'S/n' },
+  { id: 'subscriberName', label: 'Subscriber Name' },
+  { id: 'type', label: 'Type' },
+  { id: 'package', label: 'Package' },
+  { id: 'financingValue', label: 'Financing Value' },
+  { id: 'submissionDate', label: 'Submission Date' },
+  { id: 'rejectionDate', label: 'Rejection Date' },
   { id: 'action', label: 'Action' },
 ];
 
@@ -51,8 +133,33 @@ const AGENT_SUBSCRIBER_COLUMNS: SubscriberTableColumn[] = [
  * @param pov - Organization or agent point of view.
  * @returns Ordered column configuration for the subscribers table.
  */
-export const getSubscriberTableColumns = (pov: InputFinancingPov): SubscriberTableColumn[] =>
-  pov === 'agent' ? AGENT_SUBSCRIBER_COLUMNS : ORGANIZATION_SUBSCRIBER_COLUMNS;
+export const getSubscriberTableColumns = (
+  pov: InputFinancingPov,
+  activeStatusTab?: SubscriberStatusTab,
+): SubscriberTableColumn[] => {
+  if (activeStatusTab === 'pending-approval') {
+    return PENDING_APPROVAL_COLUMNS;
+  }
+  if (activeStatusTab === 'pending-commitment') {
+    return PENDING_COMMITMENT_COLUMNS;
+  }
+  if (activeStatusTab === 'commitment-paid') {
+    return COMMITMENT_PAID_COLUMNS;
+  }
+  if (activeStatusTab === 'input-released') {
+    return INPUT_RELEASED_COLUMNS;
+  }
+  if (activeStatusTab === 'active') {
+    return ACTIVE_COLUMNS;
+  }
+  if (activeStatusTab === 'completed') {
+    return COMPLETED_COLUMNS;
+  }
+  if (activeStatusTab === 'rejected') {
+    return REJECTED_COLUMNS;
+  }
+  return pov === 'agent' ? PENDING_APPROVAL_COLUMNS : ORGANIZATION_SUBSCRIBER_COLUMNS;
+};
 
 /**
  * Returns PDF/export header labels for the subscribers table.
@@ -60,7 +167,10 @@ export const getSubscriberTableColumns = (pov: InputFinancingPov): SubscriberTab
  * @param pov - Organization or agent point of view.
  * @returns Ordered export column headers (excludes Action).
  */
-export const getSubscriberExportHeaders = (pov: InputFinancingPov): string[] =>
-  getSubscriberTableColumns(pov)
+export const getSubscriberExportHeaders = (
+  pov: InputFinancingPov,
+  activeStatusTab?: SubscriberStatusTab,
+): string[] =>
+  getSubscriberTableColumns(pov, activeStatusTab)
     .filter((column) => column.id !== 'action')
     .map((column) => column.label);

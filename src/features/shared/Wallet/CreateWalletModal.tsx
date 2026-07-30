@@ -1,6 +1,6 @@
 /* eslint-disable @typescript-eslint/no-unnecessary-condition */
 /* eslint-disable jsx-a11y/click-events-have-key-events */
-import { ArrowRight, CheckCircle2, ChevronDown, Pencil, PlusCircle, Wallet } from 'lucide-react';
+import { CheckCircle2, ChevronDown } from 'lucide-react';
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import toast from 'react-hot-toast';
 import { useSelector } from 'react-redux';
@@ -8,9 +8,7 @@ import { useNavigate } from 'react-router-dom';
 
 import { Provider_Icon_Paga, Provider_Icon_Palmpay, Provider_Icon_Etranzact, Provider_Icon_Momo, Provider_Icon_Opay, Total_Wallet_Balance_Icon } from '@/assets/images';
 import { Wallet_Stack_Icon, Pencil_Edit_02_Icon, Wallet_02_Icon } from '@/components/iconSvgs';
-import Drawer from '@/components/ui/Drawer';
 import Modal from '@/components/ui/modal';
-import { agentManagementApis } from '@/services/agent';
 import { AgentWalletListItem } from '@/services/agent/type';
 import type { CreateFarmerWalletPayload } from '@/services/farmer/type';
 import { sharedApis } from '@/services/shared';
@@ -105,13 +103,12 @@ function PinBoxes({ value, onChange, ariaLabel }: PinBoxesProps) {
           return (
             <div
               key={i}
-              className={`flex h-12 w-12 items-center justify-center rounded-[12px] border text-[16px] font-medium text-[#1e1e1e] transition-shadow ${
-                isActive
-                  ? 'border-[#059669] ring-2 ring-[#059669]/30'
-                  : char !== undefined
-                    ? 'border-[#059669]'
-                    : 'border-[#e4e4e6]'
-              }`}
+              className={`flex h-12 w-12 items-center justify-center rounded-[12px] border text-[16px] font-medium text-[#1e1e1e] transition-shadow ${isActive
+                ? 'border-[#059669] ring-2 ring-[#059669]/30'
+                : char !== undefined
+                  ? 'border-[#059669]'
+                  : 'border-[#e4e4e6]'
+                }`}
             >
               {char !== undefined ? (isRevealed ? char : '•') : ''}
             </div>
@@ -184,12 +181,6 @@ const CreateWalletModal = ({ isOpen, onClose, onSuccess }: CreateWalletModalProp
     return map[walletType?.toUpperCase() ?? ''] ?? walletType ?? 'Wallet';
   }
 
-  function walletDisplayName(w: AgentWalletListItem): string {
-    const name = w.providerName.trim();
-    if (name && name.length > 0) return name;
-    if (w.walletType?.trim()) return walletTypeDisplayName(w.walletType);
-    return 'Wallet';
-  }
 
   useEffect(() => {
     const loadProviders = async () => {
@@ -331,322 +322,322 @@ const CreateWalletModal = ({ isOpen, onClose, onSuccess }: CreateWalletModalProp
 
   return (
     <>
-    <Modal isOpen={isOpen} onClose={handleClose}>
-      <div className={`p-4 ${ step==2 ?" max-h-[calc(100vh-64px)] overflow-y-auto [scrollbar-width:thin] [scrollbar-color:#E4E4E6_transparent] [&::-webkit-scrollbar]:w-1 [&::-webkit-scrollbar-track]:bg-transparent [&::-webkit-scrollbar-thumb]:bg-[#E4E4E6] [&::-webkit-scrollbar-thumb]:rounded-full hover:[&::-webkit-scrollbar-thumb]:bg-[#686868]": ''}`}>
-        {step === 1 && (
-          <>
-            <div className="flex flex-col items-center py-6 gap-1">
-              <div className="p-1 bg-[#22FFB90D] rounded-2xl mb-2">
-                <div className="p-3 bg-white border-[1.3px] border-[#008F62] rounded-2xl drop-shadow-[0px_1px_4px_2px_rgba(0,0,0,0.02)]">
-                  <Wallet_Stack_Icon color="#008F62" className='w-6 h-6' />
+      <Modal isOpen={isOpen} onClose={handleClose}>
+        <div className={`p-4 ${step == 2 ? " max-h-[calc(100vh-64px)] overflow-y-auto [scrollbar-width:thin] [scrollbar-color:#E4E4E6_transparent] [&::-webkit-scrollbar]:w-1 [&::-webkit-scrollbar-track]:bg-transparent [&::-webkit-scrollbar-thumb]:bg-[#E4E4E6] [&::-webkit-scrollbar-thumb]:rounded-full hover:[&::-webkit-scrollbar-thumb]:bg-[#686868]" : ''}`}>
+          {step === 1 && (
+            <>
+              <div className="flex flex-col items-center py-6 gap-1">
+                <div className="p-1 bg-[#22FFB90D] rounded-2xl mb-2">
+                  <div className="p-3 bg-white border-[1.3px] border-[#008F62] rounded-2xl drop-shadow-[0px_1px_4px_2px_rgba(0,0,0,0.02)]">
+                    <Wallet_Stack_Icon color="#008F62" className='w-6 h-6' />
+                  </div>
+                </div>
+                <h2 className="text-[#1e1e1e] text-[18px] font-semibold">Create Wallet</h2>
+                <p className="text-[#686868] text-[13px] mt-1 mb-4">Choose a wallet provider to get started.</p>
+              </div>
+              <div className='bg-[#FCFCFC] -mx-4 p-4'>
+                <label className="block text-[#686868] text-[13px] font-medium mb-2">Wallet Provider</label>
+                <div className="relative">
+                  <button
+                    type="button"
+                    onClick={() => setProviderDropdownOpen((open) => !open)}
+                    className="w-full flex items-center justify-between px-4 py-3 border border-[#e4e4e6] rounded-[12px] text-left text-[13px] text-[#1e1e1e] bg-white"
+                    aria-haspopup="listbox"
+                    aria-expanded={providerDropdownOpen}
+                  >
+                    <span>{provider ? provider.name : 'Select Wallet Provider'}</span>
+                    <ChevronDown className="w-4 h-4 text-[#686868]" />
+                  </button>
+                  {providerDropdownOpen && (
+                    <ul
+                      className="absolute z-10 mt-1 w-full border border-[#e4e4e6] rounded-[12px] bg-white shadow-lg max-h-48 overflow-auto"
+                      role="listbox"
+                    >
+                      {(walletProviders ?? []).map((opt: WalletProvider) => (
+                        <li
+                          key={opt.providerId}
+                          role="option"
+                          aria-selected={provider?.code === opt.code}
+                          onClick={() => {
+                            setProvider(opt);
+                            setProviderDropdownOpen(false);
+                          }}
+                          className="px-4 py-3 text-[13px] text-[#1e1e1e] hover:bg-[#f1f1f3] cursor-pointer"
+                        >
+                          {opt.name}
+                        </li>
+                      ))}
+                    </ul>
+                  )}
                 </div>
               </div>
-              <h2 className="text-[#1e1e1e] text-[18px] font-semibold">Create Wallet</h2>
-              <p className="text-[#686868] text-[13px] mt-1 mb-4">Choose a wallet provider to get started.</p>
-            </div>
-            <div className='bg-[#FCFCFC] -mx-4 p-4'>
-              <label className="block text-[#686868] text-[13px] font-medium mb-2">Wallet Provider</label>
-              <div className="relative">
+              <div className="flex gap-2 mt-6">
                 <button
                   type="button"
-                  onClick={() => setProviderDropdownOpen((open) => !open)}
-                  className="w-full flex items-center justify-between px-4 py-3 border border-[#e4e4e6] rounded-[12px] text-left text-[13px] text-[#1e1e1e] bg-white"
-                  aria-haspopup="listbox"
-                  aria-expanded={providerDropdownOpen}
+                  onClick={handleClose}
+                  className="flex-1 px-4 py-3 border border-[#e4e4e6] rounded-[16px] text-[#686868] text-[14px] font-medium"
                 >
-                  <span>{provider ? provider.name : 'Select Wallet Provider'}</span>
-                  <ChevronDown className="w-4 h-4 text-[#686868]" />
+                  Cancel
                 </button>
-                {providerDropdownOpen && (
-                  <ul
-                    className="absolute z-10 mt-1 w-full border border-[#e4e4e6] rounded-[12px] bg-white shadow-lg max-h-48 overflow-auto"
-                    role="listbox"
-                  >
-                    {(walletProviders ?? []).map((opt: WalletProvider) => (
-                      <li
-                        key={opt.providerId}
-                        role="option"
-                        aria-selected={provider?.code === opt.code}
-                        onClick={() => {
-                          setProvider(opt);
-                          setProviderDropdownOpen(false);
-                        }}
-                        className="px-4 py-3 text-[13px] text-[#1e1e1e] hover:bg-[#f1f1f3] cursor-pointer"
-                      >
-                        {opt.name}
-                      </li>
-                    ))}
-                  </ul>
-                )}
+                <button
+                  type="button"
+                  onClick={() => void setStep(2)}
+                  disabled={!canContinueStep1}
+                  className="flex-1 px-4 py-3 bg-[#059669] text-white rounded-[16px] text-[14px] font-medium disabled:opacity-50 disabled:cursor-not-allowed"
+                >
+                  Continue
+                </button>
               </div>
-            </div>
-            <div className="flex gap-2 mt-6">
-              <button
-                type="button"
-                onClick={handleClose}
-                className="flex-1 px-4 py-3 border border-[#e4e4e6] rounded-[16px] text-[#686868] text-[14px] font-medium"
-              >
-                Cancel
-              </button>
-              <button
-                type="button"
-                onClick={() => void setStep(2)}
-                disabled={!canContinueStep1}
-                className="flex-1 px-4 py-3 bg-[#059669] text-white rounded-[16px] text-[14px] font-medium disabled:opacity-50 disabled:cursor-not-allowed"
-              >
-                Continue
-              </button>
-            </div>
-          </>
-        )}
+            </>
+          )}
 
-        {step === 2 && (
-          <>
-            <div className="flex flex-col items-center py-6 gap-1">
-              <div className="bg-white border-[1.3px] rounded-2xl overflow-hidden drop-shadow-[0px_1px_4px_2px_rgba(0,0,0,0.02)]">
-                {
-                  getWalletProviderIconSrc(provider?.name || '') ?
-                  <img 
-                    src={getWalletProviderIconSrc(provider?.name || '') || ''} 
-                    alt={provider?.name || ''} 
-                    className="w-16 h-16 object-contain"
+          {step === 2 && (
+            <>
+              <div className="flex flex-col items-center py-6 gap-1">
+                <div className="bg-white border-[1.3px] rounded-2xl overflow-hidden drop-shadow-[0px_1px_4px_2px_rgba(0,0,0,0.02)]">
+                  {
+                    getWalletProviderIconSrc(provider?.name || '') ?
+                      <img
+                        src={getWalletProviderIconSrc(provider?.name || '') || ''}
+                        alt={provider?.name || ''}
+                        className="w-16 h-16 object-contain"
+                      />
+                      :
+                      <div className="p-3 bg-white border-[1.3px] border-[#008F62] rounded-2xl drop-shadow-[0px_1px_4px_2px_rgba(0,0,0,0.02)]">
+                        <Wallet_02_Icon color="#008F62" className='w-6 h-6' />
+                      </div>
+                  }
+                </div>
+                <h2 className="text-[#1e1e1e] text-[18px] font-semibold">
+                  Create {provider?.name ?? 'Wallet'} Wallet
+                </h2>
+                <p className="text-[#686868] text-[13px] mt-1 mb-4">
+                  Enter your details exactly as registered with {provider?.name ?? 'the provider'}.
+                </p>
+              </div>
+              <div className="space-y-4 bg-[#FCFCFC] -mx-4 p-4">
+                <div>
+                  <label className="block text-[#686868] text-[13px] font-medium mb-2">Registered Phone Number</label>
+                  <input
+                    type="tel"
+                    value={phone}
+                    onChange={(e) => setPhone(e.target.value)}
+                    placeholder="e.g. 08012345678"
+                    className="w-full px-4 py-3 border border-[#e4e4e6] rounded-[12px] text-[13px] text-[#1e1e1e] outline-none focus:border-[#059669] focus:ring-1 focus:ring-[#059669]"
+                    aria-label="Phone number"
                   />
-                  :
-                  <div className="p-3 bg-white border-[1.3px] border-[#008F62] rounded-2xl drop-shadow-[0px_1px_4px_2px_rgba(0,0,0,0.02)]">
-                    <Wallet_02_Icon color="#008F62" className='w-6 h-6' />
-                  </div>
-                }
-              </div>
-              <h2 className="text-[#1e1e1e] text-[18px] font-semibold">
-                Create {provider?.name ?? 'Wallet'} Wallet
-              </h2>
-              <p className="text-[#686868] text-[13px] mt-1 mb-4">
-                Enter your details exactly as registered with {provider?.name ?? 'the provider'}.
-              </p>
-            </div>
-            <div className="space-y-4 bg-[#FCFCFC] -mx-4 p-4">
-              <div>
-                <label className="block text-[#686868] text-[13px] font-medium mb-2">Registered Phone Number</label>
-                <input
-                  type="tel"
-                  value={phone}
-                  onChange={(e) => setPhone(e.target.value)}
-                  placeholder="e.g. 08012345678"
-                  className="w-full px-4 py-3 border border-[#e4e4e6] rounded-[12px] text-[13px] text-[#1e1e1e] outline-none focus:border-[#059669] focus:ring-1 focus:ring-[#059669]"
-                  aria-label="Phone number"
-                />
-              </div>
-              <div>
-                <label className="block text-[#686868] text-[13px] font-medium mb-2">Full Name</label>
-                <input
-                  type="text"
-                  value={fullName}
-                  onChange={(e) => setFullName(e.target.value)}
-                  placeholder="As on ID"
-                  className="w-full px-4 py-3 border border-[#e4e4e6] rounded-[12px] text-[13px] text-[#1e1e1e] outline-none focus:border-[#059669] focus:ring-1 focus:ring-[#059669]"
-                  aria-label="Full name"
-                />
-              </div>
-              <div>
-                <label className="block text-[#686868] text-[13px] font-medium mb-2">National Identification Number (NIN)</label>
-                <input
-                  type="text"
-                  inputMode="numeric"
-                  pattern="[0-9]*"
-                  value={nin}
-                  onChange={(e) => setNin(sanitizeNinBvnDigits(e.target.value))}
+                </div>
+                <div>
+                  <label className="block text-[#686868] text-[13px] font-medium mb-2">Full Name</label>
+                  <input
+                    type="text"
+                    value={fullName}
+                    onChange={(e) => setFullName(e.target.value)}
+                    placeholder="As on ID"
+                    className="w-full px-4 py-3 border border-[#e4e4e6] rounded-[12px] text-[13px] text-[#1e1e1e] outline-none focus:border-[#059669] focus:ring-1 focus:ring-[#059669]"
+                    aria-label="Full name"
+                  />
+                </div>
+                <div>
+                  <label className="block text-[#686868] text-[13px] font-medium mb-2">National Identification Number (NIN)</label>
+                  <input
+                    type="text"
+                    inputMode="numeric"
+                    pattern="[0-9]*"
+                    value={nin}
+                    onChange={(e) => setNin(sanitizeNinBvnDigits(e.target.value))}
 
-                  placeholder="11-digit NIN"
-                  className="w-full px-4 py-3 border border-[#e4e4e6] rounded-[12px] text-[13px] text-[#1e1e1e] outline-none focus:border-[#059669] focus:ring-1 focus:ring-[#059669]"
-                  aria-label="NIN"
-                />
-              </div>
-              <div>
-                <label className="block text-[#686868] text-[13px] font-medium mb-2">Date of Birth</label>
-                <input
-                  type="date"
-                  value={dob}
-                  onChange={(e) => setDob(e.target.value)}
-                  className="dob-input w-full px-4 py-3 border border-[#e4e4e6] rounded-[12px] text-[13px] text-[#1e1e1e] outline-none focus:border-[#059669] focus:ring-1 focus:ring-[#059669]"
-                  aria-label="Date of birth"
-                />
-              </div>
-              <div>
-                <label className="block text-[#686868] text-[13px] font-medium mb-2">Transaction PIN</label>
-                <PinBoxes value={transactionPin} onChange={setTransactionPin} ariaLabel="Transaction PIN" />
-                <p className="text-[#989898] text-[12px] mt-1">Use 4 digits for wallet transactions.</p>
-              </div>
-              <div>
-                <label className="block text-[#686868] text-[13px] font-medium mb-2">Confirm Transaction PIN</label>
-                <PinBoxes value={confirmPin} onChange={setConfirmPin} ariaLabel="Confirm transaction PIN" />
-                {confirmPin.length === PIN_LENGTH && !pinsMatch && (
-                  <p className="text-red-500 text-[12px] mt-1">PINs do not match.</p>
-                )}
-              </div>
-            </div>
-            <div className="flex gap-2 mt-6">
-              <button
-                type="button"
-                onClick={() => setStep(1)}
-                className="flex-1 px-4 py-3 border border-[#e4e4e6] rounded-[16px] text-[#686868] text-[14px] font-medium"
-              >
-                Back
-              </button>
-              <button
-                type="button"
-                onClick={() => setStep(3)}
-                disabled={!canContinueStep2}
-                className="flex-1 px-4 py-3 bg-[#059669] text-white rounded-[16px] text-[14px] font-medium disabled:opacity-50 disabled:cursor-not-allowed"
-              >
-                Continue
-              </button>
-            </div>
-          </>
-        )}
-
-        {step === 3 && (
-          <>
-            <div className="flex flex-col items-center py-6 gap-1">
-              <div className="p-1 bg-[#22FFB90D] rounded-2xl mb-2">
-                <div className="p-3 bg-white border-[1.3px] border-[#008F62] rounded-2xl drop-shadow-[0px_1px_4px_2px_rgba(0,0,0,0.02)]">
-                  <Wallet_Stack_Icon color="#008F62" className='w-6 h-6' />
+                    placeholder="11-digit NIN"
+                    className="w-full px-4 py-3 border border-[#e4e4e6] rounded-[12px] text-[13px] text-[#1e1e1e] outline-none focus:border-[#059669] focus:ring-1 focus:ring-[#059669]"
+                    aria-label="NIN"
+                  />
+                </div>
+                <div>
+                  <label className="block text-[#686868] text-[13px] font-medium mb-2">Date of Birth</label>
+                  <input
+                    type="date"
+                    value={dob}
+                    onChange={(e) => setDob(e.target.value)}
+                    className="dob-input w-full px-4 py-3 border border-[#e4e4e6] rounded-[12px] text-[13px] text-[#1e1e1e] outline-none focus:border-[#059669] focus:ring-1 focus:ring-[#059669]"
+                    aria-label="Date of birth"
+                  />
+                </div>
+                <div>
+                  <label className="block text-[#686868] text-[13px] font-medium mb-2">Transaction PIN</label>
+                  <PinBoxes value={transactionPin} onChange={setTransactionPin} ariaLabel="Transaction PIN" />
+                  <p className="text-[#989898] text-[12px] mt-1">Use 4 digits for wallet transactions.</p>
+                </div>
+                <div>
+                  <label className="block text-[#686868] text-[13px] font-medium mb-2">Confirm Transaction PIN</label>
+                  <PinBoxes value={confirmPin} onChange={setConfirmPin} ariaLabel="Confirm transaction PIN" />
+                  {confirmPin.length === PIN_LENGTH && !pinsMatch && (
+                    <p className="text-red-500 text-[12px] mt-1">PINs do not match.</p>
+                  )}
                 </div>
               </div>
-              <h2 className="text-[#1e1e1e] text-[18px] font-semibold">Confirm Wallet Details</h2>
+              <div className="flex gap-2 mt-6">
+                <button
+                  type="button"
+                  onClick={() => setStep(1)}
+                  className="flex-1 px-4 py-3 border border-[#e4e4e6] rounded-[16px] text-[#686868] text-[14px] font-medium"
+                >
+                  Back
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setStep(3)}
+                  disabled={!canContinueStep2}
+                  className="flex-1 px-4 py-3 bg-[#059669] text-white rounded-[16px] text-[14px] font-medium disabled:opacity-50 disabled:cursor-not-allowed"
+                >
+                  Continue
+                </button>
+              </div>
+            </>
+          )}
+
+          {step === 3 && (
+            <>
+              <div className="flex flex-col items-center py-6 gap-1">
+                <div className="p-1 bg-[#22FFB90D] rounded-2xl mb-2">
+                  <div className="p-3 bg-white border-[1.3px] border-[#008F62] rounded-2xl drop-shadow-[0px_1px_4px_2px_rgba(0,0,0,0.02)]">
+                    <Wallet_Stack_Icon color="#008F62" className='w-6 h-6' />
+                  </div>
+                </div>
+                <h2 className="text-[#1e1e1e] text-[18px] font-semibold">Confirm Wallet Details</h2>
+              </div>
+              <div className="text-[#686868] text-[13px] mt-1 -mb-4 bg-[#FCFCFC]">
+                <div className="mt-4 p-4 border border-[#e4e4e6] rounded-[12px] bg-[#fafafa] space-y-3">
+                  <div className="flex justify-between text-[13px]">
+                    <span className="text-[#686868] text-sm">Summary</span>
+                    <span className="text-[#1e1e1e] font-medium">
+                      <button
+                        type="button"
+                        onClick={() => setStep(2)}
+                        className="mt-2 flex items-center gap-1 text-[#059669] text-[13px] font-medium"
+                      >
+                        <Pencil_Edit_02_Icon className="w-4 h-4" />
+                      </button>
+                    </span>
+                  </div>
+                  <div className="flex justify-between text-[13px]">
+                    <span className="text-[#686868]">Provider</span>
+                    <span className="text-[#1e1e1e] font-medium">{provider?.name}</span>
+                  </div>
+                  <div className="flex justify-between text-[13px]">
+                    <span className="text-[#686868]">Phone Number</span>
+                    <span className="text-[#1e1e1e] font-medium">{phone}</span>
+                  </div>
+                  <div className="flex justify-between text-[13px]">
+                    <span className="text-[#686868]">Name</span>
+                    <span className="text-[#1e1e1e] font-medium">{fullName}</span>
+                  </div>
+                  <div className="flex justify-between text-[13px]">
+                    <span className="text-[#686868]">NIN</span>
+                    <span className="text-[#1e1e1e] font-medium">{maskNin(nin)}</span>
+                  </div>
+                  <div className="flex justify-between text-[13px]">
+                    <span className="text-[#686868]">Date of birth</span>
+                    <span className="text-[#1e1e1e] font-medium">{dob}</span>
+                  </div>
+                  <div className="flex justify-between text-[13px]">
+                    <span className="text-[#686868]">Transaction PIN</span>
+                    <span className="text-[#1e1e1e] font-medium">••••</span>
+                  </div>
+                </div>
+              </div>
+              <p className="text-[#686868] bg-[#EFEFF3] p-2 rounded-lg text-[12px] mt-8 text-center">
+                Verify all details are accurate to avoid delays in wallet activation.
+              </p>
+              <div className="flex gap-2 mt-6">
+                <button
+                  type="button"
+                  onClick={() => setStep(2)}
+                  className="flex-1 px-4 py-3 border border-[#e4e4e6] rounded-[16px] text-[#686868] text-[14px] font-medium"
+                >
+                  Back
+                </button>
+                <button
+                  type="button"
+                  onClick={() => void handleCreate()}
+                  disabled={submitting}
+                  className="flex-1 px-4 py-3 bg-[#059669] text-white rounded-[16px] text-[14px] font-medium disabled:opacity-50"
+                >
+                  {submitting ? 'Creating…' : 'Create Wallet'}
+                </button>
+              </div>
+            </>
+          )}
+        </div>
+      </Modal>
+
+      <Modal
+        width="539px"
+        isOpen={isSuccessModalOpen}
+        onClose={reset}
+      >
+        <div
+          className="flex flex-col overflow-hidden rounded-[16px] xborder border-[#d5d5d9] bg-white mt-6"
+          role="status"
+          aria-live="polite"
+        >
+          <div className="relative border-b border-[#efeff3] bg-white px-4 pb-8 pt-10">
+            <div className="flex flex-col items-center gap-6 text-center">
+              <div
+                className="flex size-[55px] shrink-0 items-center justify-center rounded-[16px] border-[1.3px] border-[#008f62] bg-white shadow-[0px_0px_4px_0px_rgba(0,0,0,0.1),0px_0px_0px_7.532px_rgba(34,255,185,0.05)]"
+                aria-hidden
+              >
+                <CheckCircle2 className="size-6 text-[#008f62]" strokeWidth={2} />
+              </div>
+              <div className="flex w-full flex-col gap-2">
+                <h2 className="text-[16px] font-semibold leading-[1.2] text-[#1e1e1e]">
+                  Created Successfully
+                </h2>
+                <p className="text-[13px] font-normal leading-[1.2] text-[#686868]">
+                  Your {provider?.name ?? 'wallet'} wallet is now active and ready to use.
+                </p>
+              </div>
             </div>
-            <div className="text-[#686868] text-[13px] mt-1 -mb-4 bg-[#FCFCFC]">
-              <div className="mt-4 p-4 border border-[#e4e4e6] rounded-[12px] bg-[#fafafa] space-y-3">
-                <div className="flex justify-between text-[13px]">
-                  <span className="text-[#686868] text-sm">Summary</span>
-                  <span className="text-[#1e1e1e] font-medium">
-                    <button
-                      type="button"
-                      onClick={() => setStep(2)}
-                      className="mt-2 flex items-center gap-1 text-[#059669] text-[13px] font-medium"
-                    >
-                      <Pencil_Edit_02_Icon className="w-4 h-4" />
-                    </button>
+          </div>
+
+          {/* Account details — Figma S200 card on #fcfcfc */}
+          <div className="bg-[#fcfcfc] p-4">
+            <div className="rounded-[16px] border border-[#efeff3] bg-white p-4">
+              <div className="flex flex-col gap-4 text-[13px] leading-[1.2]">
+                <div className="flex w-full items-center justify-between gap-3">
+                  <span className="shrink-0 text-[#686868]">Account Name</span>
+                  <span className="min-w-0 text-right font-normal text-[#1e1e1e]">
+                    {displayAccountName}
                   </span>
                 </div>
-                <div className="flex justify-between text-[13px]">
-                  <span className="text-[#686868]">Provider</span>
-                  <span className="text-[#1e1e1e] font-medium">{provider?.name}</span>
-                </div>
-                <div className="flex justify-between text-[13px]">
-                  <span className="text-[#686868]">Phone Number</span>
-                  <span className="text-[#1e1e1e] font-medium">{phone}</span>
-                </div>
-                <div className="flex justify-between text-[13px]">
-                  <span className="text-[#686868]">Name</span>
-                  <span className="text-[#1e1e1e] font-medium">{fullName}</span>
-                </div>
-                <div className="flex justify-between text-[13px]">
-                  <span className="text-[#686868]">NIN</span>
-                  <span className="text-[#1e1e1e] font-medium">{maskNin(nin)}</span>
-                </div>
-                <div className="flex justify-between text-[13px]">
-                  <span className="text-[#686868]">Date of birth</span>
-                  <span className="text-[#1e1e1e] font-medium">{dob}</span>
-                </div>
-                <div className="flex justify-between text-[13px]">
-                  <span className="text-[#686868]">Transaction PIN</span>
-                  <span className="text-[#1e1e1e] font-medium">••••</span>
+                <div className="flex w-full items-center justify-between gap-3">
+                  <span className="shrink-0 text-[#686868]">Wallet Account Number</span>
+                  <span className="min-w-0 text-right font-normal text-[#1e1e1e]">
+                    {displayWalletNumber}
+                  </span>
                 </div>
               </div>
             </div>
-            <p className="text-[#686868] bg-[#EFEFF3] p-2 rounded-lg text-[12px] mt-8 text-center">
-              Verify all details are accurate to avoid delays in wallet activation.
-            </p>
-            <div className="flex gap-2 mt-6">
-              <button
-                type="button"
-                onClick={() => setStep(2)}
-                className="flex-1 px-4 py-3 border border-[#e4e4e6] rounded-[16px] text-[#686868] text-[14px] font-medium"
-              >
-                Back
-              </button>
-              <button
-                type="button"
-                onClick={() => void handleCreate()}
-                disabled={submitting}
-                className="flex-1 px-4 py-3 bg-[#059669] text-white rounded-[16px] text-[14px] font-medium disabled:opacity-50"
-              >
-                {submitting ? 'Creating…' : 'Create Wallet'}
-              </button>
-            </div>
-          </>
-        )}
-      </div>
-    </Modal>
+          </div>
 
-    <Modal
-      width="539px"
-      isOpen={isSuccessModalOpen}
-      onClose={reset}
-    >
-      <div
-        className="flex flex-col overflow-hidden rounded-[16px] xborder border-[#d5d5d9] bg-white mt-6"
-        role="status"
-        aria-live="polite"
-      >
-        <div className="relative border-b border-[#efeff3] bg-white px-4 pb-8 pt-10">
-          <div className="flex flex-col items-center gap-6 text-center">
-            <div
-              className="flex size-[55px] shrink-0 items-center justify-center rounded-[16px] border-[1.3px] border-[#008f62] bg-white shadow-[0px_0px_4px_0px_rgba(0,0,0,0.1),0px_0px_0px_7.532px_rgba(34,255,185,0.05)]"
-              aria-hidden
+          {/* Footer — Cancel + primary */}
+          <div className="flex gap-2 border-t border-[#efeff3] bg-white p-4">
+            <button
+              type="button"
+              onClick={reset}
+              className="flex h-10 flex-1 items-center justify-center rounded-[16px] border border-[#e8e8e8] bg-white px-4 py-2 text-[14px] font-medium leading-[1.2] text-[#414141] shadow-[0px_1px_2px_0px_rgba(16,24,40,0.05)]"
             >
-              <CheckCircle2 className="size-6 text-[#008f62]" strokeWidth={2} />
-            </div>
-            <div className="flex w-full flex-col gap-2">
-              <h2 className="text-[16px] font-semibold leading-[1.2] text-[#1e1e1e]">
-                Created Successfully
-              </h2>
-              <p className="text-[13px] font-normal leading-[1.2] text-[#686868]">
-                Your {provider?.name ?? 'wallet'} wallet is now active and ready to use.
-              </p>
-            </div>
+              Cancel
+            </button>
+            <button
+              type="button"
+              onClick={goToWallet}
+              className="flex flex-1 items-center justify-center gap-2 rounded-[16px] border border-white bg-[#059669] px-4 py-2.5 text-[14px] font-medium leading-[1.2] text-white shadow-[0px_1px_2px_0px_rgba(12,156,111,0.48),0px_0px_0px_1px_#10d194]"
+            >
+              Go to Wallet
+            </button>
           </div>
         </div>
-
-        {/* Account details — Figma S200 card on #fcfcfc */}
-        <div className="bg-[#fcfcfc] p-4">
-          <div className="rounded-[16px] border border-[#efeff3] bg-white p-4">
-            <div className="flex flex-col gap-4 text-[13px] leading-[1.2]">
-              <div className="flex w-full items-center justify-between gap-3">
-                <span className="shrink-0 text-[#686868]">Account Name</span>
-                <span className="min-w-0 text-right font-normal text-[#1e1e1e]">
-                  {displayAccountName}
-                </span>
-              </div>
-              <div className="flex w-full items-center justify-between gap-3">
-                <span className="shrink-0 text-[#686868]">Wallet Account Number</span>
-                <span className="min-w-0 text-right font-normal text-[#1e1e1e]">
-                  {displayWalletNumber}
-                </span>
-              </div>
-            </div>
-          </div>
-        </div>
-
-        {/* Footer — Cancel + primary */}
-        <div className="flex gap-2 border-t border-[#efeff3] bg-white p-4">
-          <button
-            type="button"
-            onClick={reset}
-            className="flex h-10 flex-1 items-center justify-center rounded-[16px] border border-[#e8e8e8] bg-white px-4 py-2 text-[14px] font-medium leading-[1.2] text-[#414141] shadow-[0px_1px_2px_0px_rgba(16,24,40,0.05)]"
-          >
-            Cancel
-          </button>
-          <button
-            type="button"
-            onClick={goToWallet}
-            className="flex flex-1 items-center justify-center gap-2 rounded-[16px] border border-white bg-[#059669] px-4 py-2.5 text-[14px] font-medium leading-[1.2] text-white shadow-[0px_1px_2px_0px_rgba(12,156,111,0.48),0px_0px_0px_1px_#10d194]"
-          >
-            Go to Wallet
-          </button>
-        </div>
-      </div>
-    </Modal>
+      </Modal>
     </>
   );
 };

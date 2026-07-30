@@ -12,9 +12,13 @@ import { sharedApis } from '@/services/shared';
 import { selectBusinessCode } from '@/states/slices/businessReducer';
 import { UserType } from '@/utils/functions/Enums';
 import { createNinRemoteValidator, getNinBvnValidationMessage, normalizeNinBvnInput } from '@/utils/ninBvn';
+import {
+  getPhoneNumberValidationMessage,
+  PHONE_NUMBER_DIGIT_LENGTH,
+  sanitizePhoneNumber,
+} from '@/utils/phoneNumber';
 
 const GENDER_OPTIONS = ['Male', 'Female', 'Other'];
-const PHONE_NUMBER_DIGIT_LENGTH = 11;
 
 interface AddAgentDrawerProps {
   isOpen: boolean;
@@ -22,14 +26,6 @@ interface AddAgentDrawerProps {
   onSuccess: () => void;
   businessCode: string;
 }
-
-const sanitizePhoneNumber = (value: string): string => {
-  return value.replace(/\D/g, '').slice(0, PHONE_NUMBER_DIGIT_LENGTH);
-};
-
-const isValidPhoneNumber = (value: string): boolean => {
-  return value.length === PHONE_NUMBER_DIGIT_LENGTH;
-};
 
 const AddAgentDrawer = ({ isOpen, onClose, onSuccess, businessCode }: AddAgentDrawerProps) => {
   const bizCode = useSelector(selectBusinessCode) ?? businessCode;
@@ -166,12 +162,9 @@ const AddAgentDrawer = ({ isOpen, onClose, onSuccess, businessCode }: AddAgentDr
       toast.error('Last name is required');
       return false;
     }
-    if (!phoneNumber.trim()) {
-      toast.error('Phone number is required');
-      return false;
-    }
-    if (!isValidPhoneNumber(phoneNumber.trim())) {
-      toast.error('Phone number must be exactly 11 digits');
+    const phoneError = getPhoneNumberValidationMessage(phoneNumber, 'required');
+    if (phoneError) {
+      toast.error(phoneError);
       return false;
     }
     if (!gender) {
@@ -238,8 +231,9 @@ const AddAgentDrawer = ({ isOpen, onClose, onSuccess, businessCode }: AddAgentDr
         setIsNinValidating(false);
       }
     }
-    if (!isValidPhoneNumber(phoneNumber.trim())) {
-      toast.error('Phone number must be exactly 11 digits');
+    const phoneError = getPhoneNumberValidationMessage(phoneNumber, 'required');
+    if (phoneError) {
+      toast.error(phoneError);
       return;
     }
     const payload: CreateMembershipAgentPayload = {
@@ -375,6 +369,7 @@ const AddAgentDrawer = ({ isOpen, onClose, onSuccess, businessCode }: AddAgentDr
                   placeholder="08012345678"
                   value={phoneNumber}
                   onChange={(e) => setPhoneNumber(sanitizePhoneNumber(e.target.value))}
+                  maxLength={PHONE_NUMBER_DIGIT_LENGTH}
                   className="w-full border border-[#E4E4E6] rounded-[12px] px-3 py-2.5 text-[14px] focus:outline-none focus:ring-2 focus:ring-[#059669] focus:border-transparent"
                 />
               </div>
