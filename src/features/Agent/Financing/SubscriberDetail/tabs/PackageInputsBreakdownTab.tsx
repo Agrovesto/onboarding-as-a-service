@@ -1,8 +1,7 @@
 import React, { useMemo, useState } from 'react';
 
-import { formatInputFinancingCurrency } from '../../utils/inputFinancingHelpers';
-
 import TablePagination from '@/components/common/TablePagination';
+import { formatInputFinancingCurrency } from '@/features/shared/InputFinancing/utils/inputFinancingHelpers';
 import type { GetSubscriptionDetailForInputFinancingResponse } from '@/services/organization/input-financing/inputfinancing.service.types';
 
 type InputBreakdownItem =

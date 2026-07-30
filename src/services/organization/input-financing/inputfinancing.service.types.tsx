@@ -257,6 +257,12 @@ export type GetSubscriptionDetailForInputFinancingResponse = {
             paymentMethod: string;
             recordedBy: string;
         }[],
+        commitmentPaymentHistory: {
+            paymentDate: string;
+            amountPaid: number;
+            paymentMethod: string;
+            recordedBy: string;
+        }[],
         /** Completed-status installment schedule when provided by the API. */
         repaymentBreakdown?: {
             installment: number;
@@ -357,6 +363,86 @@ export type InitiateCommitmentPaymentPayload = {
     paymentChannel: number;
     walletProviderId: number;
 }
+
+/** Single row from the subscription repayment ledger endpoint. */
+export type RepaymentLedgerItem = {
+    date: string;
+    type: string;
+    channel: string;
+    amount: number;
+    balanceAfter: number;
+    reference: string;
+};
+
+/** Paginated response for GET subscription/repayment-ledger. */
+export type GetRepaymentLedgerResponse = {
+    succeeded: boolean;
+    message: string;
+    data: RepaymentLedgerItem[];
+    code: string;
+    traceId: string | null;
+    count: number;
+    pageNumber: number;
+    pageSize: number;
+    totalPages: number;
+    errors: string | null;
+};
+
+/** Single installment row from the subscription repayment schedule endpoint. */
+export type RepaymentScheduleItem = {
+    installment: number;
+    dueDate: string;
+    amount: number;
+    gracePeriod: string;
+};
+
+/** Paginated response for GET subscription/repayment-schedule. */
+export type GetRepaymentScheduleResponse = {
+    succeeded: boolean;
+    message: string;
+    data: RepaymentScheduleItem[];
+    code: string;
+    traceId: string | null;
+    count: number;
+    pageNumber: number;
+    pageSize: number;
+    totalPages: number;
+    errors: string | null;
+};
+
+/** Body for POST subscription/record-repayment. */
+export type RecordRepaymentPayload = {
+    amount: number;
+    paymentChannel: number;
+    walletProviderId: number;
+};
+
+/** Single document row from GET subscription/documents. */
+export type SubscriptionDocumentItem = {
+    id: number;
+    subscriptionId: number;
+    type: number;
+    fileName: string;
+    filePath: string;
+    key: string;
+    uploadedOn: string;
+    /** Optional size in bytes or a preformatted size string when provided by the API. */
+    fileSize?: number | string | null;
+};
+
+/** Response for GET subscription/documents. */
+export type GetSubscriptionDocumentsResponse = {
+    succeeded: boolean;
+    message: string;
+    data: SubscriptionDocumentItem[];
+    code: string;
+    traceId: string | null;
+    count: number | null;
+    pageNumber: number | null;
+    pageSize: number | null;
+    totalPages: number | null;
+    errors: string | null;
+};
 
 /** Multipart payload for releasing/disburseing input package to a subscriber. */
 export type DisburseInputForInputFinancingPayload = {

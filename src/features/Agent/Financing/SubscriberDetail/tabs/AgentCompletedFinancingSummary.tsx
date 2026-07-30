@@ -1,7 +1,6 @@
 import React from 'react';
 
-import { formatInputFinancingCurrency } from '../../utils/inputFinancingHelpers';
-
+import { formatInputFinancingCurrency } from '@/features/shared/InputFinancing/utils/inputFinancingHelpers';
 import type { GetSubscriptionDetailForInputFinancingResponse } from '@/services/organization/input-financing/inputfinancing.service.types';
 
 type FinancingSnapshot = GetSubscriptionDetailForInputFinancingResponse['data']['financingSnapshot'];
@@ -51,7 +50,7 @@ const AgentCompletedFinancingSummary: React.FC<AgentCompletedFinancingSummaryPro
     <div className="p-4">
       <div className="overflow-hidden rounded-[12px] border border-[#efeff3]">
         <div className="border-b border-[#efeff3] bg-[#fafafa] px-4 py-3">
-          <p className="text-[13px] text-[#686868]">
+          <p className="text-[13px] text-[#989898]">
             This section clearly defines the economics of the package.
           </p>
         </div>

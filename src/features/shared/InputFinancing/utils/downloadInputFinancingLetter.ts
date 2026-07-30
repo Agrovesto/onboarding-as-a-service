@@ -2,12 +2,13 @@ import axios from 'axios';
 
 import {
   downloadCommitmentLetterForInputFinancing,
+  downloadCommitmentPaymentReceiptForInputFinancing,
   downloadCommissionLetterForInputFinancing,
 } from '@/services/organization/input-financing/inputfinancing.service';
 import { downloadFileFromResponse } from '@/utils/downloadFileFromResponse';
 import { getApiErrorMessage } from '@/utils/getApiErrorMessage';
 
-export type InputFinancingLetterType = 'commitment' | 'commission';
+export type InputFinancingLetterType = 'commitment' | 'commission' | 'payment-receipt';
 
 /**
  * Extracts the backend error message from a failed blob-typed request.
@@ -39,10 +40,31 @@ const resolveBlobErrorMessage = async (
 };
 
 /**
- * Downloads a commitment or commission letter for a subscription.
+ * Resolves the fallback download filename for a letter or payment receipt.
+ *
+ * @param letterType - Document kind being downloaded.
+ * @param subscriptionId - Subscription identifier.
+ * @returns Fallback filename including extension.
+ */
+const getFallbackFilename = (
+  letterType: InputFinancingLetterType,
+  subscriptionId: number,
+): string => {
+  if (letterType === 'commitment') {
+    return `commitment-letter-${subscriptionId}.pdf`;
+  }
+  if (letterType === 'payment-receipt') {
+    return `payment-invoice-${subscriptionId}.pdf`;
+  }
+  return `commission-letter-${subscriptionId}.pdf`;
+};
+
+/**
+ * Downloads a commitment letter, commission letter, or payment receipt for a subscription.
  *
  * @param params - Download parameters.
  * @param params.businessCode - Organization business code.
+ * @param params.organizationCode - Active organization code for scoped APIs.
  * @param params.subscriptionId - Subscription identifier.
  * @param params.letterType - Letter type to download.
  * @returns Resolves when the download is triggered.
@@ -50,23 +72,33 @@ const resolveBlobErrorMessage = async (
  */
 export const downloadInputFinancingLetter = async (params: {
   businessCode: string;
+  organizationCode: string;
   subscriptionId: number;
   letterType: InputFinancingLetterType;
 }): Promise<void> => {
-  const { businessCode, subscriptionId, letterType } = params;
-  const fallbackFilename =
-    letterType === 'commitment'
-      ? `commitment-letter-${subscriptionId}.pdf`
-      : `commission-letter-${subscriptionId}.pdf`;
+  const { businessCode, organizationCode, subscriptionId, letterType } = params;
+  const scopedParams = { businessCode, organizationCode };
+  const fallbackFilename = getFallbackFilename(letterType, subscriptionId);
+  const fallbackErrorMessage =
+    letterType === 'payment-receipt'
+      ? 'Failed to download payment invoice.'
+      : 'Failed to download letter.';
 
   try {
-    const response =
-      letterType === 'commitment'
-        ? await downloadCommitmentLetterForInputFinancing({ businessCode }, subscriptionId)
-        : await downloadCommissionLetterForInputFinancing({ businessCode }, subscriptionId);
+    let response;
+    if (letterType === 'commitment') {
+      response = await downloadCommitmentLetterForInputFinancing(scopedParams, subscriptionId);
+    } else if (letterType === 'payment-receipt') {
+      response = await downloadCommitmentPaymentReceiptForInputFinancing(
+        scopedParams,
+        subscriptionId,
+      );
+    } else {
+      response = await downloadCommissionLetterForInputFinancing(scopedParams, subscriptionId);
+    }
 
     downloadFileFromResponse(response, fallbackFilename);
   } catch (error) {
-    throw new Error(await resolveBlobErrorMessage(error, 'Failed to download letter.'));
+    throw new Error(await resolveBlobErrorMessage(error, fallbackErrorMessage));
   }
 };

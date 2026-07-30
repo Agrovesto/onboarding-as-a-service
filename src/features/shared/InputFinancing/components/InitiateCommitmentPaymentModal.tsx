@@ -17,6 +17,7 @@ import { getApiErrorMessage } from '@/utils/getApiErrorMessage';
 export interface InitiateCommitmentPaymentModalProps {
   isOpen: boolean;
   businessCode: string | null;
+  organizationCode: string | null;
   subscriptionId: number | null;
   subscriberUserId: string | null;
   subscriberName?: string;
@@ -57,6 +58,7 @@ const SummaryRow: React.FC<SummaryRowProps> = ({ label, value }) => (
 const InitiateCommitmentPaymentModal: React.FC<InitiateCommitmentPaymentModalProps> = ({
   isOpen,
   businessCode,
+  organizationCode,
   subscriptionId,
   subscriberUserId,
   subscriberName,
@@ -141,6 +143,7 @@ const InitiateCommitmentPaymentModal: React.FC<InitiateCommitmentPaymentModalPro
   const handleConfirm = async (): Promise<void> => {
     if (
       !businessCode ||
+      !organizationCode ||
       subscriptionId == null ||
       subscriptionId <= 0 ||
       !subscriberUserId ||
@@ -169,7 +172,7 @@ const InitiateCommitmentPaymentModal: React.FC<InitiateCommitmentPaymentModalPro
     setIsSubmitting(true);
     try {
       const response = await initiateCommitmentPaymentForInputFinancing(
-        { businessCode },
+        { businessCode, organizationCode },
         subscriptionId,
         subscriberUserId,
         {

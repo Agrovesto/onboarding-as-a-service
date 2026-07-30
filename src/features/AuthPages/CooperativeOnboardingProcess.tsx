@@ -17,7 +17,7 @@ import {
   Edit_Icon,
 } from "@/assets/images";
 import { AuthWrapper } from "@/components/auth";
-import { emailRegex, sanitizePhoneNumber, validatePhoneNumber , PHONE_NUMBER_INVALID_MESSAGE} from "@/helperFunction/utils";
+import { emailRegex, sanitizePhoneNumber, validatePhoneNumber, PHONE_NUMBER_INVALID_MESSAGE } from "@/helperFunction/utils";
 import { useAppDispatch } from "@/hooks";
 import {
   Cities,
@@ -398,6 +398,7 @@ const CooperativeOnboardingProcess = ({ onGoBack }: CooperativeOnboardingProcess
       const response = await authApis.CreateProfile(params, payload);
       toast.success(response.message || "Profile created successfully");
       setIsSuccess(true);
+      void navigate("/login", { replace: true });
     } catch (error: any) {
       toast.error(error.response?.data?.message || "Profile creation failed");
     } finally {

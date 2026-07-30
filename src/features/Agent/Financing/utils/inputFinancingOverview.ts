@@ -41,15 +41,17 @@ const resolveSubscriberCount = (response: {
  * for each relevant viewType. Uses the same input financing endpoints as organization POV.
  *
  * @param businessCode - Organization business code.
+ * @param organizationCode - Active organization code for scoped APIs.
  * @returns Overview count metrics for the five dashboard cards.
  * @throws When any underlying API request fails unexpectedly.
  */
 export const fetchInputFinancingOverviewCounts = async (
   businessCode: string,
+  organizationCode: string,
 ): Promise<InputFinancingOverviewCounts> => {
   const responses = await Promise.all(
     OVERVIEW_VIEW_TYPES.map((viewType) =>
-      getSubscribersForInputFinancing({ businessCode, viewType }),
+      getSubscribersForInputFinancing({ businessCode, organizationCode, viewType }),
     ),
   );
 

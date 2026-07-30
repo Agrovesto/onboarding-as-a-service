@@ -3,8 +3,7 @@ import React from 'react';
 import {
   formatEquityPercent,
   formatInputFinancingCurrency,
-} from '../../utils/inputFinancingHelpers';
-
+} from '@/features/shared/InputFinancing/utils/inputFinancingHelpers';
 import type { GetSubscriptionDetailForInputFinancingResponse } from '@/services/organization/input-financing/inputfinancing.service.types';
 
 type SubscriptionPackage = GetSubscriptionDetailForInputFinancingResponse['data']['package'];

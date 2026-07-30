@@ -14,7 +14,7 @@ import WalletTransactionTable, { Transaction } from '@/components/ui/WalletTrans
 import { agentManagementApis } from '@/services/agent';
 import { sharedApis } from '@/services/shared';
 import type { WalletListItem, WalletSummaryResponse, WalletTransactionItem } from '@/services/shared/type';
-import { selectActiveRole, selectOrganizations, selectUser } from '@/states/slices/authReducer';
+import { selectActiveRole, selectActiveOrganizationCode, selectUser } from '@/states/slices/authReducer';
 import { selectBusinessCode } from '@/states/slices/businessReducer';
 import { getWalletProviderIconSrc, walletDisplayName } from '@/utils/wallets';
 
@@ -29,7 +29,7 @@ const WalletOverviewPage = () => {
   const { walletId } = useParams<{ walletId: string }>();
   const businessCode = useSelector(selectBusinessCode);
   const user = useSelector(selectUser);
-  const organizations = useSelector(selectOrganizations);
+  const organizationCode = useSelector(selectActiveOrganizationCode);
   const [wallet, setWallet] = useState<WalletListItem | null>(null);
   const [summary, setSummary] = useState<WalletSummaryResponse | null>(null);
   const [loading, setLoading] = useState(true);
@@ -52,7 +52,6 @@ const WalletOverviewPage = () => {
   const PAGE_SIZE = 10;
 
   const bizCode = businessCode ?? import.meta.env.VITE_BSCD ?? '';
-  const organizationCode = organizations[0]?.organizationCode ?? '';
 
   // dummy data
   const DUMMY_LINKED_PACKAGES = [

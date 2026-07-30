@@ -1,7 +1,5 @@
 import React from 'react';
 
-import { formatInputFinancingCurrency } from '../../utils/inputFinancingHelpers';
-
 import {
   Commitment_Paid_Icon,
   Days_Remaining_Icon,
@@ -9,6 +7,7 @@ import {
   Total_Financed_Value_Icon,
   Total_Repaid_Icon,
 } from '@/components/iconSvgs';
+import { formatInputFinancingCurrency } from '@/features/shared/InputFinancing/utils/inputFinancingHelpers';
 import type { GetSubscriptionDetailForInputFinancingResponse } from '@/services/organization/input-financing/inputfinancing.service.types';
 
 type FinancingSnapshot = GetSubscriptionDetailForInputFinancingResponse['data']['financingSnapshot'];

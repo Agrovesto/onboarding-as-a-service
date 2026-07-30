@@ -1,6 +1,6 @@
 import React from 'react';
-import TablePagination from './TablePagination';
-import {TablePaginationProps} from './TablePagination';
+
+import TablePagination, { TablePaginationProps } from './TablePagination';
 
 export interface AppTableColumn<T> {
     /** Unique key for the column (also used as React key) */
@@ -83,26 +83,24 @@ export function AppTable<T>({
                 <thead className="text-[#686868] bg-[#FAFAFA]">
                     <tr>
                         {showSerialNumber && (
-                        <th className="py-3 pl-4 pr-4 border-y border-l border-[#E4E4E6] font-normal rounded-l-xl">
-                            {serialNumberHeader}
-                        </th>
+                            <th className="py-3 pl-4 pr-4 border-y border-l border-[#E4E4E6] font-normal rounded-l-xl">
+                                {serialNumberHeader}
+                            </th>
                         )}
                         {columns.map((column, colIdx) => {
-                        //styling to enable border radius on edges of table header
-                        const isFirst = !showSerialNumber && colIdx === 0;
-                        const isLast = colIdx === columns.length - 1;
-                        return (
-                            <th
-                                key={column.key}
-                                className={`py-3 pr-4 border-y border-[#E4E4E6] font-normal ${
-                                    isFirst ? 'pl-4 border-l rounded-l-xl' : ''
-                                } ${isLast ? 'border-r rounded-r-xl' : ''} ${
-                                    column.width ?? ''
-                                } ${column.headerClassName ?? ''}`}
-                            >
-                                {column.header}
-                            </th>
-                        );
+                            //styling to enable border radius on edges of table header
+                            const isFirst = !showSerialNumber && colIdx === 0;
+                            const isLast = colIdx === columns.length - 1;
+                            return (
+                                <th
+                                    key={column.key}
+                                    className={`py-3 pr-4 border-y border-[#E4E4E6] font-normal ${isFirst ? 'pl-4 border-l rounded-l-xl' : ''
+                                        } ${isLast ? 'border-r rounded-r-xl' : ''} ${column.width ?? ''
+                                        } ${column.headerClassName ?? ''}`}
+                                >
+                                    {column.header}
+                                </th>
+                            );
                         })}
                     </tr>
                 </thead>
@@ -126,23 +124,22 @@ export function AppTable<T>({
 
                             return (
                                 <tr
-                                key={rowKey(row, idx)}
-                                onClick={onRowClick ? () => onRowClick(row, idx) : undefined}
-                                className={`border-b border-[#efeff3] hover:bg-[#fafafa] ${
-                                    onRowClick ? 'cursor-pointer' : ''
-                                } ${computedRowClassName}`}
+                                    key={rowKey(row, idx)}
+                                    onClick={onRowClick ? () => onRowClick(row, idx) : undefined}
+                                    className={`border-b border-[#efeff3] hover:bg-[#fafafa] ${onRowClick ? 'cursor-pointer' : ''
+                                        } ${computedRowClassName}`}
                                 >
-                                {showSerialNumber && (
-                                    <td className="py-3 pl-4 pr-4 text-[#686868]">{serialNumber}</td>
-                                )}
-                                {columns.map((column) => (
-                                    <td
-                                    key={column.key}
-                                    className={`py-3 pr-4 text-[#686868] ${column.cellClassName ?? ''}`}
-                                    >
-                                    {getCellContent(column, row, idx, serialNumber)}
-                                    </td>
-                                ))}
+                                    {showSerialNumber && (
+                                        <td className="py-3 pl-4 pr-4 text-[#686868]">{serialNumber}</td>
+                                    )}
+                                    {columns.map((column) => (
+                                        <td
+                                            key={column.key}
+                                            className={`py-3 pr-4 text-[#686868] ${column.cellClassName ?? ''}`}
+                                        >
+                                            {getCellContent(column, row, idx, serialNumber)}
+                                        </td>
+                                    ))}
                                 </tr>
                             );
                         })
@@ -150,16 +147,20 @@ export function AppTable<T>({
                 </tbody>
             </table>
 
-            {!isLoading && data.length > 0 && pagination && (
-            <div className="flex justify-end pt-2">
-                <TablePagination
-                pageNumber={pagination.pageNumber}
-                totalPages={pagination.totalPages}
-                onPageChange={pagination.onPageChange}
-                variant={pagination.variant}
-                disabled={pagination.disabled ?? isLoading}
-                />
-            </div>
+            {pagination && (data.length > 0 || pagination.totalPages > 1) && (
+                <div className="flex justify-center pt-2">
+                    <TablePagination
+                        pageNumber={pagination.pageNumber}
+                        totalPages={pagination.totalPages}
+                        onPageChange={pagination.onPageChange}
+                        variant={pagination.variant}
+                        disabled={pagination.disabled ?? isLoading}
+                        maxButtons={pagination.maxButtons}
+                        showEllipsis={pagination.showEllipsis}
+                        hideWhenSinglePage={pagination.hideWhenSinglePage}
+                        className={pagination.className}
+                    />
+                </div>
             )}
         </div>
     );

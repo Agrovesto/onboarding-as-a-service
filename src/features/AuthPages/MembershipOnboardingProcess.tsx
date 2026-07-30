@@ -14,7 +14,7 @@ import {
   Edit_Icon,
 } from '@/assets/images';
 import { AuthWrapper } from '@/components/auth';
-import { emailRegex, sanitizePhoneNumber, validatePhoneNumber , PHONE_NUMBER_INVALID_MESSAGE} from '@/helperFunction/utils';
+import { emailRegex, sanitizePhoneNumber, validatePhoneNumber, PHONE_NUMBER_INVALID_MESSAGE } from '@/helperFunction/utils';
 import { useAppSelector } from '@/hooks';
 import {
   Cities,
@@ -378,6 +378,7 @@ const MembershipOnboardingProcess = ({ onGoBack }: MembershipOnboardingProcessPr
       );
       toast.success('Membership onboarding completed successfully.');
       setIsSuccess(true);
+      void navigate('/login', { replace: true });
     } catch (error: unknown) {
       const err = error as { response?: { data?: { message?: string } } };
       toast.error(err.response?.data?.message || 'Onboarding failed');

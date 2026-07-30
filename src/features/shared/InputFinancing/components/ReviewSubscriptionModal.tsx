@@ -11,6 +11,7 @@ import { getApiErrorMessage } from '@/utils/getApiErrorMessage';
 export interface ReviewSubscriptionModalProps {
   isOpen: boolean;
   businessCode: string | null;
+  organizationCode: string | null;
   subscriptionId: number | null;
   subscriberName?: string;
   onClose: () => void;
@@ -26,6 +27,7 @@ const SUMMARY_ROW_CLASS = 'flex items-start justify-between gap-4 text-[13px]';
 const ReviewSubscriptionModal: React.FC<ReviewSubscriptionModalProps> = ({
   isOpen,
   businessCode,
+  organizationCode,
   subscriptionId,
   subscriberName,
   onClose,
@@ -35,7 +37,12 @@ const ReviewSubscriptionModal: React.FC<ReviewSubscriptionModalProps> = ({
   const [reviewData, setReviewData] = useState<ReviewData | null>(null);
 
   const loadReview = useCallback(async (): Promise<void> => {
-    if (!businessCode || subscriptionId == null || subscriptionId <= 0) {
+    if (
+      !businessCode ||
+      !organizationCode ||
+      subscriptionId == null ||
+      subscriptionId <= 0
+    ) {
       setReviewData(null);
       setError('Invalid subscription.');
       return;
@@ -45,7 +52,7 @@ const ReviewSubscriptionModal: React.FC<ReviewSubscriptionModalProps> = ({
     setError(null);
     try {
       const response = await reviewSubscriptionForInputFinancing(
-        { businessCode },
+        { businessCode, organizationCode },
         subscriptionId,
       );
       if (!response.succeeded || response.data == null) {
@@ -61,7 +68,7 @@ const ReviewSubscriptionModal: React.FC<ReviewSubscriptionModalProps> = ({
     } finally {
       setLoading(false);
     }
-  }, [businessCode, subscriptionId]);
+  }, [businessCode, organizationCode, subscriptionId]);
 
   useEffect(() => {
     if (!isOpen) {

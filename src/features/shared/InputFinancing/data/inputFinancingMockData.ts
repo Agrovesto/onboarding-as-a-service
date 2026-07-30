@@ -56,7 +56,8 @@ export const AGENT_SUBSCRIBER_STATUS_DESCRIPTIONS: Record<SubscriberStatusTab, s
   defaulted: 'Subscribers who have defaulted on their repayment obligations.',
 };
 
-const ORGANIZATION_SUBSCRIBER_STATUS_TABS: SubscriberStatusTabItem[] = [
+/** Organization POV subscriber status sub-tabs (ordered). */
+export const ORGANIZATION_SUBSCRIBER_STATUS_TABS: SubscriberStatusTabItem[] = [
   { id: 'pending-approval', label: 'Pending Approval' },
   { id: 'pending-commitment', label: 'Pending Commitment' },
   { id: 'active', label: 'Active' },
@@ -64,7 +65,8 @@ const ORGANIZATION_SUBSCRIBER_STATUS_TABS: SubscriberStatusTabItem[] = [
   { id: 'defaulted', label: 'Defaulted' },
 ];
 
-const AGENT_SUBSCRIBER_STATUS_TABS: SubscriberStatusTabItem[] = [
+/** Agent POV subscriber status sub-tabs (ordered). */
+export const AGENT_SUBSCRIBER_STATUS_TABS: SubscriberStatusTabItem[] = [
   { id: 'pending-approval', label: 'Pending Approval' },
   { id: 'pending-commitment', label: 'Pending Commitment' },
   { id: 'commitment-paid', label: 'Commitment Paid' },

@@ -13,7 +13,7 @@ import { AgentWalletListItem } from '@/services/agent/type';
 import type { CreateFarmerWalletPayload } from '@/services/farmer/type';
 import { sharedApis } from '@/services/shared';
 import { WalletProvider } from '@/services/shared/type';
-import { selectOrganizations, selectUser } from '@/states/slices/authReducer';
+import { selectActiveOrganizationCode, selectUser } from '@/states/slices/authReducer';
 import { selectBusinessCode } from '@/states/slices/businessReducer';
 import { getNinValidationMessage, isNinBvnComplete, normalizeNinBvnInput, sanitizeNinBvnDigits } from '@/utils/ninBvn';
 
@@ -130,7 +130,7 @@ const CreateWalletModal = ({ isOpen, onClose, onSuccess }: CreateWalletModalProp
   const navigate = useNavigate();
   const businessCode = useSelector(selectBusinessCode);
   const user = useSelector(selectUser);
-  const organizations = useSelector(selectOrganizations);
+  const organizationCode = useSelector(selectActiveOrganizationCode);
 
   const [step, setStep] = useState(1);
   const [provider, setProvider] = useState<{ code: string; name: string } | null>(null);
@@ -148,7 +148,6 @@ const CreateWalletModal = ({ isOpen, onClose, onSuccess }: CreateWalletModalProp
   const [isSuccessModalOpen, setIsSuccessModalOpen] = useState(false);
 
   const bizCode = businessCode ?? import.meta.env.VITE_BSCD ?? '';
-  const organizationCode = organizations[0]?.organizationCode ?? '';
 
   // Helper function to return the matching image src based on provider type
   function getWalletProviderIconSrc(walletType: string): string | null {

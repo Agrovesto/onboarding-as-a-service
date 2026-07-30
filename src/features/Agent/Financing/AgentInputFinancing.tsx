@@ -1,5 +1,11 @@
-import { Plus, PlusCircle } from 'lucide-react';
+import { PlusCircle } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useState } from 'react';
+
+import AgentSubscribersTab from './tabs/AgentSubscribersTab';
+import {
+  fetchInputFinancingOverviewCounts,
+  type InputFinancingOverviewCounts,
+} from './utils/inputFinancingOverview';
 
 import OverviewCard from '@/components/dashboard/OverviewCard';
 import {
@@ -9,14 +15,10 @@ import {
   Total_Loan_Repaid_Icon,
   Total_Membership_Input_Disbursed_Icon,
 } from '@/components/iconSvgs';
-import { InputFinancingProvider } from '@/features/Organization/Financing/config/InputFinancingContext';
-import SubscribersTab from '@/features/Organization/Financing/tabs/SubscribersTab';
-import { formatInputFinancingNumber } from '@/features/Organization/Financing/utils/inputFinancingHelpers';
-import {
-  fetchInputFinancingOverviewCounts,
-  type InputFinancingOverviewCounts,
-} from '@/features/Organization/Financing/utils/inputFinancingOverview';
+import { InputFinancingProvider } from '@/features/shared/InputFinancing/config/InputFinancingContext';
+import { formatInputFinancingNumber } from '@/features/shared/InputFinancing/utils/inputFinancingHelpers';
 import { useAppSelector } from '@/hooks';
+import { selectActiveOrganizationCode } from '@/states/slices/authReducer';
 import { selectBusinessCode } from '@/states/slices/businessReducer';
 
 const AGENT_OVERVIEW_ICONS = [
@@ -29,17 +31,18 @@ const AGENT_OVERVIEW_ICONS = [
 
 const AgentInputFinancingContent: React.FC = () => {
   const businessCode = useAppSelector(selectBusinessCode);
+  const organizationCode = useAppSelector(selectActiveOrganizationCode);
   const [overviewCounts, setOverviewCounts] = useState<InputFinancingOverviewCounts | null>(null);
   const [overviewLoading, setOverviewLoading] = useState<boolean>(false);
   const [overviewError, setOverviewError] = useState<string | null>(null);
   const [isAddSubscriberOpen, setIsAddSubscriberOpen] = useState<boolean>(false);
 
   const fetchOverviewCounts = useCallback(async (): Promise<void> => {
-    if (!businessCode) return;
+    if (!businessCode || !organizationCode) return;
     setOverviewLoading(true);
     setOverviewError(null);
     try {
-      const counts = await fetchInputFinancingOverviewCounts(businessCode);
+      const counts = await fetchInputFinancingOverviewCounts(businessCode, organizationCode);
       setOverviewCounts(counts);
     } catch (error) {
       console.error('Failed to fetch input financing overview counts', error);
@@ -48,7 +51,7 @@ const AgentInputFinancingContent: React.FC = () => {
     } finally {
       setOverviewLoading(false);
     }
-  }, [businessCode]);
+  }, [businessCode, organizationCode]);
 
   useEffect(() => {
     void fetchOverviewCounts();
@@ -113,13 +116,11 @@ const AgentInputFinancingContent: React.FC = () => {
         ))}
       </div>
 
-
-      <SubscribersTab
+      <AgentSubscribersTab
         addSubscriberOpen={isAddSubscriberOpen}
         onAddSubscriberOpenChange={setIsAddSubscriberOpen}
         showRowAddButton={false}
       />
-
     </div>
   );
 };

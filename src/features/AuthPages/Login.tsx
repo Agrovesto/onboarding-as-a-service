@@ -1,5 +1,5 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
-/* eslint-disable @typescript-eslint/no-unused-vars */
+ 
 
 import { motion } from "framer-motion";
 import { Loader2 } from "lucide-react";
@@ -18,18 +18,23 @@ import {
   Arrow_Right_Icon,
 } from "@/assets/images";
 import { AuthWrapper } from "@/components/auth";
+import SelectOrganizationModal from "@/features/AuthPages/components/SelectOrganizationModal";
 import { emailRegex, PHONE_NUMBER_DIGIT_LENGTH, PHONE_NUMBER_INVALID_MESSAGE, sanitizePhoneNumber, validatePhoneNumber } from "@/helperFunction/utils";
 import { useAppDispatch } from "@/hooks";
 import { authApis } from "@/services/auth/authApis";
-import { LoginPayloadTypes, LoginResponsePayload, UserPayload } from "@/services/auth/types";
+import { LoginPayloadTypes, UserPayload } from "@/services/auth/types";
 import {
   isAuthenticated,
   setToken,
   setRoles,
   setActiveRole,
   selectRoles,
+  selectOrganizations,
+  selectActiveOrganization,
   setOrganizations,
+  setActiveOrganization,
   setUser,
+  type OrganizationDto,
 } from "@/states/slices/authReducer";
 import { setBusinessCode } from "@/states/slices/businessReducer";
 import { getSuperRole } from "@/utils/functions/Enums";
@@ -86,17 +91,30 @@ const Login = () => {
   const [showPin, setShowPin] = useState(false);
   const [emailError, setEmailError] = useState(false);
   const [phoneNumberError, setPhoneNumberError] = useState(false);
+  const [pendingOrgSelection, setPendingOrgSelection] = useState(false);
+  const [pendingNavigateRole, setPendingNavigateRole] = useState<string | null>(null);
 
   const authenticated = useSelector(isAuthenticated);
   const userRoles = useSelector(selectRoles);
+  const organizations = useSelector(selectOrganizations);
+  const activeOrganization = useSelector(selectActiveOrganization);
 
   const superRole = useMemo(() => getSuperRole(userRoles), [userRoles]);
 
+  const needsOrganizationSelection =
+    organizations.length > 1 && activeOrganization == null;
+
   useEffect(() => {
-    if (authenticated && superRole) {
-      handleNavigation(superRole, navigate);
-    }
-  }, [authenticated, superRole, navigate]);
+    if (!authenticated || !superRole) return;
+    if (needsOrganizationSelection || pendingOrgSelection) return;
+    handleNavigation(superRole, navigate);
+  }, [
+    authenticated,
+    superRole,
+    navigate,
+    needsOrganizationSelection,
+    pendingOrgSelection,
+  ]);
 
   // validate email
   const validateEmail = (email: string) => {
@@ -160,20 +178,44 @@ const Login = () => {
       dispatch(setUser(response?.data as UserPayload));
 
       const orgs = response?.data?.organizations || [];
-      // Save organization codes in Redux
       dispatch(setOrganizations(orgs));
 
-      // Keep your current navigation logic
-      const userRoles = response?.data?.roles || [];
-      const superRole = getSuperRole(userRoles);
-      dispatch(setActiveRole(superRole));
-      handleNavigation(superRole, navigate);
+      const loginRoles = response?.data?.roles || [];
+      const nextSuperRole = getSuperRole(loginRoles);
+      dispatch(setActiveRole(nextSuperRole));
+
+      if (orgs.length === 1 && orgs[0] != null) {
+        dispatch(setActiveOrganization(orgs[0]));
+        handleNavigation(nextSuperRole, navigate);
+      } else if (orgs.length > 1) {
+        dispatch(setActiveOrganization(null));
+        setPendingNavigateRole(nextSuperRole);
+        setPendingOrgSelection(true);
+      } else {
+        dispatch(setActiveOrganization(null));
+        handleNavigation(nextSuperRole, navigate);
+      }
 
       toast.success(response?.message);
     } catch (error: any) {
       toast.error(error?.response?.data?.message || "Login failed");
     } finally {
       setIsLoading(false);
+    }
+  };
+
+  /**
+   * Completes login navigation after the user picks an organization.
+   *
+   * @param organization - Organization chosen in the picker modal
+   */
+  const handleOrganizationSelected = (organization: OrganizationDto): void => {
+    dispatch(setActiveOrganization(organization));
+    setPendingOrgSelection(false);
+    const roleToNavigate = pendingNavigateRole ?? superRole;
+    setPendingNavigateRole(null);
+    if (roleToNavigate) {
+      handleNavigation(roleToNavigate, navigate);
     }
   };
 
@@ -202,6 +244,7 @@ const Login = () => {
   // };
 
   return (
+    <>
     <AuthWrapper
     // businessLogo={businessData?.data?.businessLogo}
     // businessName={businessData?.data?.businessName}
@@ -432,6 +475,13 @@ const Login = () => {
         </div>
       </div>
     </AuthWrapper>
+    <SelectOrganizationModal
+      isOpen={pendingOrgSelection && organizations.length > 1}
+      organizations={organizations}
+      onSelect={handleOrganizationSelected}
+      required
+    />
+    </>
   );
 };
 

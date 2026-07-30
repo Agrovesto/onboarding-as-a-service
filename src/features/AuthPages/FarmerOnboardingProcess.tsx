@@ -415,6 +415,8 @@ const FarmerOnboardingProcess = ({ onGoBack }: FarmerOnboardingProcessProps) => 
       const response = await authApis.CreateProfile(params, payload);
       toast.success(response.message || "Profile created successfully");
       setIsSuccess(true);
+      // Leave /signup immediately so a refresh cannot drop the user back on the role picker.
+      void navigate("/login", { replace: true });
     } catch (error: any) {
       toast.error(error.response?.data?.message || "Profile creation failed");
     } finally {
@@ -694,8 +696,8 @@ const FarmerOnboardingProcess = ({ onGoBack }: FarmerOnboardingProcessProps) => 
               Welcome to NomaOS
             </h1>
             <p className="text-[16px] font-normal text-[#686868]">
-              Your agent account has been created successfully. You can now
-              access farmers in your coverage area and manage your operations.
+              Your farmer account has been created successfully. You can now
+              sign in to access your farm tools and manage your operations.
             </p>
           </div>
           <motion.button

@@ -6,7 +6,7 @@ import DefineInputStructureModal from '../components/DefineInputStructureModal';
 
 import TablePagination from '@/components/common/TablePagination';
 import ConfirmDeleteModal from '@/components/ui/ConfirmDeleteModal';
-import { formatInputFinancingCurrency } from '@/features/Organization/Financing/utils/inputFinancingHelpers';
+import { formatInputFinancingCurrency } from '@/features/shared/InputFinancing/utils/inputFinancingHelpers';
 import { useAppSelector } from '@/hooks';
 import { getProducts } from '@/services/organization';
 import { removeInputFromPackage } from '@/services/organization/input-financing/inputfinancing.service';

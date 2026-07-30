@@ -3,8 +3,7 @@ import React from 'react';
 import {
   formatInputFinancingCurrency,
   formatInputFinancingDate,
-} from '../../utils/inputFinancingHelpers';
-
+} from '@/features/shared/InputFinancing/utils/inputFinancingHelpers';
 import type { GetSubscriptionDetailForInputFinancingResponse } from '@/services/organization/input-financing/inputfinancing.service.types';
 
 type RepaymentBreakdownItem = NonNullable<

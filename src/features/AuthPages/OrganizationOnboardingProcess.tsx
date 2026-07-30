@@ -17,7 +17,7 @@ import {
   Edit_Icon,
 } from '@/assets/images';
 import { AuthWrapper } from '@/components/auth';
-import { emailRegex, sanitizePhoneNumber, validatePhoneNumber , PHONE_NUMBER_INVALID_MESSAGE} from '@/helperFunction/utils';
+import { emailRegex, sanitizePhoneNumber, validatePhoneNumber, PHONE_NUMBER_INVALID_MESSAGE } from '@/helperFunction/utils';
 import { useAppDispatch } from '@/hooks';
 import {
   Cities,
@@ -333,6 +333,8 @@ const OrganizationOnboardingProcess = ({ onGoBack }: OrganizationOnboardingProce
       );
       toast.success('Organization profile created successfully.');
       setIsSuccess(true);
+
+      void navigate('/login', { replace: true });
     } catch (error: unknown) {
       const err = error as { response?: { data?: { message?: string } } };
       toast.error(err.response?.data?.message || 'Onboarding failed');

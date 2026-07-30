@@ -34,6 +34,7 @@ export interface AddSubscriberDrawerProps {
   isOpen: boolean;
   onClose: () => void;
   businessCode: string | null;
+  organizationCode: string | null;
   onSuccess: () => void;
 }
 
@@ -53,6 +54,7 @@ const AddSubscriberDrawer: React.FC<AddSubscriberDrawerProps> = ({
   isOpen,
   onClose,
   businessCode,
+  organizationCode,
   onSuccess,
 }) => {
   const { isAgent } = useInputFinancingContextOptional();
@@ -226,7 +228,13 @@ const AddSubscriberDrawer: React.FC<AddSubscriberDrawerProps> = ({
   };
 
   const handleSubmit = async (): Promise<void> => {
-    if (!businessCode || !subscriberKind || !selectedSubscriberUserId || selectedPackageId <= 0) {
+    if (
+      !businessCode ||
+      !organizationCode ||
+      !subscriberKind ||
+      !selectedSubscriberUserId ||
+      selectedPackageId <= 0
+    ) {
       return;
     }
 
@@ -238,7 +246,7 @@ const AddSubscriberDrawer: React.FC<AddSubscriberDrawerProps> = ({
           : InputSubScriptionType.MEMBERSHIP;
 
       const response = await addSubscriberToInputFinancing(
-        { businessCode },
+        { businessCode, organizationCode },
         selectedPackageId,
         {
           subscriberUserId: selectedSubscriberUserId,

@@ -1,7 +1,6 @@
 import React from 'react';
 
-import { formatInputFinancingCurrency } from '../../utils/inputFinancingHelpers';
-
+import { formatInputFinancingCurrency } from '@/features/shared/InputFinancing/utils/inputFinancingHelpers';
 import type { GetSubscriptionDetailForInputFinancingResponse } from '@/services/organization/input-financing/inputfinancing.service.types';
 
 type SubscriptionPackage = GetSubscriptionDetailForInputFinancingResponse['data']['package'];
