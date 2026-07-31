@@ -1,5 +1,11 @@
-import { Plus } from 'lucide-react';
+import { PlusCircle } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useState } from 'react';
+
+import AgentSubscribersTab from './tabs/AgentSubscribersTab';
+import {
+  fetchInputFinancingOverviewCounts,
+  type InputFinancingOverviewCounts,
+} from './utils/inputFinancingOverview';
 
 import OverviewCard from '@/components/dashboard/OverviewCard';
 import {
@@ -9,14 +15,10 @@ import {
   Total_Loan_Repaid_Icon,
   Total_Membership_Input_Disbursed_Icon,
 } from '@/components/iconSvgs';
-import { InputFinancingProvider } from '@/features/Organization/Financing/config/InputFinancingContext';
-import SubscribersTab from '@/features/Organization/Financing/tabs/SubscribersTab';
-import { formatInputFinancingNumber } from '@/features/Organization/Financing/utils/inputFinancingHelpers';
-import {
-  fetchInputFinancingOverviewCounts,
-  type InputFinancingOverviewCounts,
-} from '@/features/Organization/Financing/utils/inputFinancingOverview';
+import { InputFinancingProvider } from '@/features/shared/InputFinancing/config/InputFinancingContext';
+import { formatInputFinancingNumber } from '@/features/shared/InputFinancing/utils/inputFinancingHelpers';
 import { useAppSelector } from '@/hooks';
+import { selectActiveOrganizationCode } from '@/states/slices/authReducer';
 import { selectBusinessCode } from '@/states/slices/businessReducer';
 
 const AGENT_OVERVIEW_ICONS = [
@@ -29,17 +31,18 @@ const AGENT_OVERVIEW_ICONS = [
 
 const AgentInputFinancingContent: React.FC = () => {
   const businessCode = useAppSelector(selectBusinessCode);
+  const organizationCode = useAppSelector(selectActiveOrganizationCode);
   const [overviewCounts, setOverviewCounts] = useState<InputFinancingOverviewCounts | null>(null);
   const [overviewLoading, setOverviewLoading] = useState<boolean>(false);
   const [overviewError, setOverviewError] = useState<string | null>(null);
   const [isAddSubscriberOpen, setIsAddSubscriberOpen] = useState<boolean>(false);
 
   const fetchOverviewCounts = useCallback(async (): Promise<void> => {
-    if (!businessCode) return;
+    if (!businessCode || !organizationCode) return;
     setOverviewLoading(true);
     setOverviewError(null);
     try {
-      const counts = await fetchInputFinancingOverviewCounts(businessCode);
+      const counts = await fetchInputFinancingOverviewCounts(businessCode, organizationCode);
       setOverviewCounts(counts);
     } catch (error) {
       console.error('Failed to fetch input financing overview counts', error);
@@ -48,7 +51,7 @@ const AgentInputFinancingContent: React.FC = () => {
     } finally {
       setOverviewLoading(false);
     }
-  }, [businessCode]);
+  }, [businessCode, organizationCode]);
 
   useEffect(() => {
     void fetchOverviewCounts();
@@ -81,8 +84,8 @@ const AgentInputFinancingContent: React.FC = () => {
   );
 
   return (
-    <div className="w-full p-4 lg:p-6">
-      <div className="mb-6 flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
+    <div className="w-full">
+      <div className="mb-6 flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between p-4 lg:p-6">
         <div>
           <h1 className="text-[20px] font-semibold text-[#1e1e1e]">Input Financing</h1>
           <p className="mt-2 max-w-[640px] text-[14px] text-[#686868]">
@@ -95,12 +98,12 @@ const AgentInputFinancingContent: React.FC = () => {
           onClick={() => setIsAddSubscriberOpen(true)}
           className="inline-flex shrink-0 items-center gap-2 self-start rounded-[14px] border border-[#059669] bg-[#059669] px-4 py-2 text-[14px] text-white shadow-[0px_1px_2px_0px_rgba(12,156,111,0.48)] hover:bg-[#047857]"
         >
-          <Plus className="h-4 w-4" />
+          <PlusCircle className="h-4 w-4" />
           Add Subscribers
         </button>
       </div>
 
-      <div className="mb-6 grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-5">
+      <div className="mb-6 grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-5 p-4 lg:p-6">
         {overviewCards.map((stat, index) => (
           <OverviewCard
             key={stat.title}
@@ -113,13 +116,11 @@ const AgentInputFinancingContent: React.FC = () => {
         ))}
       </div>
 
-      <div className="rounded-[16px] border border-[#e4e4e6] bg-white">
-        <SubscribersTab
-          addSubscriberOpen={isAddSubscriberOpen}
-          onAddSubscriberOpenChange={setIsAddSubscriberOpen}
-          showRowAddButton={false}
-        />
-      </div>
+      <AgentSubscribersTab
+        addSubscriberOpen={isAddSubscriberOpen}
+        onAddSubscriberOpenChange={setIsAddSubscriberOpen}
+        showRowAddButton={false}
+      />
     </div>
   );
 };

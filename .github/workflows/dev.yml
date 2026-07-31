@@ -3,10 +3,10 @@ name: CI - Build/Test + Sonar Analysis
 on:
   pull_request:
     branches:
-      - staging
+      - dev
   push:
     branches:
-      - staging
+      - dev
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
@@ -18,18 +18,22 @@ env:
 
 jobs:
   # ============================================================
-  # ✅ JOB 1 — BUILD & TEST (ON PR REVIEW)
-  # No Sonar here: SonarQube Community Edition cannot analyze
-  # PR/feature branches at all (no branch/PR decoration support),
-  # so this job is a build+test gate only.
+  # ✅ JOB 1 — DEPENDENCY AUDIT (RUNS ON EVERY PR & PUSH)
+  # Uses npm audit — no Dependabot API needed.
+  # Works on private repos with free GitHub plans.
+  # Skipped automatically for Dependabot PRs (they fix issues).
+  # All subsequent jobs depend on this passing.
   # ============================================================
-  pr-build-test:
-    if: github.event_name == 'pull_request'
+  dependency-audit:
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
 
     steps:
       - name: Checkout code
         uses: actions/checkout@93cb6efe18208431cddfb8368fd83d5badbf9bfd # v5.0.1
+        with:
+          token: ${{ secrets.GITHUB_TOKEN }}
 
       - name: Setup Node.js
         uses: actions/setup-node@39370e3970a6d050c480ffad4ff0ed4d3fdee5af # v4
@@ -37,6 +41,209 @@ jobs:
           node-version: ${{ env.NODE_VERSION }}
           cache: 'npm'
 
+      - name: Set Dependabot flag
+        id: is_dependabot
+        run: |
+          if [[ "${{ github.event.pull_request.user.login }}" == "dependabot[bot]" ]]; then
+            echo "is_dependabot=true" >> "$GITHUB_OUTPUT"
+            echo "🤖 Detected Dependabot PR — audit will be skipped"
+          else
+            echo "is_dependabot=false" >> "$GITHUB_OUTPUT"
+            echo "👤 Not a Dependabot PR — audit will run"
+          fi
+
+      - name: Skip audit for Dependabot PRs
+        if: steps.is_dependabot.outputs.is_dependabot == 'true'
+        run: |
+          echo "⏭️ Skipping npm audit for Dependabot PR"
+          echo "Dependabot PRs address vulnerabilities — no need to audit them."
+          # Create an empty report so upload step does not fail
+          echo "severity,package,version,fix_available" > security-report.csv
+
+      - name: Install dependencies
+        if: steps.is_dependabot.outputs.is_dependabot != 'true'
+        run: npm ci --legacy-peer-deps
+
+      - name: Run npm audit
+        if: steps.is_dependabot.outputs.is_dependabot != 'true'
+        id: npm-audit
+        run: |
+          echo "severity,package,version,fix_available" > security-report.csv
+
+          # Run audit and capture output as JSON
+          # || true prevents the script from exiting on audit findings
+          AUDIT_JSON=$(npm audit --audit-level=high --json 2>/dev/null || true)
+
+          # Parse high and critical vulnerabilities into CSV
+          echo "$AUDIT_JSON" | jq -r '
+            .vulnerabilities // {} |
+            to_entries[] |
+            select(
+              .value.severity == "high" or
+              .value.severity == "critical"
+            ) |
+            [
+              .value.severity,
+              .key,
+              (.value.range // "unknown"),
+              (if .value.fixAvailable == true then "yes"
+               elif .value.fixAvailable == false then "no"
+               else "manual"
+               end)
+            ] | @csv
+          ' >> security-report.csv 2>/dev/null || true
+
+          ALERT_COUNT=$(tail -n +2 security-report.csv | wc -l | tr -d ' ')
+          echo "alert_count=$ALERT_COUNT" >> "$GITHUB_OUTPUT"
+
+          if [ "$ALERT_COUNT" -gt 0 ]; then
+            echo "audit_status=failed" >> "$GITHUB_OUTPUT"
+            echo "⚠️ $ALERT_COUNT high/critical vulnerabilities found"
+          else
+            echo "audit_status=passed" >> "$GITHUB_OUTPUT"
+            echo "✅ No high/critical vulnerabilities found"
+          fi
+
+      - name: Check outdated packages
+        if: steps.is_dependabot.outputs.is_dependabot != 'true'
+        run: |
+          echo "## 📦 Outdated Packages" >> "$GITHUB_STEP_SUMMARY"
+          echo "" >> "$GITHUB_STEP_SUMMARY"
+          echo '```' >> "$GITHUB_STEP_SUMMARY"
+          npm outdated 2>&1 >> "$GITHUB_STEP_SUMMARY" || true
+          echo '```' >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Audit Summary
+        if: always()
+        run: |
+          IS_DEP="${{ steps.is_dependabot.outputs.is_dependabot }}"
+          STATUS="${{ steps.npm-audit.outputs.audit_status }}"
+          ALERT_COUNT="${{ steps.npm-audit.outputs.alert_count }}"
+
+          echo "## 🔒 Dependency Security Audit" >> "$GITHUB_STEP_SUMMARY"
+          echo "" >> "$GITHUB_STEP_SUMMARY"
+          echo "| Field | Value |" >> "$GITHUB_STEP_SUMMARY"
+          echo "|-------|-------|" >> "$GITHUB_STEP_SUMMARY"
+          echo "| **Triggered by** | ${{ github.event_name }} |" >> "$GITHUB_STEP_SUMMARY"
+          echo "| **Dependabot PR** | $IS_DEP |" >> "$GITHUB_STEP_SUMMARY"
+
+          if [ "$IS_DEP" = "true" ]; then
+            echo "| **Status** | ⏭️ Skipped (Dependabot PR) |" >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo "| **Severities checked** | critical, high |" >> "$GITHUB_STEP_SUMMARY"
+            echo "| **Alerts found** | ${ALERT_COUNT:-0} |" >> "$GITHUB_STEP_SUMMARY"
+
+            if [ -f "security-report.csv" ] && [ "${ALERT_COUNT:-0}" -gt 0 ]; then
+              echo "" >> "$GITHUB_STEP_SUMMARY"
+              echo "### ⚠️ Vulnerabilities Detected" >> "$GITHUB_STEP_SUMMARY"
+              echo "" >> "$GITHUB_STEP_SUMMARY"
+              echo "| Severity | Package | Version Range | Fix Available |" >> "$GITHUB_STEP_SUMMARY"
+              echo "|----------|---------|---------------|---------------|" >> "$GITHUB_STEP_SUMMARY"
+              # Parse CSV rows into markdown table (skip header row)
+              tail -n +2 security-report.csv | while IFS=',' read -r severity package version fix; do
+                # Strip surrounding quotes added by @csv in jq
+                severity=$(echo "$severity" | tr -d '"')
+                package=$(echo "$package"   | tr -d '"')
+                version=$(echo "$version"   | tr -d '"')
+                fix=$(echo "$fix"           | tr -d '"')
+                echo "| $severity | $package | $version | $fix |" >> "$GITHUB_STEP_SUMMARY"
+              done
+              echo "" >> "$GITHUB_STEP_SUMMARY"
+              echo "> ⚠️ Run \`npm audit fix\` locally to resolve fixable issues." >> "$GITHUB_STEP_SUMMARY"
+            else
+              echo "" >> "$GITHUB_STEP_SUMMARY"
+              echo "### ✅ No high/critical vulnerabilities found" >> "$GITHUB_STEP_SUMMARY"
+            fi
+          fi
+
+      - name: Upload Security Report
+        if: always()
+        uses: actions/upload-artifact@bbbca2ddaa5d8feaa63e36b76fdaad77386f024f # v7.0.0
+        with:
+          name: security-report-${{ github.run_number }}
+          path: security-report.csv
+          if-no-files-found: ignore
+
+  # ============================================================
+  # ✅ JOB 2 — BUILD & TEST (ON PR TO DEV)
+  # Depends on dependency-audit passing first.
+  # Collects PR metadata: author, approvers, and merger info.
+  # No Sonar here: SonarQube Community Edition cannot analyze
+  # PR/feature branches (no branch/PR decoration support).
+  # ============================================================
+  pr-build-test:
+    if: github.event_name == 'pull_request'
+    needs: dependency-audit
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pull-requests: read
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@93cb6efe18208431cddfb8368fd83d5badbf9bfd # v5.0.1
+        with:
+          token: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Setup Node.js
+        uses: actions/setup-node@39370e3970a6d050c480ffad4ff0ed4d3fdee5af # v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: 'npm'
+
+      # ── PR Metadata ──────────────────────────────────────────
+      - name: Collect PR metadata
+        id: pr-meta
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          PR_NUMBER="${{ github.event.pull_request.number }}"
+          PR_AUTHOR="${{ github.event.pull_request.user.login }}"
+          PR_TITLE="${{ github.event.pull_request.title }}"
+
+          IS_DEPENDABOT="false"
+          if [ "$PR_AUTHOR" = "dependabot[bot]" ]; then
+            IS_DEPENDABOT="true"
+          fi
+
+          APPROVERS=$(gh api "repos/${{ github.repository }}/pulls/${PR_NUMBER}/reviews" \
+            --jq '.[] | select(.state == "APPROVED") | .user.login' 2>/dev/null \
+            | sort -u | paste -sd ',' -)
+
+          if [ -z "$APPROVERS" ]; then
+            APPROVERS="None yet"
+          fi
+
+          echo "pr_number=$PR_NUMBER"         >> "$GITHUB_OUTPUT"
+          echo "pr_author=$PR_AUTHOR"         >> "$GITHUB_OUTPUT"
+          echo "pr_title=$PR_TITLE"           >> "$GITHUB_OUTPUT"
+          echo "pr_approvers=$APPROVERS"      >> "$GITHUB_OUTPUT"
+          echo "is_dependabot=$IS_DEPENDABOT" >> "$GITHUB_OUTPUT"
+
+          echo "━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━"
+          echo "📋 PR #$PR_NUMBER: $PR_TITLE"
+          echo "👤 Raised by  : $PR_AUTHOR"
+          echo "✅ Approved by: $APPROVERS"
+          if [ "$IS_DEPENDABOT" = "true" ]; then
+            echo "🤖 This PR was opened by Dependabot"
+          fi
+          echo "━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━"
+
+      - name: PR Summary
+        if: always()
+        run: |
+          echo "## 📋 PR Metadata" >> "$GITHUB_STEP_SUMMARY"
+          echo "" >> "$GITHUB_STEP_SUMMARY"
+          echo "| Field | Value |" >> "$GITHUB_STEP_SUMMARY"
+          echo "|-------|-------|" >> "$GITHUB_STEP_SUMMARY"
+          echo "| **PR** | #${{ steps.pr-meta.outputs.pr_number }}: ${{ steps.pr-meta.outputs.pr_title }} |" >> "$GITHUB_STEP_SUMMARY"
+          echo "| **Raised by** | @${{ steps.pr-meta.outputs.pr_author }} |" >> "$GITHUB_STEP_SUMMARY"
+          echo "| **Approved by** | ${{ steps.pr-meta.outputs.pr_approvers }} |" >> "$GITHUB_STEP_SUMMARY"
+          if [ "${{ steps.pr-meta.outputs.is_dependabot }}" = "true" ]; then
+            echo "| **Type** | 🤖 Dependabot Dependency Update |" >> "$GITHUB_STEP_SUMMARY"
+          fi
+
+      # ── Build & Test ─────────────────────────────────────────
       - name: Install dependencies
         run: npm ci --legacy-peer-deps
 
@@ -44,25 +251,31 @@ jobs:
         run: npm run build
 
       - name: Run tests
-        run: npm run test -- --coverage --watchAll=false
+        run: npm run test -- --coverage 
         continue-on-error: true
 
   # ============================================================
-  # ✅ JOB 2 — SONARQUBE ANALYSIS (ON PUSH TO STAGING ONLY)
-  # This is the only branch SonarQube CE actually supports
-  # analyzing. Deploy is handled separately by Amplify's own
-  # build-on-push, so no deploy steps live in this workflow.
+  # ✅ JOB 3 — SONARQUBE ANALYSIS (ON PUSH / MERGE TO DEV)
+  # Depends on dependency-audit passing first.
+  # This is the only branch SonarQube CE supports analyzing.
+  # Collects full PR metadata including who merged.
+  # Deploy is handled separately by Amplify's own build-on-push.
   # ============================================================
   sonar-analysis:
-    if: github.event_name == 'push' && github.ref == 'refs/heads/staging'
+    if: github.event_name == 'push' && github.ref == 'refs/heads/dev'
+    needs: dependency-audit
     runs-on: ubuntu-latest
     environment: staging
+    permissions:
+      contents: read
+      pull-requests: read
 
     steps:
       - name: Checkout code
         uses: actions/checkout@93cb6efe18208431cddfb8368fd83d5badbf9bfd # v5.0.1
         with:
-          fetch-depth: 0   # required so Sonar can do blame/history analysis
+          fetch-depth: 0
+          token: ${{ secrets.GITHUB_TOKEN }}
 
       - name: Setup Node.js
         uses: actions/setup-node@39370e3970a6d050c480ffad4ff0ed4d3fdee5af # v4
@@ -70,6 +283,79 @@ jobs:
           node-version: ${{ env.NODE_VERSION }}
           cache: 'npm'
 
+      # ── Merge Metadata ───────────────────────────────────────
+      - name: Collect merge metadata
+        id: merge-meta
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          MERGED_BY="${{ github.actor }}"
+
+          IS_DEPENDABOT="false"
+          if [ "$MERGED_BY" = "dependabot[bot]" ]; then
+            IS_DEPENDABOT="true"
+          fi
+
+          PR_NUMBER=$(gh api "repos/${{ github.repository }}/pulls?state=closed&sort=updated&direction=desc&per_page=10" \
+            --jq '.[] | select(.base.ref == "dev") | select(.merged_at != null) | .number' 2>/dev/null | head -1)
+
+          if [ -n "$PR_NUMBER" ]; then
+            PR_AUTHOR=$(gh api "repos/${{ github.repository }}/pulls/${PR_NUMBER}" \
+              --jq '.user.login' 2>/dev/null)
+            PR_TITLE=$(gh api "repos/${{ github.repository }}/pulls/${PR_NUMBER}" \
+              --jq '.title' 2>/dev/null)
+
+            if [ "$PR_AUTHOR" = "dependabot[bot]" ]; then
+              IS_DEPENDABOT="true"
+            fi
+
+            APPROVERS=$(gh api "repos/${{ github.repository }}/pulls/${PR_NUMBER}/reviews" \
+              --jq '.[] | select(.state == "APPROVED") | .user.login' 2>/dev/null \
+              | sort -u | paste -sd ',' -)
+
+            if [ -z "$APPROVERS" ]; then
+              APPROVERS="None"
+            fi
+          else
+            PR_AUTHOR="Unknown"
+            PR_TITLE="Unknown"
+            APPROVERS="N/A"
+            PR_NUMBER="N/A"
+          fi
+
+          echo "pr_number=$PR_NUMBER"         >> "$GITHUB_OUTPUT"
+          echo "pr_author=$PR_AUTHOR"         >> "$GITHUB_OUTPUT"
+          echo "pr_title=$PR_TITLE"           >> "$GITHUB_OUTPUT"
+          echo "pr_approvers=$APPROVERS"      >> "$GITHUB_OUTPUT"
+          echo "merged_by=$MERGED_BY"         >> "$GITHUB_OUTPUT"
+          echo "is_dependabot=$IS_DEPENDABOT" >> "$GITHUB_OUTPUT"
+
+          echo "━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━"
+          echo "📋 PR #$PR_NUMBER: $PR_TITLE"
+          echo "👤 Raised by  : $PR_AUTHOR"
+          echo "✅ Approved by: $APPROVERS"
+          echo "🔀 Merged by  : $MERGED_BY"
+          if [ "$IS_DEPENDABOT" = "true" ]; then
+            echo "🤖 This is a Dependabot dependency update"
+          fi
+          echo "━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━"
+
+      - name: Merge Summary
+        if: always()
+        run: |
+          echo "## 🔀 Merge Metadata" >> "$GITHUB_STEP_SUMMARY"
+          echo "" >> "$GITHUB_STEP_SUMMARY"
+          echo "| Field | Value |" >> "$GITHUB_STEP_SUMMARY"
+          echo "|-------|-------|" >> "$GITHUB_STEP_SUMMARY"
+          echo "| **PR** | #${{ steps.merge-meta.outputs.pr_number }}: ${{ steps.merge-meta.outputs.pr_title }} |" >> "$GITHUB_STEP_SUMMARY"
+          echo "| **Raised by** | @${{ steps.merge-meta.outputs.pr_author }} |" >> "$GITHUB_STEP_SUMMARY"
+          echo "| **Approved by** | ${{ steps.merge-meta.outputs.pr_approvers }} |" >> "$GITHUB_STEP_SUMMARY"
+          echo "| **Merged by** | @${{ steps.merge-meta.outputs.merged_by }} |" >> "$GITHUB_STEP_SUMMARY"
+          if [ "${{ steps.merge-meta.outputs.is_dependabot }}" = "true" ]; then
+            echo "| **Type** | 🤖 Dependabot Dependency Update |" >> "$GITHUB_STEP_SUMMARY"
+          fi
+
+      # ── SonarQube Pipeline ───────────────────────────────────
       - name: Cache SonarQube scanner
         uses: actions/cache@5a3ec84eff668545956fd18022155c47e93e2684 # v4
         with:
@@ -89,12 +375,9 @@ jobs:
       - name: Build
         run: npm run build
 
-      # continue-on-error is intentional so the lcov file still
-      # gets checked explicitly below, rather than silently trusting
-      # a step that could fail before generating coverage.
       - name: Run tests with coverage
-        run: npm run test -- --coverage --watchAll=false
-        continue-on-error: true
+        run: npm run test -- --coverage
+        continue-on-error: false
 
       - name: Verify coverage report exists
         run: |
@@ -119,75 +402,28 @@ jobs:
             -Dsonar.exclusions=**/node_modules/**,**/build/**,**/dist/**,**/coverage/**,**/*.config.js,**/*.config.ts
             -Dsonar.projectVersion=${{ env.VERSION }}
 
-      # ✅ FIXED: the original pipeline polled qualitygates/project_status
-      # on a timer immediately after the scan action returned. The scan
-      # action only confirms the report was *uploaded*, not *processed* -
-      # so that loop could read a STALE previous status. This polls the
-      # actual Compute Engine task ID from report-task.txt until it's
-      # SUCCESS/FAILED, and only then checks the quality gate.
       - name: Check SonarQube Quality Gate
         id: sonarqube_quality_gate
+        uses: sonarsource/sonarqube-quality-gate-action@cf038b0e0cdecfa9e56c198bbb7d21d751d62c3b # v1.2.0
         env:
           SONAR_HOST_URL: ${{ secrets.SONAR_HOST_URL }}
           SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
-        run: |
-          REPORT_FILE=".scannerwork/report-task.txt"
-          if [ ! -f "$REPORT_FILE" ]; then
-            echo "❌ $REPORT_FILE not found - scanner may not have run correctly."
-            echo "QUALITY_GATE_STATUS=error" >> "$GITHUB_OUTPUT"
-            exit 1
-          fi
-
-          CE_TASK_ID=$(grep -oP 'ceTaskId=\K.*' "$REPORT_FILE")
-          echo "Compute Engine task ID: $CE_TASK_ID"
-
-          MAX_ATTEMPTS=30
-          ATTEMPT=0
-          TASK_STATUS="PENDING"
-
-          while [ $ATTEMPT -lt $MAX_ATTEMPTS ]; do
-            TASK_STATUS=$(curl -s -u "${SONAR_TOKEN}:" \
-              "${SONAR_HOST_URL}/api/ce/task?id=${CE_TASK_ID}" | jq -r '.task.status')
-            echo "Attempt $((ATTEMPT+1))/$MAX_ATTEMPTS - Task status: $TASK_STATUS"
-
-            if [ "$TASK_STATUS" = "SUCCESS" ]; then
-              break
-            elif [ "$TASK_STATUS" = "FAILED" ] || [ "$TASK_STATUS" = "CANCELED" ]; then
-              echo "❌ Analysis task failed with status: $TASK_STATUS"
-              echo "QUALITY_GATE_STATUS=failed" >> "$GITHUB_OUTPUT"
-              exit 1
-            fi
-
-            sleep 5
-            ATTEMPT=$((ATTEMPT+1))
-          done
-
-          if [ "$TASK_STATUS" != "SUCCESS" ]; then
-            echo "⚠️ Timeout waiting for analysis to finish processing."
-            echo "QUALITY_GATE_STATUS=timeout" >> "$GITHUB_OUTPUT"
-            exit 1
-          fi
-
-          RESPONSE=$(curl -s -u "${SONAR_TOKEN}:" \
-            "${SONAR_HOST_URL}/api/qualitygates/project_status?projectKey=${SONAR_PROJECT_KEY}")
-          STATUS=$(echo "$RESPONSE" | jq -r '.projectStatus.status')
-          echo "Quality Gate Status: $STATUS"
-
-          if [ "$STATUS" = "OK" ] || [ "$STATUS" = "NONE" ]; then
-            echo "QUALITY_GATE_STATUS=passed" >> "$GITHUB_OUTPUT"
-          elif [ "$STATUS" = "WARN" ]; then
-            echo "QUALITY_GATE_STATUS=warning" >> "$GITHUB_OUTPUT"
-          else
-            echo "$RESPONSE" | jq '.projectStatus.conditions'
-            echo "QUALITY_GATE_STATUS=failed" >> "$GITHUB_OUTPUT"
-            exit 1
-          fi
 
       - name: Quality Gate Summary
         if: always()
         run: |
-          STATUS="${{ steps.sonarqube_quality_gate.outputs.QUALITY_GATE_STATUS }}"
+          STATUS="${{ steps.sonarqube_quality_gate.outputs.quality-gate-status }}"
+
           echo "━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━"
-          echo "SonarQube Quality Gate: $STATUS"
+          echo "📋 PR #${{ steps.merge-meta.outputs.pr_number }}: ${{ steps.merge-meta.outputs.pr_title }}"
+          echo "👤 Raised by  : ${{ steps.merge-meta.outputs.pr_author }}"
+          echo "✅ Approved by: ${{ steps.merge-meta.outputs.pr_approvers }}"
+          echo "🔀 Merged by  : ${{ steps.merge-meta.outputs.merged_by }}"
+          echo "━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━"
+          echo "🛡️ SonarQube Quality Gate: $STATUS"
           echo "📊 Report: ${{ secrets.SONAR_HOST_URL }}/dashboard?id=${{ env.SONAR_PROJECT_KEY }}"
           echo "━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━"
+
+          echo "" >> "$GITHUB_STEP_SUMMARY"
+          echo "### 🛡️ Quality Gate: \`${STATUS}\`" >> "$GITHUB_STEP_SUMMARY"
+          echo "📊 [Full Report](${{ secrets.SONAR_HOST_URL }}/dashboard?id=${{ env.SONAR_PROJECT_KEY }})" >> "$GITHUB_STEP_SUMMARY"

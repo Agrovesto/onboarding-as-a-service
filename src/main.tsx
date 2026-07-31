@@ -1,13 +1,16 @@
-/* eslint-disable react/react-in-jsx-scope */
+ 
 import { createRoot } from "react-dom/client";
+
 import "./index.css";
-import App from "./App.tsx";
+import { QueryClientProvider } from "react-query";
+import { Provider } from "react-redux";
 import { BrowserRouter } from "react-router-dom";
+import { PersistGate } from "redux-persist/integration/react";
+
+import App from "./App.tsx";
 import { queryClient } from "./config";
 import { persistor, Store } from "./states/store";
-import { QueryClientProvider } from "react-query";
-import { PersistGate } from "redux-persist/integration/react";
-import { Provider } from "react-redux";
+
 import 'leaflet/dist/leaflet.css';
 
 createRoot(document.getElementById("root")!).render(

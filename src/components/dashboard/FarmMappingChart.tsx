@@ -1,6 +1,5 @@
 import { ArrowRightIcon } from 'lucide-react';
 import React from 'react';
-import { BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer, Cell } from 'recharts';
 
 import { Farm_Mapping_Progress_Icon } from '@/assets/images';
 
@@ -22,9 +21,9 @@ const FarmMappingChart: React.FC<FarmMappingChartProps> = ({
   const mappedPercentage = totalFarms > 0 ? Math.round((mappedFarms / totalFarms) * 100) : 0;
   const unmappedPercentage = totalFarms > 0 ? Math.round((unmappedFarms / totalFarms) * 100) : 0;
 
-  // Calculate bar widths based on percentages
-  const mappedWidth = (mappedFarms / totalFarms) * 100;
-  const unmappedWidth = (unmappedFarms / totalFarms) * 100;
+  // // Calculate bar widths based on percentages
+  // const mappedWidth = (mappedFarms / totalFarms) * 100;
+  // const unmappedWidth = (unmappedFarms / totalFarms) * 100;
 
   return (
     <div className="bg-white border border-[#e4e4e6] rounded-[16px] shadow-[0px_1px_4px_2px_rgba(0,0,0,0.02)] w-full  flex flex-col">

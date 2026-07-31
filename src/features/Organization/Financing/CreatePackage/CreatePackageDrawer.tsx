@@ -135,7 +135,7 @@ const CreatePackageDrawer: React.FC<CreatePackageDrawerProps> = ({
     try {
       const response = await sharedApis.getWalletProviders({ businessCode });
       const rows = Array.isArray(response.data) ? response.data : [];
-      setWalletProviders(rows);
+      setWalletProviders(rows.map((row) => row.walletProvider));
     } catch (error) {
       console.error('getWalletProviders failed', error);
       setWalletProviders([]);
@@ -277,8 +277,33 @@ const CreatePackageDrawer: React.FC<CreatePackageDrawerProps> = ({
     <Drawer isOpen={isOpen} onClose={handleClose}>
       <div className="flex h-full flex-col pb-8">
         <div className="mb-4 flex flex-col items-center gap-2 px-6 text-center">
-          <div className="flex h-12 w-12 items-center justify-center rounded-[12px] border border-[#d1fae5] bg-[#ecfdf5]">
-            <Box className="h-6 w-6 text-[#059669]" />
+          <div className="flex items-center justify-center">
+            <svg width="71" height="71" viewBox="0 0 71 71" fill="none" xmlns="http://www.w3.org/2000/svg">
+              <g filter="url(#filter0_dd_1574_57903)">
+                <rect x="7.5332" y="7.53223" width="55" height="55" rx="16" fill="white" />
+                <rect x="8.0332" y="8.03223" width="54" height="54" rx="15.5" stroke="#008F62" />
+                <path d="M34.0332 45.2572V36.1072L26.0332 31.4822V39.5072C26.0332 39.8739 26.1207 40.2072 26.2957 40.5072C26.4707 40.8072 26.7165 41.0489 27.0332 41.2322L34.0332 45.2572ZM36.0332 45.2572L43.0332 41.2322C43.3499 41.0489 43.5957 40.8072 43.7707 40.5072C43.9457 40.2072 44.0332 39.8739 44.0332 39.5072V31.4822L36.0332 36.1072V45.2572ZM40.0082 31.5072L42.9582 29.7822L36.0332 25.8072C35.7165 25.6239 35.3832 25.5322 35.0332 25.5322C34.6832 25.5322 34.3499 25.6239 34.0332 25.8072L32.0582 26.9322L40.0082 31.5072ZM35.0332 34.3822L38.0082 32.6822L30.0832 28.0822L27.0832 29.8072L35.0332 34.3822Z" fill="#059669" />
+              </g>
+              <defs>
+                <filter id="filter0_dd_1574_57903" x="0.000867844" y="-0.000108719" width="70.0647" height="70.0647" filterUnits="userSpaceOnUse" colorInterpolationFilters="sRGB">
+                  <feFlood floodOpacity="0" result="BackgroundImageFix" />
+                  <feColorMatrix in="SourceAlpha" type="matrix" values="0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 127 0" result="hardAlpha" />
+                  <feMorphology radius="7.53234" operator="dilate" in="SourceAlpha" result="effect1_dropShadow_1574_57903" />
+                  <feOffset />
+                  <feComposite in2="hardAlpha" operator="out" />
+                  <feColorMatrix type="matrix" values="0 0 0 0 0.133333 0 0 0 0 1 0 0 0 0 0.725556 0 0 0 0.05 0" />
+                  <feBlend mode="normal" in2="BackgroundImageFix" result="effect1_dropShadow_1574_57903" />
+                  <feColorMatrix in="SourceAlpha" type="matrix" values="0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 127 0" result="hardAlpha" />
+                  <feOffset />
+                  <feGaussianBlur stdDeviation="2" />
+                  <feComposite in2="hardAlpha" operator="out" />
+                  <feColorMatrix type="matrix" values="0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0.1 0" />
+                  <feBlend mode="normal" in2="effect1_dropShadow_1574_57903" result="effect2_dropShadow_1574_57903" />
+                  <feBlend mode="normal" in="SourceGraphic" in2="effect2_dropShadow_1574_57903" result="shape" />
+                </filter>
+              </defs>
+            </svg>
+
           </div>
           <h2 className="text-[20px] font-semibold text-[#1e1e1e]">{header.title}</h2>
           <p className="text-[14px] text-[#686868]">{header.subtitle}</p>

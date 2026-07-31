@@ -1,16 +1,8 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 
-import InputFinancingTabBar from './components/InputFinancingTabBar';
-import { InputFinancingProvider } from './config/InputFinancingContext';
-import { type InputFinancingMainTab } from './data/inputFinancingMockData';
 import PackageConfigurationTab from './tabs/PackageConfigurationTab';
 import ProductListTab from './tabs/ProductListTab';
 import SubscribersTab from './tabs/SubscribersTab';
-import {
-  formatInputFinancingCurrency,
-  formatInputFinancingNumber,
-  formatRecoveryRate,
-} from './utils/inputFinancingHelpers';
 
 import OverviewCard from '@/components/dashboard/OverviewCard';
 import {
@@ -21,9 +13,18 @@ import {
   Total_Loan_Issued_Icon,
   Total_Loan_Repaid_Icon,
 } from '@/components/iconSvgs';
+import InputFinancingTabBar from '@/features/shared/InputFinancing/components/InputFinancingTabBar';
+import { InputFinancingProvider } from '@/features/shared/InputFinancing/config/InputFinancingContext';
+import { type InputFinancingMainTab } from '@/features/shared/InputFinancing/data/inputFinancingMockData';
+import {
+  formatInputFinancingCurrency,
+  formatInputFinancingNumber,
+  formatRecoveryRate,
+} from '@/features/shared/InputFinancing/utils/inputFinancingHelpers';
 import { useAppSelector } from '@/hooks';
 import { getInputFinancingDashboard } from '@/services/organization/input-financing/inputfinancing.service';
 import type { GetInputFinancingDashboardResponse } from '@/services/organization/input-financing/inputfinancing.service.types';
+import { selectActiveOrganizationCode } from '@/states/slices/authReducer';
 import { selectBusinessCode } from '@/states/slices/businessReducer';
 
 const MAIN_TABS: { id: InputFinancingMainTab; label: string }[] = [
@@ -46,6 +47,7 @@ const OVERVIEW_ICONS = [
  */
 const OrganizationInputFinancingContent: React.FC = () => {
   const businessCode = useAppSelector(selectBusinessCode);
+  const organizationCode = useAppSelector(selectActiveOrganizationCode);
   const [activeTab, setActiveTab] = useState<InputFinancingMainTab>('package-configuration');
   const [dashboard, setDashboard] = useState<
     GetInputFinancingDashboardResponse['data'] | null
@@ -54,11 +56,11 @@ const OrganizationInputFinancingContent: React.FC = () => {
   const [dashboardError, setDashboardError] = useState<string | null>(null);
 
   const fetchDashboard = useCallback(async (): Promise<void> => {
-    if (!businessCode) return;
+    if (!businessCode || !organizationCode) return;
     setDashboardLoading(true);
     setDashboardError(null);
     try {
-      const response = await getInputFinancingDashboard({ businessCode });
+      const response = await getInputFinancingDashboard({ businessCode, organizationCode });
       if (!response.succeeded) {
         setDashboardError(response.message || 'Unable to load input financing overview.');
         setDashboard(null);
@@ -72,7 +74,7 @@ const OrganizationInputFinancingContent: React.FC = () => {
     } finally {
       setDashboardLoading(false);
     }
-  }, [businessCode]);
+  }, [businessCode, organizationCode]);
 
   useEffect(() => {
     void fetchDashboard();
@@ -122,8 +124,8 @@ const OrganizationInputFinancingContent: React.FC = () => {
   }, [activeTab]);
 
   return (
-    <div className="w-full p-4 lg:p-6">
-      <div className="mb-6">
+    <div className="w-full ">
+      <div className=" p-4 lg:p-6">
         <h1 className="text-[20px] font-semibold text-[#1e1e1e]">
           Input Financing Control Center
         </h1>
@@ -133,7 +135,7 @@ const OrganizationInputFinancingContent: React.FC = () => {
         </p>
       </div>
 
-      <div className="mb-6 grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">
+      <div className=" grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3 p-4 lg:p-6">
         {overviewCards.map((stat, index) => (
           <OverviewCard
             key={stat.title}
@@ -146,8 +148,8 @@ const OrganizationInputFinancingContent: React.FC = () => {
         ))}
       </div>
 
-      <div className="rounded-[16px] border border-[#e4e4e6] bg-white">
-        <div className="px-4 pt-4">
+      <div className=" bg-white">
+        <div className="pt-4">
           <InputFinancingTabBar
             items={MAIN_TABS}
             activeTab={activeTab}

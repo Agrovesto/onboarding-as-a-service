@@ -1,6 +1,6 @@
 import { REPAYMENT_BREAKDOWN_PLACEHOLDER } from '../data/repaymentBreakdownPlaceholder';
 
-import { formatInputFinancingCurrency } from '@/features/Organization/Financing/utils/inputFinancingHelpers';
+import { formatInputFinancingCurrency } from '@/features/shared/InputFinancing/utils/inputFinancingHelpers';
 
 /**
  * Repayment Breakdown tab with static placeholder installment rows.

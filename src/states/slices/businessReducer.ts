@@ -10,19 +10,22 @@ interface BusinessState {
   signage: string | null;
 }
 
+const initialState: BusinessState = {
+  businessCode: null,
+  businessName: null,
+  businessLogo: null,
+  businessWebsite: null,
+  signage: null,
+};
+
 export const businessSlice = createSlice({
   name: "business",
-  initialState: {
-    businessCode: null,
-    businessName: null,
-    businessLogo: null,
-    businessWebsite: null,
-    signage: null,
-  } as BusinessState,
+  initialState, 
   reducers: {
     setBusinessCode: (state, action: PayloadAction<string | null>) => {
       state.businessCode = action.payload;
     },
+
     setBusinessName: (state, action: PayloadAction<string | null>) => {
       state.businessName = action.payload;
     },

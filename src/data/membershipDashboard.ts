@@ -7,7 +7,9 @@ import MembershipFarmLandMeasurementView from '@/features/Membership/FarmersMana
 import ViewMembershipFarmDetails from '@/features/Membership/FarmersManagement/ViewMembershipFarmDetails';
 import ViewMembershipFarmer from '@/features/Membership/FarmersManagement/ViewMembershipFarmer';
 import MembershipDashboard from '@/features/Membership/overview/MembershipDashboard';
+import MembershipWalletPage from '@/features/Membership/Wallet/MembershipWalletPage';
 import MembershipWarehouseManagement from '@/features/Membership/WarehouseManagement/MembershipWarehouseManagement';
+import WalletOverviewPage from '@/features/shared/Wallet/WalletOverviewPage';
 
 interface MembershipRoute {
   id: number;
@@ -70,5 +72,17 @@ export const membershipDashboardRoutes: MembershipRoute[] = [
     name: 'Land Measurement',
     path: 'membership/farmers/farm/:farmId/land-measurement',
     element: MembershipFarmLandMeasurementView,
+  },
+    {
+    id: 9,
+    name: "Wallet",
+    path: "membership/wallet",
+    element: MembershipWalletPage,
+  },
+  {
+    id: 10,
+    name: 'Wallet Overview',
+    path: 'membership/wallet/:walletId',
+    element: WalletOverviewPage,
   },
 ];

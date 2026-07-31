@@ -11,6 +11,7 @@
 # production
 /build
 
+
 # misc
 .env
 .DS_Store
@@ -26,4 +27,6 @@ yarn-debug.log*
 yarn-error.log*
 
 # Husky
+
 .husky/_
+.cursor/

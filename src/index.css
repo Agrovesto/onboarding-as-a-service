@@ -151,3 +151,7 @@
 }
 
 
+.dob-input::-webkit-calendar-picker-indicator {
+  filter: invert(72%);
+  cursor: pointer;
+}

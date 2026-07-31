@@ -1,5 +1,5 @@
 export interface Cooperatives {
-    name: string,
+    name: string | null,
     location: string,
     state: string,
     lga: string,

@@ -11,6 +11,13 @@ import { CreateMembershipPayload, MembershipType } from '@/services/agent/type';
 import { sharedApis } from '@/services/shared';
 import { selectBusinessCode } from '@/states/slices/businessReducer';
 import { UserType } from '@/utils/functions/Enums';
+import {
+  getPhoneNumberValidationMessage,
+  PHONE_NUMBER_DIGIT_LENGTH,
+  PHONE_NUMBER_INVALID_MESSAGE,
+  sanitizePhoneNumber,
+  validatePhoneNumber,
+} from '@/utils/phoneNumber';
 
 interface AddMembershipDrawerProps {
   isOpen: boolean;
@@ -214,9 +221,9 @@ const AddMembershipDrawer = ({ isOpen, onClose, onSuccess }: AddMembershipDrawer
       return;
     }
 
-    const phoneDigits = phoneNumber.replace(/\D/g, '');
-    if (phoneDigits.length !== 11) {
-      toast.error('Phone number must be exactly 11 digits and numeric only.');
+    const phoneError = getPhoneNumberValidationMessage(phoneNumber, 'required');
+    if (phoneError) {
+      toast.error(phoneError);
       return;
     }
 
@@ -245,7 +252,7 @@ const AddMembershipDrawer = ({ isOpen, onClose, onSuccess }: AddMembershipDrawer
         lga: selectedLga.name,
         ward: selectedWard.name,
         email: email.trim(),
-        phoneNumber: phoneNumber.replace(/\D/g, ''),
+        phoneNumber: sanitizePhoneNumber(phoneNumber),
         membershipLeaderFirstName: firstName.trim(),
         membershipLeaderMiddleName: '',
         membershipLeaderLastName: lastName.trim(),
@@ -430,16 +437,16 @@ const AddMembershipDrawer = ({ isOpen, onClose, onSuccess }: AddMembershipDrawer
                       type="tel"
                       inputMode="numeric"
                       pattern="[0-9]*"
-                      maxLength={11}
+                      maxLength={PHONE_NUMBER_DIGIT_LENGTH}
                       value={phoneNumber}
-                      onChange={(e) => setPhoneNumber(e.target.value.replace(/\D/g, '').slice(0, 11))}
+                      onChange={(e) => setPhoneNumber(sanitizePhoneNumber(e.target.value))}
                       placeholder="Enter 11-digit phone number"
                       className="w-full pl-10 pr-4 py-2 border border-[#e4e4e6] rounded-[12px] text-[#1e1e1e] text-[14px] focus:outline-none focus:ring-2 focus:ring-[#059669] focus:border-transparent"
                       required
                     />
                   </div>
-                  {phoneNumber.length > 0 && phoneNumber.replace(/\D/g, '').length !== 11 && (
-                    <p className="mt-1 text-[13px] text-[#dc2626]">Phone number must be exactly 11 digits.</p>
+                  {phoneNumber.length > 0 && !validatePhoneNumber(phoneNumber) && (
+                    <p className="mt-1 text-[13px] text-[#dc2626]">{PHONE_NUMBER_INVALID_MESSAGE}</p>
                   )}
                 </div>
                 </div>

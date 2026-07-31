@@ -11,10 +11,15 @@ export type OrganizationBulkUploadUiResult = {
   totalRows: number;
   successCount: number;
   failureCount: number;
+  alreadyExistedCount: number;
   errorMessages: string[];
 };
 
-export type OrganizationBulkUploadOutcome = 'success' | 'partial' | 'failed';
+export type OrganizationBulkUploadOutcome =
+  | 'success'
+  | 'partial'
+  | 'failed'
+  | 'already_existed';
 
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   value != null && typeof value === 'object';
@@ -134,18 +139,37 @@ const normalizeOrganizationFarmerBulkUploadData = (
   }
 
   const failureCount =
-    typeof value.failureCount === 'number' ? value.failureCount : errors.length;
+    typeof value.failureCount === 'number'
+      ? value.failureCount
+      : typeof value.failed === 'number'
+        ? value.failed
+        : errors.length;
   const successCount =
-    typeof value.successCount === 'number' ? value.successCount : 0;
+    typeof value.successCount === 'number'
+      ? value.successCount
+      : typeof value.succeeded === 'number'
+        ? value.succeeded
+        : typeof value.successful === 'number'
+          ? value.successful
+          : 0;
+  const alreadyExistedCount =
+    typeof value.alreadyExistedCount === 'number'
+      ? value.alreadyExistedCount
+      : typeof value.alreadyExisted === 'number'
+        ? value.alreadyExisted
+        : 0;
   const totalRows =
     typeof value.totalRows === 'number'
       ? value.totalRows
-      : successCount + failureCount;
+      : typeof value.total === 'number'
+        ? value.total
+        : successCount + failureCount + alreadyExistedCount;
 
   return {
     totalRows,
     successCount,
     failureCount,
+    alreadyExistedCount,
     errors,
   };
 };
@@ -298,20 +322,26 @@ export const flattenFarmerBulkUploadErrorMessages = (
  * Interprets a bulk upload summary for UI handling.
  *
  * @param result - Counts from a farmer or membership bulk upload
- * @returns Outcome indicating full success, partial success, or total failure
+ * @returns Outcome indicating full success, already-existed only, partial, or failure
  */
 export const getOrganizationBulkUploadOutcome = (result: {
   successCount: number;
   failureCount: number;
+  alreadyExistedCount?: number;
 }): OrganizationBulkUploadOutcome => {
-  if (result.failureCount > 0 && result.successCount === 0) {
+  const alreadyExistedCount = result.alreadyExistedCount ?? 0;
+
+  if (result.failureCount > 0 && result.successCount === 0 && alreadyExistedCount === 0) {
     return 'failed';
   }
-  if (result.failureCount > 0 && result.successCount > 0) {
+  if (result.failureCount > 0) {
     return 'partial';
   }
   if (result.successCount > 0) {
     return 'success';
+  }
+  if (alreadyExistedCount > 0) {
+    return 'already_existed';
   }
   return 'failed';
 };
@@ -335,6 +365,7 @@ export const toMembershipBulkUploadUiResult = (
   totalRows: result.totalRows,
   successCount: result.successCount,
   failureCount: result.failureCount,
+  alreadyExistedCount: 0,
   errorMessages: flattenMembershipBulkUploadErrorMessages(result.errors),
 });
 
@@ -350,5 +381,6 @@ export const toFarmerBulkUploadUiResult = (
   totalRows: result.totalRows,
   successCount: result.successCount,
   failureCount: result.failureCount,
+  alreadyExistedCount: result.alreadyExistedCount ?? 0,
   errorMessages: flattenFarmerBulkUploadErrorMessages(result.errors),
 });

@@ -77,14 +77,13 @@ const BulkUploadModal = ({
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [isDownloadingTemplate, setIsDownloadingTemplate] = useState(false);
 
-  const uploadErrorMessages = uploadResult?.errorMessages ?? [];
-
   const clearUploadResult = (): void => {
     setUploadResult(null);
   };
 
   /**
-   * Applies a parsed organization bulk-upload result to toasts and modal state.
+   * Applies a parsed bulk-upload result to toasts and modal state.
+   * Keeps the modal open when rows already existed or failed so the user can read the summary.
    *
    * @param uiResult - Normalized counts and error messages
    * @param entityPlural - Label used in success/partial toasts (e.g. "farmers")
@@ -94,34 +93,61 @@ const BulkUploadModal = ({
     uiResult: OrganizationBulkUploadUiResult,
     entityPlural: string,
   ): boolean => {
-    setUploadResult(uiResult.errorMessages.length > 0 ? uiResult : null);
     const outcome = getOrganizationBulkUploadOutcome(uiResult);
+    const shouldKeepModalOpen =
+      outcome === 'failed' ||
+      outcome === 'partial' ||
+      outcome === 'already_existed' ||
+      uiResult.alreadyExistedCount > 0 ||
+      uiResult.errorMessages.length > 0;
+
+    setUploadResult(shouldKeepModalOpen ? uiResult : null);
 
     if (outcome === 'failed') {
       toast.error(
         uiResult.errorMessages[0] ??
           `Upload failed. ${uiResult.failureCount} error(s) across ${uiResult.totalRows} row(s).`,
       );
-      // Refresh list when row errors are returned — some rows may still have succeeded
-      // even if the API omitted successCount.
-      if (uiResult.errorMessages.length > 0) {
+      if (uiResult.successCount > 0 || uiResult.errorMessages.length > 0) {
         onSuccess?.();
       }
       return true;
     }
 
-    if (outcome === 'partial') {
-      toast.success(
-        `${uiResult.successCount} ${entityPlural} uploaded. ${uiResult.failureCount} failed.`,
+    if (outcome === 'already_existed') {
+      toast(
+        `${uiResult.alreadyExistedCount} of ${uiResult.totalRows} ${entityPlural} already existed. No new ${entityPlural} were added.`,
       );
       onSuccess?.();
       return true;
     }
 
+    if (outcome === 'partial') {
+      const alreadyNote =
+        uiResult.alreadyExistedCount > 0
+          ? ` ${uiResult.alreadyExistedCount} already existed.`
+          : '';
+      toast.success(
+        `${uiResult.successCount} ${entityPlural} uploaded. ${uiResult.failureCount} failed.${alreadyNote}`,
+      );
+      onSuccess?.();
+      return true;
+    }
+
+    // Full success (new rows uploaded). Mention already-existed if any, keep modal open when needed.
+    const alreadyNote =
+      uiResult.alreadyExistedCount > 0
+        ? ` ${uiResult.alreadyExistedCount} already existed.`
+        : '';
     toast.success(
-      `${uiResult.successCount} ${entityPlural} uploaded successfully`,
+      `${uiResult.successCount} ${entityPlural} uploaded successfully.${alreadyNote}`,
     );
     onSuccess?.();
+
+    if (shouldKeepModalOpen) {
+      return true;
+    }
+
     onClose();
     setFile(null);
     clearUploadResult();
@@ -253,13 +279,14 @@ const BulkUploadModal = ({
           { businessCode, userType: UserType.FARMER },
           formData
         );
-        const { total, successful, failed, errors } = response.data;
-        if (failed > 0 && errors.length > 0) {
-          toast.success(`${successful} farmers uploaded. ${failed} failed.`);
-          errors.slice(0, 3).forEach((msg) => toast.error(msg));
-        } else {
-          toast.success(`${successful || total} farmers uploaded successfully`);
+
+        // Same row-error shape as org farmer bulk (`rowIndex` / `reason`), with
+        // `succeeded`/`failed` count aliases handled by the shared resolver.
+        if (handleOrganizationFarmerBulkUploadResponse(response)) {
+          return;
         }
+
+        toast.success(`Farmers uploaded successfully`);
       } else if (useOrganizationMembershipEndpoint) {
         const response = await createOrganizationMembershipBulkUpload(
           { businessCode, userType: UserType.MEMBERSHIP },
@@ -294,11 +321,25 @@ const BulkUploadModal = ({
         toast.success(response.message || 'Farmers uploaded successfully');
       } else {
         const cooperativeIds = membershipIds.filter(Boolean);
-        await bulkUploadFarmers(
+        const response = await bulkUploadFarmers(
           { businessCode, userType: UserType.FARMER, cooperativeIds },
           formData
         );
-        toast.success('Farmers uploaded successfully');
+
+        // Agent / membership-agent POV returns succeeded/failed/alreadyExisted counts.
+        if (handleOrganizationFarmerBulkUploadResponse(response)) {
+          return;
+        }
+        if (handleOrganizationFarmerBulkUploadResponse(response.data)) {
+          return;
+        }
+
+        if (response.succeeded === false) {
+          toast.error(response.message || 'Failed to upload farmers');
+          return;
+        }
+
+        toast.success(response.message || 'Farmers uploaded successfully');
       }
       onSuccess?.();
       onClose();
@@ -307,6 +348,19 @@ const BulkUploadModal = ({
       console.error(`Error uploading ${entityLabel}:`, error);
 
       const axiosData = (error as { response?: { data?: unknown } }).response?.data;
+
+      if (useMembershipEndpoint) {
+        if (handleOrganizationFarmerBulkUploadResponse(axiosData)) {
+          return;
+        }
+      }
+
+      // Agent bulk-onboard may return summary counts on error responses too.
+      if (!useMembershipEndpoint && !useOrganizationEndpoint && !useOrganizationMembershipEndpoint) {
+        if (handleOrganizationFarmerBulkUploadResponse(axiosData)) {
+          return;
+        }
+      }
 
       if (useOrganizationMembershipEndpoint) {
         if (handleOrganizationMembershipBulkUploadResponse(axiosData)) {
@@ -435,19 +489,50 @@ const BulkUploadModal = ({
                     )}
                   </div>
 
-                  {uploadResult && uploadErrorMessages.length > 0 ? (
-                    <div className="rounded-[12px] border border-[#fecaca] bg-[#fef2f2] p-4">
-                      <p className="mb-2 text-[13px] font-medium text-[#991b1b]">
-                        {uploadResult.successCount} succeeded, {uploadResult.failureCount} failed
-                        {' '}({uploadResult.totalRows} rows processed)
+                  {uploadResult ? (
+                    <div
+                      className={`rounded-[12px] border p-4 ${
+                        uploadResult.errorMessages.length > 0 || uploadResult.failureCount > 0
+                          ? 'border-[#fecaca] bg-[#fef2f2]'
+                          : uploadResult.alreadyExistedCount > 0 && uploadResult.successCount === 0
+                            ? 'border-[#fde68a] bg-[#fffbeb]'
+                            : 'border-[#a7f3d0] bg-[#ecfdf5]'
+                      }`}
+                    >
+                      <p
+                        className={`mb-1 text-[13px] font-medium ${
+                          uploadResult.errorMessages.length > 0 || uploadResult.failureCount > 0
+                            ? 'text-[#991b1b]'
+                            : uploadResult.alreadyExistedCount > 0 && uploadResult.successCount === 0
+                              ? 'text-[#92400e]'
+                              : 'text-[#065f46]'
+                        }`}
+                      >
+                        {uploadResult.successCount} succeeded
+                        {uploadResult.alreadyExistedCount > 0
+                          ? `, ${uploadResult.alreadyExistedCount} already existed`
+                          : ''}
+                        {uploadResult.failureCount > 0
+                          ? `, ${uploadResult.failureCount} failed`
+                          : ''}
+                        {' '}
+                        ({uploadResult.totalRows} rows processed)
                       </p>
-                      <ul className="max-h-40 space-y-1 overflow-y-auto">
-                        {uploadErrorMessages.map((message) => (
-                          <li key={message} className="text-[12px] leading-relaxed text-[#7f1d1d]">
-                            {message}
-                          </li>
-                        ))}
-                      </ul>
+                      {uploadResult.alreadyExistedCount > 0 && uploadResult.successCount === 0 ? (
+                        <p className="text-[12px] leading-relaxed text-[#92400e]">
+                          These {entityLabel} were already on this membership, so the list looks
+                          unchanged. You can close this dialog when you are done.
+                        </p>
+                      ) : null}
+                      {uploadResult.errorMessages.length > 0 ? (
+                        <ul className="mt-2 max-h-40 space-y-1 overflow-y-auto">
+                          {uploadResult.errorMessages.map((message) => (
+                            <li key={message} className="text-[12px] leading-relaxed text-[#7f1d1d]">
+                              {message}
+                            </li>
+                          ))}
+                        </ul>
+                      ) : null}
                     </div>
                   ) : null}
                 </div>
@@ -460,7 +545,7 @@ const BulkUploadModal = ({
                     disabled={isUploading}
                     className="px-4 py-2 flex-1 border border-[#e4e4e6] rounded-[12px] text-[#686868] text-[14px] font-medium hover:bg-[#f1f1f3] transition-colors disabled:opacity-50"
                   >
-                    Cancel
+                    {uploadResult ? 'Close' : 'Cancel'}
                   </button>
                   <button
                     type="button"
