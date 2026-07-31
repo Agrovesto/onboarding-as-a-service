@@ -16,14 +16,14 @@ import CreateWalletModal from '@/features/shared/Wallet/CreateWalletModal';
 import TopUpWalletModal from '@/features/shared/Wallet/TopUpWalletModal';
 import { sharedApis } from '@/services/shared';
 import { WalletListItem, WalletSummaryResponse, WalletTransactionItem } from '@/services/shared/type';
-import { selectUser, selectOrganizations } from '@/states/slices/authReducer';
+import { selectUser, selectActiveOrganizationCode } from '@/states/slices/authReducer';
 import { selectBusinessCode } from '@/states/slices/businessReducer';
 
 const OrganizationWalletPage = () => {
   const navigate = useNavigate();
   const businessCode = useSelector(selectBusinessCode);
   const user = useSelector(selectUser);
-  const organizations = useSelector(selectOrganizations);
+  const organizationCode = useSelector(selectActiveOrganizationCode);
   const [wallets, setWallets] = useState<WalletListItem[]>([]);
   const [summary, setSummary] = useState<WalletSummaryResponse | null>(null);
   const [transactions, setTransactions] = useState<any[]>([]);
@@ -38,7 +38,6 @@ const OrganizationWalletPage = () => {
   const [bulkFundFarmersDrawerOpen, setBulkFundFarmersDrawerOpen] = useState(false);
 
   const bizCode = businessCode ?? import.meta.env.VITE_BSCD ?? '';
-  const organizationCode = organizations[0]?.organizationCode ?? '';
 
   const fetchWallets = useCallback(async () => {
     if (!bizCode) return;

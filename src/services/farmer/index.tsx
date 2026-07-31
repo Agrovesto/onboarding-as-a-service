@@ -60,7 +60,10 @@ export const farmerApis = {
             `/api/lov/wallet/provider?businessCode=${encodeURIComponent(params.businessCode)}`
         );
         const list = response.data.data;
-        return Array.isArray(list) ? list : [];
+        if (!Array.isArray(list)) return [];
+        return list
+            .map((row) => row.walletProvider)
+            .filter((provider): provider is WalletProviders => provider != null);
     },
 
     farmerWalletSummary: async (params: {

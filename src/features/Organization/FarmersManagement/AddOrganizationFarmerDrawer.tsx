@@ -6,7 +6,7 @@ import toast from 'react-hot-toast';
 
 import { Add_Farmer_Icon } from '@/components/iconSvgs';
 import Drawer from '@/components/ui/Drawer';
-import { sanitizePhoneNumber, validateEmail, validatePhoneNumber } from '@/helperFunction/utils';
+import { sanitizePhoneNumber, validateEmail } from '@/helperFunction/utils';
 import { Cities, States, Wards } from '@/services/admin/agents/types';
 import { createOrganizationFarmer } from '@/services/organization';
 import type { CreateOrganizationFarmerPayload } from '@/services/organization/type';
@@ -20,6 +20,10 @@ import {
   NIN_BVN_DIGIT_LENGTH,
   sanitizeNinBvnDigits,
 } from '@/utils/ninBvn';
+import {
+  PHONE_NUMBER_INVALID_MESSAGE,
+  validatePhoneNumber,
+} from '@/utils/phoneNumber';
 
 const GENDER_OPTIONS = ['Male', 'Female', 'Other'] as const;
 
@@ -241,7 +245,7 @@ const AddOrganizationFarmerDrawer = ({
       return false;
     }
     if (!validatePhoneNumber(phoneNumber.trim())) {
-      toast.error('Phone number must be exactly 11 digits');
+      toast.error(PHONE_NUMBER_INVALID_MESSAGE);
       return false;
     }
     if (email.trim() && !validateEmail(email.trim())) {

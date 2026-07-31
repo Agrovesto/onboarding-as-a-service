@@ -3,8 +3,7 @@ import React from 'react';
 import {
   formatEquityPercent,
   formatInputFinancingCurrency,
-} from '../../utils/inputFinancingHelpers';
-
+} from '@/features/shared/InputFinancing/utils/inputFinancingHelpers';
 import type { GetSubscriptionDetailForInputFinancingResponse } from '@/services/organization/input-financing/inputfinancing.service.types';
 
 type PackageDetail = GetSubscriptionDetailForInputFinancingResponse['data']['package'];
@@ -58,11 +57,11 @@ const PackageFinancingSummaryTab: React.FC<PackageFinancingSummaryTabProps> = ({
     <div className="p-4">
       <div className="overflow-hidden rounded-[12px] border border-[#efeff3]">
         <div className="border-b border-[#efeff3] bg-[#fafafa] px-4 py-3">
-          <p className="text-[13px] text-[#686868]">
+          <p className="text-[13px] text-[#989898]">
             This section clearly defines the economics of the package
           </p>
         </div>
-        <div className="grid gap-6 p-4 sm:grid-cols-2 lg:grid-cols-3">
+        <div className="grid gap-6 p-4 sm:grid-cols-2 lg:grid-cols-5">
           <SummaryField
             label="Total Package Value"
             value={formatInputFinancingCurrency(pkg.totalValue)}

@@ -1,6 +1,6 @@
 /* eslint-disable @typescript-eslint/no-unsafe-assignment */
 /* eslint-disable no-nested-ternary */
-import { Banknote, Calendar, FileText, PlusCircle, Wallet } from 'lucide-react';
+import { Banknote, PlusCircle } from 'lucide-react';
 import moment from 'moment';
 import { useCallback, useEffect, useState } from 'react';
 import toast from 'react-hot-toast';
@@ -17,27 +17,16 @@ import TopUpWalletModal from '@/features/shared/Wallet/TopUpWalletModal';
 
 // services & state
 import { farmerApis } from '@/services/farmer';
+import { InputObligationItem } from '@/services/farmer/type';
 import { sharedApis } from '@/services/shared';
 import { WalletListItem, WalletSummaryResponse, WalletTransactionItem } from '@/services/shared/type';
-import { selectOrganizations, selectUser } from '@/states/slices/authReducer';
+import { selectUser, selectActiveOrganizationCode } from '@/states/slices/authReducer';
 import { selectBusinessCode } from '@/states/slices/businessReducer';
-
-export interface InputObligationItem {
-  id: number;
-  inputReference: string;
-  name: string;
-  totalCost: number;
-  amountPaid: number;
-  remainigBalance: number;
-  date: string;
-  repaymentProgress: number;
-}
 
 const FarmerWalletPage = () => {
   const businessCode = useSelector(selectBusinessCode);
   const user = useSelector(selectUser);
-  const organizations = useSelector(selectOrganizations);
-
+  const organizationCode = useSelector(selectActiveOrganizationCode);
   const [wallets, setWallets] = useState<WalletListItem[]>([]);
   const [summary, setSummary] = useState<WalletSummaryResponse | null>(null);
   const [transactions, setTransactions] = useState<any[]>([]);
@@ -56,7 +45,6 @@ const FarmerWalletPage = () => {
   const [topUpModalOpen, setTopUpModalOpen] = useState(false);
 
   const bizCode = businessCode ?? import.meta.env.VITE_BSCD ?? '';
-  const organizationCode = organizations[0]?.organizationCode ?? '';
 
   const fetchWallets = useCallback(async () => {
     if (!bizCode) return;
@@ -306,17 +294,16 @@ const FarmerWalletPage = () => {
                   key={tab}
                   type="button"
                   onClick={() => setActiveTab(tab)}
-                  className={`px-4 py-5 text-[13px] font-medium border-b-2 transition-colors ${
-                    activeTab === tab
-                      ? 'border-[#059669] text-[#059669]'
-                      : 'border-transparent text-[#686868] hover:text-[#1e1e1e]'
-                  }`}
+                  className={`px-4 py-5 text-[13px] font-medium border-b-2 transition-colors ${activeTab === tab
+                    ? 'border-[#059669] text-[#059669]'
+                    : 'border-transparent text-[#686868] hover:text-[#1e1e1e]'
+                    }`}
                 >
                   {tab === 'wallets'
                     ? 'Wallets'
                     : tab === 'obligations'
-                    ? 'Input Obligations'
-                    : 'Transaction History'}
+                      ? 'Input Obligations'
+                      : 'Transaction History'}
                 </button>
               ))}
             </div>

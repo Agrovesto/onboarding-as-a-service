@@ -139,14 +139,16 @@ export enum UserType {
   export enum SubscriberType {
     ALL = 0,
     PENDING_APPROVAL = 1,
-    PENDING_COMMITMENT = 2,
-    PENDING_DISBURSEMENT = 3,
-    ACTIVE = 4,
-    COMPLETED = 5,
-    DEFAULTED = 6
+    APPROVED = 2,
+    PENDING_COMMITMENT = 3,
+    PENDING_DISBURSEMENT = 4,
+    ACTIVE = 5,
+    COMPLETED = 6,
+    DEFAULTED = 7,
+    REJECTED = 8,
+    COMMITMENT_PAID = 9,
+    INPUT_RELEASED = 10,
   }
-
-    
 
   export enum ExportFormat {
     EXCEL = 1,

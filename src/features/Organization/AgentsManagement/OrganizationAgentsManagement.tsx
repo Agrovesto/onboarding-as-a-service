@@ -5,8 +5,8 @@ import toast from 'react-hot-toast';
 import { Link } from 'react-router-dom';
 
 import { Active_Locations, Total_Agents, Total_Equity_Paid, Total_Input_Disbursement, Total_Product_Sold } from '@/components/iconSvgs';
+import AppTable, { type AppTableColumn } from '@/components/ui/AppTable';
 import ConfirmDeleteModal from '@/components/ui/ConfirmDeleteModal';
-import TablePagination from '@/components/ui/TablePagination';
 import AddOrganizationAgentDrawer from '@/features/Organization/AgentsManagement/AddOrganizationAgentDrawer';
 import CreateOrganizationRoleModal from '@/features/Organization/AgentsManagement/CreateOrganizationRoleModal';
 import CreateOrganizationLocationDrawer from '@/features/Organization/WarehouseManagement/CreateOrganizationLocationDrawer';
@@ -52,6 +52,23 @@ const currencyFormatter: Intl.NumberFormat = new Intl.NumberFormat('en-NG', {
 });
 
 const numberFormatter: Intl.NumberFormat = new Intl.NumberFormat('en-NG');
+
+/**
+ * Formats a numeric count for table and overview display.
+ *
+ * @param value - Count value; undefined is treated as 0.
+ * @returns Locale-formatted count string.
+ */
+const formatCount = (value: number | undefined): string => numberFormatter.format(value ?? 0);
+
+/**
+ * Formats a Naira amount for table and overview display.
+ *
+ * @param value - Currency amount; undefined is treated as 0.
+ * @returns Locale-formatted currency string.
+ */
+const formatCurrency = (value: number | undefined): string => currencyFormatter.format(value ?? 0);
+
 const normalizeText = (value: unknown): string =>
   typeof value === 'string' ? value.toLowerCase() : '';
 
@@ -76,6 +93,7 @@ const OrganizationAgentsManagement = () => {
   const [pageNumber, setPageNumber] = useState<number>(1);
   const pageSize = 10;
   const [agentsTotalPages, setAgentsTotalPages] = useState<number>(1);
+  const [locationsTotalPages, setLocationsTotalPages] = useState<number>(1);
   const [isAddAgentDrawerOpen, setIsAddAgentDrawerOpen] = useState<boolean>(false);
   const [isCreateLocationDrawerOpen, setIsCreateLocationDrawerOpen] = useState<boolean>(false);
   const [isCreateRoleModalOpen, setIsCreateRoleModalOpen] = useState<boolean>(false);
@@ -127,7 +145,7 @@ const OrganizationAgentsManagement = () => {
       setAgentsTotalPages(
         typeof response.totalPages === 'number' && response.totalPages > 0
           ? response.totalPages
-          : Math.max(1, Math.ceil((response.count ?? mappedRows.length) / pageSize)),
+          : Math.max(1, Math.ceil((response.count > 0 ? response.count : mappedRows.length) / pageSize)),
       );
     } catch (error) {
       console.error('Failed to fetch organization agents', error);
@@ -139,22 +157,33 @@ const OrganizationAgentsManagement = () => {
     }
   }, [businessCode, pageNumber, pageSize]);
 
-  // fetch organization locations
+  // fetch organization locations (server-paged)
   const fetchLocations = useCallback(async (): Promise<void> => {
     if (!businessCode) return;
     setLocationsLoading(true);
     setLocationsError(null);
     try {
-      const response: GetLocationsResponse = await getLocations({ businessCode });
-      setLocations(normalizeLocationListRows(response.data));
+      const response: GetLocationsResponse = await getLocations({
+        businessCode,
+        pageNumber,
+        pageSize,
+      });
+      const rows = normalizeLocationListRows(response.data);
+      setLocations(rows);
+      setLocationsTotalPages(
+        typeof response.totalPages === 'number' && response.totalPages > 0
+          ? response.totalPages
+          : Math.max(1, Math.ceil((response.count > 0 ? response.count : rows.length) / pageSize)),
+      );
     } catch (error) {
       console.error('Failed to fetch organization locations', error);
       setLocationsError('Unable to load locations.');
       setLocations([]);
+      setLocationsTotalPages(1);
     } finally {
       setLocationsLoading(false);
     }
-  }, [businessCode]);
+  }, [businessCode, pageNumber, pageSize]);
 
   // fetch agent management overview on mount
   useEffect(() => {
@@ -166,11 +195,11 @@ const OrganizationAgentsManagement = () => {
     void fetchAgents();
   }, [activeTab, fetchAgents]);
 
-  // fetch organization locations on active tab change
+  // fetch organization locations on active tab / page change
   useEffect(() => {
-    if (activeTab !== 'locations' || !businessCode) return;
+    if (activeTab !== 'locations') return;
     void fetchLocations();
-  }, [activeTab, businessCode, fetchLocations]);
+  }, [activeTab, fetchLocations]);
 
   // reset page number on search text change or active tab change
   useEffect(() => {
@@ -199,7 +228,7 @@ const OrganizationAgentsManagement = () => {
     return rows;
   }, [agentSearchText, agents, agentSort]);
 
-  // filter locations based on search text
+  // filter/sort locations on the current API page only
   const filteredLocations = useMemo(() => {
     const normalizedSearch = locationSearchText.trim().toLowerCase();
     const searchedRows = !normalizedSearch
@@ -243,35 +272,199 @@ const OrganizationAgentsManagement = () => {
     return Array.from(unique).sort((a, b) => a.localeCompare(b, 'en'));
   }, [locations]);
 
-  // calculate total pages based on active tab
+  // calculate total pages based on active tab (both tabs are server-paged)
   const totalPages = useMemo(() => {
     if (activeTab === 'agents') {
       return Math.max(1, agentsTotalPages);
     }
-    return Math.max(1, Math.ceil(filteredLocations.length / pageSize));
-  }, [activeTab, agentsTotalPages, filteredLocations.length, pageSize]);
+    return Math.max(1, locationsTotalPages);
+  }, [activeTab, agentsTotalPages, locationsTotalPages]);
 
-  // Agents use server pages; locations remain client-paged until locations API supports paging
+  // Both tabs use server pages; local filter/sort applies to the current page only
   const paginatedAgents = filteredAgents;
-  const paginatedLocations = filteredLocations.slice((pageNumber - 1) * pageSize, pageNumber * pageSize);
-
-  const formatCount = (value: number | undefined): string => numberFormatter.format(value ?? 0);
-  const formatCurrency = (value: number | undefined): string => currencyFormatter.format(value ?? 0);
+  const paginatedLocations = filteredLocations;
 
   const handlePageChange = (nextPage: number): void => {
     if (nextPage < 1 || nextPage > totalPages) return;
     setPageNumber(nextPage);
   };
 
+  const agentColumns = useMemo((): AppTableColumn<AgentRow>[] => [
+    {
+      key: 'name',
+      header: 'Agent Name',
+      accessor: (row) => row.name,
+    },
+    {
+      key: 'locations',
+      header: 'Locations',
+      accessor: (row) => formatCount(row.locationCount),
+    },
+    {
+      key: 'role',
+      header: 'Role',
+      accessor: (row) => formatCount(row.roleCount),
+    },
+    {
+      key: 'subscribers',
+      header: 'Subscribers',
+      accessor: (row) => formatCount(row.subscribers),
+    },
+    {
+      key: 'inputDisbursed',
+      header: 'Inputs Disbursed',
+      accessor: (row) => `${formatCount(row.inputDisbursed)} Bags`,
+    },
+    {
+      key: 'equityPaid',
+      header: 'Equity Paid',
+      accessor: (row) => formatCurrency(row.equityPaid),
+    },
+    {
+      key: 'productSold',
+      header: 'Products Sold',
+      accessor: (row) => formatCurrency(row.productSold),
+    },
+    {
+      key: 'action',
+      header: 'Action',
+      render: (row) => (
+        <Link
+          to={`/organization/agents/view-agent/${row.userId}`}
+          className="rounded-[10px] border border-[#e8e8e8] px-3 py-2 text-[#686868] hover:bg-[#f6f6f6]"
+        >
+          View
+        </Link>
+      ),
+    },
+  ], []);
+
   const openCreateLocation = (): void => {
     setEditingLocation(null);
     setIsCreateLocationDrawerOpen(true);
   };
 
-  const openEditLocation = (location: LocationRow): void => {
+  const openEditLocation = useCallback((location: LocationRow): void => {
     setEditingLocation(location);
     setIsCreateLocationDrawerOpen(true);
-  };
+  }, []);
+
+  const locationColumns = useMemo((): AppTableColumn<LocationRow>[] => [
+    {
+      key: 'locationName',
+      header: 'Location Name',
+      cellClassName: 'max-w-[140px] truncate',
+      render: (row) => (
+        <span title={row.locationName}>{row.locationName}</span>
+      ),
+    },
+    {
+      key: 'locationType',
+      header: 'Location Type',
+      cellClassName: 'max-w-[120px] truncate',
+      render: (row) => {
+        const typeName = coalesceTrimmedLocationString(row.locationTypeName);
+        return <span title={typeName || undefined}>{typeName || '—'}</span>;
+      },
+    },
+    {
+      key: 'address',
+      header: 'Address',
+      cellClassName: 'max-w-[200px] truncate',
+      render: (row) => {
+        const address = coalesceTrimmedLocationString(row.address);
+        return <span title={address || undefined}>{address || '—'}</span>;
+      },
+    },
+    {
+      key: 'capacity',
+      header: 'Capacity',
+      accessor: (row) => formatCount(row.capacity),
+    },
+    {
+      key: 'currentUsage',
+      header: 'Current Usage',
+      accessor: (row) => formatCount(resolveLocationUsageStock(row)),
+    },
+    {
+      key: 'assignedAgents',
+      header: 'Assigned Agents',
+      accessor: (row) => formatCount(resolveAssignedAgentCount(row)),
+    },
+    {
+      key: 'totalStock',
+      header: 'Total Stock',
+      accessor: (row) => formatCount(row.stockLevel),
+    },
+    {
+      key: 'status',
+      header: 'Status',
+      render: (row) => {
+        const isActive = resolveLocationActiveStatus(row);
+        return (
+          <span
+            className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[12px] font-medium ${
+              isActive ? 'bg-[#d1fae5] text-[#059669]' : 'bg-[#E9E9E9] text-[#6A6A6A]'
+            }`}
+          >
+            <span className="h-1.5 w-1.5 rounded-full bg-current" />
+            {isActive ? 'Active' : 'Inactive'}
+          </span>
+        );
+      },
+    },
+    {
+      key: 'action',
+      header: 'Action',
+      render: (row) => (
+        <Menu as="div" className="relative inline-block text-left">
+          <Menu.Button
+            type="button"
+            className="rounded-[10px] border border-[#e8e8e8] p-2 text-[#686868] hover:bg-[#f6f6f6]"
+            aria-label="Row actions"
+          >
+            <MoreHorizontal className="h-4 w-4" />
+          </Menu.Button>
+          <Transition
+            as={Fragment}
+            enter="transition ease-out duration-100"
+            enterFrom="transform opacity-0 scale-95"
+            enterTo="transform opacity-100 scale-100"
+            leave="transition ease-in duration-75"
+            leaveFrom="transform opacity-100 scale-100"
+            leaveTo="transform opacity-0 scale-95"
+          >
+            <Menu.Items className="absolute right-0 z-20 mt-2 w-[160px] origin-top-right rounded-[12px] border border-[#e8e8e8] bg-white py-1 shadow-lg focus:outline-none">
+              <Menu.Item>
+                {({ focus }) => (
+                  <button
+                    type="button"
+                    onClick={() => openEditLocation(row)}
+                    className={`flex w-full items-center gap-2 px-3 py-2 text-left text-[13px] text-[#686868] ${focus ? 'bg-[#f6f6f6]' : ''}`}
+                  >
+                    <PencilLine className="h-4 w-4" />
+                    Edit
+                  </button>
+                )}
+              </Menu.Item>
+              <Menu.Item>
+                {({ focus }) => (
+                  <button
+                    type="button"
+                    onClick={() => setDeleteTargetLocation(row)}
+                    className={`flex w-full items-center gap-2 px-3 py-2 text-left text-[13px] text-[#D14343] ${focus ? 'bg-[#fef2f2]' : ''}`}
+                  >
+                    <Trash2 className="h-4 w-4" />
+                    Remove
+                  </button>
+                )}
+              </Menu.Item>
+            </Menu.Items>
+          </Transition>
+        </Menu>
+      ),
+    },
+  ], [openEditLocation]);
 
   const handleDeleteLocation = async (): Promise<void> => {
     if (!businessCode) return;
@@ -529,196 +722,59 @@ const OrganizationAgentsManagement = () => {
         </div>
 
         {activeTab === 'agents' && (
-          <div className="p-4">
-            <div className="overflow-x-auto rounded-[12px] border border-[#efeff3]">
-              <table className="min-w-full">
-                <thead className="bg-[#fafafa]">
-                  <tr>
-                    <th className="px-4 py-3 text-left text-[12px] font-medium text-[#686868]">S/n</th>
-                    <th className="px-4 py-3 text-left text-[12px] font-medium text-[#686868]">Agent Name</th>
-                    <th className="px-4 py-3 text-left text-[12px] font-medium text-[#686868]">Locations</th>
-                    <th className="px-4 py-3 text-left text-[12px] font-medium text-[#686868]">Role</th>
-                    <th className="px-4 py-3 text-left text-[12px] font-medium text-[#686868]">Subscribers</th>
-                    <th className="px-4 py-3 text-left text-[12px] font-medium text-[#686868]">Inputs Disbursed</th>
-                    <th className="px-4 py-3 text-left text-[12px] font-medium text-[#686868]">Equity Paid</th>
-                    <th className="px-4 py-3 text-left text-[12px] font-medium text-[#686868]">Products Sold</th>
-                    <th className="px-4 py-3 text-left text-[12px] font-medium text-[#686868]">Action</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-[#efeff3]">
-                  {agentsLoading && (
-                    <tr>
-                      <td className="p-6 text-center text-[13px] text-[#686868]" colSpan={9}>Loading agents...</td>
-                    </tr>
-                  )}
-                  {!agentsLoading && agentsError && (
-                    <tr>
-                      <td className="p-6 text-center text-[13px] text-[#D14343]" colSpan={9}>{agentsError}</td>
-                    </tr>
-                  )}
-                  {!agentsLoading && !agentsError && paginatedAgents.length === 0 && (
-                    <tr>
-                      <td className="p-6 text-center text-[13px] text-[#686868]" colSpan={9}>No agents found.</td>
-                    </tr>
-                  )}
-                  {!agentsLoading && !agentsError && paginatedAgents.map((agent, index) => (
-                    <tr key={agent.agentId} className="hover:bg-[#fafafa]">
-                      <td className="px-4 py-3 text-[13px] text-[#686868]">{(pageNumber - 1) * pageSize + index + 1}</td>
-                      <td className="px-4 py-3 text-[13px] text-[#686868]">{agent.name}</td>
-                      <td className="px-4 py-3 text-[13px] text-[#686868]">{formatCount(agent.locationCount)}</td>
-                      <td className="px-4 py-3 text-[13px] text-[#686868]">{formatCount(agent.roleCount)}</td>
-                      <td className="px-4 py-3 text-[13px] text-[#686868]">{formatCount(agent.subscribers)}</td>
-                      <td className="px-4 py-3 text-[13px] text-[#686868]">{formatCount(agent.inputDisbursed)} Bags</td>
-                      <td className="px-4 py-3 text-[13px] text-[#686868]">{formatCurrency(agent.equityPaid)}</td>
-                      <td className="px-4 py-3 text-[13px] text-[#686868]">{formatCurrency(agent.productSold)}</td>
-                      <td className="px-4 py-3 text-[13px]">
-                        <Link
-                          to={`/organization/agents/view-agent/${agent.userId}`}
-                          className="rounded-[10px] border border-[#e8e8e8] px-3 py-2 text-[#686868] hover:bg-[#f6f6f6]"
-                        >
-                          View
-                        </Link>
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-            <TablePagination
-              pageNumber={pageNumber}
-              totalPages={totalPages}
-              onPageChange={handlePageChange}
-              variant="simple"
-              className="mt-4"
+          <div className="overflow-x-auto p-4">
+            <AppTable<AgentRow>
+              columns={agentColumns}
+              data={agentsError ? [] : paginatedAgents}
+              rowKey={(row) => row.agentId}
+              isLoading={agentsLoading}
+              loadingMessage="Loading agents..."
+              emptyMessage={
+                agentsError ? (
+                  <span className="text-[#D14343]">{agentsError}</span>
+                ) : (
+                  'No agents found.'
+                )
+              }
+              showSerialNumber
+              serialNumberOffset={(pageNumber - 1) * pageSize}
+              pagination={{
+                pageNumber,
+                totalPages,
+                onPageChange: handlePageChange,
+                variant: 'simple',
+                disabled: agentsLoading,
+                className: 'mt-2 ',
+              }}
             />
           </div>
         )}
 
         {activeTab === 'locations' && (
-          <div className="p-4">
-            <div className="overflow-x-auto rounded-[12px] border border-[#efeff3]">
-              <table className="min-w-full">
-                <thead className="bg-[#fafafa]">
-                  <tr>
-                    <th className="px-4 py-3 text-left text-[12px] font-medium text-[#686868]">S/n</th>
-                    <th className="px-4 py-3 text-left text-[12px] font-medium text-[#686868]">Location Name</th>
-                    <th className="px-4 py-3 text-left text-[12px] font-medium text-[#686868]">Location Type</th>
-                    <th className="px-4 py-3 text-left text-[12px] font-medium text-[#686868]">Address</th>
-                    <th className="px-4 py-3 text-left text-[12px] font-medium text-[#686868]">Capacity</th>
-                    <th className="px-4 py-3 text-left text-[12px] font-medium text-[#686868]">Current Usage</th>
-                    <th className="px-4 py-3 text-left text-[12px] font-medium text-[#686868]">Assigned Agents</th>
-                    <th className="px-4 py-3 text-left text-[12px] font-medium text-[#686868]">Total Stock</th>
-                    <th className="px-4 py-3 text-left text-[12px] font-medium text-[#686868]">Status</th>
-                    <th className="px-4 py-3 text-left text-[12px] font-medium text-[#686868]">Action</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-[#efeff3]">
-                  {locationsLoading && (
-                    <tr>
-                      <td className="p-6 text-center text-[13px] text-[#686868]" colSpan={10}>Loading locations...</td>
-                    </tr>
-                  )}
-                  {!locationsLoading && locationsError && (
-                    <tr>
-                      <td className="p-6 text-center text-[13px] text-[#D14343]" colSpan={10}>{locationsError}</td>
-                    </tr>
-                  )}
-                  {!locationsLoading && !locationsError && paginatedLocations.length === 0 && (
-                    <tr>
-                      <td className="p-6 text-center text-[13px] text-[#686868]" colSpan={10}>No locations found.</td>
-                    </tr>
-                  )}
-                  {!locationsLoading && !locationsError && paginatedLocations.map((loc, index) => (
-                    <tr key={loc.id} className="hover:bg-[#fafafa]">
-                      <td className="px-4 py-3 text-[13px] text-[#686868]">{(pageNumber - 1) * pageSize + index + 1}</td>
-                      <td className="max-w-[140px] truncate px-4 py-3 text-[13px] text-[#686868]" title={loc.locationName}>
-                        {loc.locationName}
-                      </td>
-                      <td className="max-w-[120px] truncate px-4 py-3 text-[13px] text-[#686868]" title={coalesceTrimmedLocationString(loc.locationTypeName) || undefined}>
-                        {coalesceTrimmedLocationString(loc.locationTypeName) || '—'}
-                      </td>
-                      <td className="max-w-[200px] truncate px-4 py-3 text-[13px] text-[#686868]" title={coalesceTrimmedLocationString(loc.address) || undefined}>
-                        {coalesceTrimmedLocationString(loc.address) || '—'}
-                      </td>
-                      <td className="px-4 py-3 text-[13px] text-[#686868]">{formatCount(loc.capacity)}</td>
-                      <td className="px-4 py-3 text-[13px] text-[#686868]">
-                        {formatCount(resolveLocationUsageStock(loc))}
-                      </td>
-                      <td className="px-4 py-3 text-[13px] text-[#686868]">
-                        {formatCount(resolveAssignedAgentCount(loc))}
-                      </td>
-                      <td className="px-4 py-3 text-[13px] text-[#686868]">
-                        {formatCount(loc.stockLevel)}
-                      </td>
-                      <td className="px-4 py-3 text-[13px]">
-                        <span
-                          className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[12px] font-medium ${resolveLocationActiveStatus(loc)
-                            ? 'bg-[#d1fae5] text-[#059669]'
-                            : 'bg-[#E9E9E9] text-[#6A6A6A]'
-                            }`}
-                        >
-                          <span className="h-1.5 w-1.5 rounded-full bg-current" />
-                          {resolveLocationActiveStatus(loc) ? 'Active' : 'Inactive'}
-                        </span>
-                      </td>
-                      <td className="px-4 py-3 text-[13px]">
-                        <Menu as="div" className="relative inline-block text-left">
-                          <Menu.Button
-                            type="button"
-                            className="rounded-[10px] border border-[#e8e8e8] p-2 text-[#686868] hover:bg-[#f6f6f6]"
-                            aria-label="Row actions"
-                          >
-                            <MoreHorizontal className="h-4 w-4" />
-                          </Menu.Button>
-                          <Transition
-                            as={Fragment}
-                            enter="transition ease-out duration-100"
-                            enterFrom="transform opacity-0 scale-95"
-                            enterTo="transform opacity-100 scale-100"
-                            leave="transition ease-in duration-75"
-                            leaveFrom="transform opacity-100 scale-100"
-                            leaveTo="transform opacity-0 scale-95"
-                          >
-                            <Menu.Items className="absolute right-0 z-20 mt-2 w-[160px] origin-top-right rounded-[12px] border border-[#e8e8e8] bg-white py-1 shadow-lg focus:outline-none">
-                              <Menu.Item>
-                                {({ focus }) => (
-                                  <button
-                                    type="button"
-                                    onClick={() => openEditLocation(loc)}
-                                    className={` w-full px-3 py-2 text-left text-[13px] text-[#686868] flex items-center gap-2 ${focus ? 'bg-[#f6f6f6]' : ''}`}
-                                  >
-                                    <PencilLine className="h-4 w-4" />
-                                    Edit
-                                  </button>
-                                )}
-                              </Menu.Item>
-                              <Menu.Item>
-                                {({ focus }) => (
-                                  <button
-                                    type="button"
-                                    onClick={() => setDeleteTargetLocation(loc)}
-                                    className={` w-full px-3 py-2 text-left text-[13px] text-[#D14343] flex items-center gap-2 ${focus ? 'bg-[#fef2f2]' : ''}`}
-                                  >
-                                    <Trash2 className="h-4 w-4" />
-                                    Remove
-                                  </button>
-                                )}
-                              </Menu.Item>
-                            </Menu.Items>
-                          </Transition>
-                        </Menu>
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-            <TablePagination
-              pageNumber={pageNumber}
-              totalPages={totalPages}
-              onPageChange={handlePageChange}
-              variant="simple"
-              className="mt-4"
+          <div className="overflow-x-auto p-4">
+            <AppTable<LocationRow>
+              columns={locationColumns}
+              data={locationsError ? [] : paginatedLocations}
+              rowKey={(row) => row.id}
+              isLoading={locationsLoading}
+              loadingMessage="Loading locations..."
+              emptyMessage={
+                locationsError ? (
+                  <span className="text-[#D14343]">{locationsError}</span>
+                ) : (
+                  'No locations found.'
+                )
+              }
+              showSerialNumber
+              serialNumberOffset={(pageNumber - 1) * pageSize}
+              pagination={{
+                pageNumber,
+                totalPages,
+                onPageChange: handlePageChange,
+                variant: 'simple',
+                disabled: locationsLoading,
+                className: 'mt-2',
+              }}
             />
           </div>
         )}

@@ -623,9 +623,18 @@ export const createOrganizationMembershipBulkUpload = async (params: {
 // Endpoints for organization warehouse management
 export const getLocations = async (params: {
   businessCode: string;
+  pageNumber?: number;
+  pageSize?: number;
 }): Promise<GetLocationsResponse> => {
+  const searchParams = new URLSearchParams({ businessCode: params.businessCode });
+  if (params.pageNumber != null) {
+    searchParams.set('pageNumber', String(params.pageNumber));
+  }
+  if (params.pageSize != null) {
+    searchParams.set('pageSize', String(params.pageSize));
+  }
   const response = await API.get<GetLocationsResponse>(
-    `/api/v2/organization/locations?businessCode=${params.businessCode}`,
+    `/api/v2/organization/locations?${searchParams.toString()}`,
   );
   return response.data;
 };

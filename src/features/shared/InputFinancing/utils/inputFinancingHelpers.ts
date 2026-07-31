@@ -9,11 +9,12 @@ import { ExportFormat, SubscriberType } from '@/utils/functions/Enums';
 export const SUBSCRIBER_STATUS_TO_VIEW_TYPE: Record<SubscriberStatusTab, SubscriberType> = {
   'pending-approval': SubscriberType.PENDING_APPROVAL,
   'pending-commitment': SubscriberType.PENDING_COMMITMENT,
-  'commitment-paid': SubscriberType.PENDING_DISBURSEMENT,
+  'commitment-paid': SubscriberType.COMMITMENT_PAID,
+  'input-released': SubscriberType.INPUT_RELEASED,
   active: SubscriberType.ACTIVE,
   completed: SubscriberType.COMPLETED,
   defaulted: SubscriberType.DEFAULTED,
-  rejected: SubscriberType.DEFAULTED,
+  rejected: SubscriberType.REJECTED,
 };
 
 /** Human-readable status labels derived from the active sub-tab */
@@ -21,6 +22,7 @@ export const SUBSCRIBER_STATUS_LABELS: Record<SubscriberStatusTab, string> = {
   'pending-approval': 'Pending Approval',
   'pending-commitment': 'Pending Commitment',
   'commitment-paid': 'Commitment Paid',
+  'input-released': 'Input Released',
   active: 'Active',
   completed: 'Completed',
   defaulted: 'Defaulted',

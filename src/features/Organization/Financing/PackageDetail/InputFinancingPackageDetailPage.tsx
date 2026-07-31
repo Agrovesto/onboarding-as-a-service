@@ -3,7 +3,6 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import toast from 'react-hot-toast';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 
-import InputFinancingTabBar from '../components/InputFinancingTabBar';
 import CreatePackageDrawer from '../CreatePackage/CreatePackageDrawer';
 
 import DeactivatePackageModal from './components/DeactivatePackageModal';
@@ -13,6 +12,7 @@ import RepaymentBreakdownTab from './tabs/RepaymentBreakdownTab';
 
 import StatusBadge from '@/components/common/StatusBadge';
 import { Product_Detail_Icon } from '@/components/iconSvgs';
+import InputFinancingTabBar from '@/features/shared/InputFinancing/components/InputFinancingTabBar';
 import { useAppSelector } from '@/hooks';
 import {
   deactivateInputPackage,

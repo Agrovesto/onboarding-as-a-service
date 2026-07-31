@@ -216,10 +216,21 @@ export interface FarmerFarmDetailsResponse {
 }
 
 export interface WalletProvidersResponse {
-    code: string;
+    code: string | null;
     succeeded: boolean;
-    message: string;
-    data: WalletProviders[];
+    message: string | null;
+    data: BusinessWalletProviderRow[];
+}
+
+/** Business-scoped wallet provider assignment from `/api/lov/wallet/provider`. */
+export interface BusinessWalletProviderRow {
+    businessWalletProviderId: number;
+    businessCode: string;
+    providerId: number;
+    status: number;
+    isDefault: boolean;
+    walletProvider: WalletProviders;
+    parameters: unknown[];
 }
 
 export interface WalletProviders {

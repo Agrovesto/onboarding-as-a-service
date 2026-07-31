@@ -1,5 +1,5 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
-/* eslint-disable @typescript-eslint/no-unused-vars */
+ 
 
 import { motion } from "framer-motion";
 import { Loader2 } from "lucide-react";
@@ -18,18 +18,23 @@ import {
   Arrow_Right_Icon,
 } from "@/assets/images";
 import { AuthWrapper } from "@/components/auth";
-import { emailRegex, phoneNumberRegex } from "@/helperFunction/utils";
+import SelectOrganizationModal from "@/features/AuthPages/components/SelectOrganizationModal";
+import { emailRegex, PHONE_NUMBER_DIGIT_LENGTH, PHONE_NUMBER_INVALID_MESSAGE, sanitizePhoneNumber, validatePhoneNumber } from "@/helperFunction/utils";
 import { useAppDispatch } from "@/hooks";
 import { authApis } from "@/services/auth/authApis";
-import { LoginPayloadTypes, LoginResponsePayload, UserPayload } from "@/services/auth/types";
+import { LoginPayloadTypes, UserPayload } from "@/services/auth/types";
 import {
   isAuthenticated,
   setToken,
   setRoles,
   setActiveRole,
   selectRoles,
+  selectOrganizations,
+  selectActiveOrganization,
   setOrganizations,
+  setActiveOrganization,
   setUser,
+  type OrganizationDto,
 } from "@/states/slices/authReducer";
 import { setBusinessCode } from "@/states/slices/businessReducer";
 import { getSuperRole } from "@/utils/functions/Enums";
@@ -86,26 +91,34 @@ const Login = () => {
   const [showPin, setShowPin] = useState(false);
   const [emailError, setEmailError] = useState(false);
   const [phoneNumberError, setPhoneNumberError] = useState(false);
+  const [pendingOrgSelection, setPendingOrgSelection] = useState(false);
+  const [pendingNavigateRole, setPendingNavigateRole] = useState<string | null>(null);
 
   const authenticated = useSelector(isAuthenticated);
   const userRoles = useSelector(selectRoles);
+  const organizations = useSelector(selectOrganizations);
+  const activeOrganization = useSelector(selectActiveOrganization);
 
   const superRole = useMemo(() => getSuperRole(userRoles), [userRoles]);
 
+  const needsOrganizationSelection =
+    organizations.length > 1 && activeOrganization == null;
+
   useEffect(() => {
-    if (authenticated && superRole) {
-      handleNavigation(superRole, navigate);
-    }
-  }, [authenticated, superRole, navigate]);
+    if (!authenticated || !superRole) return;
+    if (needsOrganizationSelection || pendingOrgSelection) return;
+    handleNavigation(superRole, navigate);
+  }, [
+    authenticated,
+    superRole,
+    navigate,
+    needsOrganizationSelection,
+    pendingOrgSelection,
+  ]);
 
   // validate email
   const validateEmail = (email: string) => {
     return emailRegex.test(email);
-  };
-
-  // validate phone number
-  const validatePhoneNumber = (phoneNumber: string) => {
-    return phoneNumberRegex.test(phoneNumber);
   };
 
   // handle email change
@@ -116,8 +129,13 @@ const Login = () => {
 
   // handle phone number change
   const handlePhoneNumberChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    setPhoneNumber(e.target.value.trim());
-    setPhoneNumberError(!validatePhoneNumber(e.target.value.trim()));
+    const nextValue = sanitizePhoneNumber(e.target.value);
+    setPhoneNumber(nextValue);
+    setPhoneNumberError(nextValue.length > 0 && !validatePhoneNumber(nextValue));
+  };
+
+  const handlePhoneNumberBlur = () => {
+    setPhoneNumberError(!validatePhoneNumber(phoneNumber));
   };
 
   //validate button disable
@@ -153,27 +171,51 @@ const Login = () => {
       };
       const response = await authApis.login(params, payload);
 
-      console.log("response", response);
+      // console.log("response", response);
       // Save token and roles
       dispatch(setToken(response?.data?.token));
       dispatch(setRoles(response?.data?.roles));
       dispatch(setUser(response?.data as UserPayload));
 
       const orgs = response?.data?.organizations || [];
-      // Save organization codes in Redux
       dispatch(setOrganizations(orgs));
 
-      // Keep your current navigation logic
-      const userRoles = response?.data?.roles || [];
-      const superRole = getSuperRole(userRoles);
-      dispatch(setActiveRole(superRole));
-      handleNavigation(superRole, navigate);
+      const loginRoles = response?.data?.roles || [];
+      const nextSuperRole = getSuperRole(loginRoles);
+      dispatch(setActiveRole(nextSuperRole));
+
+      if (orgs.length === 1 && orgs[0] != null) {
+        dispatch(setActiveOrganization(orgs[0]));
+        handleNavigation(nextSuperRole, navigate);
+      } else if (orgs.length > 1) {
+        dispatch(setActiveOrganization(null));
+        setPendingNavigateRole(nextSuperRole);
+        setPendingOrgSelection(true);
+      } else {
+        dispatch(setActiveOrganization(null));
+        handleNavigation(nextSuperRole, navigate);
+      }
 
       toast.success(response?.message);
     } catch (error: any) {
       toast.error(error?.response?.data?.message || "Login failed");
     } finally {
       setIsLoading(false);
+    }
+  };
+
+  /**
+   * Completes login navigation after the user picks an organization.
+   *
+   * @param organization - Organization chosen in the picker modal
+   */
+  const handleOrganizationSelected = (organization: OrganizationDto): void => {
+    dispatch(setActiveOrganization(organization));
+    setPendingOrgSelection(false);
+    const roleToNavigate = pendingNavigateRole ?? superRole;
+    setPendingNavigateRole(null);
+    if (roleToNavigate) {
+      handleNavigation(roleToNavigate, navigate);
     }
   };
 
@@ -202,6 +244,7 @@ const Login = () => {
   // };
 
   return (
+    <>
     <AuthWrapper
     // businessLogo={businessData?.data?.businessLogo}
     // businessName={businessData?.data?.businessName}
@@ -220,8 +263,8 @@ const Login = () => {
         <div className="flex bg-[#f7f7f7] border border-[#E9E9E9] rounded-[12px] p-[4px] tabs">
           <button
             className={`flex-1 py-2 text-center ${selectedTab === "phone"
-                ? "bg-white border rounded-[10px] border-[#ECECF0] text-[#1E1E1E] text-[16px] leading-[21.12px] font-regular"
-                : "text-[#686868] text-[16px] leading-[21.12px] font-regular"
+              ? "bg-white border rounded-[10px] border-[#ECECF0] text-[#1E1E1E] text-[16px] leading-[21.12px] font-regular"
+              : "text-[#686868] text-[16px] leading-[21.12px] font-regular"
               }`}
             onClick={() => handleTabSwitch("phone")}
           >
@@ -229,8 +272,8 @@ const Login = () => {
           </button>
           <button
             className={`flex-1 py-2 text-center ${selectedTab === "email"
-                ? "bg-white border rounded-[10px] border-[#ECECF0] text-[#1E1E1E] text-[16px] leading-[21.12px] font-regular"
-                : "text-[#686868] text-[16px] leading-[21.12px] font-regular"
+              ? "bg-white border rounded-[10px] border-[#ECECF0] text-[#1E1E1E] text-[16px] leading-[21.12px] font-regular"
+              : "text-[#686868] text-[16px] leading-[21.12px] font-regular"
               }`}
             onClick={() => handleTabSwitch("email")}
           >
@@ -327,16 +370,20 @@ const Login = () => {
                     className="absolute top-[18px] left-3 w-5 h-5"
                   />
                   <input
-                    type="text"
+                    type="tel"
+                    inputMode="numeric"
+                    autoComplete="tel"
+                    maxLength={PHONE_NUMBER_DIGIT_LENGTH}
                     placeholder="Phone Number"
-                    value={phoneNumber.trim()}
+                    value={phoneNumber}
+                    onBlur={handlePhoneNumberBlur}
                     onChange={handlePhoneNumberChange}
-                    className={`  w-full border rounded-[12px] border-[#E4E4E6] p-[16px] pl-10 focus:outline-none shadow-[0px_1px_2px_0px_rgba(16,24,40,0.05)] focus:ring-0 focus:border-green-500 ${phoneNumberError ? "border-red-500" : ""
+                    className={`w-full border rounded-[12px] border-[#E4E4E6] p-[16px] pl-10 focus:outline-none shadow-[0px_1px_2px_0px_rgba(16,24,40,0.05)] focus:ring-0 focus:border-green-500 ${phoneNumberError ? "border-red-500" : ""
                       }`}
                   />
                   {phoneNumberError && (
                     <p className="text-red-500 text-sm">
-                      Please enter a valid phone number
+                      {PHONE_NUMBER_INVALID_MESSAGE}
                     </p>
                   )}
                 </div>
@@ -428,6 +475,13 @@ const Login = () => {
         </div>
       </div>
     </AuthWrapper>
+    <SelectOrganizationModal
+      isOpen={pendingOrgSelection && organizations.length > 1}
+      organizations={organizations}
+      onSelect={handleOrganizationSelected}
+      required
+    />
+    </>
   );
 };
 

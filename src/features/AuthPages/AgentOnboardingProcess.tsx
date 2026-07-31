@@ -16,7 +16,7 @@ import {
   Edit_Icon,
 } from "@/assets/images";
 import { AuthWrapper } from "@/components/auth";
-import { emailRegex, sanitizePhoneNumber, validatePhoneNumber } from "@/helperFunction/utils";
+import { emailRegex, sanitizePhoneNumber, validatePhoneNumber, PHONE_NUMBER_INVALID_MESSAGE } from "@/helperFunction/utils";
 import { useAppDispatch } from "@/hooks";
 import {
   Cities,
@@ -319,7 +319,7 @@ const AgentOnboardingProcess = ({ onGoBack }: AgentOnboardingProcessProps) => {
     const isValid = validatePhoneNumber(formData.phoneNumber || "");
     setPhoneNumberError(!isValid);
     if (!isValid && formData.phoneNumber) {
-      toast.error("Please enter a valid phone number (11 digits)");
+      toast.error(PHONE_NUMBER_INVALID_MESSAGE);
     }
   };
 
@@ -347,7 +347,7 @@ const AgentOnboardingProcess = ({ onGoBack }: AgentOnboardingProcessProps) => {
 
     const profilePhoneNumber = UpdateProfileFormData.phoneNumber || formData.phoneNumber || "";
     if (!validatePhoneNumber(profilePhoneNumber)) {
-      toast.error("Please enter a valid phone number (11 digits)");
+      toast.error(PHONE_NUMBER_INVALID_MESSAGE);
       return;
     }
 
@@ -397,6 +397,7 @@ const AgentOnboardingProcess = ({ onGoBack }: AgentOnboardingProcessProps) => {
       const response = await authApis.CreateProfile(params, payload);
       toast.success(response.message || "Profile created successfully");
       setIsSuccess(true);
+      void navigate("/login", { replace: true });
     } catch (error: any) {
       toast.error(error.response?.data?.message ?? "Profile creation failed");
     } finally {
@@ -439,7 +440,7 @@ const AgentOnboardingProcess = ({ onGoBack }: AgentOnboardingProcessProps) => {
         return;
       }
       if (!isPhoneNumberValid) {
-        toast.error("Please enter a valid phone number (11 digits)");
+        toast.error(PHONE_NUMBER_INVALID_MESSAGE);
         return;
       }
       if (!formData.pin) {
@@ -1213,7 +1214,7 @@ const AgentOnboardingProcess = ({ onGoBack }: AgentOnboardingProcessProps) => {
                       />
                       {phoneNumberTouched && phoneNumberError && (
                         <p className="text-[14px] text-red-600 mt-1">
-                          Please enter a valid phone number (11 digits)
+                          {PHONE_NUMBER_INVALID_MESSAGE}
                         </p>
                       )}
                     </div>

@@ -8,7 +8,6 @@ import Drawer from '@/components/ui/Drawer';
 import {
   PHONE_NUMBER_DIGIT_LENGTH,
   sanitizePhoneNumber,
-  validatePhoneNumber,
 } from '@/helperFunction/utils';
 import { Cities, States, Wards } from '@/services/admin/agents/types';
 import cooperativeApis from '@/services/admin/cooperatives/cooperativeApis';
@@ -29,6 +28,7 @@ import {
   NIN_BVN_DIGIT_LENGTH,
   sanitizeNinBvnDigits,
 } from '@/utils/ninBvn';
+import { getPhoneNumberValidationMessage } from '@/utils/phoneNumber';
 
 interface AddFarmerDrawerProps {
   isOpen: boolean;
@@ -218,16 +218,8 @@ const AddFarmerDrawer = ({ isOpen, onClose, membershipId }: AddFarmerDrawerProps
    * @param required - When true, empty phone is rejected; otherwise empty is allowed
    * @returns Error message, or null when valid
    */
-  const getPhoneNumberValidationError = (required: boolean): string | null => {
-    const normalizedPhone = sanitizePhoneNumber(phoneNumber);
-    if (!normalizedPhone) {
-      return required ? 'Please provide phone number' : null;
-    }
-    if (!validatePhoneNumber(normalizedPhone)) {
-      return 'Phone number must be exactly 11 digits';
-    }
-    return null;
-  };
+  const getPhoneNumberValidationError = (required: boolean): string | null =>
+    getPhoneNumberValidationMessage(phoneNumber, required ? 'required' : 'optional');
 
   // Step 1: Create Account
   const handleCreateAccount = async () => {

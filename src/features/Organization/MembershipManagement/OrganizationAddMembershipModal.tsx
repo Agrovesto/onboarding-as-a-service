@@ -13,6 +13,11 @@ import type { CreateOrganizationMembershipPayload } from '@/services/organizatio
 import { sharedApis } from '@/services/shared';
 import { selectBusinessCode } from '@/states/slices/businessReducer';
 import { UserType } from '@/utils/functions/Enums';
+import {
+  getPhoneNumberValidationMessage,
+  PHONE_NUMBER_DIGIT_LENGTH,
+  sanitizePhoneNumber,
+} from '@/utils/phoneNumber';
 
 interface OrganizationAddMembershipModalProps {
   isOpen: boolean;
@@ -202,9 +207,9 @@ const OrganizationAddMembershipModal = ({
       toast.error('Please enter leader first and last name');
       return;
     }
-    const phoneDigits = phoneNumber.replace(/\D/g, '');
-    if (phoneDigits.length !== 11) {
-      toast.error('Phone number must be exactly 11 digits and numeric only.');
+    const phoneError = getPhoneNumberValidationMessage(phoneNumber, 'required');
+    if (phoneError) {
+      toast.error(phoneError);
       return;
     }
     if (!email.trim()) {
@@ -231,7 +236,7 @@ const OrganizationAddMembershipModal = ({
         lga: selectedLga.name,
         ward: selectedWard.name,
         email: email.trim(),
-        phoneNumber: phoneDigits,
+        phoneNumber: sanitizePhoneNumber(phoneNumber),
         membershipLeaderFirstName: firstName.trim(),
         membershipLeaderMiddleName: '',
         membershipLeaderLastName: lastName.trim(),
@@ -329,7 +334,8 @@ const OrganizationAddMembershipModal = ({
               <input
                 type="tel"
                 value={phoneNumber}
-                onChange={(event) => setPhoneNumber(event.target.value.replace(/\D/g, '').slice(0, 11))}
+                onChange={(event) => setPhoneNumber(sanitizePhoneNumber(event.target.value))}
+                maxLength={PHONE_NUMBER_DIGIT_LENGTH}
                 placeholder="Enter phone number"
                 className="w-full rounded-[12px] border border-[#e4e4e6] py-3 pl-10 pr-4 text-[14px] outline-none focus:ring-2 focus:ring-[#059669]"
               />

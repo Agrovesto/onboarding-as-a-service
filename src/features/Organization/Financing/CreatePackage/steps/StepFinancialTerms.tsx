@@ -15,7 +15,7 @@ import {
 } from '../data/packageSelectOptions';
 
 import { Switch } from '@/components/ui/switch';
-import { formatInputFinancingCurrency } from '@/features/Organization/Financing/utils/inputFinancingHelpers';
+import { formatInputFinancingCurrency } from '@/features/shared/InputFinancing/utils/inputFinancingHelpers';
 import type { WalletProvider } from '@/services/shared/type';
 import { CommitmentType } from '@/utils/functions/Enums';
 
