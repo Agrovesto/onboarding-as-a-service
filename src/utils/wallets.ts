@@ -1,4 +1,5 @@
 import {
+    Provider_Icon_Cafeone,
     Provider_Icon_Etranzact,
     Provider_Icon_Momo,
     Provider_Icon_Opay,
@@ -10,7 +11,7 @@ import type { WalletListItem } from '@/services/shared/type';
 /**
  * Returns the matching image asset path based on the provider type.
  */
-export function getWalletProviderIconSrc(walletType: string): string | null {
+export function getWalletProviderIconSrc(walletType?: string | null): string | null {
     const type = walletType?.toUpperCase() ?? '';
     switch (type) {
         case 'MOMO':
@@ -21,6 +22,8 @@ export function getWalletProviderIconSrc(walletType: string): string | null {
             return Provider_Icon_Paga;
         case 'OPAY':
             return Provider_Icon_Opay;
+        case 'CAFEONE':
+            return Provider_Icon_Cafeone;
         case 'PALMPAY':
             return Provider_Icon_Palmpay;
         case 'ETRANZACT':
@@ -34,27 +37,39 @@ export function getWalletProviderIconSrc(walletType: string): string | null {
 /**
  * Formats a raw wallet type string into a human-readable display name.
  */
-export function walletTypeDisplayName(walletType: string): string {
+export function walletTypeDisplayName(walletType?: string | null): string {
+    if (!walletType) return 'Wallet';
+
     const map: Record<string, string> = {
         MTN_MOMO: 'MTN MoMo',
         MOMO: 'MTN MoMo',
         PAGA: 'Paga',
         OPAY: 'Opay',
+        CAFEONE: 'CafeOne',
         PALMPAY: 'Palmpay',
         ETRANZACT: 'Etranzact',
         FLUTTERWAVE: 'Flutterwave Wallet',
     };
-    return map[walletType?.toUpperCase() ?? ''] ?? walletType ?? 'Wallet';
+
+    const key = walletType.toUpperCase();
+    return map[key] ?? walletType;
 }
 
 /**
  * Returns the resolved display name for a wallet item.
  */
 export function walletDisplayName(w: WalletListItem): string {
-    const name = w.providerName?.trim() ?? '';
-    if (name.toLowerCase() === 'momo') return 'MTN MoMo';
-    if (name.length > 0) return name;
-    if (w.walletType?.trim()) return walletTypeDisplayName(w.walletType);
+    const name = w.providerName.trim();
+    
+    if (name) {
+        if (name.toLowerCase() === 'momo') return 'MTN MoMo';
+        return name;
+    }
+    
+    if (w.walletType?.trim()) {
+        return walletTypeDisplayName(w.walletType);
+    }
+    
     return 'Wallet';
 }
 

@@ -6,16 +6,16 @@ import toast from 'react-hot-toast';
 import { useSelector } from 'react-redux';
 import { useNavigate } from 'react-router-dom';
 
-import { Provider_Icon_Paga, Provider_Icon_Palmpay, Provider_Icon_Etranzact, Provider_Icon_Momo, Provider_Icon_Opay, Total_Wallet_Balance_Icon } from '@/assets/images';
+import { Provider_Icon_Paga, Provider_Icon_Momo, Provider_Icon_Palmpay, Provider_Icon_Etranzact, Provider_Icon_Opay } from '@/assets/images';
 import { Wallet_Stack_Icon, Pencil_Edit_02_Icon, Wallet_02_Icon } from '@/components/iconSvgs';
 import Modal from '@/components/ui/modal';
-import { AgentWalletListItem } from '@/services/agent/type';
 import type { CreateFarmerWalletPayload } from '@/services/farmer/type';
 import { sharedApis } from '@/services/shared';
 import { WalletProvider } from '@/services/shared/type';
 import { selectActiveOrganizationCode, selectUser } from '@/states/slices/authReducer';
 import { selectBusinessCode } from '@/states/slices/businessReducer';
 import { getNinValidationMessage, isNinBvnComplete, normalizeNinBvnInput, sanitizeNinBvnDigits } from '@/utils/ninBvn';
+import { isValidNigerianPhone } from '@/utils/phone';
 
 
 function formatCreateWalletError(error: unknown): string {
@@ -118,7 +118,6 @@ function PinBoxes({ value, onChange, ariaLabel }: PinBoxesProps) {
     </div>
   );
 }
-
 
 interface CreateWalletModalProps {
   isOpen: boolean;
@@ -235,13 +234,14 @@ const CreateWalletModal = ({ isOpen, onClose, onSuccess }: CreateWalletModalProp
   const canContinueStep1 = !!provider;
   const pinOk = /^\d{4}$/.test(transactionPin.trim());
   const pinsMatch = pinOk && transactionPin.trim() === confirmPin.trim();
+  const phoneOk = isValidNigerianPhone(phone);
   // const canContinueStep2 =
   //   phone.trim().length > 0 &&
   //   fullName.trim().length > 0 &&
   //   isNinBvnComplete(nin) &&
   //   dob.trim().length > 0;
   const canContinueStep2 =
-    phone.trim().length > 0 &&
+    phoneOk &&
     fullName.trim().length > 0 &&
     isNinBvnComplete(nin) &&
     dob.trim().length > 0 &&
@@ -425,7 +425,7 @@ const CreateWalletModal = ({ isOpen, onClose, onSuccess }: CreateWalletModalProp
                     className="w-full px-4 py-3 border border-[#e4e4e6] rounded-[12px] text-[13px] text-[#1e1e1e] outline-none focus:border-[#059669] focus:ring-1 focus:ring-[#059669]"
                     aria-label="Phone number"
                   />
-                </div>
+                </div >
                 <div>
                   <label className="block text-[#686868] text-[13px] font-medium mb-2">Full Name</label>
                   <input
@@ -566,8 +566,8 @@ const CreateWalletModal = ({ isOpen, onClose, onSuccess }: CreateWalletModalProp
               </div>
             </>
           )}
-        </div>
-      </Modal>
+        </div >
+      </Modal >
 
       <Modal
         width="539px"

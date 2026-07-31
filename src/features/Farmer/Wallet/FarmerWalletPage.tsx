@@ -1,18 +1,23 @@
 /* eslint-disable @typescript-eslint/no-unsafe-assignment */
 /* eslint-disable no-nested-ternary */
-import { Banknote, Calendar, FileText, PlusCircle, Wallet } from 'lucide-react';
+import { Banknote, PlusCircle } from 'lucide-react';
 import moment from 'moment';
 import { useCallback, useEffect, useState } from 'react';
 import toast from 'react-hot-toast';
 import { useSelector } from 'react-redux';
 
-//modals and drawers
+// components
 import StatCard from '@/components/dashboard/StatCard';
-import { Calendar_05_Icon, Invoice_01_Icon, Wallet_02_Icon } from '@/components/iconSvgs';
+import { Calendar_05_Icon, Invoice_01_Icon, Payment_1_Icon, Wallet_02_Icon } from '@/components/iconSvgs';
+import AppTable, { AppTableColumn } from '@/components/ui/AppTable';
 import WalletListTable from '@/components/ui/WalletListTable';
 import WalletTransactionTable from '@/components/ui/WalletTransactionTable';
 import CreateWalletModal from '@/features/shared/Wallet/CreateWalletModal';
 import TopUpWalletModal from '@/features/shared/Wallet/TopUpWalletModal';
+
+// services & state
+import { farmerApis } from '@/services/farmer';
+import { InputObligationItem } from '@/services/farmer/type';
 import { sharedApis } from '@/services/shared';
 import { WalletListItem, WalletSummaryResponse, WalletTransactionItem } from '@/services/shared/type';
 import { selectUser, selectActiveOrganizationCode } from '@/states/slices/authReducer';
@@ -27,10 +32,15 @@ const FarmerWalletPage = () => {
   const [transactions, setTransactions] = useState<any[]>([]);
   const [loadingTxns, setLoadingTxns] = useState(false);
   const [loading, setLoading] = useState(true);
+
+  // obligations state
+  const [obligations, setObligations] = useState<InputObligationItem[]>([]);
+  const [loadingObligations, setLoadingObligations] = useState(false);
+
   const [activeTab, setActiveTab] = useState<'wallets' | 'obligations' | 'history'>('wallets');
   const [defaultTopupId, setDefaultTopupId] = useState<number | undefined>(undefined);
 
-  //modal states
+  // modal states
   const [createModalOpen, setCreateModalOpen] = useState(false);
   const [topUpModalOpen, setTopUpModalOpen] = useState(false);
 
@@ -39,10 +49,10 @@ const FarmerWalletPage = () => {
   const fetchWallets = useCallback(async () => {
     if (!bizCode) return;
     try {
-      const body = (await sharedApis.getUserWallets({
+      const body = await sharedApis.getUserWallets({
         businessCode: bizCode,
         userId: user?.id ?? '',
-      }));
+      });
       const raw = body.data;
       const list = Array.isArray(raw) ? raw : [];
       setWallets(list);
@@ -68,49 +78,71 @@ const FarmerWalletPage = () => {
     }
   }, [bizCode, user?.id, organizationCode]);
 
+  const fetchObligations = useCallback(async () => {
+    if (!bizCode) return;
+    setLoadingObligations(true);
+    try {
+      const response = await farmerApis.getFarmerInputObligations({ businessCode: bizCode });
+      const rawData = response.data;
+      const list = Array.isArray(rawData) ? rawData : [];
+      setObligations(list);
+    } catch (error) {
+      console.error('Error fetching input obligations:', error);
+      toast.error('Failed to load input obligations');
+      setObligations([]);
+    } finally {
+      setLoadingObligations(false);
+    }
+  }, [bizCode]);
+
   const [currentTransactionPage, setCurrentTransactionPage] = useState<number>(1);
   const [totalTransactionPages, setTotalTransactionPages] = useState<number>(1);
   const PAGE_SIZE = 5;
 
-  const fetchTransactions = useCallback(async (page: number = 1) => {
-    if (!bizCode || wallets.length === 0) return;
-    setLoadingTxns(true);
-    try {
-      const primaryWalletId = wallets[0].id;
-      const res = await sharedApis.getWalletTransactions({
-        businessCode: bizCode,
-        id: primaryWalletId,
-        pageNumber: page,
-        pageSize: PAGE_SIZE,
-      });
+  const fetchTransactions = useCallback(
+    async (page: number = 1) => {
+      if (!bizCode || wallets.length === 0) return;
+      setLoadingTxns(true);
+      try {
+        const primaryWalletId = wallets[0].id;
+        const res = await sharedApis.getWalletTransactions({
+          businessCode: bizCode,
+          id: primaryWalletId,
+          pageNumber: page,
+          pageSize: PAGE_SIZE,
+        });
 
-      const list: WalletTransactionItem[] = res?.data ?? [];
-      setTotalTransactionPages(res?.totalPages && res.totalPages > 0 ? res.totalPages : 1);
+        const list: WalletTransactionItem[] = res?.data ?? [];
+        setTotalTransactionPages(res?.totalPages && res.totalPages > 0 ? res.totalPages : 1);
 
-      const formatted = list.map((tx) => ({
-        id: tx.transactionId,
-        type: tx.transactionType?.toLowerCase() === 'credit' ? 'Credit' : 'Debit',
-        amount: `₦${(tx.amount || 0).toLocaleString('en-NG')}`,
-        description: tx.description || 'Transaction',
-        date: tx.timestamp ? moment(tx.timestamp).format('DD MMM YYYY, hh:mm A') : 'N/A',
-        balanceAfter: `₦${(tx.balanceAfter || 0).toLocaleString('en-NG')}`,
-      }));
+        const formatted = list.map((tx) => ({
+          id: tx.transactionId,
+          type: tx.transactionType?.toLowerCase() === 'credit' ? 'Credit' : 'Debit',
+          amount: `₦${(tx.amount || 0).toLocaleString('en-NG')}`,
+          description: tx.description || 'Transaction',
+          date: tx.timestamp ? moment(tx.timestamp).format('DD MMM YYYY, hh:mm A') : 'N/A',
+          balanceAfter: `₦${(tx.balanceAfter || 0).toLocaleString('en-NG')}`,
+        }));
 
-      setTransactions(formatted);
-    } catch (error) {
-      console.error('Error fetching transactions:', error);
-      toast.error('Failed to load wallet transactions');
-      setTransactions([]);
-    } finally {
-      setLoadingTxns(false);
-    }
-  }, [bizCode, wallets]);
+        setTransactions(formatted);
+      } catch (error) {
+        console.error('Error fetching transactions:', error);
+        toast.error('Failed to load wallet transactions');
+        setTransactions([]);
+      } finally {
+        setLoadingTxns(false);
+      }
+    },
+    [bizCode, wallets]
+  );
 
   useEffect(() => {
     if (activeTab === 'history') {
       void fetchTransactions(currentTransactionPage);
+    } else if (activeTab === 'obligations') {
+      void fetchObligations();
     }
-  }, [activeTab, currentTransactionPage, fetchTransactions]);
+  }, [activeTab, currentTransactionPage, fetchTransactions, fetchObligations]);
 
   const handlePageChange = (newPage: number) => {
     setCurrentTransactionPage(newPage);
@@ -120,12 +152,6 @@ const FarmerWalletPage = () => {
     setLoading(true);
     void Promise.all([fetchWallets(), fetchSummary()]).finally(() => setLoading(false));
   }, [fetchWallets, fetchSummary]);
-
-  useEffect(() => {
-    if (activeTab === 'history') {
-      void fetchTransactions();
-    }
-  }, [activeTab, fetchTransactions]);
 
   const totalBalance =
     summary?.totalBalance ??
@@ -138,8 +164,70 @@ const FarmerWalletPage = () => {
     setDefaultTopupId(walletId);
   };
 
+  const obligationColumns: AppTableColumn<InputObligationItem>[] = [
+    {
+      key: 'name',
+      header: 'Package Name',
+      accessor: (row) => <span className="text-[#1e1e1e] font-normal">{row.name}</span>,
+    },
+    {
+      key: 'totalCost',
+      header: 'Total Cost',
+      accessor: (row) => `₦${(row.totalCost || 0).toLocaleString('en-NG')}`,
+    },
+    {
+      key: 'amountPaid',
+      header: 'Amount Paid',
+      accessor: (row) => `₦${(row.amountPaid || 0).toLocaleString('en-NG')}`,
+    },
+    {
+      key: 'remainigBalance',
+      header: 'Remaining Balance',
+      accessor: (row) => `₦${(row.remainigBalance || 0).toLocaleString('en-NG')}`,
+    },
+    {
+      key: 'repaymentProgress',
+      header: 'Repayment Progress',
+      render: (row) => {
+        const progress = Math.min(100, Math.max(0, row.repaymentProgress || 0));
+        return (
+          <div className="flex items-center gap-3 min-w-[140px]">
+            <div className="w-24 bg-[#E4E4E6] rounded-full h-2 overflow-hidden">
+              <div
+                className="bg-[#059669] h-2 rounded-full transition-all duration-300"
+                style={{ width: `${progress}%` }}
+              />
+            </div>
+            <span className="text-[12px] text-[#686868] whitespace-nowrap">
+              {progress}% repaid
+            </span>
+          </div>
+        );
+      },
+    },
+    {
+      key: 'action',
+      header: 'Action',
+      headerClassName: 'text-right pr-4',
+      cellClassName: 'text-right pr-4',
+      render: (row) => (
+        <button
+          type="button"
+          onClick={() => {
+            // Placeholder action until backend endpoint is available
+            console.log('Record Repayment clicked for:', row);
+          }}
+          className="inline-flex items-center gap-2 px-3 py-1.5 border border-[#E4E4E6] rounded-[10px] text-[13px] font-medium text-[#1e1e1e] hover:bg-[#F4F4F5] transition-colors"
+        >
+          <Payment_1_Icon color='#686868' className="w-4 h-4 text-[#686868]" />
+          Record Repayment
+        </button>
+      ),
+    },
+  ];
+
   return (
-    <div className="w-full ">
+    <div className="w-full">
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 p-4 lg:p-6 pb-0 lg:pb-0 bg-[#fcfcfc]">
         <div>
           <p className="text-[#686868] text-[16px] mt-1">
@@ -149,7 +237,10 @@ const FarmerWalletPage = () => {
         <div className="flex items-center gap-2">
           <button
             type="button"
-            onClick={() => { setTopUpModalOpen(true); setDefaultTopupId(undefined); }}
+            onClick={() => {
+              setTopUpModalOpen(true);
+              setDefaultTopupId(undefined);
+            }}
             className="flex items-center gap-2 px-4 py-3 border border-[#e4e4e6] rounded-[16px] text-[#686868] text-[14px] font-medium hover:bg-[#f1f1f3] transition-colors"
           >
             <Banknote className="w-4 h-4" />
@@ -196,7 +287,7 @@ const FarmerWalletPage = () => {
             />
           </div>
 
-          <div className="bg-white border border-[#e4e4e6]  overflow-hidden">
+          <div className="bg-white border border-[#e4e4e6] overflow-hidden">
             <div className="flex border-b border-[#e4e4e6]">
               {(['wallets', 'obligations', 'history'] as const).map((tab) => (
                 <button
@@ -208,7 +299,11 @@ const FarmerWalletPage = () => {
                     : 'border-transparent text-[#686868] hover:text-[#1e1e1e]'
                     }`}
                 >
-                  {tab === 'wallets' ? 'Wallets' : tab === 'obligations' ? 'Input Obligations' : 'Transaction History'}
+                  {tab === 'wallets'
+                    ? 'Wallets'
+                    : tab === 'obligations'
+                      ? 'Input Obligations'
+                      : 'Transaction History'}
                 </button>
               ))}
             </div>
@@ -228,10 +323,16 @@ const FarmerWalletPage = () => {
                   <p className="text-[#686868] text-[13px] mb-4">
                     Breakdown of inputs received and repayment progress.
                   </p>
-                  <div className="py-8 text-center text-[#686868] text-[13px] border border-dashed border-[#e4e4e6] rounded-[12px]">
-                    No input obligations data available. This section will show data when the backend endpoint is
-                    provided.
-                  </div>
+
+                  <AppTable<InputObligationItem>
+                    showSerialNumber
+                    columns={obligationColumns}
+                    data={obligations}
+                    rowKey={(row) => row.id}
+                    isLoading={loadingObligations}
+                    loadingMessage="Loading input obligations..."
+                    emptyMessage="No input obligations data available."
+                  />
                 </div>
               )}
 

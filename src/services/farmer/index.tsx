@@ -132,4 +132,12 @@ export const farmerApis = {
         );
         return response.data;
     },
+
+    
+    getFarmerInputObligations: async (params: { businessCode: string }) => {
+        const response = await API.get<ApiResponse<any>>(
+            `/api/v2/farmer/input-obligations?businessCode=${params.businessCode}`
+        );
+        return response.data;
+    },
 };

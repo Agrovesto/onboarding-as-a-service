@@ -251,7 +251,7 @@ jobs:
         run: npm run build
 
       - name: Run tests
-        run: npm run test -- --coverage --watchAll=false
+        run: npm run test -- --coverage 
         continue-on-error: true
 
   # ============================================================
@@ -376,7 +376,7 @@ jobs:
         run: npm run build
 
       - name: Run tests with coverage
-        run: npm run test -- --coverage --watchAll=false
+        run: npm run test -- --coverage
         continue-on-error: false
 
       - name: Verify coverage report exists

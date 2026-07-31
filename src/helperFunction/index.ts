@@ -1,5 +1,5 @@
 import { Store } from "@/states/store";
-const token = Store.getState().auths.token;
+const {token} = Store.getState().auths;
 export const getLoginJsonHeaders = (IsBusiness: boolean) => {
 
   return {

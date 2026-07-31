@@ -81,3 +81,4 @@ export {default as Provider_Icon_Palmpay} from './providers/palm.png';
 export {default as Provider_Icon_Etranzact} from './providers/etrans.png';
 export {default as Provider_Icon_Momo} from './providers/momo.png';
 export {default as Provider_Icon_Opay} from './providers/opay.png';
+export {default as Provider_Icon_Cafeone} from './providers/sterling.png';

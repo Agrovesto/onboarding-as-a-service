@@ -1,4 +1,4 @@
-/* eslint-disable @typescript-eslint/no-explicit-any */
+ 
 import { API } from "../../config";
 import { ApiResponse } from "../admin/warehouses/types";
 
