@@ -1,15 +1,17 @@
-import { Fragment, ReactNode } from 'react';
 import { Dialog, Transition } from '@headlessui/react';
 import { X } from 'lucide-react';
+import { Fragment, ReactNode } from 'react';
 
 interface DrawerProps {
   isOpen: boolean;
   onClose: () => void;
   children: ReactNode;
+  maxWidth?: string;
+  floatingCloseBtn?: boolean;
 
 }
 
-const Drawer = ({ isOpen, onClose, children }: DrawerProps) => {
+const Drawer = ({ isOpen, onClose, children, maxWidth = 'max-w-[539px]', floatingCloseBtn = false }: DrawerProps) => {
   return (
     <Transition show={isOpen} as={Fragment}>
       <Dialog as="div" className="relative z-50" onClose={onClose}>
@@ -39,9 +41,18 @@ const Drawer = ({ isOpen, onClose, children }: DrawerProps) => {
                 leaveFrom="translate-x-0"
                 leaveTo="translate-x-full"
               >
-                <Dialog.Panel className="pointer-events-auto w-screen max-w-[539px]">
+                <Dialog.Panel className={`pointer-events-auto w-screen ${maxWidth}`}>
                   <div className="flex h-full flex-col overflow-y-scroll bg-white shadow-xl rounded-l-[18px]">
-                
+                    {floatingCloseBtn ? 
+                    (
+                      <button
+                        onClick={onClose}
+                        className="text-[#686868] hover:text-[#1e1e1e] transition-colors absolute top-4 right-6 z-50 bg-white rounded-full p-1"
+                      >
+                        <X className="h-6 w-6" />
+                      </button>
+                    ) :
+                    (
                       <div className="flex items-center justify-end px-6 py-4 ">
                        
                         <button
@@ -51,7 +62,7 @@ const Drawer = ({ isOpen, onClose, children }: DrawerProps) => {
                           <X className="h-6 w-6" />
                         </button>
                       </div>
-         
+                    )}
                     <div className="flex-1 bg-white ">{children}</div>
                   </div>
                 </Dialog.Panel>

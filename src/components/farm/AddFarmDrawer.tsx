@@ -134,8 +134,9 @@ const AddFarmDrawer = ({ isOpen, onClose, userTypeProp, farmerId: farmerIdProp, 
 
   useEffect(() => {
     const getStates = async () => {
+      if (!bizCode) return;
       try {
-        const response = await sharedApis.getStates();
+        const response = await sharedApis.getStates({ businessCode: bizCode });
         const data = response.data ?? response;
         setStates(Array.isArray(data) ? data : (data as { data?: States[] }).data ?? []);
       } catch (error) {
@@ -145,13 +146,16 @@ const AddFarmDrawer = ({ isOpen, onClose, userTypeProp, farmerId: farmerIdProp, 
     if (isOpen) {
       void getStates();
     }
-  }, [isOpen]);
+  }, [isOpen, bizCode]);
 
   useEffect(() => {
     const getCities = async () => {
-      if (selectedState?.stateId) {
+      if (selectedState?.stateId && bizCode) {
         try {
-          const response = await sharedApis.getCities(Number(selectedState.stateId));
+          const response = await sharedApis.getCities({
+            stateId: Number(selectedState.stateId),
+            businessCode: bizCode,
+          });
           const data = response.data ?? response;
           setCities(Array.isArray(data) ? data : (data as { data?: Cities[] }).data ?? []);
         } catch (error) {
@@ -162,13 +166,16 @@ const AddFarmDrawer = ({ isOpen, onClose, userTypeProp, farmerId: farmerIdProp, 
       }
     };
     void getCities();
-  }, [selectedState]);
+  }, [selectedState, bizCode]);
 
   useEffect(() => {
     const getWards = async () => {
-      if (selectedLga?.lgaId) {
+      if (selectedLga?.lgaId && bizCode) {
         try {
-          const response = await sharedApis.getWards(Number(selectedLga.lgaId));
+          const response = await sharedApis.getWards({
+            lgaId: Number(selectedLga.lgaId),
+            businessCode: bizCode,
+          });
           const data = response.data ?? response;
           setWards(Array.isArray(data) ? data : (data as { data?: Wards[] }).data ?? []);
         } catch (error) {
@@ -260,6 +267,11 @@ const AddFarmDrawer = ({ isOpen, onClose, userTypeProp, farmerId: farmerIdProp, 
       toast.error('Please enter a valid land size (ha)');
       return;
     }
+    const distanceNum = Number(distanceCovered);
+    if (Number.isNaN(distanceNum) || distanceNum <= 0) {
+      toast.error('Please enter a valid distance covered (km)');
+      return;
+    }
 
     setIsLoading(true);
     try {
@@ -275,7 +287,7 @@ const AddFarmDrawer = ({ isOpen, onClose, userTypeProp, farmerId: farmerIdProp, 
         sizeInHectares: areaNum,
         documents: withFiles.map((e) => e.file as File),
         documentTypes: withFiles.map((e) => e.documentType as string),
-        sizeInKm: Number(distanceCovered) || 0,
+        sizeInKm: distanceNum,
       };
 
       if (userTypeProp === UserType.FARMER) {
@@ -472,27 +484,22 @@ const AddFarmDrawer = ({ isOpen, onClose, userTypeProp, farmerId: farmerIdProp, 
     <div className="px-6 py-4">
       <div className="mb-6">
         <h2 className="text-[#1e1e1e] text-[16px] font-semibold mb-2">Farm boundary and documents</h2>
-        <p className="text-[#686868] text-[13px]">Enter coordinates and optionally upload documents (pdf, png • up to 2mb).</p>
+        <p className="text-[#686868] text-[13px]">Enter distance covered and optionally upload documents (pdf, png • up to 2mb).</p>
       </div>
       <div className="space-y-4">
-        {/* <div className="grid grid-cols-2 gap-4">
-          <div>
-            <label className="block text-[13px] text-[#686868] mb-1">Pinned Longitude</label>
-            <input type="text" value={pinnedLongitude} onChange={(e) => setPinnedLongitude(e.target.value)} className="w-full px-3 py-2 border border-[#e4e4e6] rounded-[12px] text-[13px] focus:outline-none focus:ring-2 focus:ring-[#059669]" placeholder="e.g. 40.730610" />
-          </div>
-          <div>
-            <label className="block text-[13px] text-[#686868] mb-1">Pinned Latitude</label>
-            <input type="text" value={pinnedLatitude} onChange={(e) => setPinnedLatitude(e.target.value)} className="w-full px-3 py-2 border border-[#e4e4e6] rounded-[12px] text-[13px] focus:outline-none focus:ring-2 focus:ring-[#059669]" placeholder="e.g. -73.935242" />
-          </div>
-          <div>
-            <label className="block text-[13px] text-[#686868] mb-1">Measurement Accuracy</label>
-            <input type="text" value={measurementAccuracy} onChange={(e) => setMeasurementAccuracy(e.target.value)} className="w-full px-3 py-2 border border-[#e4e4e6] rounded-[12px] text-[13px] focus:outline-none focus:ring-2 focus:ring-[#059669]" placeholder="e.g. High" />
-          </div>
-          <div>
-            <label className="block text-[13px] text-[#686868] mb-1">Distance Covered (km)</label>
-            <input type="text" value={distanceCovered} onChange={(e) => setDistanceCovered(e.target.value)} className="w-full px-3 py-2 border border-[#e4e4e6] rounded-[12px] text-[13px] focus:outline-none focus:ring-2 focus:ring-[#059669]" placeholder="e.g. 1.24" />
-          </div>
-        </div> */}
+        {/* Pinned lat/long and measurement accuracy kept for a later release */}
+        <div>
+          <label className="block text-[13px] text-[#686868] mb-1">Distance Covered (km)</label>
+          <input
+            type="number"
+            min="0"
+            step="0.01"
+            value={distanceCovered}
+            onChange={(e) => setDistanceCovered(e.target.value)}
+            className="w-full px-3 py-2 border border-[#e4e4e6] rounded-[12px] text-[13px] focus:outline-none focus:ring-2 focus:ring-[#059669]"
+            placeholder="e.g. 1.24"
+          />
+        </div>
         <div className="border-t border-[#e4e4e6] pt-4">
           <div className="flex items-center justify-between mb-3">
             <h3 className="text-[#1e1e1e] text-[14px] font-medium">Documents (optional)</h3>

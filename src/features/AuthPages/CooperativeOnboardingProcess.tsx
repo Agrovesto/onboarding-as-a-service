@@ -17,7 +17,7 @@ import {
   Edit_Icon,
 } from "@/assets/images";
 import { AuthWrapper } from "@/components/auth";
-import { emailRegex, sanitizePhoneNumber, validatePhoneNumber } from "@/helperFunction/utils";
+import { emailRegex, sanitizePhoneNumber, validatePhoneNumber, PHONE_NUMBER_INVALID_MESSAGE } from "@/helperFunction/utils";
 import { useAppDispatch } from "@/hooks";
 import {
   Cities,
@@ -140,8 +140,9 @@ const CooperativeOnboardingProcess = ({ onGoBack }: CooperativeOnboardingProcess
   const isPhoneNumberValid = validatePhoneNumber(formData.phoneNumber || "");
 
   const getStates = async () => {
+    if (!bsCd) return;
     try {
-      const response: StatesResponse = await sharedApis.getStates();
+      const response: StatesResponse = await sharedApis.getStates({ businessCode: bsCd });
       setStates(response.data);
     } catch (error) {
       console.error("Error fetching states:", error);
@@ -170,10 +171,12 @@ const CooperativeOnboardingProcess = ({ onGoBack }: CooperativeOnboardingProcess
     : [];
 
   const getWards = async () => {
+    if (!bsCd || !selectedLga?.lgaId) return;
     try {
-      const response: WardResponse = await sharedApis.getWards(
-        Number(selectedLga?.lgaId)
-      );
+      const response: WardResponse = await sharedApis.getWards({
+        lgaId: Number(selectedLga.lgaId),
+        businessCode: bsCd,
+      });
       setWards(response.data);
     } catch (error) {
       console.error("Error fetching wards:", error);
@@ -187,10 +190,12 @@ const CooperativeOnboardingProcess = ({ onGoBack }: CooperativeOnboardingProcess
   }, [selectedLga]);
 
   const getCities = async () => {
+    if (!bsCd || !selectedState?.stateId) return;
     try {
-      const response: CitiesResponse = await sharedApis.getCities(
-        Number(selectedState?.stateId)
-      );
+      const response: CitiesResponse = await sharedApis.getCities({
+        stateId: Number(selectedState.stateId),
+        businessCode: bsCd,
+      });
       setCities(response.data);
     } catch (error) {
       console.error("Error fetching cities:", error);
@@ -315,7 +320,7 @@ const CooperativeOnboardingProcess = ({ onGoBack }: CooperativeOnboardingProcess
     const isValid = validatePhoneNumber(formData.phoneNumber || "");
     setPhoneNumberError(!isValid);
     if (!isValid && formData.phoneNumber) {
-      toast.error("Please enter a valid phone number (11 digits)");
+      toast.error(PHONE_NUMBER_INVALID_MESSAGE);
     }
   };
 
@@ -343,7 +348,7 @@ const CooperativeOnboardingProcess = ({ onGoBack }: CooperativeOnboardingProcess
 
     const profilePhoneNumber = UpdateProfileFormData.phoneNumber || formData.phoneNumber || "";
     if (!validatePhoneNumber(profilePhoneNumber)) {
-      toast.error("Please enter a valid phone number (11 digits)");
+      toast.error(PHONE_NUMBER_INVALID_MESSAGE);
       return;
     }
 
@@ -393,6 +398,7 @@ const CooperativeOnboardingProcess = ({ onGoBack }: CooperativeOnboardingProcess
       const response = await authApis.CreateProfile(params, payload);
       toast.success(response.message || "Profile created successfully");
       setIsSuccess(true);
+      void navigate("/login", { replace: true });
     } catch (error: any) {
       toast.error(error.response?.data?.message || "Profile creation failed");
     } finally {
@@ -435,7 +441,7 @@ const CooperativeOnboardingProcess = ({ onGoBack }: CooperativeOnboardingProcess
         return;
       }
       if (!isPhoneNumberValid) {
-        toast.error("Please enter a valid phone number (11 digits)");
+        toast.error(PHONE_NUMBER_INVALID_MESSAGE);
         return;
       }
       if (!formData.pin) {
@@ -459,15 +465,10 @@ const CooperativeOnboardingProcess = ({ onGoBack }: CooperativeOnboardingProcess
         businessCode: bsCd,
       };
 
-      const payload: CreateAccountPayloadTypes = {};
-
-      if (selectedTab === "email") {
-        payload.email = formData.email;
-        payload.password = formData.password;
-      } else {
-        payload.phoneNumber = formData.phoneNumber;
-        payload.pin = formData.pin;
-      }
+      const payload: CreateAccountPayloadTypes =
+        selectedTab === "email"
+          ? { email: formData.email, password: formData.password }
+          : { phoneNumber: formData.phoneNumber, pin: formData.pin };
 
       const response = await authApis.CreateAccount(params, payload);
       const outcome = interpretCreateAccountResponse(response);
@@ -1214,7 +1215,7 @@ const CooperativeOnboardingProcess = ({ onGoBack }: CooperativeOnboardingProcess
                       />
                       {phoneNumberTouched && phoneNumberError && (
                         <p className="text-[14px] text-red-600 mt-1">
-                          Please enter a valid phone number (11 digits)
+                          {PHONE_NUMBER_INVALID_MESSAGE}
                         </p>
                       )}
                     </div>

@@ -2,11 +2,11 @@ import { Plus } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 
-import TableRowActionMenu from '../components/TableRowActionMenu';
 import CreatePackageDrawer from '../CreatePackage/CreatePackageDrawer';
 
 import StatusBadge from '@/components/common/StatusBadge';
-import TablePagination from '@/components/common/TablePagination';
+import AppTable, { type AppTableColumn } from '@/components/ui/AppTable';
+import TableRowActionMenu from '@/features/shared/InputFinancing/components/TableRowActionMenu';
 import { useAppSelector } from '@/hooks';
 import { getInputPackages } from '@/services/organization/input-financing/inputfinancing.service';
 import type { GetPackagesResponse } from '@/services/organization/input-financing/inputfinancing.service.types';
@@ -46,6 +46,7 @@ const PackageConfigurationTab: React.FC = () => {
   const [loading, setLoading] = useState<boolean>(false);
   const [error, setError] = useState<string | null>(null);
   const [pageNumber, setPageNumber] = useState<number>(1);
+  const [totalPages, setTotalPages] = useState<number>(1);
   const [isCreateOpen, setIsCreateOpen] = useState<boolean>(false);
   const [editPackageId, setEditPackageId] = useState<number | null>(null);
   const pageSize = 10;
@@ -55,44 +56,113 @@ const PackageConfigurationTab: React.FC = () => {
     setLoading(true);
     setError(null);
     try {
-      const response = await getInputPackages({ businessCode });
+      const response = await getInputPackages({
+        businessCode,
+        pageNumber,
+        pageSize,
+      });
       if (!response.succeeded) {
         setError(response.message || 'Unable to load financing packages.');
         setPackages([]);
+        setTotalPages(1);
         return;
       }
-      setPackages(Array.isArray(response.data) ? response.data : []);
+      const rows = Array.isArray(response.data) ? response.data : [];
+      setPackages(rows);
+      setTotalPages(
+        typeof response.totalPages === 'number' && response.totalPages > 0
+          ? response.totalPages
+          : Math.max(1, Math.ceil((response.count > 0 ? response.count : rows.length) / pageSize)),
+      );
     } catch (fetchError) {
       console.error('Failed to fetch input financing packages', fetchError);
       setError('Unable to load financing packages.');
       setPackages([]);
+      setTotalPages(1);
     } finally {
       setLoading(false);
     }
-  }, [businessCode]);
+  }, [businessCode, pageNumber, pageSize]);
 
   useEffect(() => {
     void fetchPackages();
   }, [fetchPackages]);
-
-  const totalPages = useMemo(
-    () => Math.max(1, Math.ceil(packages.length / pageSize)),
-    [packages.length],
-  );
-
-  const paginatedPackages = useMemo(
-    () => packages.slice((pageNumber - 1) * pageSize, pageNumber * pageSize),
-    [packages, pageNumber],
-  );
 
   const handlePageChange = (nextPage: number): void => {
     if (nextPage < 1 || nextPage > totalPages) return;
     setPageNumber(nextPage);
   };
 
-  const openPackageDetail = (id: number): void => {
-    void navigate(`/organization/input-financing/package/${id}`);
-  };
+  const openPackageDetail = useCallback(
+    (id: number): void => {
+      void navigate(`/organization/input-financing/package/${id}`);
+    },
+    [navigate],
+  );
+
+  const columns = useMemo((): AppTableColumn<PackageRow>[] => [
+    {
+      key: 'name',
+      header: 'Package Name',
+      cellClassName: 'max-w-[140px] truncate text-[#1e1e1e]',
+      accessor: (row) => row.name,
+    },
+    {
+      key: 'category',
+      header: 'Category',
+      accessor: (row) => row.financingCategory,
+    },
+    {
+      key: 'target',
+      header: 'Target',
+      accessor: (row) => row.inputTarget,
+    },
+    {
+      key: 'totalValue',
+      header: 'Total Value',
+      accessor: (row) => nairaFormatter.format(row.totalFinancingValue),
+    },
+    {
+      key: 'commitment',
+      header: 'Commitment',
+      accessor: (row) => formatCommitment(row.commitmentValue, row.totalFinancingValue),
+    },
+    {
+      key: 'repaymentModel',
+      header: 'Repayment Model',
+      accessor: (row) => row.repaymentModel,
+    },
+    {
+      key: 'risk',
+      header: 'Risk',
+      accessor: (row) => row.riskCategory,
+    },
+    {
+      key: 'subscribers',
+      header: 'Subscribers',
+      accessor: (row) => numberFormatter.format(row.subscribers),
+    },
+    {
+      key: 'status',
+      header: 'Status',
+      render: (row) => (
+        <StatusBadge
+          label={row.isActive ? 'Active' : 'Inactive'}
+          tone={row.isActive ? 'active' : 'inactive'}
+        />
+      ),
+    },
+    {
+      key: 'action',
+      header: 'Action',
+      render: (row) => (
+        <TableRowActionMenu
+          onView={() => openPackageDetail(row.id)}
+          onEdit={() => setEditPackageId(row.id)}
+        />
+      ),
+    },
+  ], [openPackageDetail]);
 
   return (
     <div className="bg-white">
@@ -114,111 +184,28 @@ const PackageConfigurationTab: React.FC = () => {
         </button>
       </div>
 
-      <div className="p-4">
-        <div className="overflow-x-auto rounded-[12px] border border-[#efeff3]">
-          <table className="min-w-full">
-            <thead className="bg-[#fafafa]">
-              <tr>
-                <th className="px-4 py-3 text-left text-[12px] font-medium text-[#686868]">S/n</th>
-                <th className="px-4 py-3 text-left text-[12px] font-medium text-[#686868]">
-                  Package Name
-                </th>
-                <th className="px-4 py-3 text-left text-[12px] font-medium text-[#686868]">
-                  Category
-                </th>
-                <th className="px-4 py-3 text-left text-[12px] font-medium text-[#686868]">
-                  Target
-                </th>
-                <th className="px-4 py-3 text-left text-[12px] font-medium text-[#686868]">
-                  Total Value
-                </th>
-                <th className="px-4 py-3 text-left text-[12px] font-medium text-[#686868]">
-                  Commitment
-                </th>
-                <th className="px-4 py-3 text-left text-[12px] font-medium text-[#686868]">
-                  Repayment Model
-                </th>
-                <th className="px-4 py-3 text-left text-[12px] font-medium text-[#686868]">
-                  Risk
-                </th>
-                <th className="px-4 py-3 text-left text-[12px] font-medium text-[#686868]">
-                  Subscribers
-                </th>
-                <th className="px-4 py-3 text-left text-[12px] font-medium text-[#686868]">
-                  Status
-                </th>
-                <th className="px-4 py-3 text-left text-[12px] font-medium text-[#686868]">
-                  Action
-                </th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-[#efeff3]">
-              {loading && (
-                <tr>
-                  <td className="p-6 text-center text-[13px] text-[#686868]" colSpan={11}>
-                    Loading financing packages...
-                  </td>
-                </tr>
-              )}
-              {!loading && error && (
-                <tr>
-                  <td className="p-6 text-center text-[13px] text-[#D14343]" colSpan={11}>
-                    {error}
-                  </td>
-                </tr>
-              )}
-              {!loading && !error && paginatedPackages.length === 0 && (
-                <tr>
-                  <td className="p-6 text-center text-[13px] text-[#686868]" colSpan={11}>
-                    No financing packages found.
-                  </td>
-                </tr>
-              )}
-              {!loading &&
-                !error &&
-                paginatedPackages.map((row, index) => (
-                  <tr key={row.id} className="hover:bg-[#fafafa]">
-                    <td className="px-4 py-3 text-[13px] text-[#686868]">
-                      {(pageNumber - 1) * pageSize + index + 1}
-                    </td>
-                    <td className="max-w-[140px] truncate px-4 py-3 text-[13px] text-[#1e1e1e]">
-                      {row.name}
-                    </td>
-                    <td className="px-4 py-3 text-[13px] text-[#686868]">{row.financingCategory}</td>
-                    <td className="px-4 py-3 text-[13px] text-[#686868]">{row.inputTarget}</td>
-                    <td className="px-4 py-3 text-[13px] text-[#686868]">
-                      {nairaFormatter.format(row.totalFinancingValue)}
-                    </td>
-                    <td className="px-4 py-3 text-[13px] text-[#686868]">
-                      {formatCommitment(row.commitmentValue, row.totalFinancingValue)}
-                    </td>
-                    <td className="px-4 py-3 text-[13px] text-[#686868]">{row.repaymentModel}</td>
-                    <td className="px-4 py-3 text-[13px] text-[#686868]">{row.riskCategory}</td>
-                    <td className="px-4 py-3 text-[13px] text-[#686868]">
-                      {numberFormatter.format(row.subscribers)}
-                    </td>
-                    <td className="px-4 py-3 text-[13px]">
-                      <StatusBadge
-                        label={row.isActive ? 'Active' : 'Inactive'}
-                        tone={row.isActive ? 'active' : 'inactive'}
-                      />
-                    </td>
-                    <td className="px-4 py-3 text-[13px]">
-                      <TableRowActionMenu
-                        onView={() => openPackageDetail(row.id)}
-                        onEdit={() => setEditPackageId(row.id)}
-                      />
-                    </td>
-                  </tr>
-                ))}
-            </tbody>
-          </table>
-        </div>
-
-        <TablePagination
-          pageNumber={pageNumber}
-          totalPages={totalPages}
-          onPageChange={handlePageChange}
+      <div className="overflow-x-auto p-4">
+        <AppTable<PackageRow>
+          columns={columns}
+          data={error ? [] : packages}
+          rowKey={(row) => row.id}
+          isLoading={loading}
+          loadingMessage="Loading financing packages..."
+          emptyMessage={
+            error ? (
+              <span className="text-[#D14343]">{error}</span>
+            ) : (
+              'No financing packages found.'
+            )
+          }
+          showSerialNumber
+          serialNumberOffset={(pageNumber - 1) * pageSize}
+          pagination={{
+            pageNumber,
+            totalPages,
+            onPageChange: handlePageChange,
+            disabled: loading,
+          }}
         />
       </div>
 

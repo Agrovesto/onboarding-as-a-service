@@ -35,7 +35,6 @@ const TableExportMenu = <TFormat = string | number>({
     <Menu.Button disabled={disabled || exporting} className={className}>
       <Export_Icon />
       {exporting ? exportingLabel : buttonLabel}
-      <ChevronDown className="h-4 w-4" />
     </Menu.Button>
     <Transition
       as={Fragment}
@@ -53,9 +52,8 @@ const TableExportMenu = <TFormat = string | number>({
               <button
                 type="button"
                 onClick={() => onExport(option.format)}
-                className={`flex w-full items-center rounded-[10px] px-3 py-2 text-left text-[13px] ${
-                  active ? 'bg-[#f6f6f6] text-[#1e1e1e]' : 'text-[#686868]'
-                }`}
+                className={`flex w-full items-center rounded-[10px] px-3 py-2 text-left text-[13px] ${active ? 'bg-[#f6f6f6] text-[#1e1e1e]' : 'text-[#686868]'
+                  }`}
               >
                 {option.label}
               </button>

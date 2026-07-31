@@ -10,6 +10,7 @@ import { sharedApis } from '@/services/shared';
 interface EditLocationModalProps {
   isOpen: boolean;
   onClose: () => void;
+  businessCode: string;
   currentLocation: {
     state: string;
     lga: string;
@@ -22,6 +23,7 @@ interface EditLocationModalProps {
 const EditLocationModal = ({
   isOpen,
   onClose,
+  businessCode,
   currentLocation,
   onSave,
   isSaving = false,
@@ -49,17 +51,18 @@ const EditLocationModal = ({
   // Fetch states on mount
   useEffect(() => {
     const getStates = async () => {
+      if (!businessCode) return;
       try {
-        const response: StatesResponse = await sharedApis.getStates();
+        const response: StatesResponse = await sharedApis.getStates({ businessCode });
         setStates(response.data || []);
       } catch (error) {
         console.error('Error fetching states:', error);
       }
     };
     if (isOpen) {
-      getStates();
+      void getStates();
     }
-  }, [isOpen]);
+  }, [isOpen, businessCode]);
 
   // Initialize selected values from current location
   useEffect(() => {
@@ -75,9 +78,12 @@ const EditLocationModal = ({
   // Fetch cities when state is selected
   useEffect(() => {
     const getCities = async () => {
-      if (selectedState?.stateId) {
+      if (selectedState?.stateId && businessCode) {
         try {
-          const response: CitiesResponse = await sharedApis.getCities(Number(selectedState.stateId));
+          const response: CitiesResponse = await sharedApis.getCities({
+            stateId: Number(selectedState.stateId),
+            businessCode,
+          });
           setCities(response.data || []);
           
           // Find matching LGA
@@ -94,16 +100,19 @@ const EditLocationModal = ({
       }
     };
     if (isOpen && selectedState) {
-      getCities();
+      void getCities();
     }
-  }, [selectedState, isOpen, currentLocation.lga]);
+  }, [selectedState, isOpen, currentLocation.lga, businessCode]);
 
   // Fetch wards when LGA is selected
   useEffect(() => {
     const getWards = async () => {
-      if (selectedLga?.lgaId) {
+      if (selectedLga?.lgaId && businessCode) {
         try {
-          const response: WardResponse = await sharedApis.getWards(Number(selectedLga.lgaId));
+          const response: WardResponse = await sharedApis.getWards({
+            lgaId: Number(selectedLga.lgaId),
+            businessCode,
+          });
           setWards(response.data || []);
           
           // Find matching ward
@@ -120,9 +129,9 @@ const EditLocationModal = ({
       }
     };
     if (isOpen && selectedLga) {
-      getWards();
+      void getWards();
     }
-  }, [selectedLga, isOpen, currentLocation.ward]);
+  }, [selectedLga, isOpen, currentLocation.ward, businessCode]);
 
   // Close dropdowns when clicking outside
   useEffect(() => {

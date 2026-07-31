@@ -1,8 +1,10 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
-import { buildQuery } from "@/utils/functions/queryBuilder";
 import { API } from "../../../config";
 import { OverviewSummaryResponse } from "../overview/types";
+
 import { AgentResponse } from "./types";
+
+import { buildQuery } from "@/utils/functions/queryBuilder";
 
 export const agentApis = {
   // get agents

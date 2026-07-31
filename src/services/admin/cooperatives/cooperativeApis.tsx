@@ -1,7 +1,8 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
-import { FarmPlotDetails } from "@/services/shared/type";
 import { API } from "../../../config";
 import { ApiResponse } from "../warehouses/types";
+
+import { FarmPlotDetails } from "@/services/shared/type";
 
 export const cooperativeApis = {
   getCooperatives: async (params: { businessCode: string }) => {

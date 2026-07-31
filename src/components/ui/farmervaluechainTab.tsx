@@ -1,6 +1,8 @@
-import { FarmerDetailDto } from "@/services/shared/type";
-import { Button } from "./button";
 import { Check, X } from "lucide-react";
+
+import { Button } from "./button";
+
+import { FarmerDetailDto } from "@/services/shared/type";
 
 export default function FarmerValueChainTab({
   valuechain,

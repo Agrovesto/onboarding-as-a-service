@@ -13,7 +13,7 @@ import ViewOrganizationMembershipFarmer from "@/features/Organization/Membership
 import OrganizationProfile from "@/features/Organization/Profile/OrganizationProfile";
 import OrganizationReports from "@/features/Organization/Reports/OrganizationReports";
 import OrganizationSettings from "@/features/Organization/Settings/OrganizationSettings";
-import OrganizationWallet from "@/features/Organization/Wallet/OrganizationWallet";
+import OrganizationWalletPage from "@/features/Organization/Wallet/OrganizationWalletPage";
 import AllWarehouseAgentsPage from "@/features/Organization/WarehouseManagement/agentsList/AllWarehouseAgentsPage";
 import AllInventoryPage from "@/features/Organization/WarehouseManagement/inventoryList/AllInventoryPage";
 import SubWarehouseLocationDetailPage from "@/features/Organization/WarehouseManagement/locationDetail/SubWarehouseLocationDetailPage";
@@ -21,6 +21,7 @@ import WarehouseLocationDetailPage from "@/features/Organization/WarehouseManage
 import OrganizationWarehouseManagement from "@/features/Organization/WarehouseManagement/OrganizationWarehouseManagement";
 import WarehouseProductDetailPage from "@/features/Organization/WarehouseManagement/productDetail/WarehouseProductDetailPage";
 import AllSubWarehousesPage from "@/features/Organization/WarehouseManagement/subWarehousesList/AllSubWarehousesPage";
+import WalletOverviewPage from "@/features/shared/Wallet/WalletOverviewPage";
 
 
 export const organizationDashboardRoutes = [
@@ -119,7 +120,7 @@ export const organizationDashboardRoutes = [
     id: 13,
     name: 'Wallet',
     path: 'organization/wallet',
-    element: OrganizationWallet,
+    element: OrganizationWalletPage,
   },
   {
     id: 14,
@@ -162,5 +163,11 @@ export const organizationDashboardRoutes = [
     name: 'Settings',
     path: 'organization/settings',
     element: OrganizationSettings,
+  },
+  {
+    id: 19,
+    name: 'Wallet Overview',
+    path: 'organization/wallet/:walletId',
+    element: WalletOverviewPage,
   },
 ];

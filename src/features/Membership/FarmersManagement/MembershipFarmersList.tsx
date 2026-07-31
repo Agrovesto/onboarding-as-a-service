@@ -1,7 +1,8 @@
 /* eslint-disable @typescript-eslint/no-unnecessary-condition */
-import { ChevronDown, Filter, MoreHorizontal, Search, Eye } from 'lucide-react';
+import { ChevronDown, Filter, MoreHorizontal, Search, Eye, Upload } from 'lucide-react';
 import moment from 'moment';
 import { useCallback, useEffect, useRef, useState } from 'react';
+import toast from 'react-hot-toast';
 import { useLocation, useNavigate } from 'react-router-dom';
 
 import { Plus_Icon } from '@/assets/images';
@@ -15,6 +16,7 @@ import { getAllFarmsByMembership, getMembershipFarmers } from '@/services/member
 import { selectUser } from '@/states/slices/authReducer';
 import { selectBusinessCode } from '@/states/slices/businessReducer';
 import { UserType } from '@/utils/functions/Enums';
+import { getApiErrorMessage } from '@/utils/getApiErrorMessage';
 
 interface MembershipFarmerRow {
   id: number;
@@ -25,6 +27,18 @@ interface MembershipFarmerRow {
   mappingStatus: string;
   dateAdded: string;
 }
+
+/**
+ * Resolves a user-facing API message, falling back when message is null/empty.
+ *
+ * @param message - Backend message field (may be null at runtime)
+ * @param fallback - Default toast copy
+ * @returns Non-empty error string
+ */
+const resolveApiMessage = (message: string | null | undefined, fallback: string): string => {
+  const trimmed = typeof message === 'string' ? message.trim() : '';
+  return trimmed || fallback;
+};
 
 const MembershipFarmersList = () => {
   const navigate = useNavigate();
@@ -38,6 +52,7 @@ const MembershipFarmersList = () => {
   );
   const [pageNumber, setPageNumber] = useState(1);
   const [pageSize] = useState(10);
+  const [totalPages, setTotalPages] = useState(1);
   const [dropdownIndex, setDropdownIndex] = useState<number | null>(null);
   const dropdownRef = useRef<HTMLDivElement | null>(null);
   const [search, setSearch] = useState('');
@@ -63,21 +78,41 @@ const MembershipFarmersList = () => {
         pageNumber,
         pageSize,
       });
-      const list = Array.isArray(response.data) ? response.data : [];
 
-      const rows: MembershipFarmerRow[] = list.map((f) => ({
-        id: f.id,
-        farmerUserId: f.farmerUserId ?? '',
-        fullName: f.fullName ?? 'N/A',
-        state: f.state ?? 'N/A',
-        lga: f.lga ?? 'N/A',
-        mappingStatus: f.mappingStatus ?? f.level ?? 'N/A',
-        dateAdded: f.dateAdded ?? '',
-      }));
-      setFarmers(rows);
+      // Prefer list data even when succeeded is false (backend quirk with valid rows).
+      if (Array.isArray(response.data)) {
+        const rows: MembershipFarmerRow[] = response.data.map((f) => ({
+          id: f.id,
+          farmerUserId: f.farmerUserId ?? '',
+          fullName: f.fullName ?? 'N/A',
+          state: f.state ?? 'N/A',
+          lga: f.lga ?? 'N/A',
+          mappingStatus: f.mappingStatus ?? f.level ?? 'N/A',
+          dateAdded: f.dateAdded ?? '',
+        }));
+        setFarmers(rows);
+        setTotalPages(
+          typeof response.totalPages === 'number' && response.totalPages > 0
+            ? response.totalPages
+            : Math.max(1, Math.ceil((response.count ?? rows.length) / pageSize)),
+        );
+        return;
+      }
+
+      if (response.succeeded === false) {
+        setFarmers([]);
+        setTotalPages(1);
+        toast.error(resolveApiMessage(response.message, 'Failed to load farmers'));
+        return;
+      }
+
+      setFarmers([]);
+      setTotalPages(1);
     } catch (error) {
       console.error('Error fetching membership farmers:', error);
       setFarmers([]);
+      setTotalPages(1);
+      toast.error(getApiErrorMessage(error, 'Failed to load farmers'));
     } finally {
       setIsLoading(false);
     }
@@ -126,8 +161,6 @@ const MembershipFarmersList = () => {
     const secondTime = second.dateAdded ? new Date(second.dateAdded).getTime() : 0;
     return dateFilter === 'newest' ? secondTime - firstTime : firstTime - secondTime;
   });
-  const paginatedFarmers = displayFarmers.slice((pageNumber - 1) * pageSize, pageNumber * pageSize);
-  const effectiveTotalPages = Math.max(1, Math.ceil(displayFarmers.length / pageSize));
 
   useEffect(() => {
     setPageNumber(1);
@@ -159,11 +192,29 @@ const MembershipFarmersList = () => {
         businessCode,
         userId: user.id,
       });
-      const data = Array.isArray(response.data) ? response.data : (response.data as { data?: FarmListItem[] }).data ?? [];
-      setFarms(data);
+
+      if (Array.isArray(response.data)) {
+        setFarms(response.data);
+        return;
+      }
+
+      const nested = (response.data as { data?: FarmListItem[] } | null)?.data;
+      if (Array.isArray(nested)) {
+        setFarms(nested);
+        return;
+      }
+
+      if (response.succeeded === false) {
+        setFarms([]);
+        toast.error(resolveApiMessage(response.message, 'Failed to load farms'));
+        return;
+      }
+
+      setFarms([]);
     } catch (error) {
       console.error('Error fetching membership farms:', error);
       setFarms([]);
+      toast.error(getApiErrorMessage(error, 'Failed to load farms'));
     } finally {
       setFarmsLoading(false);
     }
@@ -288,6 +339,7 @@ const MembershipFarmersList = () => {
                   onClick={() => setIsBulkUploadOpen(true)}
                   className="bg-white px-[16px] py-[10px] w-full border border-[#e4e4e6] rounded-[16px] flex items-center gap-2 hover:bg-[#f1f1f3]"
                 >
+                  <Upload className="w-4 h-4 text-[#686868]" />
                   <span className="text-[#686868] text-[14px] font-medium">Bulk upload</span>
                 </button>
                 <button
@@ -349,7 +401,7 @@ const MembershipFarmersList = () => {
                   <div className="animate-spin rounded-full h-8 w-8 border-t-2 border-b-2 border-[#059669]" />
                 </div>
               )}
-              {!isLoading && paginatedFarmers.length > 0 && paginatedFarmers.map((farmer, index) => (
+              {!isLoading && displayFarmers.length > 0 && displayFarmers.map((farmer, index) => (
                 <div key={farmer.farmerUserId || index} className="grid grid-cols-8 items-center hover:bg-[#fafafa]">
                   <div className="px-4 py-[14px] text-left text-[#686868] text-[13px]">{getSerialNumber(index)}</div>
                   <div className="px-4 py-[14px] text-left text-[#686868] text-[13px] break-words">{farmer.farmerUserId || 'N/A'}</div>
@@ -407,7 +459,7 @@ const MembershipFarmersList = () => {
                   </div>
                 </div>
               ))}
-              {!isLoading && paginatedFarmers.length === 0 && (
+              {!isLoading && displayFarmers.length === 0 && (
                 <div className="p-8 text-center text-[#686868] text-[13px]">No farmers found</div>
               )}
             </div>
@@ -419,9 +471,9 @@ const MembershipFarmersList = () => {
                 Loading...
               </div>
             )}
-            {!isLoading && paginatedFarmers.length > 0 && (
+            {!isLoading && displayFarmers.length > 0 && (
               <>
-                {paginatedFarmers.map((farmer, index) => (
+                {displayFarmers.map((farmer, index) => (
                   <div
                     key={farmer.farmerUserId || index}
                     className="bg-white border border-[#e4e4e6] rounded-[12px] p-4"
@@ -480,7 +532,7 @@ const MembershipFarmersList = () => {
                 ))}
               </>
             )}
-            {!isLoading && paginatedFarmers.length === 0 && (
+            {!isLoading && displayFarmers.length === 0 && (
               <div className="p-8 text-center text-[#686868] text-[13px]">
                 No farmers found
               </div>
@@ -489,7 +541,7 @@ const MembershipFarmersList = () => {
 
           <TablePagination
             pageNumber={pageNumber}
-            totalPages={effectiveTotalPages}
+            totalPages={totalPages}
             onPageChange={setPageNumber}
             variant="simple"
             className="my-8"
@@ -544,7 +596,7 @@ const MembershipFarmersList = () => {
                       <span className="text-[#686868] text-[13px]">{farmId}</span>
                     </div>
                     <div className="px-4 py-[14px] text-left">
-                      <span className="text-[#686868] text-[13px]">{farm.landSize ?? 'N/A'}</span>
+                      <span className="text-[#686868] text-[13px] break-words">{farm.landSize ?? 'N/A'}</span>
                     </div>
                     <div className="px-4 py-[14px] text-left">
                       <span className="text-[#686868] text-[13px]">{farm.documentStatus ?? 'N/A'}</span>

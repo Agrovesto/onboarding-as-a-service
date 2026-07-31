@@ -6,7 +6,7 @@ import toast from 'react-hot-toast';
 
 import { Add_Farmer_Icon } from '@/components/iconSvgs';
 import Drawer from '@/components/ui/Drawer';
-import { sanitizePhoneNumber, validateEmail, validatePhoneNumber } from '@/helperFunction/utils';
+import { sanitizePhoneNumber, validateEmail } from '@/helperFunction/utils';
 import { Cities, States, Wards } from '@/services/admin/agents/types';
 import { createOrganizationFarmer } from '@/services/organization';
 import type { CreateOrganizationFarmerPayload } from '@/services/organization/type';
@@ -20,6 +20,10 @@ import {
   NIN_BVN_DIGIT_LENGTH,
   sanitizeNinBvnDigits,
 } from '@/utils/ninBvn';
+import {
+  PHONE_NUMBER_INVALID_MESSAGE,
+  validatePhoneNumber,
+} from '@/utils/phoneNumber';
 
 const GENDER_OPTIONS = ['Male', 'Female', 'Other'] as const;
 
@@ -143,8 +147,9 @@ const AddOrganizationFarmerDrawer = ({
   useEffect(() => {
     if (!isOpen) return;
     const loadStates = async (): Promise<void> => {
+      if (!businessCode) return;
       try {
-        const response = await sharedApis.getStates();
+        const response = await sharedApis.getStates({ businessCode });
         const data = response.data ?? response;
         setStates(Array.isArray(data) ? data : (data as { data?: States[] }).data ?? []);
       } catch (error) {
@@ -152,7 +157,7 @@ const AddOrganizationFarmerDrawer = ({
       }
     };
     void loadStates();
-  }, [isOpen]);
+  }, [isOpen, businessCode]);
 
   useEffect(() => {
     if (!selectedState?.stateId) {
@@ -163,8 +168,12 @@ const AddOrganizationFarmerDrawer = ({
       return;
     }
     const loadCities = async (): Promise<void> => {
+      if (!businessCode) return;
       try {
-        const response = await sharedApis.getCities(Number(selectedState.stateId));
+        const response = await sharedApis.getCities({
+          stateId: Number(selectedState.stateId),
+          businessCode,
+        });
         const data = response.data ?? response;
         setCities(Array.isArray(data) ? data : (data as { data?: Cities[] }).data ?? []);
       } catch (error) {
@@ -172,7 +181,7 @@ const AddOrganizationFarmerDrawer = ({
       }
     };
     void loadCities();
-  }, [selectedState]);
+  }, [selectedState, businessCode]);
 
   useEffect(() => {
     if (!selectedLga?.lgaId) {
@@ -181,8 +190,12 @@ const AddOrganizationFarmerDrawer = ({
       return;
     }
     const loadWards = async (): Promise<void> => {
+      if (!businessCode) return;
       try {
-        const response = await sharedApis.getWards(Number(selectedLga.lgaId));
+        const response = await sharedApis.getWards({
+          lgaId: Number(selectedLga.lgaId),
+          businessCode,
+        });
         const data = response.data ?? response;
         setWards(Array.isArray(data) ? data : (data as { data?: Wards[] }).data ?? []);
       } catch (error) {
@@ -190,7 +203,7 @@ const AddOrganizationFarmerDrawer = ({
       }
     };
     void loadWards();
-  }, [selectedLga]);
+  }, [selectedLga, businessCode]);
 
   useEffect(() => {
     setSelectedChainItems([]);
@@ -232,7 +245,7 @@ const AddOrganizationFarmerDrawer = ({
       return false;
     }
     if (!validatePhoneNumber(phoneNumber.trim())) {
-      toast.error('Phone number must be exactly 11 digits');
+      toast.error(PHONE_NUMBER_INVALID_MESSAGE);
       return false;
     }
     if (email.trim() && !validateEmail(email.trim())) {
@@ -290,7 +303,9 @@ const AddOrganizationFarmerDrawer = ({
     if (verifiedNinValue === normalizedNin) return true;
     setIsNinValidating(true);
     try {
-      const validateNin = createNinRemoteValidator(sharedApis.verifyNin);
+      const validateNin = createNinRemoteValidator((p) =>
+        sharedApis.verifyNin({ ...p, businessCode }),
+      );
       const result = await validateNin(nin);
       if (!result.isValid) {
         toast.error(result.message || 'NIN is invalid');

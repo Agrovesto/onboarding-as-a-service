@@ -11,6 +11,13 @@ import { CreateMembershipPayload, MembershipType } from '@/services/agent/type';
 import { sharedApis } from '@/services/shared';
 import { selectBusinessCode } from '@/states/slices/businessReducer';
 import { UserType } from '@/utils/functions/Enums';
+import {
+  getPhoneNumberValidationMessage,
+  PHONE_NUMBER_DIGIT_LENGTH,
+  PHONE_NUMBER_INVALID_MESSAGE,
+  sanitizePhoneNumber,
+  validatePhoneNumber,
+} from '@/utils/phoneNumber';
 
 interface AddMembershipDrawerProps {
   isOpen: boolean;
@@ -76,8 +83,9 @@ const AddMembershipDrawer = ({ isOpen, onClose, onSuccess }: AddMembershipDrawer
   // Fetch states on mount
   useEffect(() => {
     const getStates = async () => {
+      if (!businessCode) return;
       try {
-        const response: StatesResponse = await sharedApis.getStates();
+        const response: StatesResponse = await sharedApis.getStates({ businessCode });
         setStates(response.data);
       } catch (error) {
         console.error('Error fetching states:', error);
@@ -86,7 +94,7 @@ const AddMembershipDrawer = ({ isOpen, onClose, onSuccess }: AddMembershipDrawer
     if (isOpen) {
       void getStates();
     }
-  }, [isOpen]);
+  }, [isOpen, businessCode]);
 
   // Fetch membership types when drawer opens
   useEffect(() => {
@@ -109,9 +117,12 @@ const AddMembershipDrawer = ({ isOpen, onClose, onSuccess }: AddMembershipDrawer
   // Fetch cities when state is selected
   useEffect(() => {
     const getCities = async () => {
-      if (selectedState?.stateId) {
+      if (selectedState?.stateId && businessCode) {
         try {
-          const response: CitiesResponse = await sharedApis.getCities(Number(selectedState.stateId));
+          const response: CitiesResponse = await sharedApis.getCities({
+            stateId: Number(selectedState.stateId),
+            businessCode,
+          });
           setCities(response.data);
         } catch (error) {
           console.error('Error fetching cities:', error);
@@ -124,14 +135,17 @@ const AddMembershipDrawer = ({ isOpen, onClose, onSuccess }: AddMembershipDrawer
     if (isOpen && selectedState) {
       void getCities();
     }
-  }, [selectedState, isOpen]);
+  }, [selectedState, isOpen, businessCode]);
 
   // Fetch wards when LGA is selected
   useEffect(() => {
     const getWards = async () => {
-      if (selectedLga?.lgaId) {
+      if (selectedLga?.lgaId && businessCode) {
         try {
-          const response: WardResponse = await sharedApis.getWards(Number(selectedLga.lgaId));
+          const response: WardResponse = await sharedApis.getWards({
+            lgaId: Number(selectedLga.lgaId),
+            businessCode,
+          });
           setWards(response.data);
         } catch (error) {
           console.error('Error fetching wards:', error);
@@ -144,7 +158,7 @@ const AddMembershipDrawer = ({ isOpen, onClose, onSuccess }: AddMembershipDrawer
     if (isOpen && selectedLga) {
       void getWards();
     }
-  }, [selectedLga, isOpen]);
+  }, [selectedLga, isOpen, businessCode]);
 
   // Close dropdowns when clicking outside
   useEffect(() => {
@@ -207,9 +221,9 @@ const AddMembershipDrawer = ({ isOpen, onClose, onSuccess }: AddMembershipDrawer
       return;
     }
 
-    const phoneDigits = phoneNumber.replace(/\D/g, '');
-    if (phoneDigits.length !== 11) {
-      toast.error('Phone number must be exactly 11 digits and numeric only.');
+    const phoneError = getPhoneNumberValidationMessage(phoneNumber, 'required');
+    if (phoneError) {
+      toast.error(phoneError);
       return;
     }
 
@@ -238,7 +252,7 @@ const AddMembershipDrawer = ({ isOpen, onClose, onSuccess }: AddMembershipDrawer
         lga: selectedLga.name,
         ward: selectedWard.name,
         email: email.trim(),
-        phoneNumber: phoneNumber.replace(/\D/g, ''),
+        phoneNumber: sanitizePhoneNumber(phoneNumber),
         membershipLeaderFirstName: firstName.trim(),
         membershipLeaderMiddleName: '',
         membershipLeaderLastName: lastName.trim(),
@@ -423,16 +437,16 @@ const AddMembershipDrawer = ({ isOpen, onClose, onSuccess }: AddMembershipDrawer
                       type="tel"
                       inputMode="numeric"
                       pattern="[0-9]*"
-                      maxLength={11}
+                      maxLength={PHONE_NUMBER_DIGIT_LENGTH}
                       value={phoneNumber}
-                      onChange={(e) => setPhoneNumber(e.target.value.replace(/\D/g, '').slice(0, 11))}
+                      onChange={(e) => setPhoneNumber(sanitizePhoneNumber(e.target.value))}
                       placeholder="Enter 11-digit phone number"
                       className="w-full pl-10 pr-4 py-2 border border-[#e4e4e6] rounded-[12px] text-[#1e1e1e] text-[14px] focus:outline-none focus:ring-2 focus:ring-[#059669] focus:border-transparent"
                       required
                     />
                   </div>
-                  {phoneNumber.length > 0 && phoneNumber.replace(/\D/g, '').length !== 11 && (
-                    <p className="mt-1 text-[13px] text-[#dc2626]">Phone number must be exactly 11 digits.</p>
+                  {phoneNumber.length > 0 && !validatePhoneNumber(phoneNumber) && (
+                    <p className="mt-1 text-[13px] text-[#dc2626]">{PHONE_NUMBER_INVALID_MESSAGE}</p>
                   )}
                 </div>
                 </div>

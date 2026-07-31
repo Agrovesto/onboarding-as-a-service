@@ -1,6 +1,6 @@
 import { ApiResponse } from '../admin/warehouses/types';
 
-import { AddLocationInventoryPayload, AgentManagementOverviewResponse, AssignAgentLocationPayload, AssignAgentRolePayload, AssignAgentToLocationPayload, ChangeAgentLocationPayload, CreateAgentPayload, CreateAgentResponse, CreateLocationPayload, CreateLocationResponse, CreateOrganizationFarmerPayload, CreateOrganizationMembershipPayload, CreateOrganizationRolePayload, CreateOrganizationRoleResponse, CreateProductPayload, DeleteLocationInventoryPayload, DeleteSubWarehousePayload, EditAgentPayload, GetAgentActivityLogResponse, GetAgentDetailsResponse, GetAgentInputAllocationResponse, GetAgentLocationAssignmentResponse, GetAgentPerformanceSummaryResponse, GetAgentsResponse, GetAgentSubscribersResponse, GetAgentTransactionHistoryResponse, GetLocationActivityResponse, GetLocationAgentResponse, GetLocationAgentsResponse, GetLocationDashboardResponse, GetLocationDetailsResponse, GetLocationFormLovListResponse, GetLocationInventoryResponse, GetLocationsResponse, GetLocationTypesResponse, GetOrganizationFarmerDetailResponse, GetOrganizationFarmerFinancePaymentHistoryResponse, GetOrganizationFarmerFinancePaymentOverviewResponse, GetOrganizationFarmerFinancingDetailResponse, GetOrganizationFarmerFinancingHistoryResponse, GetOrganizationFarmerFinancingOverviewResponse, GetOrganizationFarmerOverviewResponse, GetOrganizationFarmerSalesHistoryResponse, GetOrganizationFarmerSalesOverviewResponse, GetOrganizationFarmersResponse, GetOrganizationMembershipOverviewResponse, GetOrganizationMembershipsResponse, GetOrganizationProductCategoriesResponse, GetOrganizationRolesResponse, GetProductDetailsResponse, GetProductsResponse, GetSubWarehousesResponse, OrganizationAssignAgentToFarmerResponse, OrganizationFarmerFarmsResponse, OrganizationMembershipBulkUploadResponse, OrganizationMembershipDetailResponse, OrganizationMembershipFarmersResponse, OrganizationProfilePayload, ReassignPrimaryAgentPayload, RemoveAgentFromLocationPayload } from './type';
+import { AddLocationInventoryPayload, AgentManagementOverviewResponse, AssignAgentLocationPayload, AssignAgentRolePayload, AssignAgentToLocationPayload, ChangeAgentLocationPayload, CreateAgentPayload, CreateAgentResponse, CreateLocationPayload, CreateLocationResponse, CreateOrganizationFarmerPayload, CreateOrganizationMembershipPayload, CreateOrganizationRolePayload, CreateOrganizationRoleResponse, CreateProductPayload, DeleteLocationInventoryPayload, DeleteSubWarehousePayload, EditAgentPayload, GetAgentActivityLogResponse, GetAgentDetailsResponse, GetAgentInputAllocationResponse, GetAgentLocationAssignmentResponse, GetAgentPerformanceSummaryResponse, GetAgentsResponse, GetAgentSubscribersResponse, GetAgentTransactionHistoryResponse, GetLocationActivityResponse, GetLocationAgentResponse, GetLocationAgentsResponse, GetLocationDashboardResponse, GetLocationDetailsResponse, GetLocationFormLovListResponse, GetLocationInventoryResponse, GetLocationsResponse, GetLocationTypesResponse, GetOrganizationFarmerDetailResponse, GetOrganizationFarmerFinancePaymentHistoryResponse, GetOrganizationFarmerFinancePaymentOverviewResponse, GetOrganizationFarmerFinancingDetailResponse, GetOrganizationFarmerFinancingHistoryResponse, GetOrganizationFarmerFinancingOverviewResponse, GetOrganizationFarmerOverviewResponse, GetOrganizationFarmerSalesHistoryResponse, GetOrganizationFarmerSalesOverviewResponse, GetOrganizationFarmersResponse, GetOrganizationMembershipOverviewResponse, GetOrganizationMembershipsResponse, GetOrganizationProductCategoriesResponse, GetOrganizationRolesResponse, GetProductDetailsResponse, GetProductsResponse, GetSubWarehousesResponse, OrganizationAssignAgentToFarmerResponse, OrganizationFarmerBulkUploadResponse, OrganizationFarmerFarmsResponse, OrganizationMembershipBulkUploadResponse, OrganizationMembershipDetailResponse, OrganizationMembershipFarmersResponse, OrganizationProfilePayload, ReassignPrimaryAgentPayload, RemoveAgentFromLocationPayload } from './type';
 
 import { API } from '@/config';
 import { getFarmDetails } from '@/services/agent';
@@ -115,9 +115,18 @@ export const editAgent = async (
 
 export const getAgents = async (params: {
   businessCode: string;
+  pageNumber?: number;
+  pageSize?: number;
 }): Promise<GetAgentsResponse> => {
+  const searchParams = new URLSearchParams({ businessCode: params.businessCode });
+  if (params.pageNumber != null) {
+    searchParams.set('pageNumber', String(params.pageNumber));
+  }
+  if (params.pageSize != null) {
+    searchParams.set('pageSize', String(params.pageSize));
+  }
   const response = await API.get<GetAgentsResponse>(
-    `/api/v2/organization/agents?businessCode=${params.businessCode}`,
+    `/api/v2/organization/agents?${searchParams.toString()}`,
   );
   return response.data;
 };
@@ -314,8 +323,8 @@ export const getOrganizationFarmerOverview = async (params: {
 export const createOrganizationFarmerBulkUpload = async (params: {
   businessCode: string;
   userType: string;
-}, payload: FormData): Promise<ApiResponse<unknown>> => {
-  const response = await API.post<ApiResponse<unknown>>(
+}, payload: FormData): Promise<OrganizationFarmerBulkUploadResponse> => {
+  const response = await API.post<OrganizationFarmerBulkUploadResponse>(
     `/api/v2/organization/bulk-onboard?userType=${params.userType}&businessCode=${params.businessCode}`,
     payload,
     {
@@ -614,9 +623,18 @@ export const createOrganizationMembershipBulkUpload = async (params: {
 // Endpoints for organization warehouse management
 export const getLocations = async (params: {
   businessCode: string;
+  pageNumber?: number;
+  pageSize?: number;
 }): Promise<GetLocationsResponse> => {
+  const searchParams = new URLSearchParams({ businessCode: params.businessCode });
+  if (params.pageNumber != null) {
+    searchParams.set('pageNumber', String(params.pageNumber));
+  }
+  if (params.pageSize != null) {
+    searchParams.set('pageSize', String(params.pageSize));
+  }
   const response = await API.get<GetLocationsResponse>(
-    `/api/v2/organization/locations?businessCode=${params.businessCode}`,
+    `/api/v2/organization/locations?${searchParams.toString()}`,
   );
   return response.data;
 };

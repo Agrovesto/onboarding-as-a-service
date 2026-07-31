@@ -4,7 +4,7 @@ import { useState, useEffect, useRef, Fragment } from 'react';
 import toast from 'react-hot-toast';
 
 import { Link_Farmer_To_Coop_Icon } from '@/assets/images';
-import { validatePhoneNumber, validateEmail } from '@/helperFunction/utils';
+import { validateEmail } from '@/helperFunction/utils';
 import { sharedApis } from '@/services/shared';
 import {
   createNinRemoteValidator,
@@ -12,10 +12,15 @@ import {
   normalizeNinBvnInput,
   sanitizeNinBvnDigits,
 } from '@/utils/ninBvn';
+import {
+  PHONE_NUMBER_INVALID_MESSAGE,
+  validatePhoneNumber,
+} from '@/utils/phoneNumber';
 
 interface EditPersonalInformationModalProps {
   isOpen: boolean;
   onClose: () => void;
+  businessCode: string;
   currentInfo: {
     name: string;
     gender: string;
@@ -40,6 +45,7 @@ interface EditPersonalInformationModalProps {
 const EditPersonalInformationModal = ({
   isOpen,
   onClose,
+  businessCode,
   currentInfo,
   onSave,
   isSaving = false,
@@ -92,7 +98,9 @@ const EditPersonalInformationModal = ({
     if (verifiedNinValue === normalizedNin) return true;
     setIsNinValidating(true);
     try {
-      const validateNin = createNinRemoteValidator(sharedApis.verifyNin);
+      const validateNin = createNinRemoteValidator((p) =>
+        sharedApis.verifyNin({ ...p, businessCode }),
+      );
       const result = await validateNin(nin);
       if (!result.isValid) {
         toast.error(result.message || 'NIN is invalid');
@@ -125,7 +133,7 @@ const EditPersonalInformationModal = ({
   const handlePhoneBlur = () => {
     setPhoneTouched(true);
     if (phoneNumber.trim() && !validatePhoneNumber(phoneNumber)) {
-      setPhoneError('Phone number must be 11 digits');
+      setPhoneError(PHONE_NUMBER_INVALID_MESSAGE);
     } else {
       setPhoneError('');
     }
@@ -144,7 +152,7 @@ const EditPersonalInformationModal = ({
     setPhoneNumber(value);
     if (phoneTouched) {
       if (value.trim() && !validatePhoneNumber(value)) {
-        setPhoneError('Phone number must be 11 digits');
+        setPhoneError(PHONE_NUMBER_INVALID_MESSAGE);
       } else {
         setPhoneError('');
       }
@@ -186,8 +194,8 @@ const EditPersonalInformationModal = ({
 
     if (phoneNumber.trim() && !validatePhoneNumber(phoneNumber)) {
       setPhoneTouched(true);
-      setPhoneError('Phone number must be 11 digits');
-      toast.error('Please enter a valid phone number');
+      setPhoneError(PHONE_NUMBER_INVALID_MESSAGE);
+      toast.error(PHONE_NUMBER_INVALID_MESSAGE);
       return;
     }
 

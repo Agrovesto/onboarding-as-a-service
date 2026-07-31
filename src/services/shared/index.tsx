@@ -7,7 +7,7 @@ import {
 } from "../admin/agents/types";
 import { ApiResponse } from "../admin/warehouses/types";
 
-import { FarmerCredit, FarmerDetailDto, GetInputFinancingCategoriesResponse, NINVerificationResponse, NinValidationResult, WalletProviderResponse } from "./type";
+import { CreateWalletPayload, FarmerCredit, FarmerDetailDto, GetInputFinancingCategoriesResponse, NINVerificationResponse, NinValidationResult, WalletProviderResponse, WalletTransactionsResponse, WalletsResponse } from "./type";
 
 import { API } from "@/config";
 
@@ -26,21 +26,24 @@ export const sharedApis = {
     env: string;
     accountNumber: string;
     bankCode: string;
+    businessCode: string;
   }) => {
     const response = await API.get<ApiResponse<any>>(
-      `api/lov/resolve-user-account/${params.accountNumber}/${params.bankCode}?env=${params.env}`
+      `api/lov/resolve-user-account/${params.accountNumber}/${params.bankCode}?env=${params.env}&businessCode=${encodeURIComponent(params.businessCode)}`
     );
     return response.data;
   },
 
-  nin: async (params: { nin: string }) => {
+  nin: async (params: { nin: string; businessCode: string }) => {
     const response = await API.get<ApiResponse<NINVerificationResponse>>(
-      `api/lov/nin/${params.nin}`
+      `api/lov/nin/${params.nin}?businessCode=${encodeURIComponent(params.businessCode)}`
     );
     return response.data;
   },
-  verifyNin: async (params: { nin: string }): Promise<NinValidationResult> => {
-    const response = await API.get<ApiResponse<any>>(`api/lov/nin/${params.nin}`);
+  verifyNin: async (params: { nin: string; businessCode: string }): Promise<NinValidationResult> => {
+    const response = await API.get<ApiResponse<any>>(
+      `api/lov/nin/${params.nin}?businessCode=${encodeURIComponent(params.businessCode)}`
+    );
     const payload = response.data as {
       succeeded?: boolean;
       message?: string;
@@ -85,9 +88,9 @@ export const sharedApis = {
     );
     return response.data;
   },
-  getBanks: async () => {
+  getBanks: async (params: { businessCode: string }) => {
     const response = await API.get<BankResponse>(
-      `/api/lov/banks?env=${import.meta.env.VITE_ENV}`
+      `/api/lov/banks?env=${import.meta.env.VITE_ENV}&businessCode=${encodeURIComponent(params.businessCode)}`
     );
     return response.data;
   },
@@ -101,17 +104,23 @@ export const sharedApis = {
     );
     return response;
   },
-  getStates: async () => {
-    const response = await API.get<StatesResponse>(`/api/lov/states`);
+  getStates: async (params: { businessCode: string }) => {
+    const response = await API.get<StatesResponse>(
+      `/api/lov/states?businessCode=${encodeURIComponent(params.businessCode)}`
+    );
     return response.data;
   },
 
-  getCities: async (params: number) => {
-    const response = await API.get<CitiesResponse>(`/api/lov/lga/${params}`);
+  getCities: async (params: { stateId: number; businessCode: string }) => {
+    const response = await API.get<CitiesResponse>(
+      `/api/lov/lga/${params.stateId}?businessCode=${encodeURIComponent(params.businessCode)}`
+    );
     return response.data;
   },
-  getWards: async (params: number) => {
-    const response = await API.get<WardResponse>(`/api/lov/wards/${params}`);
+  getWards: async (params: { lgaId: number; businessCode: string }) => {
+    const response = await API.get<WardResponse>(
+      `/api/lov/wards/${params.lgaId}?businessCode=${encodeURIComponent(params.businessCode)}`
+    );
     return response.data;
   },
   // signUp: async (params: any, payloads: any) => {
@@ -158,10 +167,139 @@ export const sharedApis = {
     );
     return response.data;
   },
-  getWalletProviders: async () => {
-    const response = await API.get<WalletProviderResponse>(`/api/lov/wallet/provider`);
+
+  /*-------------------------------------------------------------*/
+  //-----------------------------WALLET HELPERS ------------------------------
+  /*-------------------------------------------------------------*/
+  getWalletProviders: async (params: { businessCode: string }) => {
+    const response = await API.get<WalletProviderResponse>(
+      `/api/lov/wallet/provider?businessCode=${encodeURIComponent(params.businessCode)}`
+    );
     return response.data;
   },
+
+  getUserWallets: async ({
+    businessCode,
+    userId,
+    id,
+    pageNumber = 1,
+    pageSize = 20,
+  }: {
+    businessCode: string;
+    userId: string;
+    id?: string | number;
+    pageNumber?: number;
+    pageSize?: number;
+  }): Promise<WalletsResponse> => {
+    const env = import.meta.env.VITE_DEMO as string;
+    const query = new URLSearchParams({
+      businessCode,
+      UserId: userId,
+      Env: env,
+      ...(id !== undefined && id !== null ? { id: id.toString() } : {}),
+      pageNumber: pageNumber.toString(),
+      pageSize: pageSize.toString(),
+    }).toString();
+
+    // console.log("getUserWallets query:", `/api/v2/wallet/user-wallet?${query}`); // Debugging line
+
+    const response = await API.get<WalletsResponse>(
+      `/api/v2/wallet/user-wallet?${query}`
+    );
+    return response.data;
+  },
+
+  createUserWallet: async (
+    params: {
+      businessCode: string;
+      organizationCode: string;
+      userId: string;
+    }, 
+    payload: CreateWalletPayload
+  ) => {
+    const env = import.meta.env.VITE_DEMO as string;
+    const response = await API.post<ApiResponse<unknown>>(
+      `/api/v2/wallet/create?businessCode=${params.businessCode}&organizationCode=${params.organizationCode}&userId=${params.userId}&env=${env}`,
+      payload
+    );
+    return response.data;
+  },
+
+  getWalletSummary: async (params: {
+    businessCode: string;
+    organizationCode: string;
+    userId: string;
+  }) => {
+    const env = import.meta.env.VITE_DEMO as string;
+    const response = await API.get<ApiResponse<any>>(
+      `/api/v2/farmer/wallet-summary?businessCode=${params.businessCode}&organizationCode=${params.organizationCode}&userId=${params.userId}&env=${env}`
+    );
+    return response.data;
+  },
+
+  getWalletTransactions: async (params: {
+    businessCode: string;
+    id: number | string;
+    pageNumber?: number;
+    pageSize?: number;
+    /** 'all' | 'credit' | 'debit' — 'all' is simply omitted from the query */
+    type?: 'all' | 'credit' | 'debit';
+    /** yyyy-mm-dd */
+    dateFrom?: string;
+    /** yyyy-mm-dd */
+    dateTo?: string;
+    search?: string;
+  }): Promise<WalletTransactionsResponse> => {
+    const query = new URLSearchParams({
+      businessCode: params.businessCode,
+      id: params.id.toString(),
+      pageNumber: (params.pageNumber ?? 1).toString(),
+      pageSize: (params.pageSize ?? 5).toString(),
+    });
+    if (params.type && params.type !== 'all') query.append('transactionType', params.type);
+    if (params.dateFrom) query.append('startDate', params.dateFrom);
+    if (params.dateTo) query.append('endDate', params.dateTo);
+    if (params.search) query.append('search', params.search);
+
+    const response = await API.get<WalletTransactionsResponse>(
+      `/api/v2/farmer/user-wallet-transaction?${query.toString()}`
+    );
+    return response.data;
+  },
+
+  //pending BE implementation
+  exportWalletTransactions: async (params: {
+    businessCode: string;
+    id: number | string;
+    type?: 'all' | 'credit' | 'debit';
+    dateFrom?: string;
+    dateTo?: string;
+    search?: string;
+    format?: 'csv' | 'xlsx';
+  }): Promise<Blob> => {
+    const query = new URLSearchParams({
+      businessCode: params.businessCode,
+      id: params.id.toString(),
+      format: params.format ?? 'csv',
+    });
+    if (params.type && params.type !== 'all') query.append('transactionType', params.type);
+    if (params.dateFrom) query.append('startDate', params.dateFrom);
+    if (params.dateTo) query.append('endDate', params.dateTo);
+    if (params.search) query.append('search', params.search);
+
+    const response = await API.get(
+      `/api/v2/farmer/user-wallet-transaction/export?${query.toString()}`,
+      { responseType: 'blob' }
+    );
+    return response.data as Blob;
+  },
+
+  
+
+  /*-------------------------------------------------------------*/
+
+
+
 
   getInputFinancingCategories: async (params: { businessCode: string }) => {
     const response = await API.get<GetInputFinancingCategoriesResponse>(`/api/lov/inputfinancing-categories?businessCode=${params.businessCode}`);

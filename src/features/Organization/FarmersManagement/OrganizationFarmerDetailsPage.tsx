@@ -392,6 +392,7 @@ const OrganizationFarmerDetailsPage = ({
       <EditLocationModal
         isOpen={isEditLocationModalOpen}
         onClose={() => setIsEditLocationModalOpen(false)}
+        businessCode={businessCode ?? ''}
         currentLocation={{
           state: farmerDetail.state,
           lga: farmerDetail.lga,
@@ -403,6 +404,7 @@ const OrganizationFarmerDetailsPage = ({
       <EditPersonalInformationModal
         isOpen={isEditPersonalInfoModalOpen}
         onClose={() => setIsEditPersonalInfoModalOpen(false)}
+        businessCode={businessCode ?? ''}
         currentInfo={{
           name: farmerDetail.name,
           gender: farmerDetail.gender,

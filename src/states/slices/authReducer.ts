@@ -17,6 +17,8 @@ export interface AuthenticationState {
   activeRole: string | null;
   globalLoading: boolean;
   organizations: OrganizationDto[];
+  /** Currently selected organization for API scoping; null until picked or auto-selected. */
+  activeOrganization: OrganizationDto | null;
 }
 
 const initialState: AuthenticationState = {
@@ -27,6 +29,7 @@ const initialState: AuthenticationState = {
   roles: null,
   activeRole: null,
   organizations: [],
+  activeOrganization: null,
 };
 
 export const AuthSlice = createSlice({
@@ -49,19 +52,17 @@ export const AuthSlice = createSlice({
       state.activeRole = action.payload;
     },
     setOrganizations: (state, action: PayloadAction<OrganizationDto[]>) => {
-  state.organizations = action.payload;
-},
-
+      state.organizations = action.payload;
+    },
+    setActiveOrganization: (state, action: PayloadAction<OrganizationDto | null>) => {
+      state.activeOrganization = action.payload;
+    },
     setGlobalLoading: (state, action: PayloadAction<boolean>) => {
       state.globalLoading = action.payload;
     },
-      reset: (state) => {
+    reset: (state) => {
       Object.assign(state, initialState);
     },
-    // reset: (state) => {
-    //   state.user = null;
-    //   state.token = null;
-    // },
     logout: (state) => {
       Object.assign(state, initialState);
     },
@@ -78,6 +79,7 @@ export const {
   setRoles,
   setActiveRole,
   setOrganizations,
+  setActiveOrganization,
 } = AuthSlice.actions;
 
 export const selectUser = (state: RootState) => state.auths.user;
@@ -91,6 +93,14 @@ export const isAuthenticated = (state: RootState) =>
   !!state.auths.token && !!state.auths.user;
 export const selectOrganizations = (state: RootState) =>
   state.auths.organizations;
+export const selectActiveOrganization = (state: RootState) =>
+  state.auths.activeOrganization;
+/**
+ * Returns the active organization's code, or an empty string when none is selected.
+ *
+ * @param state - Redux root state
+ * @returns Organization code used for API query params
+ */
+export const selectActiveOrganizationCode = (state: RootState): string =>
+  state.auths.activeOrganization?.organizationCode ?? "";
 export const authReducer = AuthSlice.reducer;
-
-

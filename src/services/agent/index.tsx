@@ -13,6 +13,8 @@ import {
   FarmListItem,
   FarmDetailsDto,
   AgentDashboard,
+  AgentWalletsResponse,
+  CreateAgentWalletPayload,
 } from "./type";
 
 // get memberships
@@ -312,6 +314,54 @@ export const getAllFarmsByAgent = async (params: {
   return response.data;
 };
 
+export const agentWallets = async (params: {
+  businessCode: string;
+}): Promise<AgentWalletsResponse> => {
+  const env = import.meta.env.VITE_DEMO as string;
+  const response = await API.get<AgentWalletsResponse>(
+    `/api/v2/farmer/wallets?businessCode=${params.businessCode}&env=${env}` //!temp: switch to agent api when ready
+  );
+  return response.data;
+};
+
+// export const fetchWalletProviders = async (params: { 
+//   businessCode: string 
+// }): Promise<WalletProviders[]> => {
+//   const response = await API.get<WalletProvidersResponse>(
+//     `/api/lov/wallet/provider?businessCode=${encodeURIComponent(params.businessCode)}`
+//   );
+//   const list = response.data.data;
+//   return Array.isArray(list) ? list : [];
+// };
+
+export const agentWalletSummary = async (params: {
+  businessCode: string;
+  organizationCode: string;
+  userId: string;
+}) => {
+  const env = import.meta.env.VITE_DEMO as string;
+  const response = await API.get<ApiResponse<any>>(
+    `/api/v2/farmer/wallet-summary?businessCode=${params.businessCode}&organizationCode=${params.organizationCode}&userId=${params.userId}&env=${env}` //!temp: switch to agent api when ready
+  );
+  return response.data;
+};
+
+export const createAgentWallet = async (
+  params: {
+    businessCode: string;
+    organizationCode: string;
+    userId: string;
+  }, 
+  payload: CreateAgentWalletPayload
+) => {
+  const env = import.meta.env.VITE_DEMO as string;
+  const response = await API.post<ApiResponse<unknown>>(
+    `/api/v2/farmer/create-wallet?businessCode=${params.businessCode}&organizationCode=${params.organizationCode}&userId=${params.userId}&env=${env}`, //!temp: switch to agent api when ready
+    payload
+  );
+  return response.data;
+};
+
 // Export agentManagementApis object for backward compatibility
 export const agentManagementApis = {
   farmersByAgent,
@@ -319,4 +369,8 @@ export const agentManagementApis = {
   getFarmDetails,
   getFarmerFarm,
   getAllFarmsByAgent,
+  agentWallets,
+  // fetchWalletProviders,
+  agentWalletSummary,
+  createAgentWallet,
 };

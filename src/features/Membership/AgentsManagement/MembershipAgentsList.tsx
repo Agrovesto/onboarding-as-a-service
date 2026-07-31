@@ -2,6 +2,7 @@
 import { ChevronDown, Filter, MoreHorizontal, Eye } from 'lucide-react';
 import moment from 'moment';
 import { useCallback, useEffect, useRef, useState } from 'react';
+import toast from 'react-hot-toast';
 import { useNavigate } from 'react-router-dom';
 
 import { Plus_Icon } from '@/assets/images';
@@ -11,6 +12,7 @@ import TablePagination from '@/components/ui/TablePagination';
 import { useAppSelector } from '@/hooks';
 import { getMembershipAgents } from '@/services/membership';
 import { selectBusinessCode } from '@/states/slices/businessReducer';
+import { getApiErrorMessage } from '@/utils/getApiErrorMessage';
 
 interface AgentRow {
   id: number;
@@ -23,6 +25,46 @@ interface AgentRow {
   state: string;
   lga: string;
 }
+
+type AgentApiRow = {
+  id: number;
+  agentUserId: string;
+  agentName: string;
+  phoneNumber: string;
+  totalAssignedFarmers: number;
+  status: string;
+  dateAdded: string;
+  state?: string;
+  lga?: string;
+};
+
+/**
+ * Resolves a user-facing API message, falling back when message is null/empty.
+ *
+ * @param message - Backend message field (may be null at runtime)
+ * @param fallback - Default toast copy
+ * @returns Non-empty error string
+ */
+const resolveApiMessage = (message: string | null | undefined, fallback: string): string => {
+  const trimmed = typeof message === 'string' ? message.trim() : '';
+  return trimmed || fallback;
+};
+
+/**
+ * Extracts an agent list from a membership agents API payload.
+ *
+ * @param data - Raw `response.data`
+ * @returns Agent rows when present, otherwise null
+ */
+const extractMembershipAgentsList = (data: unknown): AgentApiRow[] | null => {
+  if (Array.isArray(data)) {
+    return data as AgentApiRow[];
+  }
+  if (data != null && typeof data === 'object' && Array.isArray((data as { data?: unknown }).data)) {
+    return (data as { data: AgentApiRow[] }).data;
+  }
+  return null;
+};
 
 const formatAgentId = (userId: string | undefined): string => {
   if (!userId) return 'AGV-000000';
@@ -53,41 +95,59 @@ const MembershipAgentsList = () => {
     if (!businessCode) return;
     setIsLoading(true);
     try {
-      const response = await getMembershipAgents({ businessCode });
-      const raw = response as unknown as { data?: unknown; totalPages?: number };
-      const inner = raw.data;
-      const list = Array.isArray(inner) ? inner : (inner as { data?: unknown[] } | undefined)?.data ?? [];
-      const rows: AgentRow[] = list.map((a: {
-        id: number;
-        agentUserId: string;
-        agentName: string;
-        phoneNumber: string;
-        totalAssignedFarmers: number;
-        status: string;
-        dateAdded: string;
-        state?: string;
-        lga?: string;
-      }) => ({
-        id: a.id,
-        agentUserId: a.agentUserId ?? '',
-        agentName: a.agentName ?? 'N/A',
-        phoneNumber: a.phoneNumber ?? 'N/A',
-        totalAssignedFarmers: a.totalAssignedFarmers ?? 0,
-        status: a.status ?? 'N/A',
-        dateAdded: a.dateAdded ?? '',
-        state: a.state ?? '',
-        lga: a.lga ?? '',
-      }));
-      setAgents(rows);
-      const total = Array.isArray(inner) ? 1 : (inner as { totalPages?: number } | undefined)?.totalPages ?? raw.totalPages ?? 1;
-      setTotalPages(total);
+      const response = await getMembershipAgents({
+        businessCode,
+        pageNumber,
+        pageSize,
+      });
+      const raw = response as unknown as { data?: unknown; totalPages?: number; count?: number; succeeded?: boolean; message?: string | null };
+      const list = extractMembershipAgentsList(raw.data);
+
+      if (list != null) {
+        const rows: AgentRow[] = list.map((a) => ({
+          id: a.id,
+          agentUserId: a.agentUserId ?? '',
+          agentName: a.agentName ?? 'N/A',
+          phoneNumber: a.phoneNumber ?? 'N/A',
+          totalAssignedFarmers: a.totalAssignedFarmers ?? 0,
+          status: a.status ?? 'N/A',
+          dateAdded: a.dateAdded ?? '',
+          state: a.state ?? '',
+          lga: a.lga ?? '',
+        }));
+        setAgents(rows);
+        const responseTotalPages =
+          typeof response.totalPages === 'number' && response.totalPages > 0
+            ? response.totalPages
+            : null;
+        const rawTotalPages =
+          typeof raw.totalPages === 'number' && raw.totalPages > 0 ? raw.totalPages : null;
+        setTotalPages(
+          responseTotalPages
+            ?? rawTotalPages
+            ?? Math.max(1, Math.ceil((response.count ?? raw.count ?? rows.length) / pageSize)),
+        );
+        return;
+      }
+
+      if (response.succeeded === false || raw.succeeded === false) {
+        setAgents([]);
+        setTotalPages(1);
+        toast.error(resolveApiMessage(response.message ?? raw.message, 'Failed to load agents'));
+        return;
+      }
+
+      setAgents([]);
+      setTotalPages(1);
     } catch (error) {
       console.error('Error fetching membership agents:', error);
       setAgents([]);
+      setTotalPages(1);
+      toast.error(getApiErrorMessage(error, 'Failed to load agents'));
     } finally {
       setIsLoading(false);
     }
-  }, [businessCode]);
+  }, [businessCode, pageNumber, pageSize]);
 
   useEffect(() => {
     void getAgents();
@@ -124,10 +184,6 @@ const MembershipAgentsList = () => {
     : searchFiltered;
 
   const displayAgents = dateFiltered;
-  const paginatedAgents = displayAgents.slice((pageNumber - 1) * pageSize, pageNumber * pageSize);
-  const effectiveTotalPages = hasDateFilter || search.trim()
-    ? Math.max(1, Math.ceil(displayAgents.length / pageSize))
-    : totalPages;
 
   useEffect(() => {
     setPageNumber(1);
@@ -243,7 +299,7 @@ const MembershipAgentsList = () => {
                 <div className="animate-spin rounded-full h-8 w-8 border-t-2 border-b-2 border-[#059669]" />
               </div>
             )}
-            {!isLoading && paginatedAgents.length > 0 && paginatedAgents.map((agent, index) => (
+            {!isLoading && displayAgents.length > 0 && displayAgents.map((agent, index) => (
               <div key={agent.agentUserId || index} className="grid grid-cols-8 items-center hover:bg-[#fafafa]">
                 <div className="px-4 py-[14px] text-left text-[#686868] text-[13px]">{getSerialNumber(index)}</div>
                 <div className="px-4 py-[14px] text-left text-[#686868] text-[13px] break-words">{formatAgentId(agent.agentUserId)}</div>
@@ -288,7 +344,7 @@ const MembershipAgentsList = () => {
                 </div>
               </div>
             ))}
-            {!isLoading && paginatedAgents.length === 0 && (
+            {!isLoading && displayAgents.length === 0 && (
               <div className="p-8 text-center text-[#686868] text-[13px]">No agents found</div>
             )}
           </div>
@@ -298,7 +354,7 @@ const MembershipAgentsList = () => {
           {isLoading && (
             <div className="p-8 text-center text-[#686868] text-[13px]">Loading...</div>
           )}
-          {!isLoading && paginatedAgents.length > 0 && paginatedAgents.map((agent, index) => (
+          {!isLoading && displayAgents.length > 0 && displayAgents.map((agent, index) => (
             <div key={agent.agentUserId || index} className="bg-white border border-[#e4e4e6] rounded-[12px] p-4">
               <div className="flex items-center justify-between mb-4">
                 <span className="text-[#686868] text-[14px] font-medium">#{getSerialNumber(index)}</span>
@@ -356,14 +412,14 @@ const MembershipAgentsList = () => {
               </div>
             </div>
           ))}
-          {!isLoading && paginatedAgents.length === 0 && (
+          {!isLoading && displayAgents.length === 0 && (
             <div className="p-8 text-center text-[#686868] text-[13px]">No agents found</div>
           )}
         </div>
 
         <TablePagination
           pageNumber={pageNumber}
-          totalPages={effectiveTotalPages}
+          totalPages={totalPages}
           onPageChange={setPageNumber}
           variant="simple"
           className="my-8"

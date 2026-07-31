@@ -13,6 +13,11 @@ import type { CreateOrganizationMembershipPayload } from '@/services/organizatio
 import { sharedApis } from '@/services/shared';
 import { selectBusinessCode } from '@/states/slices/businessReducer';
 import { UserType } from '@/utils/functions/Enums';
+import {
+  getPhoneNumberValidationMessage,
+  PHONE_NUMBER_DIGIT_LENGTH,
+  sanitizePhoneNumber,
+} from '@/utils/phoneNumber';
 
 interface OrganizationAddMembershipModalProps {
   isOpen: boolean;
@@ -78,8 +83,9 @@ const OrganizationAddMembershipModal = ({
 
   useEffect(() => {
     const getStates = async (): Promise<void> => {
+      if (!businessCode) return;
       try {
-        const response: StatesResponse = await sharedApis.getStates();
+        const response: StatesResponse = await sharedApis.getStates({ businessCode });
         setStates(response.data);
       } catch (error) {
         console.error('Error fetching states:', error);
@@ -88,7 +94,7 @@ const OrganizationAddMembershipModal = ({
     if (isOpen) {
       void getStates();
     }
-  }, [isOpen]);
+  }, [isOpen, businessCode]);
 
   useEffect(() => {
     const fetchMembershipTypes = async (): Promise<void> => {
@@ -108,13 +114,16 @@ const OrganizationAddMembershipModal = ({
 
   useEffect(() => {
     const getCities = async (): Promise<void> => {
-      if (!selectedState?.stateId) {
+      if (!selectedState?.stateId || !businessCode) {
         setCities([]);
         setSelectedLga(null);
         return;
       }
       try {
-        const response: CitiesResponse = await sharedApis.getCities(Number(selectedState.stateId));
+        const response: CitiesResponse = await sharedApis.getCities({
+          stateId: Number(selectedState.stateId),
+          businessCode,
+        });
         setCities(response.data);
       } catch (error) {
         console.error('Error fetching cities:', error);
@@ -123,17 +132,20 @@ const OrganizationAddMembershipModal = ({
     if (isOpen) {
       void getCities();
     }
-  }, [selectedState, isOpen]);
+  }, [selectedState, isOpen, businessCode]);
 
   useEffect(() => {
     const getWards = async (): Promise<void> => {
-      if (!selectedLga?.lgaId) {
+      if (!selectedLga?.lgaId || !businessCode) {
         setWards([]);
         setSelectedWard(null);
         return;
       }
       try {
-        const response: WardResponse = await sharedApis.getWards(Number(selectedLga.lgaId));
+        const response: WardResponse = await sharedApis.getWards({
+          lgaId: Number(selectedLga.lgaId),
+          businessCode,
+        });
         setWards(response.data);
       } catch (error) {
         console.error('Error fetching wards:', error);
@@ -142,7 +154,7 @@ const OrganizationAddMembershipModal = ({
     if (isOpen) {
       void getWards();
     }
-  }, [selectedLga, isOpen]);
+  }, [selectedLga, isOpen, businessCode]);
 
   useEffect(() => {
     const handleClickOutside = (event: MouseEvent): void => {
@@ -195,9 +207,9 @@ const OrganizationAddMembershipModal = ({
       toast.error('Please enter leader first and last name');
       return;
     }
-    const phoneDigits = phoneNumber.replace(/\D/g, '');
-    if (phoneDigits.length !== 11) {
-      toast.error('Phone number must be exactly 11 digits and numeric only.');
+    const phoneError = getPhoneNumberValidationMessage(phoneNumber, 'required');
+    if (phoneError) {
+      toast.error(phoneError);
       return;
     }
     if (!email.trim()) {
@@ -224,7 +236,7 @@ const OrganizationAddMembershipModal = ({
         lga: selectedLga.name,
         ward: selectedWard.name,
         email: email.trim(),
-        phoneNumber: phoneDigits,
+        phoneNumber: sanitizePhoneNumber(phoneNumber),
         membershipLeaderFirstName: firstName.trim(),
         membershipLeaderMiddleName: '',
         membershipLeaderLastName: lastName.trim(),
@@ -322,7 +334,8 @@ const OrganizationAddMembershipModal = ({
               <input
                 type="tel"
                 value={phoneNumber}
-                onChange={(event) => setPhoneNumber(event.target.value.replace(/\D/g, '').slice(0, 11))}
+                onChange={(event) => setPhoneNumber(sanitizePhoneNumber(event.target.value))}
+                maxLength={PHONE_NUMBER_DIGIT_LENGTH}
                 placeholder="Enter phone number"
                 className="w-full rounded-[12px] border border-[#e4e4e6] py-3 pl-10 pr-4 text-[14px] outline-none focus:ring-2 focus:ring-[#059669]"
               />

@@ -47,6 +47,7 @@ export {default as Linked_to_Cooperatives_Icon} from './linked-to-copperative-ic
 export {default as Not_Linked_to_Cooperatives_Icon} from './not-linked-to-coop-icon.svg';
 export {default as Unlink_Icon} from './unlink-icon.svg';
 export {default as Linked_Icon} from './linked-icon.svg';
+export {default as Linked_Icon_v3} from './linked-icon_v3.svg';
 export {default as User_sharing_Icon} from './user-sharing-icon.svg';
 export {default as Pencil_Icon} from './edit-icon.svg';
 export {default as Link_Coop_Icon} from './add-circle.svg';
@@ -73,3 +74,11 @@ export {default as Farm_Green_Icon} from './farm-green-icon.svg';
 export {default as Volume_Sold_Icon} from './volume-sold-icon.svg';
 export {default as Revenue_Icon} from './revenue-icon.svg';
 export {default as Average_Sale_Value_Icon} from './average-sale-value-icon.svg';
+
+// providers logos
+export {default as Provider_Icon_Paga} from './providers/paga.png';
+export {default as Provider_Icon_Palmpay} from './providers/palm.png';
+export {default as Provider_Icon_Etranzact} from './providers/etrans.png';
+export {default as Provider_Icon_Momo} from './providers/momo.png';
+export {default as Provider_Icon_Opay} from './providers/opay.png';
+export {default as Provider_Icon_Cafeone} from './providers/sterling.png';

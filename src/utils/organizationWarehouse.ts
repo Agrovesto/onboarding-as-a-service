@@ -82,14 +82,21 @@ export function resolveLocationUsageStock(row: LocationListRow): number {
 
 /**
  * Assigned agent count from list payload.
+ * Deduplicates by `agentId` when the API returns duplicate agent entries.
  *
  * @param row - Location list row from `getLocations`.
+ * @returns Unique assigned agent count.
  */
 export function resolveAssignedAgentCount(row: LocationListRow): number {
-  if (Array.isArray(row.agents) && row.agents.length > 0) {
-    return row.agents.length;
+  if (!Array.isArray(row.agents) || row.agents.length === 0) {
+    return 0;
   }
-  return 0;
+  const uniqueAgentIds = new Set(
+    row.agents
+      .map((agent) => agent.agentId)
+      .filter((agentId): agentId is number => typeof agentId === 'number'),
+  );
+  return uniqueAgentIds.size;
 }
 
 /**

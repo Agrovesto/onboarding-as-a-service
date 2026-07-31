@@ -5,6 +5,10 @@ import { useSelector } from 'react-redux';
 
 import { Drawer_Farmer_Icon } from '@/assets/images';
 import Drawer from '@/components/ui/Drawer';
+import {
+  PHONE_NUMBER_DIGIT_LENGTH,
+  sanitizePhoneNumber,
+} from '@/helperFunction/utils';
 import { Cities, States, Wards } from '@/services/admin/agents/types';
 import cooperativeApis from '@/services/admin/cooperatives/cooperativeApis';
 import { Cooperatives, CooperativesResponse } from '@/services/admin/cooperatives/types';
@@ -16,6 +20,7 @@ import { sharedApis } from '@/services/shared';
 import { valueChainData } from '@/services/shared/type';
 import { selectUser } from '@/states/slices/authReducer';
 import { selectBusinessCode } from '@/states/slices/businessReducer';
+import { getApiErrorMessage } from '@/utils/getApiErrorMessage';
 import {
   createNinRemoteValidator,
   getNinBvnValidationMessage,
@@ -23,6 +28,7 @@ import {
   NIN_BVN_DIGIT_LENGTH,
   sanitizeNinBvnDigits,
 } from '@/utils/ninBvn';
+import { getPhoneNumberValidationMessage } from '@/utils/phoneNumber';
 
 interface AddFarmerDrawerProps {
   isOpen: boolean;
@@ -95,8 +101,9 @@ const AddFarmerDrawer = ({ isOpen, onClose, membershipId }: AddFarmerDrawerProps
   // Fetch states on mount
   useEffect(() => {
     const getStates = async () => {
+      if (!businessCode) return;
       try {
-        const response = await sharedApis.getStates();
+        const response = await sharedApis.getStates({ businessCode });
         setStates(response.data);
       } catch (error) {
         console.error('Error fetching states:', error);
@@ -105,14 +112,17 @@ const AddFarmerDrawer = ({ isOpen, onClose, membershipId }: AddFarmerDrawerProps
     if (isOpen) {
       void getStates();
     }
-  }, [isOpen]);
+  }, [isOpen, businessCode]);
 
   // Fetch cities when state is selected
   useEffect(() => {
     const getCities = async () => {
-      if (selectedState?.stateId) {
+      if (selectedState?.stateId && businessCode) {
         try {
-          const response = await sharedApis.getCities(Number(selectedState.stateId));
+          const response = await sharedApis.getCities({
+            stateId: Number(selectedState.stateId),
+            businessCode,
+          });
           setCities(response.data);
         } catch (error) {
           console.error('Error fetching cities:', error);
@@ -120,14 +130,17 @@ const AddFarmerDrawer = ({ isOpen, onClose, membershipId }: AddFarmerDrawerProps
       }
     };
     void getCities();
-  }, [selectedState]);
+  }, [selectedState, businessCode]);
 
   // Fetch wards when LGA is selected
   useEffect(() => {
     const getWards = async () => {
-      if (selectedLga?.lgaId) {
+      if (selectedLga?.lgaId && businessCode) {
         try {
-          const response = await sharedApis.getWards(Number(selectedLga.lgaId));
+          const response = await sharedApis.getWards({
+            lgaId: Number(selectedLga.lgaId),
+            businessCode,
+          });
           setWards(response.data);
         } catch (error) {
           console.error('Error fetching wards:', error);
@@ -135,7 +148,7 @@ const AddFarmerDrawer = ({ isOpen, onClose, membershipId }: AddFarmerDrawerProps
       }
     };
     void getWards();
-  }, [selectedLga]);
+  }, [selectedLga, businessCode]);
 
   // Fetch cooperatives (skip when membershipId is set - we assign to that membership instead)
   useEffect(() => {
@@ -155,19 +168,23 @@ const AddFarmerDrawer = ({ isOpen, onClose, membershipId }: AddFarmerDrawerProps
     }
   }, [isOpen, step, businessCode, membershipId]);
 
-  // Filter functions
-  const filteredStates = states.filter((state) =>
-    state.state.toLowerCase().includes(stateSearchTerm.toLowerCase())
-  );
-  const filteredLgas = cities.filter((lga) =>
-    lga.name.toLowerCase().includes(lgaSearchTerm.toLowerCase())
-  );
-  const filteredWards = wards.filter((ward) =>
-    ward.name.toLowerCase().includes(wardSearchTerm.toLowerCase())
-  );
-  const filteredCooperatives = cooperatives.filter((coop) =>
-    coop.name.toLowerCase().includes(coopSearchTerm.toLowerCase())
-  );
+  // Filter functions — API rows can have null names at runtime
+  const filteredStates = states.filter((state) => {
+    const label = typeof state.state === 'string' ? state.state : '';
+    return label.toLowerCase().includes(stateSearchTerm.toLowerCase());
+  });
+  const filteredLgas = cities.filter((lga) => {
+    const label = typeof lga.name === 'string' ? lga.name : '';
+    return label.toLowerCase().includes(lgaSearchTerm.toLowerCase());
+  });
+  const filteredWards = wards.filter((ward) => {
+    const label = typeof ward.name === 'string' ? ward.name : '';
+    return label.toLowerCase().includes(wardSearchTerm.toLowerCase());
+  });
+  const filteredCooperatives = cooperatives.filter((coop) => {
+    const label = typeof coop.name === 'string' ? coop.name : '';
+    return label.toLowerCase().includes(coopSearchTerm.toLowerCase());
+  });
 
   const validateNinRemotely = async (): Promise<boolean> => {
     const normalizedNin = normalizeNinBvnInput(nin);
@@ -175,7 +192,9 @@ const AddFarmerDrawer = ({ isOpen, onClose, membershipId }: AddFarmerDrawerProps
     if (verifiedNinValue === normalizedNin) return true;
     setIsNinValidating(true);
     try {
-      const validateNin = createNinRemoteValidator(sharedApis.verifyNin);
+      const validateNin = createNinRemoteValidator((p) =>
+        sharedApis.verifyNin({ ...p, businessCode: businessCode ?? '' }),
+      );
       const result = await validateNin(nin);
       if (!result.isValid) {
         toast.error(result.message || 'NIN is invalid');
@@ -193,6 +212,15 @@ const AddFarmerDrawer = ({ isOpen, onClose, membershipId }: AddFarmerDrawerProps
     }
   };
 
+  /**
+   * Validates phone for the current add-farmer context.
+   *
+   * @param required - When true, empty phone is rejected; otherwise empty is allowed
+   * @returns Error message, or null when valid
+   */
+  const getPhoneNumberValidationError = (required: boolean): string | null =>
+    getPhoneNumberValidationMessage(phoneNumber, required ? 'required' : 'optional');
+
   // Step 1: Create Account
   const handleCreateAccount = async () => {
     if (!businessCode) {
@@ -204,12 +232,17 @@ const AddFarmerDrawer = ({ isOpen, onClose, membershipId }: AddFarmerDrawerProps
       toast.error('Please provide either email or phone number');
       return;
     }
+    const phoneError = getPhoneNumberValidationError(false);
+    if (phoneError) {
+      toast.error(phoneError);
+      return;
+    }
     if (!firstName || !lastName) {
       toast.error('Please provide first name and last name');
       return;
     }
 
-    const ninBvnError = getNinBvnValidationMessage(nin, bvn);
+    const ninBvnError = getNinBvnValidationMessage(nin, bvn, 'optional');
     if (ninBvnError) {
       toast.error(ninBvnError);
       return;
@@ -225,7 +258,7 @@ const AddFarmerDrawer = ({ isOpen, onClose, membershipId }: AddFarmerDrawerProps
 
       const payload: { email?: string; phoneNumber?: string } = {};
       if (email) payload.email = email;
-      if (phoneNumber) payload.phoneNumber = phoneNumber;
+      if (phoneNumber) payload.phoneNumber = sanitizePhoneNumber(phoneNumber);
 
       const response = await authApis.CreateAccount(params, payload);
       const userId = response.data.id;
@@ -237,8 +270,7 @@ const AddFarmerDrawer = ({ isOpen, onClose, membershipId }: AddFarmerDrawerProps
         toast.error('Failed to create account');
       }
     } catch (error: unknown) {
-      const errorMessage = (error as { response?: { data?: { message?: string } } }).response?.data?.message;
-      toast.error(errorMessage ?? 'Account creation failed');
+      toast.error(getApiErrorMessage(error, 'Account creation failed'));
     } finally {
       setIsLoading(false);
     }
@@ -261,7 +293,7 @@ const AddFarmerDrawer = ({ isOpen, onClose, membershipId }: AddFarmerDrawerProps
       return;
     }
 
-    const ninBvnError = getNinBvnValidationMessage(nin, bvn);
+    const ninBvnError = getNinBvnValidationMessage(nin, bvn, 'optional');
     if (ninBvnError) {
       toast.error(ninBvnError);
       return;
@@ -281,7 +313,7 @@ const AddFarmerDrawer = ({ isOpen, onClose, membershipId }: AddFarmerDrawerProps
       const payload = {
         onboardedByUserId: currentUser?.id ?? '',
         id: createdUserId,
-        phoneNumber: phoneNumber || '',
+        phoneNumber: sanitizePhoneNumber(phoneNumber) || '',
         email: email || '',
         createdOn: new Date().toISOString(),
         createdBy: createdUserId,
@@ -361,7 +393,12 @@ const AddFarmerDrawer = ({ isOpen, onClose, membershipId }: AddFarmerDrawerProps
       toast.error('Please provide first name and last name');
       return;
     }
-    const ninBvnError = getNinBvnValidationMessage(nin, bvn);
+    const phoneError = getPhoneNumberValidationError(true);
+    if (phoneError) {
+      toast.error(phoneError);
+      return;
+    }
+    const ninBvnError = getNinBvnValidationMessage(nin, bvn, 'optional');
     if (ninBvnError) {
       toast.error(ninBvnError);
       return;
@@ -370,7 +407,7 @@ const AddFarmerDrawer = ({ isOpen, onClose, membershipId }: AddFarmerDrawerProps
     const payload: CreateMembershipFarmerPayload = {
       bvn: normalizeNinBvnInput(bvn) || '',
       nin: normalizeNinBvnInput(nin) || '',
-      phoneNumber: phoneNumber || '',
+      phoneNumber: sanitizePhoneNumber(phoneNumber),
       firstName: firstName.trim(),
       middleName: middleName.trim(),
       lastName: lastName.trim(),
@@ -404,15 +441,16 @@ const AddFarmerDrawer = ({ isOpen, onClose, membershipId }: AddFarmerDrawerProps
   const handleNext = () => {
     if (step === 1) {
       if (membershipId) {
-        if (!phoneNumber.trim()) {
-          toast.error('Please provide phone number');
+        const phoneError = getPhoneNumberValidationError(true);
+        if (phoneError) {
+          toast.error(phoneError);
           return;
         }
         if (!firstName.trim() || !lastName.trim()) {
           toast.error('Please provide first name and last name');
           return;
         }
-        const ninBvnError = getNinBvnValidationMessage(nin, bvn);
+        const ninBvnError = getNinBvnValidationMessage(nin, bvn, 'optional');
         if (ninBvnError) {
           toast.error(ninBvnError);
           return;
@@ -460,7 +498,7 @@ const AddFarmerDrawer = ({ isOpen, onClose, membershipId }: AddFarmerDrawerProps
           Farmer identity details
         </h2>
         <p className="text-[#686868] text-[13px]">
-          Provide the farmer&apos;s personal and identification information. This is required for verification and eligibility.
+          Provide the farmer&apos;s personal details. NIN and BVN are optional; if provided they must be valid.
         </p>
       </div>
 
@@ -469,7 +507,7 @@ const AddFarmerDrawer = ({ isOpen, onClose, membershipId }: AddFarmerDrawerProps
           <h3 className="text-[#1e1e1e] text-[14px] font-medium mb-3">Identity Verification</h3>
           <div className="space-y-4">
             <div>
-              <label className="block text-[13px] text-[#686868] mb-1">NIN</label>
+              <label className="block text-[13px] text-[#686868] mb-1">NIN (optional)</label>
               <input
                 type="text"
                 inputMode="numeric"
@@ -489,7 +527,7 @@ const AddFarmerDrawer = ({ isOpen, onClose, membershipId }: AddFarmerDrawerProps
               {isNinValidating && <p className="mt-1 text-[12px] text-[#686868]">Validating NIN...</p>}
             </div>
             <div>
-              <label className="block text-[13px] text-[#686868] mb-1">BVN</label>
+              <label className="block text-[13px] text-[#686868] mb-1">BVN (optional)</label>
               <input
                 type="text"
                 inputMode="numeric"
@@ -549,10 +587,13 @@ const AddFarmerDrawer = ({ isOpen, onClose, membershipId }: AddFarmerDrawerProps
               <label className="block text-[13px] text-[#686868] mb-1">Phone number</label>
               <input
                 type="tel"
+                inputMode="numeric"
+                autoComplete="tel"
+                maxLength={PHONE_NUMBER_DIGIT_LENGTH}
                 value={phoneNumber}
-                onChange={(e) => setPhoneNumber(e.target.value)}
+                onChange={(e) => setPhoneNumber(sanitizePhoneNumber(e.target.value))}
                 className="w-full px-3 py-2 border border-[#e4e4e6] rounded-[12px] text-[13px] focus:outline-none focus:ring-2 focus:ring-[#059669]"
-                placeholder="Enter phone number"
+                placeholder="Enter 11-digit phone number"
               />
             </div>
           </div>
@@ -894,9 +935,9 @@ const AddFarmerDrawer = ({ isOpen, onClose, membershipId }: AddFarmerDrawerProps
                   }}
                   role="button"
                   tabIndex={0}
-                  aria-label={`Select ${coop.name}`}
+                  aria-label={`Select ${typeof coop.name === 'string' ? coop.name : 'cooperative'}`}
                 >
-                  {coop.name}
+                  {typeof coop.name === 'string' ? coop.name : 'Unnamed cooperative'}
                 </div>
               ))}
               {filteredCooperatives.length === 0 && (

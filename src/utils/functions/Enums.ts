@@ -31,6 +31,7 @@ export enum UserType {
   };
 
   
+  // get the super role from the roles array and return the highest priority role
   export const getSuperRole = (roles: string[]): UserType => {
     return roles
       .map(role => role as UserType)
@@ -105,19 +106,49 @@ export enum UserType {
     [UserType.SALES]: '/',
     [UserType.FINANCE]: '/',
   };
+
+  /**
+   * POV path prefixes mapped to dashboard roles.
+   * Longer/more specific prefixes are listed first so `/membership/agents`
+   * resolves to Membership, not Agent.
+   */
+  const DASHBOARD_PATH_PREFIXES: ReadonlyArray<{ prefix: string; role: UserType }> = [
+    { prefix: '/organization', role: UserType.ORGANIZATION },
+    { prefix: '/membership', role: UserType.MEMBERSHIP },
+    { prefix: '/agent', role: UserType.AGENT },
+    { prefix: '/farmer', role: UserType.FARMER },
+  ];
+
+  /**
+   * Returns the dashboard {@link UserType} required for a pathname, or null
+   * when the path is not under a known POV prefix.
+   *
+   * @param pathname - Current location pathname (e.g. `/farmer/farms`)
+   * @returns Matching dashboard role, or null
+   */
+  export function getDashboardRoleForPath(pathname: string): UserType | null {
+    for (const { prefix, role } of DASHBOARD_PATH_PREFIXES) {
+      if (pathname === prefix || pathname.startsWith(`${prefix}/`)) {
+        return role;
+      }
+    }
+    return null;
+  }
   
 
   export enum SubscriberType {
     ALL = 0,
     PENDING_APPROVAL = 1,
-    PENDING_COMMITMENT = 2,
-    PENDING_DISBURSEMENT = 3,
-    ACTIVE = 4,
-    COMPLETED = 5,
-    DEFAULTED = 6
+    APPROVED = 2,
+    PENDING_COMMITMENT = 3,
+    PENDING_DISBURSEMENT = 4,
+    ACTIVE = 5,
+    COMPLETED = 6,
+    DEFAULTED = 7,
+    REJECTED = 8,
+    COMMITMENT_PAID = 9,
+    INPUT_RELEASED = 10,
   }
-
-    
 
   export enum ExportFormat {
     EXCEL = 1,

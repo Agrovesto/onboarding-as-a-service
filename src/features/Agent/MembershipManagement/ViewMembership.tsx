@@ -16,6 +16,7 @@ import { Membership } from '@/services/agent/type';
 import { getMembershipDashboard } from '@/services/membership';
 import { MembershipDashboardData } from '@/services/membership/type';
 import { selectBusinessCode } from '@/states/slices/businessReducer';
+import { getApiErrorMessage } from '@/utils/getApiErrorMessage';
 
 
 
@@ -28,6 +29,83 @@ interface Farmer {
   landSize: number;
   dateAdded: string;
 }
+
+type FarmerApiRow = {
+  farmerUserId: string;
+  fullName: string;
+  level?: string;
+  farmerLevel?: string;
+  totalFarms?: number;
+  totalMappedFarms?: number;
+  landSize?: number;
+  totalFarmSizeHectares?: number;
+  dateAdded?: string;
+  id?: string | number;
+};
+
+/**
+ * Returns true when the farmers API payload includes a list we can render,
+ * even if `succeeded` is false (backend quirk: Agrovesto-003 with data).
+ *
+ * @param data - Raw `response.data`
+ * @returns Whether a farmer list is present
+ */
+const hasMembershipFarmersList = (data: unknown): boolean => {
+  if (Array.isArray(data)) return true;
+  return data != null && typeof data === 'object' && Array.isArray((data as { farmers?: unknown }).farmers);
+};
+
+/**
+ * Normalizes membership farmers API payloads into UI farmer rows.
+ * Accepts either a bare array or `{ farmers: [...] }`.
+ *
+ * @param data - Raw `response.data` from getFarmersByMembership
+ * @returns Mapped farmer rows for the table
+ */
+const mapMembershipFarmersResponse = (data: unknown): Farmer[] => {
+  let rows: FarmerApiRow[] = [];
+  if (Array.isArray(data)) {
+    rows = data as FarmerApiRow[];
+  } else if (data != null && typeof data === 'object' && Array.isArray((data as { farmers?: unknown }).farmers)) {
+    rows = (data as { farmers: FarmerApiRow[] }).farmers;
+  }
+
+  return rows.map((farmer) => ({
+    id: String(farmer.id ?? farmer.farmerUserId),
+    name: farmer.fullName,
+    farmerUserId: farmer.farmerUserId,
+    level: farmer.level ?? farmer.farmerLevel ?? '',
+    farms: farmer.totalFarms ?? farmer.totalMappedFarms ?? 0,
+    landSize: farmer.landSize ?? farmer.totalFarmSizeHectares ?? 0,
+    dateAdded: farmer.dateAdded ?? '',
+  }));
+};
+
+/**
+ * Resolves pagination total pages from a membership farmers response.
+ *
+ * @param response - Full API response object
+ * @returns Total pages (minimum 1)
+ */
+const resolveFarmersTotalPages = (response: unknown): number => {
+  const typed = response as {
+    totalPages?: number;
+    data?: { totalPages?: number };
+  };
+  return typed.totalPages ?? typed.data?.totalPages ?? 1;
+};
+
+/**
+ * Resolves a user-facing API message, falling back when message is null/empty.
+ *
+ * @param message - Backend message field (may be null at runtime)
+ * @param fallback - Default toast copy
+ * @returns Non-empty error string
+ */
+const resolveApiMessage = (message: string | null | undefined, fallback: string): string => {
+  const trimmed = (message ?? '').trim();
+  return trimmed || fallback;
+};
 
 const ViewMembership = () => {
   const { membershipId } = useParams<{ membershipId: string }>();
@@ -61,12 +139,18 @@ const ViewMembership = () => {
       setIsLoading(true);
       try {
         const response = await getMemberships({ businessCode });
+        if (response.succeeded === false) {
+          toast.error(resolveApiMessage(response.message, 'Failed to load membership details'));
+          setMembership(null);
+          return;
+        }
         const memberships = Array.isArray(response.data) ? response.data : [];
         const foundMembership = memberships.find((m) => m.userId === membershipId || m.id.toString() === membershipId);
         setMembership(foundMembership ?? null);
       } catch (error) {
         console.error('Error fetching membership:', error);
-        toast.error('Failed to load membership details');
+        toast.error(getApiErrorMessage(error, 'Failed to load membership details'));
+        setMembership(null);
       } finally {
         setIsLoading(false);
       }
@@ -85,9 +169,16 @@ const ViewMembership = () => {
           businessCode,
           userId: membershipId,
         });
+        if (response.succeeded === false) {
+          setDashboardData(null);
+          toast.error(resolveApiMessage(response.message, 'Failed to load membership dashboard'));
+          return;
+        }
         setDashboardData(response.data);
       } catch (error) {
         console.error('Error fetching dashboard:', error);
+        setDashboardData(null);
+        toast.error(getApiErrorMessage(error, 'Failed to load membership dashboard'));
       }
     };
 
@@ -108,35 +199,27 @@ const ViewMembership = () => {
           pageSize,
         });
 
-        // Map response data to Farmer interface
-        // Note: Actual API returns data as array directly, not data.farmers
-        const responseData = response.data as unknown as Array<{
-          farmerUserId: string;
-          fullName: string;
-          level: string;
-          totalFarms: number;
-          landSize: number;
-          dateAdded: string;
-          id: string;
-        }>;
-        const farmersData = Array.isArray(responseData)
-          ? responseData.map((f) => ({
-            id: f.id,
-            name: f.fullName,
-            farmerUserId: f.farmerUserId,
-            level: f.level,
-            farms: f.totalFarms,
-            landSize: f.landSize,
-            dateAdded: f.dateAdded,
-          }))
-          : [];
-        setFarmers(farmersData);
-        // totalPages is at root level in actual response
-        const responseWithPages = response as unknown as { totalPages?: number };
-        setTotalPages(responseWithPages.totalPages ?? 1);
+        // Backend may return succeeded:false with a valid data array (e.g. Agrovesto-003).
+        if (hasMembershipFarmersList(response.data)) {
+          setFarmers(mapMembershipFarmersResponse(response.data));
+          setTotalPages(resolveFarmersTotalPages(response));
+          return;
+        }
+
+        if (response.succeeded === false) {
+          setFarmers([]);
+          setTotalPages(1);
+          toast.error(resolveApiMessage(response.message, 'Failed to load farmers'));
+          return;
+        }
+
+        setFarmers([]);
+        setTotalPages(1);
       } catch (error) {
         console.error('Error fetching farmers:', error);
-        toast.error('Failed to load farmers');
+        setFarmers([]);
+        setTotalPages(1);
+        toast.error(getApiErrorMessage(error, 'Failed to load farmers'));
       } finally {
         setIsLoadingFarmers(false);
       }
@@ -170,30 +253,22 @@ const ViewMembership = () => {
         pageNumber,
         pageSize,
       });
-      // Note: Actual API returns data as array directly, not data.farmers
-      const responseData = response.data as unknown as Array<{
-        farmerUserId: string;
-        fullName: string;
-        level: string;
-        totalFarms: number;
-        landSize: number;
-        dateAdded: string;
-        id: string;
-      }>;
-      const farmersData = Array.isArray(responseData)
-        ? responseData.map((f) => ({
-          id: f.id,
-          name: f.fullName,
-          farmerUserId: f.farmerUserId,
-          level: f.level,
-          farms: f.totalFarms,
-          landSize: f.landSize,
-          dateAdded: f.dateAdded,
-        }))
-        : [];
-      setFarmers(farmersData);
+      if (hasMembershipFarmersList(response.data)) {
+        setFarmers(mapMembershipFarmersResponse(response.data));
+        setTotalPages(resolveFarmersTotalPages(response));
+        return;
+      }
+      if (response.succeeded === false) {
+        setFarmers([]);
+        setTotalPages(1);
+        toast.error(resolveApiMessage(response.message, 'Failed to load farmers'));
+        return;
+      }
+      setFarmers([]);
+      setTotalPages(1);
     } catch (error) {
       console.error('Error fetching farmers:', error);
+      toast.error(getApiErrorMessage(error, 'Failed to load farmers'));
     } finally {
       setIsLoadingFarmers(false);
     }
@@ -452,21 +527,25 @@ const ViewMembership = () => {
                   title="Total Farmers"
                   value={totalFarmers}
                   icon={<img src={Total_Farmers_Icon} alt="Total Farmers" className="" />}
+                  icon_title_vertical={true}
                 />
                 <StatCard
                   title="Total Farms"
                   value={totalFarms}
                   icon={<img src={Farms_Icon} alt="Total Farms" className="" />}
+                  icon_title_vertical={true}
                 />
                 <StatCard
                   title="Farms Mapped"
                   value={completedFarms}
                   icon={<img src={Farms_Icon} alt="Farms Mapped" className="" />}
+                  icon_title_vertical={true}
                 />
                 <StatCard
                   title="Mapping Progress"
                   value={mappingProgressPercentage}
                   icon={<img src={Farm_Mapping_Progress_Icon} alt="Mapping Progress" className="" />}
+                  icon_title_vertical={true}
                 />
               </div>
 

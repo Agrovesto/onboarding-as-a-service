@@ -4,7 +4,7 @@ import { useEffect, useState, useRef, useCallback, useMemo } from 'react';
 import { useSelector } from 'react-redux';
 import { Link, useNavigate } from 'react-router-dom';
 
-import { Plus_Icon, Linked_Icon, Unlink_Icon } from '@/assets/images';
+import { Plus_Icon, Linked_Icon, Unlink_Icon, Linked_Icon_v3 } from '@/assets/images';
 import AddFarmDrawer from '@/components/farm/AddFarmDrawer';
 import AddFarmerDrawer from '@/components/farmer/AddFarmerDrawer';
 import TablePagination from '@/components/ui/TablePagination';
@@ -156,14 +156,9 @@ const FarmersList = () => {
   const getFarmers = useCallback(async () => {
     setIsLoading(true);
     try {
-      // If client-side filters (search or LGA) are active, fetch all pages
-      const hasClientSideFilters = search.trim() || filters.lga;
-      const fetchPageSize = hasClientSideFilters ? 1000 : pageSize;
-      const fetchPageNumber = hasClientSideFilters ? 1 : pageNumber;
-
       const response: FarmersResponse = await agentManagementApis.farmersByAgent({
-        pageSize: fetchPageSize,
-        pageNumber: fetchPageNumber,
+        pageSize,
+        pageNumber,
         userId: user?.id ?? '',
         businessCode: businessCode ?? '',
         startDate: '',
@@ -175,12 +170,11 @@ const FarmersList = () => {
 
       let farmersData: Farmers[] = Array.isArray(response.data) ? response.data : [];
 
-      // Apply client-side filters (LGA and search) since API doesn't support them
+      // Apply client-side filters (LGA and search) on the current API page only
       if (filters.lga) {
         farmersData = farmersData.filter((farmer: Farmers) => farmer.lga === filters.lga);
       }
 
-      // Apply search filter (client-side)
       if (search.trim()) {
         const searchLower = search.toLowerCase().trim();
         farmersData = farmersData.filter((farmer: Farmers) => {
@@ -193,57 +187,49 @@ const FarmersList = () => {
         });
       }
 
-      // If client-side filters are active, paginate the filtered results
-      if (hasClientSideFilters) {
-        const total = farmersData.length;
-        const totalPagesCount = Math.max(1, Math.ceil(total / pageSize));
-        setTotalPages(totalPagesCount);
-
-        // Apply pagination to filtered results
-        const startIndex = (pageNumber - 1) * pageSize;
-        const endIndex = startIndex + pageSize;
-        farmersData = farmersData.slice(startIndex, endIndex);
-      } else {
-        // Use server pagination when no client-side filters
-        setTotalPages(response.totalPages || 1);
-      }
-
+      setTotalPages(
+        typeof response.totalPages === 'number' && response.totalPages > 0
+          ? response.totalPages
+          : 1,
+      );
       setFarmers(farmersData);
-
-      // Extract unique states for filter dropdown (only on first load or when needed)
-      if (allStates.length === 0 && farmersData.length > 0) {
-        const uniqueStates = Array.from(
-          new Set(farmersData.map((f: Farmers) => f.state).filter((state): state is string => Boolean(state)))
-        ).sort();
-        setAllStates(uniqueStates);
-      }
     } catch (error) {
       console.error('Error fetching farmers:', error);
     } finally {
       setIsLoading(false);
     }
-  }, [search, filters.lga, filters.state, filters.mappingStatus, filters.cooperativeStatus, pageSize, pageNumber, user?.id, businessCode, allStates.length]);
+  }, [search, filters.lga, filters.state, filters.mappingStatus, filters.cooperativeStatus, pageSize, pageNumber, user?.id, businessCode]);
 
-  // Fetch all states for filter dropdown (one-time fetch)
+  // Aggregate farmer states across pages for the filter dropdown
   const fetchAllStates = useCallback(async () => {
+    if (!user?.id || !businessCode) return;
     try {
-      const response: FarmersResponse = await agentManagementApis.farmersByAgent({
-        pageSize: 1000, // Fetch enough to get all states
-        pageNumber: 1,
-        userId: user?.id ?? '',
-        businessCode: businessCode ?? '',
-        startDate: '',
-        endDate: '',
-        state: '',
-        mappingStatus: '',
-        cooperativeStatus: '',
-      });
-
-      const farmersData: Farmers[] = Array.isArray(response.data) ? response.data : [];
-      const uniqueStates = Array.from(
-        new Set(farmersData.map((f: Farmers) => f.state).filter((state): state is string => Boolean(state)))
-      ).sort();
-      setAllStates(uniqueStates);
+      const stateSet = new Set<string>();
+      let page = 1;
+      let pages = 1;
+      do {
+        const response: FarmersResponse = await agentManagementApis.farmersByAgent({
+          pageSize: 10,
+          pageNumber: page,
+          userId: user.id,
+          businessCode,
+          startDate: '',
+          endDate: '',
+          state: '',
+          mappingStatus: '',
+          cooperativeStatus: '',
+        });
+        const farmersData: Farmers[] = Array.isArray(response.data) ? response.data : [];
+        for (const farmer of farmersData) {
+          if (farmer.state) stateSet.add(farmer.state);
+        }
+        pages =
+          typeof response.totalPages === 'number' && response.totalPages > 0
+            ? response.totalPages
+            : 1;
+        page += 1;
+      } while (page <= pages);
+      setAllStates(Array.from(stateSet).sort());
     } catch (error) {
       console.error('Error fetching states:', error);
     }
@@ -732,7 +718,7 @@ const FarmersList = () => {
                         <div className="px-4 py-[14px] flex items-center justify-left">
                           <div className="bg-white border border-[#efeff3] rounded-[40px] px-2 py-[2px] flex items-center gap-1">
                             <img
-                              src={isLinked ? Linked_Icon : Unlink_Icon}
+                              src={isLinked ? Linked_Icon_v3 : Unlink_Icon}
                               alt={isLinked ? 'Linked' : 'Not linked'}
                               className="w-[15px] h-[15px]"
                             />

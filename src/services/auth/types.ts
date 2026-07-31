@@ -12,6 +12,30 @@ export interface UserPayload {
   expiresIn: number;
   roles: string[];
   organizations: OrganizationDto[] | null;
+  businesses: [
+    {
+        businessCodeSignageSalt: string;
+        businessId: number;
+        businessCode: string;
+        businessName: string;
+        contactEmail: string;
+        supportEmail: string;
+        disputeEmail: string;
+        businessEmail: string;
+        phoneNumber: string;
+        address: string;
+        bvn: string;
+        nin: string;
+        website: string;
+        businessStatus: number;
+        createdOn: string;
+        totalStaffCount: number;
+        propagateUrl: string;
+    }
+  ] | null;
+  businessCode: string;
+  requiresCredentialChange: boolean;
+  securityNotice: string | null;
 }
 
 
@@ -30,6 +54,30 @@ export interface LoginResponsePayload {
     expiresIn: number;
     roles: string[];
     organizations: OrganizationDto[] | null;
+    businesses: [
+      {
+          businessCodeSignageSalt: string;
+          businessId: number;
+          businessCode: string;
+          businessName: string;
+          contactEmail: string;
+          supportEmail: string;
+          disputeEmail: string;
+          businessEmail: string;
+          phoneNumber: string;
+          address: string;
+          bvn: string;
+          nin: string;
+          website: string;
+          businessStatus: number;
+          createdOn: string;
+          totalStaffCount: number;
+          propagateUrl: string;
+      }
+    ] | null;
+    businessCode: string;
+    requiresCredentialChange: boolean;
+    securityNotice: string | null;
   };
 }
 

@@ -8,12 +8,21 @@ import pluginJsxA11y from "eslint-plugin-jsx-a11y";
 
 /** @type {import('eslint').Linter.Config[]} */
 export default [
+  // ── Scope ─────────────────────────────────────────────────
   { files: ["**/*.{js,mjs,cjs,ts,jsx,tsx}"] },
   { languageOptions: { globals: globals.browser } },
+
+  // ── Base configs ──────────────────────────────────────────
   pluginJs.configs.recommended,
   ...tseslint.configs.recommended,
-  pluginReact.configs.flat.recommended,
-  // Type-aware linting for TypeScript files only
+
+  // ── React flat config ─────────────────────────────────────
+  ...(Array.isArray(pluginReact.configs?.['flat/recommended'])
+    ? pluginReact.configs['flat/recommended']
+    : [pluginReact.configs?.['flat/recommended'] ?? {}]
+  ),
+
+  // ── Type-aware linting for TypeScript files only ──────────
   {
     files: ["**/*.{ts,tsx}"],
     languageOptions: {
@@ -23,13 +32,21 @@ export default [
       },
     },
   },
-  // Apply type-aware rules to TypeScript files
-  ...tseslint.configs.recommendedTypeChecked.map((config) => ({
-    ...config,
-    files: ["**/*.{ts,tsx}"],
-  })),
+
+  // ── Type-aware rules — only if available ──────────────────
+  ...(tseslint.configs.recommendedTypeChecked
+    ? tseslint.configs.recommendedTypeChecked
+        .filter(Boolean)
+        .map((config) => ({ ...config, files: ["**/*.{ts,tsx}"] }))
+    : []
+  ),
+
+  // ── Plugins and rules ─────────────────────────────────────
   {
     plugins: {
+      // ✅ react must be registered here too because this is a
+      // separate config object that uses react/* rules below
+      react: pluginReact,
       "react-hooks": pluginReactHooks,
       import: pluginImport,
       "jsx-a11y": pluginJsxA11y,
@@ -47,7 +64,7 @@ export default [
     rules: {
       // React
       "react/react-in-jsx-scope": "off",
-      "react/prop-types": "off", // Using TypeScript for prop validation
+      "react/prop-types": "off",
       "react/display-name": "warn",
       "react/no-unescaped-entities": "warn",
       "react/no-array-index-key": "warn",
@@ -72,9 +89,9 @@ export default [
       ],
       "@typescript-eslint/no-explicit-any": "warn",
       "@typescript-eslint/no-non-null-assertion": "warn",
-      "@typescript-eslint/explicit-function-return-type": "off", // Too strict for moderate level
-      
-      // Type-aware rules to catch parameter mismatches and type errors
+      "@typescript-eslint/explicit-function-return-type": "off",
+
+      // Type-aware rules
       "@typescript-eslint/no-unsafe-argument": "warn",
       "@typescript-eslint/no-unsafe-assignment": "warn",
       "@typescript-eslint/no-unsafe-call": "warn",
@@ -124,12 +141,12 @@ export default [
         },
       ],
       "import/no-duplicates": "error",
-      "import/no-unused-modules": "off", // Can be slow, disabled for moderate level
+      "import/no-unused-modules": "off",
       "import/no-cycle": "warn",
       "import/no-self-import": "error",
       "import/no-useless-path-segments": "warn",
 
-      // Accessibility (Basic rules)
+      // Accessibility
       "jsx-a11y/alt-text": "warn",
       "jsx-a11y/anchor-has-content": "warn",
       "jsx-a11y/anchor-is-valid": "warn",

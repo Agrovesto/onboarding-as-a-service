@@ -2,7 +2,7 @@ import {
   formatEquityPercent,
   formatInputFinancingCurrency,
   formatInputFinancingDate,
-} from '@/features/Organization/Financing/utils/inputFinancingHelpers';
+} from '@/features/shared/InputFinancing/utils/inputFinancingHelpers';
 import type { GetPackagesDetailsResponse } from '@/services/organization/input-financing/inputfinancing.service.types';
 
 type PackageDetail = GetPackagesDetailsResponse['data'];

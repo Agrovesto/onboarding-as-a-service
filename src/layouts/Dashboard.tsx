@@ -7,7 +7,11 @@ import { useLocation } from "react-router-dom";
 import Header from "@/components/Sidebar/Header";
 import { Sidebar } from "@/components/Sidebar/Sidebar";
 import { useMediaQuery } from "@/hooks/useMediaQuery";
-import { selectRoles, selectActiveRole } from "@/states/slices/authReducer";
+import {
+  selectActiveOrganizationCode,
+  selectActiveRole,
+  selectRoles,
+} from "@/states/slices/authReducer";
 import { getSidebarTitle } from "@/utils/functions";
 import { getEffectiveRole } from "@/utils/functions/Enums";
 
@@ -21,6 +25,7 @@ const DashboardLayout = (props: LayoutProps) => {
   const [isSideNavVisible, setSideNavVisible] = useState(true);
   const roles = useSelector(selectRoles);
   const activeRole = useSelector(selectActiveRole);
+  const organizationCode = useSelector(selectActiveOrganizationCode);
   const location = useLocation();
 
   return (
@@ -60,7 +65,8 @@ const DashboardLayout = (props: LayoutProps) => {
         </div>
 
         <div className="w-full  overflow-y-auto lg:h-[calc(100vh-100px)] h-full lg:pb-0 pb-10">
-          <div className="p-0">
+          {/* Remount page content when org changes so effects refetch scoped data. */}
+          <div className="p-0" key={organizationCode || "no-org"}>
             {props.children}
           </div>
         </div>
