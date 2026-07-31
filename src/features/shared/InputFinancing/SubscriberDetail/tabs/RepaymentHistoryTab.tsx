@@ -1,22 +1,26 @@
 import React, { useMemo, useState } from 'react';
 
+import TablePagination from '@/components/common/TablePagination';
 import {
   formatInputFinancingCurrency,
   formatInputFinancingDate,
-} from '../../utils/inputFinancingHelpers';
-
-import TablePagination from '@/components/common/TablePagination';
+} from '@/features/shared/InputFinancing/utils/inputFinancingHelpers';
 import type { GetSubscriptionDetailForInputFinancingResponse } from '@/services/organization/input-financing/inputfinancing.service.types';
 
 type RepaymentHistoryItem = GetSubscriptionDetailForInputFinancingResponse['data']['repaymentHistory'][number];
 
 export interface RepaymentHistoryTabProps {
   repaymentHistory: RepaymentHistoryItem[];
+  /** Empty-state message shown when there are no rows. */
+  emptyMessage?: string;
 }
 
 const pageSize = 10;
 
-const RepaymentHistoryTab: React.FC<RepaymentHistoryTabProps> = ({ repaymentHistory }) => {
+const RepaymentHistoryTab: React.FC<RepaymentHistoryTabProps> = ({
+  repaymentHistory,
+  emptyMessage = 'No repayment history found.',
+}) => {
   const [pageNumber, setPageNumber] = useState<number>(1);
 
   const totalPages = useMemo(
@@ -53,7 +57,7 @@ const RepaymentHistoryTab: React.FC<RepaymentHistoryTabProps> = ({ repaymentHist
             <tbody className="divide-y divide-[#efeff3]">
               <tr>
                 <td className="p-6 text-center text-[13px] text-[#686868]" colSpan={5}>
-                  No repayment history found.
+                  {emptyMessage}
                 </td>
               </tr>
             </tbody>

@@ -215,6 +215,11 @@ const EditOrganizationAgentDrawer = ({
       return false;
     }
 
+    if (roleId === '') {
+      toast.error('Please select a role');
+      return false;
+    }
+
     return true;
   };
 
@@ -231,13 +236,13 @@ const EditOrganizationAgentDrawer = ({
       return false;
     }
 
-    if (roleId === '') {
-      toast.error('Please select a role');
+    if (locationId === '') {
+      toast.error('Please select a location');
       return false;
     }
 
-    if (locationId === '') {
-      toast.error('Please select a location');
+    if (roleId === '') {
+      toast.error('Please select a role');
       return false;
     }
 
@@ -246,6 +251,8 @@ const EditOrganizationAgentDrawer = ({
 
   const handleContinue = (): void => {
     if (!validateStep1()) return;
+    setIsRoleOpen(false);
+    setIsLocationOpen(false);
     setStep(2);
     setEditContact(false);
     setEditAgentMeta(false);
@@ -428,7 +435,10 @@ const EditOrganizationAgentDrawer = ({
                   <button
                     type="button"
                     disabled={locationsLoading}
-                    onClick={() => setIsLocationOpen((open) => !open)}
+                    onClick={() => {
+                      setIsRoleOpen(false);
+                      setIsLocationOpen((open) => !open);
+                    }}
                     className="flex w-full items-center justify-between rounded-[12px] border border-[#E4E4E6] px-3 py-2.5 text-left text-[14px] disabled:opacity-50"
                   >
                     <span className={selectedLocationName ? 'text-[#1e1e1e]' : 'text-[#989898]'}>
@@ -453,6 +463,44 @@ const EditOrganizationAgentDrawer = ({
                         >
                           {location.locationName}
                           {location.locationTypeName ? ` — ${location.locationTypeName}` : ''}
+                        </button>
+                      ))}
+                    </div>
+                  )}
+                </div>
+
+                <div className="relative">
+                  <label className="mb-1 block text-[13px] text-[#686868]">Assigned Role</label>
+                  <button
+                    type="button"
+                    disabled={rolesLoading}
+                    onClick={() => {
+                      setIsLocationOpen(false);
+                      setIsRoleOpen((open) => !open);
+                    }}
+                    className="flex w-full items-center justify-between rounded-[12px] border border-[#E4E4E6] px-3 py-2.5 text-left text-[14px] disabled:opacity-50"
+                  >
+                    <span className={selectedRoleLabel ? 'text-[#1e1e1e]' : 'text-[#989898]'}>
+                      {rolesLoading ? 'Loading...' : selectedRoleLabel || 'Select'}
+                    </span>
+                    <ChevronDown className="h-4 w-4 text-[#686868]" />
+                  </button>
+                  {isRoleOpen && !rolesLoading && (
+                    <div className="absolute z-20 mt-1 max-h-48 w-full overflow-auto rounded-[12px] border border-[#E4E4E6] bg-white shadow-lg">
+                      {organizationRoles.length === 0 && (
+                        <p className="px-4 py-3 text-[13px] text-[#686868]">No roles available</p>
+                      )}
+                      {organizationRoles.map((role) => (
+                        <button
+                          key={role.id}
+                          type="button"
+                          onClick={() => {
+                            setRoleId(role.id);
+                            setIsRoleOpen(false);
+                          }}
+                          className="block w-full px-4 py-2 text-left text-[14px] hover:bg-[#f7f7f7]"
+                        >
+                          {role.roleName}
                         </button>
                       ))}
                     </div>

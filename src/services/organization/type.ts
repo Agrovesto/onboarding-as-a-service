@@ -1186,6 +1186,8 @@ export interface OrganizationFarmerBulkUploadData {
     totalRows: number;
     successCount: number;
     failureCount: number;
+    /** Rows skipped because the farmer already existed (agent/membership bulk). */
+    alreadyExistedCount?: number;
     errors: OrganizationFarmerBulkUploadRowError[];
 }
 

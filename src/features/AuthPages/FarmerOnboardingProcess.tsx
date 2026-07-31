@@ -18,7 +18,7 @@ import {
   Edit_Icon,
 } from "@/assets/images";
 import { AuthWrapper } from "@/components/auth";
-import { emailRegex, sanitizePhoneNumber, validatePhoneNumber } from "@/helperFunction/utils";
+import { emailRegex, sanitizePhoneNumber, validatePhoneNumber , PHONE_NUMBER_INVALID_MESSAGE} from "@/helperFunction/utils";
 import { useAppDispatch } from "@/hooks";
 import {
   Cities,
@@ -331,7 +331,7 @@ const FarmerOnboardingProcess = ({ onGoBack }: FarmerOnboardingProcessProps) => 
     const isValid = validatePhoneNumber(formData.phoneNumber ?? "");
     setPhoneNumberError(!isValid);
     if (!isValid && formData.phoneNumber) {
-      toast.error("Please enter a valid phone number (11 digits)");
+      toast.error(PHONE_NUMBER_INVALID_MESSAGE);
     }
   };
 
@@ -364,7 +364,7 @@ const FarmerOnboardingProcess = ({ onGoBack }: FarmerOnboardingProcessProps) => 
     const profilePhoneNumber =
       UpdateProfileFormData.phoneNumber || formData.phoneNumber || "";
     if (!validatePhoneNumber(profilePhoneNumber)) {
-      toast.error("Please enter a valid phone number (11 digits)");
+      toast.error(PHONE_NUMBER_INVALID_MESSAGE);
       return;
     }
 
@@ -415,6 +415,8 @@ const FarmerOnboardingProcess = ({ onGoBack }: FarmerOnboardingProcessProps) => 
       const response = await authApis.CreateProfile(params, payload);
       toast.success(response.message || "Profile created successfully");
       setIsSuccess(true);
+      // Leave /signup immediately so a refresh cannot drop the user back on the role picker.
+      void navigate("/login", { replace: true });
     } catch (error: any) {
       toast.error(error.response?.data?.message || "Profile creation failed");
     } finally {
@@ -457,7 +459,7 @@ const FarmerOnboardingProcess = ({ onGoBack }: FarmerOnboardingProcessProps) => 
         return;
       }
       if (!isPhoneNumberValid) {
-        toast.error("Please enter a valid phone number (11 digits)");
+        toast.error(PHONE_NUMBER_INVALID_MESSAGE);
         return;
       }
       if (!formData.pin) {
@@ -694,8 +696,8 @@ const FarmerOnboardingProcess = ({ onGoBack }: FarmerOnboardingProcessProps) => 
               Welcome to NomaOS
             </h1>
             <p className="text-[16px] font-normal text-[#686868]">
-              Your agent account has been created successfully. You can now
-              access farmers in your coverage area and manage your operations.
+              Your farmer account has been created successfully. You can now
+              sign in to access your farm tools and manage your operations.
             </p>
           </div>
           <motion.button
@@ -916,7 +918,7 @@ const FarmerOnboardingProcess = ({ onGoBack }: FarmerOnboardingProcessProps) => 
                       />
                       {phoneNumberTouched && phoneNumberError && (
                         <p className="text-[14px] text-red-600 mt-1">
-                          Please enter a valid phone number (11 digits)
+                          {PHONE_NUMBER_INVALID_MESSAGE}
                         </p>
                       )}
                     </div>

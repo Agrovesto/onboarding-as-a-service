@@ -1,7 +1,28 @@
-import { ActionResponse, AddSubscriberToInputPackagePayload, ApproveSubscriberForInputFinancingPayload, ChangePackageInputPayload, CreatePackagePayload, CreatePackageResponse, DisburseInputForInputFinancingPayload, GetInputFinancingDashboardResponse, GetPackagesDetailsResponse, GetPackagesResponse, GetSubscribersForInputFinancingResponse, GetSubscriptionDetailForInputFinancingResponse, InitiateCommitmentPaymentPayload, ReviewSubscriptionForInputFinancingResponse } from './inputfinancing.service.types';
+import { ActionResponse, AddSubscriberToInputPackagePayload, ApproveSubscriberForInputFinancingPayload, ChangePackageInputPayload, CreatePackagePayload, CreatePackageResponse, DisburseInputForInputFinancingPayload, GetInputFinancingDashboardResponse, GetPackagesDetailsResponse, GetPackagesResponse, GetRepaymentLedgerResponse, GetRepaymentScheduleResponse, GetSubscribersForInputFinancingResponse, GetSubscriptionDetailForInputFinancingResponse, GetSubscriptionDocumentsResponse, InitiateCommitmentPaymentPayload, RecordRepaymentPayload, ReviewSubscriptionForInputFinancingResponse } from './inputfinancing.service.types';
 
 import { API } from '@/config';
 import { ExportFormat, SubscriberType } from '@/utils/functions/Enums';
+
+/** Shared query params for input-financing APIs that are scoped to an organization. */
+export type InputFinancingScopedParams = {
+  businessCode: string;
+  organizationCode: string;
+};
+
+/**
+ * Appends organizationCode to a query string builder when present.
+ *
+ * @param searchParams - URLSearchParams being built for the request
+ * @param organizationCode - Active organization code
+ */
+const appendOrganizationCode = (
+  searchParams: URLSearchParams,
+  organizationCode: string,
+): void => {
+  if (organizationCode) {
+    searchParams.set('organizationCode', organizationCode);
+  }
+};
 
 // Endpoints for CONFIGURATION 
 export const createInputPackage = async (params: { businessCode: string }, payload: CreatePackagePayload) => {
@@ -60,65 +81,208 @@ export const removeInputFromPackage = async (params: { businessCode: string }, p
 }
 
 // Endpoints for Subscirbers
-export const addSubscriberToInputFinancing = async (params: { businessCode: string }, packageId: number, payload: AddSubscriberToInputPackagePayload) => {
-    const response = await API.post<ActionResponse>(`/api/v2/input-financing/add-subscriber?businessCode=${params.businessCode}&packageId=${packageId}`, payload);
+export const addSubscriberToInputFinancing = async (params: InputFinancingScopedParams, packageId: number, payload: AddSubscriberToInputPackagePayload) => {
+    const searchParams = new URLSearchParams({
+        businessCode: params.businessCode,
+        packageId: String(packageId),
+    });
+    appendOrganizationCode(searchParams, params.organizationCode);
+    const response = await API.post<ActionResponse>(`/api/v2/input-financing/add-subscriber?${searchParams.toString()}`, payload);
     return response.data;
 }
 
-export const getSubscribersForInputFinancing = async (params: { businessCode: string, viewType: SubscriberType, pageNumber?: number, pageSize?: number }) => {
-    const pageNumberQuery = params.pageNumber != null ? `&pageNumber=${params.pageNumber}` : '';
-    const pageSizeQuery = params.pageSize != null ? `&pageSize=${params.pageSize}` : '';
-    const response = await API.get<GetSubscribersForInputFinancingResponse>(`/api/v2/input-financing/get-subscribers?businessCode=${params.businessCode}&viewType=${params.viewType}${pageNumberQuery}${pageSizeQuery}`);
+export const getSubscribersForInputFinancing = async (params: InputFinancingScopedParams & { viewType: SubscriberType, pageNumber?: number, pageSize?: number }) => {
+    const searchParams = new URLSearchParams({
+        businessCode: params.businessCode,
+        viewType: String(params.viewType),
+    });
+    appendOrganizationCode(searchParams, params.organizationCode);
+    if (params.pageNumber != null) {
+        searchParams.set('pageNumber', String(params.pageNumber));
+    }
+    if (params.pageSize != null) {
+        searchParams.set('pageSize', String(params.pageSize));
+    }
+    const response = await API.get<GetSubscribersForInputFinancingResponse>(`/api/v2/input-financing/get-subscribers?${searchParams.toString()}`);
     return response.data;
 }
-export const getSubscriptionDetailForInputFinancing = async (params: { businessCode: string }, subscriptionId: number, viewType: SubscriberType) => {
-    const response = await API.get<GetSubscriptionDetailForInputFinancingResponse>(`/api/v2/input-financing/subscription-detail?businessCode=${params.businessCode}&subscriptionId=${subscriptionId}&viewType=${viewType}`);
+export const getSubscriptionDetailForInputFinancing = async (params: InputFinancingScopedParams, subscriptionId: number, viewType: SubscriberType) => {
+    const searchParams = new URLSearchParams({
+        businessCode: params.businessCode,
+        subscriptionId: String(subscriptionId),
+        viewType: String(viewType),
+    });
+    appendOrganizationCode(searchParams, params.organizationCode);
+    const response = await API.get<GetSubscriptionDetailForInputFinancingResponse>(`/api/v2/input-financing/subscription-detail?${searchParams.toString()}`);
     return response.data;
 }
 
-export const reviewSubscriptionForInputFinancing = async (params: { businessCode: string }, subscriptionId: number) => {
-    const response = await API.get<ReviewSubscriptionForInputFinancingResponse>(`/api/v2/input-financing/review-subscription?businessCode=${params.businessCode}&subscriptionId=${subscriptionId}`);
+export const reviewSubscriptionForInputFinancing = async (params: InputFinancingScopedParams, subscriptionId: number) => {
+    const searchParams = new URLSearchParams({
+        businessCode: params.businessCode,
+        subscriptionId: String(subscriptionId),
+    });
+    appendOrganizationCode(searchParams, params.organizationCode);
+    const response = await API.get<ReviewSubscriptionForInputFinancingResponse>(`/api/v2/input-financing/review-subscription?${searchParams.toString()}`);
     return response.data;
 }
 
-export const approveSubscriberForInputFinancing = async (params: { businessCode: string }, subscriptionId: number, subscriberUserId: string, payload: ApproveSubscriberForInputFinancingPayload) => {
-    const response = await API.post<ActionResponse>(`/api/v2/input-financing/approve-subscriber?businessCode=${params.businessCode}&subscriptionId=${subscriptionId}&subscriberUserId=${subscriberUserId}`, payload);
+export const approveSubscriberForInputFinancing = async (params: InputFinancingScopedParams, subscriptionId: number, subscriberUserId: string, payload: ApproveSubscriberForInputFinancingPayload) => {
+    const searchParams = new URLSearchParams({
+        businessCode: params.businessCode,
+        subscriptionId: String(subscriptionId),
+        subscriberUserId,
+    });
+    appendOrganizationCode(searchParams, params.organizationCode);
+    const response = await API.post<ActionResponse>(`/api/v2/input-financing/approve-subscriber?${searchParams.toString()}`, payload);
     return response.data;
 }
 
-export const exportSubscribersForInputFinancing = async (params: { businessCode: string }, viewType: SubscriberType, format: ExportFormat) => {
-    const response = await API.get<Blob>(`/api/v2/input-financing/export-subscription?businessCode=${params.businessCode}&viewType=${viewType}&format=${format}`, {
+export const exportSubscribersForInputFinancing = async (params: InputFinancingScopedParams, viewType: SubscriberType, format: ExportFormat) => {
+    const searchParams = new URLSearchParams({
+        businessCode: params.businessCode,
+        viewType: String(viewType),
+        format: String(format),
+    });
+    appendOrganizationCode(searchParams, params.organizationCode);
+    const response = await API.get<Blob>(`/api/v2/input-financing/export-subscription?${searchParams.toString()}`, {
         responseType: 'blob',
     });
     return response;
 }
-export const sendCommitmentReminderForInputFinancing = async (params: { businessCode: string }, subscriptionId: number) => {
-    const response = await API.post<ActionResponse>(`/api/v2/input-financing/subscription/commitment-reminder?businessCode=${params.businessCode}&subscriptionId=${subscriptionId}`);
+export const sendCommitmentReminderForInputFinancing = async (params: InputFinancingScopedParams, subscriptionId: number) => {
+    const searchParams = new URLSearchParams({
+        businessCode: params.businessCode,
+        subscriptionId: String(subscriptionId),
+    });
+    appendOrganizationCode(searchParams, params.organizationCode);
+    const response = await API.post<ActionResponse>(`/api/v2/input-financing/subscription/commitment-reminder?${searchParams.toString()}`);
     return response.data;
 }
 
-export const downloadCommitmentLetterForInputFinancing = async (params: { businessCode: string }, subscriptionId: number) => {
-    const response = await API.get<Blob>(`/api/v2/input-financing/subscription/commitment-letter?businessCode=${params.businessCode}&subscriptionId=${subscriptionId}`, {
+export const downloadCommitmentLetterForInputFinancing = async (params: InputFinancingScopedParams, subscriptionId: number) => {
+    const searchParams = new URLSearchParams({
+        businessCode: params.businessCode,
+        subscriptionId: String(subscriptionId),
+    });
+    appendOrganizationCode(searchParams, params.organizationCode);
+    const response = await API.get<Blob>(`/api/v2/input-financing/subscription/commitment-letter?${searchParams.toString()}`, {
         responseType: 'blob',
     });
     return response;
 }
 
-export const downloadCommissionLetterForInputFinancing = async (params: { businessCode: string }, subscriptionId: number) => {
-    const response = await API.get<Blob>(`/api/v2/input-financing/subscription/commission-letter?businessCode=${params.businessCode}&subscriptionId=${subscriptionId}`, {
+export const downloadCommissionLetterForInputFinancing = async (params: InputFinancingScopedParams, subscriptionId: number) => {
+    const searchParams = new URLSearchParams({
+        businessCode: params.businessCode,
+        subscriptionId: String(subscriptionId),
+    });
+    appendOrganizationCode(searchParams, params.organizationCode);
+    const response = await API.get<Blob>(`/api/v2/input-financing/subscription/commission-letter?${searchParams.toString()}`, {
         responseType: 'blob',
     });
     return response;
 }
 
-export const getInputFinancingDashboard = async (params: { businessCode: string }) => {
-    const response = await API.get<GetInputFinancingDashboardResponse>(`/api/v2/input-financing/dashboard?businessCode=${params.businessCode}`);
+/**
+ * Downloads the commitment payment receipt (payment invoice) for a subscription.
+ *
+ * @param params - Request params including businessCode and organizationCode.
+ * @param subscriptionId - Target subscription id.
+ * @returns Full axios blob response for client-side download.
+ */
+export const downloadCommitmentPaymentReceiptForInputFinancing = async (
+    params: InputFinancingScopedParams,
+    subscriptionId: number,
+) => {
+    const searchParams = new URLSearchParams({
+        businessCode: params.businessCode,
+        subscriptionId: String(subscriptionId),
+    });
+    appendOrganizationCode(searchParams, params.organizationCode);
+    const response = await API.get<Blob>(
+        `/api/v2/input-financing/subscription/commitment/payment-receipt?${searchParams.toString()}`,
+        {
+            responseType: 'blob',
+        },
+    );
+    return response;
+};
+
+/**
+ * Fetches uploaded subscription documents for pending/paid commitment views.
+ *
+ * @param params - Request params including businessCode and organizationCode.
+ * @param subscriptionId - Target subscription id.
+ * @returns Document metadata list.
+ */
+export const getSubscriptionDocumentsForInputFinancing = async (
+    params: InputFinancingScopedParams,
+    subscriptionId: number,
+) => {
+    const searchParams = new URLSearchParams({
+        businessCode: params.businessCode,
+        subscriptionId: String(subscriptionId),
+    });
+    appendOrganizationCode(searchParams, params.organizationCode);
+    const response = await API.get<GetSubscriptionDocumentsResponse>(
+        `/api/v2/input-financing/subscription/documents?${searchParams.toString()}`,
+    );
+    return response.data;
+};
+
+/**
+ * Uploads a commitment/commission letter form for a subscription.
+ * Sends multipart form-data with the selected file under the `file` field.
+ *
+ * @param params - Request params including businessCode and organizationCode.
+ * @param subscriptionId - Target subscription id.
+ * @param file - Commitment form file to upload.
+ * @returns Action response indicating success or failure.
+ */
+export const uploadCommitmentFormForInputFinancing = async (
+    params: InputFinancingScopedParams,
+    subscriptionId: number,
+    file: File,
+): Promise<ActionResponse> => {
+    const formData = new FormData();
+    formData.append('file', file);
+
+    const searchParams = new URLSearchParams({
+        businessCode: params.businessCode,
+        subscriptionId: String(subscriptionId),
+    });
+    appendOrganizationCode(searchParams, params.organizationCode);
+
+    const response = await API.post<ActionResponse>(
+        `/api/v2/input-financing/subscription/upload-commitment-form?${searchParams.toString()}`,
+        formData,
+        {
+            headers: {
+                'Content-Type': 'multipart/form-data',
+            },
+        },
+    );
+    return response.data;
+};
+
+export const getInputFinancingDashboard = async (params: InputFinancingScopedParams) => {
+    const searchParams = new URLSearchParams({ businessCode: params.businessCode });
+    appendOrganizationCode(searchParams, params.organizationCode);
+    const response = await API.get<GetInputFinancingDashboardResponse>(`/api/v2/input-financing/dashboard?${searchParams.toString()}`);
     return response.data;
 }
 
-export const initiateCommitmentPaymentForInputFinancing = async (params: { businessCode: string }, subscriptionId: number, subscriberUserId: string, payload: InitiateCommitmentPaymentPayload) => {
+export const initiateCommitmentPaymentForInputFinancing = async (params: InputFinancingScopedParams, subscriptionId: number, subscriberUserId: string, payload: InitiateCommitmentPaymentPayload) => {
     const env = import.meta.env.VITE_DEMO as string;
-    const response = await API.post<ActionResponse>(`/api/v2/input-financing/subscription/commitment/initiate-payment?businessCode=${params.businessCode}&env=${env}&subscriptionId=${subscriptionId}&subscriberUserId=${subscriberUserId}`, payload);
+    const searchParams = new URLSearchParams({
+        businessCode: params.businessCode,
+        env,
+        subscriptionId: String(subscriptionId),
+        subscriberUserId,
+    });
+    appendOrganizationCode(searchParams, params.organizationCode);
+    const response = await API.post<ActionResponse>(`/api/v2/input-financing/subscription/commitment/initiate-payment?${searchParams.toString()}`, payload);
     return response.data;
 }
 
@@ -127,7 +291,7 @@ export const initiateCommitmentPaymentForInputFinancing = async (params: { busin
  * Sends multipart form-data with warehouse, NIN, face image, and geo coordinates.
  */
 export const disburseInputForInputFinancing = async (
-    params: { businessCode: string },
+    params: InputFinancingScopedParams,
     subscriptionId: number,
     subscriberUserId: string,
     payload: DisburseInputForInputFinancingPayload,
@@ -139,8 +303,15 @@ export const disburseInputForInputFinancing = async (
     formData.append('latitude', String(payload.latitude));
     formData.append('longitude', String(payload.longitude));
 
+    const searchParams = new URLSearchParams({
+        businessCode: params.businessCode,
+        subscriptionId: String(subscriptionId),
+        subscriberUserId,
+    });
+    appendOrganizationCode(searchParams, params.organizationCode);
+
     const response = await API.post<ActionResponse>(
-        `/api/v2/input-financing/disburse-input?businessCode=${params.businessCode}&subscriptionId=${subscriptionId}&subscriberUserId=${subscriberUserId}`,
+        `/api/v2/input-financing/disburse-input?${searchParams.toString()}`,
         formData,
         {
             headers: {
@@ -151,5 +322,109 @@ export const disburseInputForInputFinancing = async (
     return response.data;
 }
 
+// Endpoints for Repayments
 
-// Endpoints for Products   
+/**
+ * Fetches the repayment ledger for a subscription.
+ *
+ * @param params - businessCode, organizationCode, plus optional pagination.
+ * @param subscriptionId - Target subscription id.
+ * @returns Paginated ledger entries.
+ */
+export const getRepaymentLedgerForInputFinancing = async (
+    params: InputFinancingScopedParams & { pageNumber?: number; pageSize?: number },
+    subscriptionId: number,
+) => {
+    const searchParams = new URLSearchParams({
+        businessCode: params.businessCode,
+        subscriptionId: String(subscriptionId),
+    });
+    appendOrganizationCode(searchParams, params.organizationCode);
+    if (params.pageNumber != null) {
+        searchParams.set('pageNumber', String(params.pageNumber));
+    }
+    if (params.pageSize != null) {
+        searchParams.set('pageSize', String(params.pageSize));
+    }
+    const response = await API.get<GetRepaymentLedgerResponse>(
+        `/api/v2/input-financing/subscription/repayment-ledger?${searchParams.toString()}`,
+    );
+    return response.data;
+};
+
+/**
+ * Fetches the repayment schedule for a subscription.
+ *
+ * @param params - Request params including businessCode and organizationCode.
+ * @param subscriptionId - Target subscription id.
+ * @returns Paginated installment schedule rows.
+ */
+export const getRepaymentScheduleForInputFinancing = async (
+    params: InputFinancingScopedParams,
+    subscriptionId: number,
+) => {
+    const searchParams = new URLSearchParams({
+        businessCode: params.businessCode,
+        subscriptionId: String(subscriptionId),
+    });
+    appendOrganizationCode(searchParams, params.organizationCode);
+    const response = await API.get<GetRepaymentScheduleResponse>(
+        `/api/v2/input-financing/subscription/repayment-schedule?${searchParams.toString()}`,
+    );
+    return response.data;
+};
+
+/**
+ * Sends a repayment reminder for a subscription.
+ *
+ * @param params - Request params including businessCode and organizationCode.
+ * @param subscriptionId - Target subscription id.
+ * @returns Action response indicating success or failure.
+ */
+export const sendRepaymentReminderForInputFinancing = async (
+    params: InputFinancingScopedParams,
+    subscriptionId: number,
+) => {
+    const searchParams = new URLSearchParams({
+        businessCode: params.businessCode,
+        subscriptionId: String(subscriptionId),
+    });
+    appendOrganizationCode(searchParams, params.organizationCode);
+    const response = await API.post<ActionResponse>(
+        `/api/v2/input-financing/subscription/repayment-reminder?${searchParams.toString()}`,
+    );
+    return response.data;
+};
+
+/**
+ * Records a repayment against a subscription.
+ *
+ * @param params - Request params including businessCode and organizationCode.
+ * @param subscriptionId - Target subscription id.
+ * @param subscriberUserId - Subscriber user id.
+ * @param payload - Amount, payment channel, and wallet provider.
+ * @returns Action response indicating success or failure.
+ */
+export const recordRepaymentForInputFinancing = async (
+    params: InputFinancingScopedParams,
+    subscriptionId: number,
+    subscriberUserId: string,
+    payload: RecordRepaymentPayload,
+) => {
+    const env = import.meta.env.VITE_DEMO as string;
+    const searchParams = new URLSearchParams({
+        businessCode: params.businessCode,
+        env,
+        subscriberUserId,
+        subscriptionId: String(subscriptionId),
+    });
+    appendOrganizationCode(searchParams, params.organizationCode);
+    const response = await API.post<ActionResponse>(
+        `/api/v2/input-financing/subscription/record-repayment?${searchParams.toString()}`,
+        payload,
+    );
+    return response.data;
+};
+
+
+// Endpoints for Products    

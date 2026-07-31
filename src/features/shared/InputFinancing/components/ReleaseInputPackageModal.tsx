@@ -14,13 +14,27 @@ import { getLocations } from '@/services/organization';
 import { disburseInputForInputFinancing } from '@/services/organization/input-financing/inputfinancing.service';
 import type { GetSubscriptionDetailForInputFinancingResponse } from '@/services/organization/input-financing/inputfinancing.service.types';
 import type { LocationListItem } from '@/services/organization/type';
+import { sharedApis } from '@/services/shared';
 import { getApiErrorMessage } from '@/utils/getApiErrorMessage';
+import {
+  createNinRemoteValidator,
+  getNinValidationMessage,
+  NIN_BVN_DIGIT_LENGTH,
+  normalizeNinBvnInput,
+  sanitizeNinBvnDigits,
+} from '@/utils/ninBvn';
+import {
+  getPhoneNumberValidationMessage,
+  PHONE_NUMBER_DIGIT_LENGTH,
+  sanitizePhoneNumber,
+} from '@/utils/phoneNumber';
 
 type SubscriptionDetail = GetSubscriptionDetailForInputFinancingResponse['data'];
 
 export interface ReleaseInputPackageModalProps {
   isOpen: boolean;
   businessCode: string | null;
+  organizationCode: string | null;
   subscriptionId: number | null;
   subscriberUserId: string | null;
   subscriberName?: string;
@@ -75,6 +89,7 @@ const SummaryRow: React.FC<SummaryRowProps> = ({ label, value }) => (
 const ReleaseInputPackageModal: React.FC<ReleaseInputPackageModalProps> = ({
   isOpen,
   businessCode,
+  organizationCode,
   subscriptionId,
   subscriberUserId,
   subscriberName,
@@ -89,7 +104,12 @@ const ReleaseInputPackageModal: React.FC<ReleaseInputPackageModalProps> = ({
   const [warehouseId, setWarehouseId] = useState<number | ''>('');
   const [documentTitle, setDocumentTitle] = useState<string>('');
   const [subscriberPhone, setSubscriberPhone] = useState<string>('');
+  const [phoneError, setPhoneError] = useState<string | null>(null);
+  const [phoneTouched, setPhoneTouched] = useState<boolean>(false);
   const [nin, setNin] = useState<string>('');
+  const [ninError, setNinError] = useState<string | null>(null);
+  const [verifiedNinValue, setVerifiedNinValue] = useState<string | null>(null);
+  const [isNinValidating, setIsNinValidating] = useState<boolean>(false);
   const [userImage, setUserImage] = useState<File | null>(null);
   const [capturedImage, setCapturedImage] = useState<string | null>(null);
   const [isCameraOpen, setIsCameraOpen] = useState<boolean>(true);
@@ -147,7 +167,12 @@ const ReleaseInputPackageModal: React.FC<ReleaseInputPackageModalProps> = ({
       setWarehouseId('');
       setDocumentTitle('');
       setSubscriberPhone('');
+      setPhoneError(null);
+      setPhoneTouched(false);
       setNin('');
+      setNinError(null);
+      setVerifiedNinValue(null);
+      setIsNinValidating(false);
       setUserImage(null);
       setCapturedImage(null);
       setIsCameraOpen(true);
@@ -163,6 +188,91 @@ const ReleaseInputPackageModal: React.FC<ReleaseInputPackageModalProps> = ({
     void loadWarehouses();
     void loadGeoLocation();
   }, [isOpen, loadGeoLocation, loadWarehouses]);
+
+  /**
+   * Updates phone digits and clears/revalidates inline error after blur.
+   *
+   * @param value - Raw phone input from the field.
+   */
+  const handlePhoneChange = (value: string): void => {
+    const nextValue = sanitizePhoneNumber(value);
+    setSubscriberPhone(nextValue);
+    if (phoneTouched) {
+      setPhoneError(getPhoneNumberValidationMessage(nextValue, 'required'));
+    }
+  };
+
+  /**
+   * Marks phone as touched and shows validation feedback.
+   */
+  const handlePhoneBlur = (): void => {
+    setPhoneTouched(true);
+    setPhoneError(getPhoneNumberValidationMessage(subscriberPhone, 'required'));
+  };
+
+  /**
+   * Updates NIN digits and clears any prior remote verification for the old value.
+   *
+   * @param value - Raw NIN input from the field.
+   */
+  const handleNinChange = (value: string): void => {
+    const nextValue = sanitizeNinBvnDigits(value);
+    setNin(nextValue);
+    setVerifiedNinValue(null);
+    setNinError(getNinValidationMessage(nextValue, true));
+  };
+
+  /**
+   * Validates NIN locally (required, 11 digits) then remotely via verify API.
+   *
+   * @returns True when NIN is valid and verified.
+   */
+  const validateNinRemotely = useCallback(async (): Promise<boolean> => {
+    if (!businessCode) {
+      setNinError('Missing business context for NIN validation.');
+      return false;
+    }
+
+    const normalizedNin = normalizeNinBvnInput(nin);
+    const localError = getNinValidationMessage(normalizedNin, true);
+    if (localError != null) {
+      setNinError(localError);
+      setVerifiedNinValue(null);
+      return false;
+    }
+
+    if (verifiedNinValue === normalizedNin) {
+      setNinError(null);
+      return true;
+    }
+
+    setIsNinValidating(true);
+    try {
+      const validateNin = createNinRemoteValidator((params) =>
+        sharedApis.verifyNin({ ...params, businessCode }),
+      );
+      const result = await validateNin(normalizedNin);
+      if (!result.isValid) {
+        const message = result.message || 'NIN is invalid';
+        setNinError(message);
+        setVerifiedNinValue(null);
+        toast.error(message);
+        return false;
+      }
+      setVerifiedNinValue(normalizedNin);
+      setNinError(null);
+      return true;
+    } catch (error) {
+      console.error('Failed to validate NIN', error);
+      const message = 'Unable to validate NIN at this time. Please try again.';
+      setNinError(message);
+      setVerifiedNinValue(null);
+      toast.error(message);
+      return false;
+    } finally {
+      setIsNinValidating(false);
+    }
+  }, [businessCode, nin, verifiedNinValue]);
 
   const handleUserMediaError = useCallback((error: string | DOMException): void => {
     console.error('Webcam user media error:', error);
@@ -242,6 +352,7 @@ const ReleaseInputPackageModal: React.FC<ReleaseInputPackageModalProps> = ({
   const handleSubmit = async (): Promise<void> => {
     if (
       !businessCode ||
+      !organizationCode ||
       subscriptionId == null ||
       subscriptionId <= 0 ||
       !subscriberUserId ||
@@ -261,16 +372,22 @@ const ReleaseInputPackageModal: React.FC<ReleaseInputPackageModalProps> = ({
       return;
     }
 
-    if (subscriberPhone.trim() === '') {
-      toast.error('Enter the subscriber phone number.');
+    setPhoneTouched(true);
+    const phoneValidationError = getPhoneNumberValidationMessage(subscriberPhone, 'required');
+    if (phoneValidationError != null) {
+      setPhoneError(phoneValidationError);
+      toast.error(phoneValidationError);
       return;
     }
+    setPhoneError(null);
 
-    const trimmedNin = nin.trim();
-    if (trimmedNin === '') {
-      toast.error('Enter the subscriber NIN.');
+    const localNinError = getNinValidationMessage(nin, true);
+    if (localNinError != null) {
+      setNinError(localNinError);
+      toast.error(localNinError);
       return;
     }
+    setNinError(null);
 
     if (userImage == null) {
       toast.error('Capture a live face photo to continue.');
@@ -285,12 +402,12 @@ const ReleaseInputPackageModal: React.FC<ReleaseInputPackageModalProps> = ({
     setIsSubmitting(true);
     try {
       const response = await disburseInputForInputFinancing(
-        { businessCode },
+        { businessCode, organizationCode },
         subscriptionId,
         subscriberUserId,
         {
           warehouseId,
-          nin: trimmedNin,
+          nin: normalizeNinBvnInput(nin),
           userImage,
           latitude,
           longitude,
@@ -430,11 +547,19 @@ const ReleaseInputPackageModal: React.FC<ReleaseInputPackageModalProps> = ({
                       id="release-subscriber-phone"
                       type="text"
                       inputMode="tel"
+                      autoComplete="tel"
+                      maxLength={PHONE_NUMBER_DIGIT_LENGTH}
                       value={subscriberPhone}
-                      onChange={(event) => setSubscriberPhone(event.target.value)}
-                      placeholder="Enter number"
-                      className={FIELD_INPUT_CLASS}
+                      onChange={(event) => handlePhoneChange(event.target.value)}
+                      onBlur={handlePhoneBlur}
+                      placeholder="Enter 11-digit phone number"
+                      disabled={isSubmitting}
+                      aria-invalid={phoneError != null}
+                      className={`${FIELD_INPUT_CLASS} ${phoneError != null ? 'border-[#ff383c] focus:border-[#ff383c]' : ''}`}
                     />
+                    {phoneError != null ? (
+                      <p className="mt-1 text-[12px] text-[#ff383c]">{phoneError}</p>
+                    ) : null}
                   </div>
 
                   <div>
@@ -456,7 +581,7 @@ const ReleaseInputPackageModal: React.FC<ReleaseInputPackageModalProps> = ({
                           }
                           setWarehouseId(Number(value));
                         }}
-                        disabled={warehousesLoading || warehouses.length === 0}
+                        disabled={warehousesLoading || warehouses.length === 0 || isSubmitting}
                         className={FIELD_SELECT_CLASS}
                       >
                         <option value="">
@@ -480,11 +605,24 @@ const ReleaseInputPackageModal: React.FC<ReleaseInputPackageModalProps> = ({
                       id="release-nin"
                       type="text"
                       inputMode="numeric"
+                      autoComplete="off"
+                      maxLength={NIN_BVN_DIGIT_LENGTH}
                       value={nin}
-                      onChange={(event) => setNin(event.target.value)}
-                      placeholder="Enter number"
-                      className={FIELD_INPUT_CLASS}
+                      onChange={(event) => handleNinChange(event.target.value)}
+                      onBlur={() => {
+                        void validateNinRemotely();
+                      }}
+                      placeholder={`Enter ${NIN_BVN_DIGIT_LENGTH}-digit NIN`}
+                      disabled={isSubmitting || isNinValidating}
+                      aria-invalid={ninError != null}
+                      className={`${FIELD_INPUT_CLASS} ${ninError != null ? 'border-[#ff383c] focus:border-[#ff383c]' : ''}`}
                     />
+                    {isNinValidating ? (
+                      <p className="mt-1 text-[12px] text-[#686868]">Validating NIN...</p>
+                    ) : null}
+                    {!isNinValidating && ninError != null ? (
+                      <p className="mt-1 text-[12px] text-[#ff383c]">{ninError}</p>
+                    ) : null}
                   </div>
 
                   <div>
@@ -525,7 +663,9 @@ const ReleaseInputPackageModal: React.FC<ReleaseInputPackageModalProps> = ({
                         value={
                           geoLoading
                             ? 'Detecting location...'
-                            : geoLocation || geoError || 'Enter'
+                            : geoLocation !== ''
+                              ? geoLocation
+                              : (geoError ?? 'Enter')
                         }
                         className={FIELD_INPUT_CLASS}
                       />

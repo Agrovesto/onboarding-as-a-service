@@ -12,6 +12,7 @@ import { getMembershipDashboard } from '@/services/membership';
 import { MembershipDashboardData } from '@/services/membership/type';
 import { selectUser } from '@/states/slices/authReducer';
 import { selectBusinessCode } from '@/states/slices/businessReducer';
+import { getApiErrorMessage } from '@/utils/getApiErrorMessage';
 
 const MembershipDashboard = () => {
   const navigate = useNavigate();
@@ -31,12 +32,25 @@ const MembershipDashboard = () => {
     setFetchError(null);
     try {
       const response = await getMembershipDashboard({ businessCode, userId: user.id });
-      const raw = (response as { data?: MembershipDashboardData }).data ?? response;
-      const data = Array.isArray(raw) ? null : (raw && typeof raw === 'object' && 'data' in raw ? (raw as { data: MembershipDashboardData }).data : raw);
-      setDashboardData(data ?? null);
+      if (response.succeeded === false) {
+        setDashboardData(null);
+        const backendMessage =
+          typeof response.message === 'string' ? response.message.trim() : '';
+        setFetchError(
+          backendMessage ||
+            'Unable to load dashboard. Please check your connection and try again.',
+        );
+        return;
+      }
+      setDashboardData(response.data ?? null);
     } catch (error) {
       console.error('Error fetching membership dashboard:', error);
-      setFetchError('Unable to load dashboard. Please check your connection and try again.');
+      setFetchError(
+        getApiErrorMessage(
+          error,
+          'Unable to load dashboard. Please check your connection and try again.',
+        ),
+      );
       setDashboardData(null);
     } finally {
       setIsLoading(false);

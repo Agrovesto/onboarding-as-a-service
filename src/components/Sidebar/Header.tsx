@@ -1,4 +1,4 @@
-import { Search, Bell, ChevronDown, ChevronRight, Users } from 'lucide-react';
+import { Search, Bell, Building2, ChevronDown, ChevronRight, Users } from 'lucide-react';
 import { useState, useEffect, useRef } from 'react';
 import { useDispatch, useSelector } from 'react-redux';
 import { useLocation, useNavigate } from 'react-router-dom';
@@ -8,7 +8,11 @@ import {
   selectUser,
   selectRoles,
   selectActiveRole,
+  selectOrganizations,
+  selectActiveOrganization,
   setActiveRole,
+  setActiveOrganization,
+  type OrganizationDto,
 } from '@/states/slices/authReducer';
 import { getSidebarTitle } from '@/utils/functions';
 import {
@@ -30,18 +34,23 @@ const Header = (props: HeaderProps) => {
   const user = useSelector(selectUser);
   const roles = useSelector(selectRoles);
   const activeRole = useSelector(selectActiveRole);
+  const organizations = useSelector(selectOrganizations);
+  const activeOrganization = useSelector(selectActiveOrganization);
   const effectiveRole = getEffectiveRole(roles, activeRole);
   const switchableRoles = getSwitchableRoles(roles, activeRole);
   const location = useLocation();
   const [showNotifications, setShowNotifications] = useState(false);
   const [showUserMenu, setShowUserMenu] = useState(false);
   const [showRoleMenu, setShowRoleMenu] = useState(false);
+  const [showOrganizationMenu, setShowOrganizationMenu] = useState(false);
 
   const userName = user?.name ?? 'User';
   const userRole = roleDisplayLabel[effectiveRole] ?? effectiveRole ?? 'Admin';
   const notificationRef = useRef<HTMLDivElement>(null);
   const userMenuRef = useRef<HTMLDivElement>(null);
   const roleMenuRef = useRef<HTMLDivElement>(null);
+  const organizationMenuRef = useRef<HTMLDivElement>(null);
+  const canSwitchOrganization = organizations.length > 1;
 
   useEffect(() => {
     const handleClickOutside = (event: MouseEvent) => {
@@ -53,6 +62,12 @@ const Header = (props: HeaderProps) => {
       }
       if (roleMenuRef.current && !roleMenuRef.current.contains(event.target as Node)) {
         setShowRoleMenu(false);
+      }
+      if (
+        organizationMenuRef.current &&
+        !organizationMenuRef.current.contains(event.target as Node)
+      ) {
+        setShowOrganizationMenu(false);
       }
     };
 
@@ -66,6 +81,21 @@ const Header = (props: HeaderProps) => {
     dispatch(setActiveRole(role));
     void navigate(userTypeRoutes[role]);
     setShowRoleMenu(false);
+  };
+
+  /**
+   * Updates the active organization used for API scoping.
+   * Dashboard content remounts via organizationCode key so pages refetch.
+   *
+   * @param organization - Organization to switch into
+   */
+  const handleOrganizationSwitch = (organization: OrganizationDto): void => {
+    if (organization.organizationCode === activeOrganization?.organizationCode) {
+      setShowOrganizationMenu(false);
+      return;
+    }
+    dispatch(setActiveOrganization(organization));
+    setShowOrganizationMenu(false);
   };
 
   return (
@@ -109,6 +139,52 @@ const Header = (props: HeaderProps) => {
         </div>
 
         <div className="flex items-center gap-2">
+          {/* Switch Organization */}
+          {canSwitchOrganization ? (
+            <div className="relative" ref={organizationMenuRef}>
+              <button
+                type="button"
+                onClick={() => setShowOrganizationMenu(!showOrganizationMenu)}
+                className="bg-white rounded-[10px] px-2 py-[10px] flex items-center gap-[6px] hover:bg-[#f1f1f3] transition-colors"
+              >
+                <Building2 className="w-4 h-4 text-[#686868]" />
+                <span className="text-[13px] text-[#686868] font-medium hidden lg:inline max-w-[140px] truncate">
+                  {activeOrganization?.organizationName ?? 'Switch Organization'}
+                </span>
+                <ChevronDown className="w-4 h-4 text-[#686868]" />
+              </button>
+              {showOrganizationMenu ? (
+                <div className="absolute right-0 mt-2 w-64 bg-white border border-[#e4e4e6] rounded-[12px] shadow-lg z-50 overflow-hidden">
+                  <div className="border-b border-[#e4e4e6] bg-[#fafafa] px-4 py-2">
+                    <p className="text-[12px] text-[#9ca3af] font-medium">Organizations</p>
+                  </div>
+                  <div className="p-1">
+                    {organizations.map((organization) => {
+                      const isActive =
+                        activeOrganization?.organizationCode ===
+                        organization.organizationCode;
+                      return (
+                        <button
+                          key={organization.organizationCode}
+                          type="button"
+                          onClick={() => handleOrganizationSwitch(organization)}
+                          className={`w-full flex items-center justify-between px-3 py-2 rounded-lg hover:bg-[#f1f1f3] text-[13px] ${
+                            isActive ? 'text-[#059669] font-medium' : 'text-[#686868]'
+                          }`}
+                        >
+                          <span className="truncate text-left">
+                            {organization.organizationName}
+                          </span>
+                          <ChevronRight className="w-4 h-4 text-[#b9b9b9] shrink-0" />
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+              ) : null}
+            </div>
+          ) : null}
+
           {/* Switch Role */}
           {switchableRoles.length > 0 ? (
             <div className="relative" ref={roleMenuRef}>

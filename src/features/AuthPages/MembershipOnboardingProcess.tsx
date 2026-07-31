@@ -14,7 +14,7 @@ import {
   Edit_Icon,
 } from '@/assets/images';
 import { AuthWrapper } from '@/components/auth';
-import { emailRegex, sanitizePhoneNumber, validatePhoneNumber } from '@/helperFunction/utils';
+import { emailRegex, sanitizePhoneNumber, validatePhoneNumber, PHONE_NUMBER_INVALID_MESSAGE } from '@/helperFunction/utils';
 import { useAppSelector } from '@/hooks';
 import {
   Cities,
@@ -263,7 +263,7 @@ const MembershipOnboardingProcess = ({ onGoBack }: MembershipOnboardingProcessPr
       }
     } else {
       if (!formData.phoneNumber || !isPhoneNumberValid) {
-        toast.error('Please enter a valid phone number (11 digits)');
+        toast.error(PHONE_NUMBER_INVALID_MESSAGE);
         return;
       }
       if (!formData.pin || formData.pin.length < 4 || formData.pin.length > 6) {
@@ -378,6 +378,7 @@ const MembershipOnboardingProcess = ({ onGoBack }: MembershipOnboardingProcessPr
       );
       toast.success('Membership onboarding completed successfully.');
       setIsSuccess(true);
+      void navigate('/login', { replace: true });
     } catch (error: unknown) {
       const err = error as { response?: { data?: { message?: string } } };
       toast.error(err.response?.data?.message || 'Onboarding failed');
@@ -563,7 +564,7 @@ const MembershipOnboardingProcess = ({ onGoBack }: MembershipOnboardingProcessPr
                           }`}
                       />
                       {phoneNumberTouched && phoneNumberError && (
-                        <p className="text-[14px] text-red-600 mt-1">Please enter a valid phone number (11 digits)</p>
+                        <p className="text-[14px] text-red-600 mt-1">{PHONE_NUMBER_INVALID_MESSAGE}</p>
                       )}
                     </div>
                   </div>
