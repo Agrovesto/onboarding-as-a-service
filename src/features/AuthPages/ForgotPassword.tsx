@@ -1,12 +1,12 @@
 
 
 /* eslint-disable @typescript-eslint/no-unused-vars */
-import { useState } from "react";
-
-import { AuthWrapper } from "@/components/auth";
-import { Email_Icon, Auth_Forgot_Icon, Link_Icon } from "@/assets/images";
 import { motion } from "framer-motion";
+import { useState } from "react";
 import { Link } from "react-router-dom";
+
+import { Email_Icon, Auth_Forgot_Icon, Link_Icon } from "@/assets/images";
+import { AuthWrapper } from "@/components/auth";
 
 const ForgotPassword = () => {
   const [email, setEmail] = useState("");

@@ -6,18 +6,17 @@ import toast from 'react-hot-toast';
 import { useSelector } from 'react-redux';
 import { useNavigate } from 'react-router-dom';
 
-import { Provider_Icon_Paga, Provider_Icon_Palmpay, Provider_Icon_Etranzact, Provider_Icon_Momo, Provider_Icon_Opay, Total_Wallet_Balance_Icon } from '@/assets/images';
 import { Wallet_Stack_Icon, Pencil_Edit_02_Icon, Wallet_02_Icon } from '@/components/iconSvgs';
-import Drawer from '@/components/ui/Drawer';
 import Modal from '@/components/ui/modal';
-import { agentManagementApis } from '@/services/agent';
-import { AgentWalletListItem } from '@/services/agent/type';
+import ValidatedInput from '@/components/ui/ValidatedInput';
 import type { CreateFarmerWalletPayload } from '@/services/farmer/type';
 import { sharedApis } from '@/services/shared';
 import { WalletProvider } from '@/services/shared/type';
 import { selectOrganizations, selectUser } from '@/states/slices/authReducer';
 import { selectBusinessCode } from '@/states/slices/businessReducer';
 import { getNinValidationMessage, isNinBvnComplete, normalizeNinBvnInput, sanitizeNinBvnDigits } from '@/utils/ninBvn';
+import { getPhoneValidationMessage, isValidNigerianPhone, sanitizePhoneInput } from '@/utils/phone';
+import { getWalletProviderIconSrc } from '@/utils/wallets';
 
 
 function formatCreateWalletError(error: unknown): string {
@@ -122,7 +121,6 @@ function PinBoxes({ value, onChange, ariaLabel }: PinBoxesProps) {
   );
 }
 
-
 interface CreateWalletModalProps {
   isOpen: boolean;
   onClose: () => void;
@@ -153,43 +151,6 @@ const CreateWalletModal = ({ isOpen, onClose, onSuccess }: CreateWalletModalProp
   const bizCode = businessCode ?? import.meta.env.VITE_BSCD ?? '';
   const organizationCode = organizations[0]?.organizationCode ?? '';
 
-  // Helper function to return the matching image src based on provider type
-  function getWalletProviderIconSrc(walletType: string): string | null {
-    const type = walletType?.toUpperCase() ?? '';
-    switch (type) {
-      case 'MOMO':
-        return Provider_Icon_Momo;
-      case 'PAGA':
-        return Provider_Icon_Paga;
-      case 'OPAY':
-        return Provider_Icon_Opay;
-      case 'PALMPAY':
-        return Provider_Icon_Palmpay;
-      case 'ETRANSACT'://!to account for potential name mismatch
-        return Provider_Icon_Etranzact;
-      default:
-        return null;
-    }
-  }
-
-  function walletTypeDisplayName(walletType: string): string {
-    const map: Record<string, string> = {
-      MTN_MOMO: 'MoMo',
-      PAGA: 'Paga',
-      OPAY: 'Opay',
-      PALMPAY: 'Palmpay',
-      ETRANSACT: 'Etranzact',
-      FLUTTERWAVE: 'Flutterwave Wallet',
-    };
-    return map[walletType?.toUpperCase() ?? ''] ?? walletType ?? 'Wallet';
-  }
-
-  function walletDisplayName(w: AgentWalletListItem): string {
-    const name = w.providerName.trim();
-    if (name && name.length > 0) return name;
-    if (w.walletType?.trim()) return walletTypeDisplayName(w.walletType);
-    return 'Wallet';
-  }
 
   useEffect(() => {
     const loadProviders = async () => {
@@ -245,13 +206,14 @@ const CreateWalletModal = ({ isOpen, onClose, onSuccess }: CreateWalletModalProp
   const canContinueStep1 = !!provider;
   const pinOk = /^\d{4}$/.test(transactionPin.trim());
   const pinsMatch = pinOk && transactionPin.trim() === confirmPin.trim();
+  const phoneOk = isValidNigerianPhone(phone);
   // const canContinueStep2 =
   //   phone.trim().length > 0 &&
   //   fullName.trim().length > 0 &&
   //   isNinBvnComplete(nin) &&
   //   dob.trim().length > 0;
   const canContinueStep2 =
-    phone.trim().length > 0 &&
+    phoneOk &&
     fullName.trim().length > 0 &&
     isNinBvnComplete(nin) &&
     dob.trim().length > 0 &&
@@ -425,52 +387,47 @@ const CreateWalletModal = ({ isOpen, onClose, onSuccess }: CreateWalletModalProp
               </p>
             </div>
             <div className="space-y-4 bg-[#FCFCFC] -mx-4 p-4">
-              <div>
-                <label className="block text-[#686868] text-[13px] font-medium mb-2">Registered Phone Number</label>
-                <input
-                  type="tel"
-                  value={phone}
-                  onChange={(e) => setPhone(e.target.value)}
-                  placeholder="e.g. 08012345678"
-                  className="w-full px-4 py-3 border border-[#e4e4e6] rounded-[12px] text-[13px] text-[#1e1e1e] outline-none focus:border-[#059669] focus:ring-1 focus:ring-[#059669]"
-                  aria-label="Phone number"
-                />
-              </div>
-              <div>
-                <label className="block text-[#686868] text-[13px] font-medium mb-2">Full Name</label>
-                <input
-                  type="text"
-                  value={fullName}
-                  onChange={(e) => setFullName(e.target.value)}
-                  placeholder="As on ID"
-                  className="w-full px-4 py-3 border border-[#e4e4e6] rounded-[12px] text-[13px] text-[#1e1e1e] outline-none focus:border-[#059669] focus:ring-1 focus:ring-[#059669]"
-                  aria-label="Full name"
-                />
-              </div>
-              <div>
-                <label className="block text-[#686868] text-[13px] font-medium mb-2">National Identification Number (NIN)</label>
-                <input
-                  type="text"
-                  inputMode="numeric"
-                  pattern="[0-9]*"
-                  value={nin}
-                  onChange={(e) => setNin(sanitizeNinBvnDigits(e.target.value))}
-
-                  placeholder="11-digit NIN"
-                  className="w-full px-4 py-3 border border-[#e4e4e6] rounded-[12px] text-[13px] text-[#1e1e1e] outline-none focus:border-[#059669] focus:ring-1 focus:ring-[#059669]"
-                  aria-label="NIN"
-                />
-              </div>
-              <div>
-                <label className="block text-[#686868] text-[13px] font-medium mb-2">Date of Birth</label>
-                <input
-                  type="date"
-                  value={dob}
-                  onChange={(e) => setDob(e.target.value)}
-                  className="dob-input w-full px-4 py-3 border border-[#e4e4e6] rounded-[12px] text-[13px] text-[#1e1e1e] outline-none focus:border-[#059669] focus:ring-1 focus:ring-[#059669]"
-                  aria-label="Date of birth"
-                />
-              </div>
+              <ValidatedInput
+                label="Registered Phone Number"
+                type="tel"
+                inputMode="tel"
+                value={phone}
+                onChange={(val) => setPhone(sanitizePhoneInput(val))}
+                placeholder="e.g. 08012345678"
+                ariaLabel="Phone number"
+                required
+                validate={(val) => (val.trim().length === 0 ? null : getPhoneValidationMessage(val))}
+              />
+              <ValidatedInput
+                label="Full Name"
+                value={fullName}
+                onChange={setFullName}
+                placeholder="As on ID"
+                ariaLabel="Full name"
+                required
+                validate={(val) => (val.trim().length === 0 ? 'Full name is required.' : null)}
+              />
+              <ValidatedInput
+                label="National Identification Number (NIN)"
+                inputMode="numeric"
+                pattern="[0-9]*"
+                value={nin}
+                onChange={(val) => setNin(sanitizeNinBvnDigits(val))}
+                placeholder="11-digit NIN"
+                ariaLabel="NIN"
+                required
+                validate={(val) => (val.length === 0 ? null : getNinValidationMessage(val, true))}
+              />
+              <ValidatedInput
+                label="Date of Birth"
+                type="date"
+                value={dob}
+                onChange={setDob}
+                ariaLabel="Date of birth"
+                inputClassName="dob-input"
+                required
+                validate={(val) => (val.trim().length === 0 ? 'Date of birth is required.' : null)}
+              />
               <div>
                 <label className="block text-[#686868] text-[13px] font-medium mb-2">Transaction PIN</label>
                 <PinBoxes value={transactionPin} onChange={setTransactionPin} ariaLabel="Transaction PIN" />

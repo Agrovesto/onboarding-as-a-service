@@ -1,8 +1,8 @@
 /* eslint-disable @typescript-eslint/no-unused-vars */
 
+import { motion } from "framer-motion";
 import React, { useState } from "react";
 
-import { AuthWrapper } from "@/components/auth";
 import {
   //Email_Icon,
   Auth_Reset_Icon,
@@ -12,7 +12,7 @@ import {
   Eye_Open_Icon,
   Password_Updated_Icon,
 } from "@/assets/images";
-import { motion } from "framer-motion";
+import { AuthWrapper } from "@/components/auth";
 
 const ResetPassword = () => {
   //const [email, setEmail] = useState("");

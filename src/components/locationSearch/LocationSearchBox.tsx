@@ -38,7 +38,7 @@ const LocationSearchBox: React.FC<LocationSearchBoxProps> = ({
       // Listen for place selection
       autocompleteInstance.addListener("place_changed", () => {
         const place = autocompleteInstance.getPlace();
-        if (place.geometry && place.geometry.location) {
+        if (place.geometry?.location) {
           const lat = place.geometry.location.lat();
           const lng = place.geometry.location.lng();
           const landmark = place.formatted_address || "";

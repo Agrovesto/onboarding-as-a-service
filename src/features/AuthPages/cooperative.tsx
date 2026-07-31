@@ -1,8 +1,14 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
-import React, { useCallback, useEffect, useState } from "react";
-import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { Eye, EyeOff, Loader2, CheckCircle2 } from "lucide-react";
+import React, { useCallback, useEffect, useState } from "react";
 import toast from "react-hot-toast";
+import { Link, useNavigate, useSearchParams } from "react-router-dom";
+
+import { Auth_Image } from "@/assets/images";
+import { useAppDispatch } from "@/hooks";
+import authApis from "@/services/auth/authApis";
+import { sharedApis } from "@/services/shared";
+import { UserModel, education, valueChainData } from "@/services/shared/type";
 import {
   setBusinessCode,
   setBusinessLogo,
@@ -10,11 +16,6 @@ import {
   setBusinessWebsite,
   setSignage,
 } from "@/states/slices/businessReducer";
-import { useAppDispatch } from "@/hooks";
-import { sharedApis } from "@/services/shared";
-import { Auth_Image } from "@/assets/images";
-import authApis from "@/services/auth/authApis";
-import { UserModel, education, valueChainData } from "@/services/shared/type";
 
 const Cooperative = () => {
   const navigate = useNavigate();
