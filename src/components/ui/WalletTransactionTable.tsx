@@ -1,5 +1,6 @@
-import { Download, Loader2, Search } from 'lucide-react';
-import React, { useEffect, useState } from 'react';
+// src/components/ui/WalletTransactionTable.tsx
+import { Download, Loader2, Search, ChevronDown } from 'lucide-react';
+import React, { useEffect, useRef, useState } from 'react';
 import toast from 'react-hot-toast';
 
 import AppTable, { AppTableColumn } from './AppTable';
@@ -14,21 +15,27 @@ export interface Transaction {
   balanceAfter: string | number;
 }
 
-export type TransactionTypeFilter = 'all' | 'credit' | 'debit';
+export type TransactionTypeFilter = '' | '1' | '2';
+export type TransactionExportFormat = 'csv' | 'pdf';
 
 export interface TransactionFilters {
   type: TransactionTypeFilter;
-  dateFrom: string; // yyyy-mm-dd
-  dateTo: string;   // yyyy-mm-dd
+  dateFrom: string;
+  dateTo: string;
   search: string;
 }
 
 export const DEFAULT_TRANSACTION_FILTERS: TransactionFilters = {
-  type: 'all',
+  type: '',
   dateFrom: '',
   dateTo: '',
   search: '',
 };
+
+const EXPORT_FORMAT_OPTIONS: { label: string; value: TransactionExportFormat }[] = [
+  { label: 'Export as CSV', value: 'csv' },
+  { label: 'Export as PDF', value: 'pdf' },
+];
 
 export interface TransactionTableProps {
   /** Array of transaction items for the current page */
@@ -58,14 +65,16 @@ export interface TransactionTableProps {
 
   /** Show the "Export" button. Off by default. */
   showExport?: boolean;
-  /** Fired with current filters on Export click. Parent hits the export endpoint. */
-  onExport?: (filters: TransactionFilters) => Promise<void> | void;
+  /** Fired with current filters + chosen format. Parent builds the actual file. */
+  onExport?: (filters: TransactionFilters, format: TransactionExportFormat) => Promise<void> | void;
+  /** Restrict which formats are offered. Defaults to both. */
+  exportFormats?: TransactionExportFormat[];
 }
 
 const typeOptions: { label: string; value: TransactionTypeFilter }[] = [
-  { label: 'All Types', value: 'all' },
-  { label: 'Credit', value: 'credit' },
-  { label: 'Debit', value: 'debit' },
+  { label: 'All Types', value: '' },
+  { label: 'Credit', value: '1' },
+  { label: 'Debit', value: '2' },
 ];
 
 const transactionColumns: AppTableColumn<Transaction>[] = [
@@ -91,6 +100,7 @@ export const WalletTransactionTable: React.FC<TransactionTableProps> = ({
   onFilterChange,
   showExport = false,
   onExport,
+  exportFormats = ['csv', 'pdf'],
 }) => {
   const serialNumberOffset = (currentPage - 1) * pageSize;
 
@@ -99,6 +109,8 @@ export const WalletTransactionTable: React.FC<TransactionTableProps> = ({
   );
   const [searchInput, setSearchInput] = useState(internalFilters.search);
   const [isExporting, setIsExporting] = useState(false);
+  const [isMenuOpen, setIsMenuOpen] = useState(false);
+  const menuRef = useRef<HTMLDivElement>(null);
 
   const activeFilters = filters ?? internalFilters;
 
@@ -108,6 +120,17 @@ export const WalletTransactionTable: React.FC<TransactionTableProps> = ({
       setSearchInput(filters.search);
     }
   }, [filters]);
+
+  useEffect(() => {
+    if (!isMenuOpen) return;
+    const handleClickOutside = (event: MouseEvent) => {
+      if (menuRef.current && !menuRef.current.contains(event.target as Node)) {
+        setIsMenuOpen(false);
+      }
+    };
+    document.addEventListener('mousedown', handleClickOutside);
+    return () => document.removeEventListener('mousedown', handleClickOutside);
+  }, [isMenuOpen]);
 
   const emitFilters = (next: TransactionFilters) => {
     setInternalFilters(next);
@@ -135,11 +158,12 @@ export const WalletTransactionTable: React.FC<TransactionTableProps> = ({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [searchInput]);
 
-  const handleExport = async () => {
+  const handleExport = async (format: TransactionExportFormat) => {
     if (!onExport || isExporting) return;
+    setIsMenuOpen(false);
     setIsExporting(true);
     try {
-      await onExport(activeFilters);
+      await onExport(activeFilters, format);
     } catch (error) {
       console.error('Error exporting transactions:', error);
       toast.error('Failed to export transactions');
@@ -147,6 +171,10 @@ export const WalletTransactionTable: React.FC<TransactionTableProps> = ({
       setIsExporting(false);
     }
   };
+
+  const visibleFormatOptions = EXPORT_FORMAT_OPTIONS.filter((opt) =>
+    exportFormats.includes(opt.value)
+  );
 
   const inputClass =
     'h-10 rounded-[10px] border border-[#e4e4e6] bg-white px-3 text-[13px] text-[#1e1e1e] outline-none transition-colors focus:border-[#059669]';
@@ -205,19 +233,43 @@ export const WalletTransactionTable: React.FC<TransactionTableProps> = ({
           )}
 
           {showExport && (
-            <button
-              type="button"
-              onClick={handleExport}
-              disabled={isExporting}
-              className="inline-flex h-10 items-center justify-center gap-2 self-start rounded-[10px] border border-[#e4e4e6] bg-white px-4 text-[13px] font-medium text-[#1e1e1e] shadow-[0px_1px_2px_0px_rgba(16,24,40,0.05)] transition-colors hover:bg-[#fafafa] disabled:cursor-not-allowed disabled:opacity-60 lg:self-auto"
-            >
-              {isExporting ? (
-                <Loader2 className="h-4 w-4 animate-spin text-[#686868]" />
-              ) : (
-                <Download className="h-4 w-4 text-[#686868]" />
+            <div className="relative self-start lg:self-auto" ref={menuRef}>
+              <button
+                type="button"
+                onClick={() => setIsMenuOpen((open) => !open)}
+                disabled={isExporting}
+                className="inline-flex h-10 items-center justify-center gap-2 rounded-[10px] border border-[#e4e4e6] bg-white px-4 text-[13px] font-medium text-[#1e1e1e] shadow-[0px_1px_2px_0px_rgba(16,24,40,0.05)] transition-colors hover:bg-[#fafafa] disabled:cursor-not-allowed disabled:opacity-60"
+                aria-haspopup="menu"
+                aria-expanded={isMenuOpen}
+              >
+                {isExporting ? (
+                  <Loader2 className="h-4 w-4 animate-spin text-[#686868]" />
+                ) : (
+                  <Download className="h-4 w-4 text-[#686868]" />
+                )}
+                {isExporting ? 'Exporting...' : 'Export'}
+                {!isExporting && <ChevronDown className="h-4 w-4 text-[#686868]" />}
+              </button>
+
+              {isMenuOpen && !isExporting && (
+                <div
+                  role="menu"
+                  className="absolute right-0 z-10 mt-1 w-44 rounded-[10px] border border-[#e4e4e6] bg-white py-1 shadow-[0px_4px_12px_0px_rgba(16,24,40,0.08)]"
+                >
+                  {visibleFormatOptions.map((opt) => (
+                    <button
+                      key={opt.value}
+                      type="button"
+                      role="menuitem"
+                      onClick={() => void handleExport(opt.value)}
+                      className="block w-full px-4 py-2 text-left text-[13px] text-[#1e1e1e] hover:bg-[#fafafa]"
+                    >
+                      {opt.label}
+                    </button>
+                  ))}
+                </div>
               )}
-              {isExporting ? 'Exporting...' : 'Export'}
-            </button>
+            </div>
           )}
         </div>
       )}

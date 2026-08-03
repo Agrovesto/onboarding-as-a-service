@@ -1,13 +1,18 @@
 /* eslint-disable @typescript-eslint/no-unnecessary-condition */
 /* eslint-disable jsx-a11y/click-events-have-key-events */
-import { CheckCircle2, ChevronDown, Lock, Upload } from 'lucide-react';
+
+import {ChevronDown, Lock, Upload } from 'lucide-react';
 import { useCallback, useEffect, useLayoutEffect, useState } from 'react';
 import toast from 'react-hot-toast';
+import { useSelector } from 'react-redux';
 import { useNavigate } from 'react-router-dom';
 
 import {Check_Circle_Icon} from '@/components/iconSvgs';
 import Modal from '@/components/ui/modal';
+import { Bank } from '@/services/admin/agents/types';
 import { AgentWalletListItem } from '@/services/agent/type';
+import { sharedApis } from '@/services/shared';
+import { selectBusinessCode } from '@/states/slices/businessReducer';
 
 /* ------------------------------------------------------------------ */
 /*  Types                                                               */
@@ -121,6 +126,7 @@ const mockBanks: BankOption[] = [
     { code: 'WEMA', name: 'Wema Bank' },
 ];
 
+
 const formatCurrency = (value: number): string =>
     `₦${value.toLocaleString('en-NG', { minimumFractionDigits: 0, maximumFractionDigits: 2 })}`;
 
@@ -140,8 +146,6 @@ interface BankTransferModalProps {
      * change which wallet the transfer is debited from.
      */
     defaultWalletId?: number;
-    /** Optional list of banks; falls back to a small mock list if omitted. */
-    banks?: BankOption[];
     /** Called with the transfer reference when the user taps "View Receipt". */
     onViewReceipt?: (referenceId: string) => void;
 }
@@ -152,14 +156,15 @@ const BankTransferModal = ({
     onSuccess,
     wallets,
     defaultWalletId,
-    banks = mockBanks,
     onViewReceipt,
 }: BankTransferModalProps) => {
     const navigate = useNavigate();
+    const businessCode = useSelector(selectBusinessCode);
 
     const [step, setStep] = useState(1);
     const [walletCode, setWalletCode] = useState<number | null>(defaultWalletId ?? null);
     const [walletDropdownOpen, setWalletDropdownOpen] = useState(false);
+    const [banks, setBanks] = useState<Bank[]>([]);
     const [bankCode, setBankCode] = useState<string | null>(null);
     const [bankDropdownOpen, setBankDropdownOpen] = useState(false);
     const [accountNumber, setAccountNumber] = useState('');
@@ -173,8 +178,24 @@ const BankTransferModal = ({
 
     const isWalletLocked = !!defaultWalletId;
     const selectedWallet = wallets.find((w) => w.id === walletCode) ?? null;
-    const selectedBank = banks.find((b) => b.code === bankCode) ?? null;
+    const selectedBank = banks.find((b) => b.bankcode === bankCode) ?? null;
     const amountNumber = Number(amount.replace(/,/g, '')) || 0;
+
+    const bizCode = businessCode ?? (import.meta.env.VITE_BSCD as string | undefined) ?? '';
+
+    const fetchBanks = useCallback(async () => {
+        try {
+            const body = (await sharedApis.getBanks(bizCode));
+            // console.log('Fetched banks:', body);
+            const raw = body.data;
+            const list = Array.isArray(raw) ? raw : [];
+            setBanks(list);
+        } catch (error) {
+            console.error('Error fetching banks:', error);
+            toast.error('Failed to load banks');
+            setBanks([]);
+        }
+    }, [bizCode]);
 
     const reset = useCallback(() => {
         setStep(1);
@@ -197,11 +218,12 @@ const BankTransferModal = ({
         reset();
     }, [onClose, reset]);
 
-    useLayoutEffect(() => {
+    useEffect(() => {
         if (isOpen) {
-        reset();
+            void fetchBanks();
+            reset();
         }
-    }, [isOpen, reset]);
+    }, [isOpen, reset, fetchBanks]);
 
     // Auto-resolve the account name once a bank is chosen and a 10-digit
     // account number has been entered — mirrors typical NUBAN-resolution UX.
@@ -211,22 +233,29 @@ const BankTransferModal = ({
 
         let cancelled = false;
         setResolvingAccount(true);
-        mockBankTransferApis
-        .resolveAccountName({ bankCode, accountNumber })
-        .then((res) => {
-            if (!cancelled) setAccountName(res.accountName);
-        })
-        .catch(() => {
-            if (!cancelled) toast.error("Couldn't resolve that account number");
-        })
-        .finally(() => {
-            if (!cancelled) setResolvingAccount(false);
-        });
+
+        sharedApis
+            .nameEnquiry({ accountNumber, bankCode, businessCode: bizCode })
+            .then((res) => {
+            if (!cancelled) {
+                // fix by getting resolve account response type
+                const resolvedName = typeof res?.accountName === 'string' ? res.accountName : '';
+                setAccountName(resolvedName);
+            }
+            })
+            .catch(() => {
+                if (!cancelled) toast.error("Couldn't resolve account number");
+            })
+            .finally(() => {
+                if (!cancelled) setResolvingAccount(false);
+            });
 
         return () => {
-        cancelled = true;
+            cancelled = true;
         };
-    }, [bankCode, accountNumber]);
+    }, [bankCode, accountNumber, bizCode]);
+
+
 
     const canContinueStep1 = !!walletCode && !!bankCode && !!accountName && amountNumber > 0;
 
@@ -236,7 +265,7 @@ const BankTransferModal = ({
         try {
         const res = await mockBankTransferApis.initiateTransfer({
             walletCode: selectedWallet.id,
-            bankCode: selectedBank.code,
+            bankCode: selectedBank.bankcode,
             accountNumber,
             accountName,
             amount: amountNumber,
@@ -357,7 +386,7 @@ const BankTransferModal = ({
                                 aria-haspopup="listbox"
                                 aria-expanded={bankDropdownOpen}
                             >
-                                <span>{selectedBank ? selectedBank.name : 'Select'}</span>
+                                <span>{selectedBank ? selectedBank.bankname : 'Select'}</span>
                                 <ChevronDown className="w-4 h-4 text-[#686868]" />
                             </button>
                             {bankDropdownOpen && (
@@ -367,16 +396,16 @@ const BankTransferModal = ({
                             >
                                 {banks.map((opt) => (
                                 <li
-                                    key={opt.code}
+                                    key={opt.bankcode}
                                     role="option"
-                                    aria-selected={bankCode === opt.code}
+                                    aria-selected={bankCode === opt.bankcode}
                                     onClick={() => {
-                                    setBankCode(opt.code);
+                                    setBankCode(opt.bankcode);
                                     setBankDropdownOpen(false);
                                     }}
                                     className="px-4 py-3 text-[13px] text-[#1e1e1e] hover:bg-[#f1f1f3] cursor-pointer"
                                 >
-                                    {opt.name}
+                                    {opt.bankname}
                                 </li>
                                 ))}
                             </ul>
@@ -460,7 +489,7 @@ const BankTransferModal = ({
                             </div>
                             <div className="flex justify-between text-[13px]">
                                 <span className="text-[#686868]">To</span>
-                                <span className="text-[#1e1e1e] font-medium">{selectedBank?.name}</span>
+                                <span className="text-[#1e1e1e] font-medium">{selectedBank?.bankname}</span>
                             </div>
                             <div className="flex justify-between text-[13px]">
                                 <span className="text-[#686868]">Account Name</span>

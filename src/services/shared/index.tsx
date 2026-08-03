@@ -22,14 +22,19 @@ export const sharedApis = {
     );
     return response.data;
   },
-  nameEnquiry: async (params: {
-    env: string;
+  nameEnquiry: async ({
+    env = (import.meta.env.VITE_DEMO as string | undefined) ?? '',
+    accountNumber,
+    bankCode,
+    businessCode,
+  }: {
+    env?: string; // Made optional since it has a default value
     accountNumber: string;
     bankCode: string;
     businessCode: string;
   }) => {
     const response = await API.get<ApiResponse<any>>(
-      `api/lov/resolve-user-account/${params.accountNumber}/${params.bankCode}?env=${params.env}&businessCode=${encodeURIComponent(params.businessCode)}`
+      `api/bank/name-inquiry/${accountNumber}/${bankCode}?env=${env}&businessCode=${encodeURIComponent(businessCode)}`
     );
     return response.data;
   },
@@ -88,12 +93,17 @@ export const sharedApis = {
     );
     return response.data;
   },
-  getBanks: async (params: { businessCode: string }) => {
+
+  // getBanks: async (params: { businessCode: string }) => {
+  getBanks: async ( businessCode: string ) => {
+    const env = import.meta.env.VITE_DEMO as string;
+    
     const response = await API.get<BankResponse>(
-      `/api/lov/banks?env=${import.meta.env.VITE_ENV}&businessCode=${encodeURIComponent(params.businessCode)}`
+      `/api/bank?env=${encodeURIComponent(env)}&businessCode=${encodeURIComponent(businessCode)}`
     );
     return response.data;
   },
+
   getUserWallet: async (params: {
     env: string;
     userId: string;
@@ -169,7 +179,7 @@ export const sharedApis = {
   },
 
   /*-------------------------------------------------------------*/
-  //-----------------------------WALLET HELPERS ------------------------------
+  //----------------------------- WALLET HELPERS ------------------------------
   /*-------------------------------------------------------------*/
   getWalletProviders: async (params: { businessCode: string }) => {
     const response = await API.get<WalletProviderResponse>(
@@ -243,7 +253,7 @@ export const sharedApis = {
     pageNumber?: number;
     pageSize?: number;
     /** 'all' | 'credit' | 'debit' — 'all' is simply omitted from the query */
-    type?: 'all' | 'credit' | 'debit';
+    type?: '' | '1' | '2';
     /** yyyy-mm-dd */
     dateFrom?: string;
     /** yyyy-mm-dd */
@@ -256,7 +266,7 @@ export const sharedApis = {
       pageNumber: (params.pageNumber ?? 1).toString(),
       pageSize: (params.pageSize ?? 5).toString(),
     });
-    if (params.type && params.type !== 'all') query.append('transactionType', params.type);
+    if (params.type) query.append('transactionType', params.type);
     if (params.dateFrom) query.append('startDate', params.dateFrom);
     if (params.dateTo) query.append('endDate', params.dateTo);
     if (params.search) query.append('search', params.search);
