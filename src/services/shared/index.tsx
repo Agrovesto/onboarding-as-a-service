@@ -7,7 +7,7 @@ import {
 } from "../admin/agents/types";
 import { ApiResponse } from "../admin/warehouses/types";
 
-import { CreateWalletPayload, FarmerCredit, FarmerDetailDto, GetInputFinancingCategoriesResponse, NINVerificationResponse, NinValidationResult, WalletProviderResponse, WalletTransactionsResponse, WalletsResponse } from "./type";
+import { CreateWalletPayload, FarmerCredit, FarmerDetailDto, GetInputFinancingCategoriesResponse, NINVerificationResponse, NameEnquiryResponse, NinValidationResult, WalletProviderResponse, WalletTransactionsResponse, WalletsResponse } from "./type";
 
 import { API } from "@/config";
 
@@ -33,7 +33,7 @@ export const sharedApis = {
     bankCode: string;
     businessCode: string;
   }) => {
-    const response = await API.get<ApiResponse<any>>(
+    const response = await API.get<ApiResponse<NameEnquiryResponse>>(
       `api/bank/name-inquiry/${accountNumber}/${bankCode}?env=${env}&businessCode=${encodeURIComponent(businessCode)}`
     );
     return response.data;

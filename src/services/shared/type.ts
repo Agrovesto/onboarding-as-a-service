@@ -580,3 +580,10 @@ export interface WalletTransactionsResponse {
   pageNumber: number;
   count: number;
 }
+
+export interface NameEnquiryResponse {
+  accountName: string;
+  accountNumber: string;
+  bankCode: string;
+  bankName: string;
+}

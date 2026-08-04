@@ -237,11 +237,10 @@ const BankTransferModal = ({
         sharedApis
             .nameEnquiry({ accountNumber, bankCode, businessCode: bizCode })
             .then((res) => {
-            if (!cancelled) {
-                // fix by getting resolve account response type
-                const resolvedName = typeof res?.accountName === 'string' ? res.accountName : '';
-                setAccountName(resolvedName);
-            }
+                if (!cancelled) {
+                    const resolvedName = res?.data?.accountName || '';
+                    setAccountName(resolvedName);
+                }
             })
             .catch(() => {
                 if (!cancelled) toast.error("Couldn't resolve account number");
@@ -254,7 +253,6 @@ const BankTransferModal = ({
             cancelled = true;
         };
     }, [bankCode, accountNumber, bizCode]);
-
 
 
     const canContinueStep1 = !!walletCode && !!bankCode && !!accountName && amountNumber > 0;
