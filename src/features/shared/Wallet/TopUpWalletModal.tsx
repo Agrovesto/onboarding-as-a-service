@@ -273,7 +273,7 @@ const TopUpWalletModal = ({ isOpen, onClose, onSuccess, wallets, defaultWalletId
                       aria-haspopup="listbox"
                       aria-expanded={walletDropdownOpen}
                     >
-                      <span>{selectedWallet ? selectedWallet.providerName : 'Select'}</span>
+                      <span className={selectedWallet ? 'text-[#1E1E1E]' : 'text-[#B9B9B9]'}>{selectedWallet ? selectedWallet.providerName : 'Select'}</span>
                       {!isWalletLocked && <ChevronDown className="w-4 h-4 text-[#686868]" />}
                     </button>
                     {walletDropdownOpen && !isWalletLocked && (
@@ -323,7 +323,7 @@ const TopUpWalletModal = ({ isOpen, onClose, onSuccess, wallets, defaultWalletId
                       aria-haspopup="listbox"
                       aria-expanded={paymentDropdownOpen}
                     >
-                      <span>{selectedPaymentMethod ? selectedPaymentMethod.name : 'Select'}</span>
+                      <span className={selectedPaymentMethod ? 'text-[#1E1E1E]' : 'text-[#B9B9B9]'}>{selectedPaymentMethod ? selectedPaymentMethod.name : 'Select'}</span>
                       <ChevronDown className="w-4 h-4 text-[#686868]" />
                     </button>
                     {paymentDropdownOpen && (

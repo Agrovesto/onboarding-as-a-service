@@ -16,6 +16,7 @@ import { selectActiveOrganizationCode, selectUser } from '@/states/slices/authRe
 import { selectBusinessCode } from '@/states/slices/businessReducer';
 import { getNinValidationMessage, isNinBvnComplete, normalizeNinBvnInput, sanitizeNinBvnDigits } from '@/utils/ninBvn';
 import { isValidNigerianPhone } from '@/utils/phone';
+import { walletTypeDisplayName, getWalletProviderIconSrc } from '@/utils/wallets';
 
 
 function formatCreateWalletError(error: unknown): string {
@@ -137,6 +138,7 @@ const CreateWalletModal = ({ isOpen, onClose, onSuccess }: CreateWalletModalProp
   const [phone, setPhone] = useState('');
   const [fullName, setFullName] = useState('');
   const [nin, setNin] = useState('');
+  const [bvn, setBvn] = useState('');
   const [dob, setDob] = useState('');
   const [transactionPin, setTransactionPin] = useState('');
   const [confirmPin, setConfirmPin] = useState('');
@@ -148,37 +150,12 @@ const CreateWalletModal = ({ isOpen, onClose, onSuccess }: CreateWalletModalProp
 
   const bizCode = businessCode ?? import.meta.env.VITE_BSCD ?? '';
 
-  // Helper function to return the matching image src based on provider type
-  function getWalletProviderIconSrc(walletType: string): string | null {
-    const type = walletType?.toUpperCase() ?? '';
-    switch (type) {
-      case 'MOMO':
-        return Provider_Icon_Momo;
-      case 'PAGA':
-        return Provider_Icon_Paga;
-      case 'OPAY':
-        return Provider_Icon_Opay;
-      case 'PALMPAY':
-        return Provider_Icon_Palmpay;
-      case 'ETRANSACT'://!to account for potential name mismatch
-        return Provider_Icon_Etranzact;
-      default:
-        return null;
-    }
-  }
-
-  function walletTypeDisplayName(walletType: string): string {
-    const map: Record<string, string> = {
-      MTN_MOMO: 'MoMo',
-      PAGA: 'Paga',
-      OPAY: 'Opay',
-      PALMPAY: 'Palmpay',
-      ETRANSACT: 'Etranzact',
-      FLUTTERWAVE: 'Flutterwave Wallet',
-    };
-    return map[walletType?.toUpperCase() ?? ''] ?? walletType ?? 'Wallet';
-  }
-
+  const isEtranzactProvider = ((): boolean => {
+    if (!provider) return false;
+    const code = provider.code?.toUpperCase() ?? '';
+    const name = provider.name?.toUpperCase() ?? '';
+    return code.includes('ETRANZACT') || code.includes('ETRANSACT') || name.includes('ETRANZACT') || name.includes('ETRANSACT');
+  })();
 
   useEffect(() => {
     const loadProviders = async () => {
@@ -206,6 +183,7 @@ const CreateWalletModal = ({ isOpen, onClose, onSuccess }: CreateWalletModalProp
     setPhone('');
     setFullName('');
     setNin('');
+    setBvn('');
     setDob('');
     setTransactionPin('');
     setConfirmPin('');
@@ -235,20 +213,18 @@ const CreateWalletModal = ({ isOpen, onClose, onSuccess }: CreateWalletModalProp
   const pinOk = /^\d{4}$/.test(transactionPin.trim());
   const pinsMatch = pinOk && transactionPin.trim() === confirmPin.trim();
   const phoneOk = isValidNigerianPhone(phone);
-  // const canContinueStep2 =
-  //   phone.trim().length > 0 &&
-  //   fullName.trim().length > 0 &&
-  //   isNinBvnComplete(nin) &&
-  //   dob.trim().length > 0;
+  const bvnOk = !isEtranzactProvider || isNinBvnComplete(bvn);
+
   const canContinueStep2 =
     phoneOk &&
     fullName.trim().length > 0 &&
     isNinBvnComplete(nin) &&
+    bvnOk &&
     dob.trim().length > 0 &&
     pinOk &&
     pinsMatch;
 
-  const maskNin = (value: string) => {
+  const maskNinOrBvn = (value: string) => {
     if (value.length < 4) return value;
     return `*******${value.slice(-3)}`;
   };
@@ -260,14 +236,24 @@ const CreateWalletModal = ({ isOpen, onClose, onSuccess }: CreateWalletModalProp
       toast.error(ninErr);
       return;
     }
+
+    if (isEtranzactProvider) {
+      const bvnErr = getNinValidationMessage(bvn, true);
+      if (bvnErr) {
+        toast.error(`BVN: ${bvnErr}`);
+        return;
+      }
+    }
+
     setSubmitting(true);
     try {
-      const payload: CreateFarmerWalletPayload = {
+      const payload: CreateFarmerWalletPayload & { bvn?: string } = {
         walletProviderCode: provider.code,
         isDefault,
         phoneNumber: phone.trim(),
         fullName: fullName.trim(),
         nin: normalizeNinBvnInput(nin),
+        ...(isEtranzactProvider && { bvn: normalizeNinBvnInput(bvn) }),
         dob: dob.trim(),
         transactionPin: transactionPin.trim(),
       };
@@ -344,7 +330,7 @@ const CreateWalletModal = ({ isOpen, onClose, onSuccess }: CreateWalletModalProp
                     aria-haspopup="listbox"
                     aria-expanded={providerDropdownOpen}
                   >
-                    <span>{provider ? provider.name : 'Select Wallet Provider'}</span>
+                    <span className={provider ? 'text-[#1E1E1E]' : 'text-[#B9B9B9]'}>{provider ? provider.name : 'Select Wallet Provider'}</span>
                     <ChevronDown className="w-4 h-4 text-[#686868]" />
                   </button>
                   {providerDropdownOpen && (
@@ -425,7 +411,7 @@ const CreateWalletModal = ({ isOpen, onClose, onSuccess }: CreateWalletModalProp
                     className="w-full px-4 py-3 border border-[#e4e4e6] rounded-[12px] text-[13px] text-[#1e1e1e] outline-none focus:border-[#059669] focus:ring-1 focus:ring-[#059669]"
                     aria-label="Phone number"
                   />
-                </div >
+                </div>
                 <div>
                   <label className="block text-[#686868] text-[13px] font-medium mb-2">Full Name</label>
                   <input
@@ -445,19 +431,35 @@ const CreateWalletModal = ({ isOpen, onClose, onSuccess }: CreateWalletModalProp
                     pattern="[0-9]*"
                     value={nin}
                     onChange={(e) => setNin(sanitizeNinBvnDigits(e.target.value))}
-
                     placeholder="11-digit NIN"
                     className="w-full px-4 py-3 border border-[#e4e4e6] rounded-[12px] text-[13px] text-[#1e1e1e] outline-none focus:border-[#059669] focus:ring-1 focus:ring-[#059669]"
                     aria-label="NIN"
                   />
                 </div>
+                {isEtranzactProvider && (
+                  <div>
+                    <label className="block text-[#686868] text-[13px] font-medium mb-2">Bank Verification Number (BVN)</label>
+                    <input
+                      type="text"
+                      inputMode="numeric"
+                      pattern="[0-9]*"
+                      value={bvn}
+                      onChange={(e) => setBvn(sanitizeNinBvnDigits(e.target.value))}
+                      placeholder="11-digit BVN"
+                      className="w-full px-4 py-3 border border-[#e4e4e6] rounded-[12px] text-[13px] text-[#1e1e1e] outline-none focus:border-[#059669] focus:ring-1 focus:ring-[#059669]"
+                      aria-label="BVN"
+                    />
+                  </div>
+                )}
                 <div>
                   <label className="block text-[#686868] text-[13px] font-medium mb-2">Date of Birth</label>
                   <input
                     type="date"
                     value={dob}
                     onChange={(e) => setDob(e.target.value)}
-                    className="dob-input w-full px-4 py-3 border border-[#e4e4e6] rounded-[12px] text-[13px] text-[#1e1e1e] outline-none focus:border-[#059669] focus:ring-1 focus:ring-[#059669]"
+                    className={`dob-input w-full px-4 py-3 border border-[#e4e4e6] rounded-[12px] text-[13px] outline-none focus:border-[#059669] focus:ring-1 focus:ring-[#059669] ${
+                      dob ? "text-[#1e1e1e]" : "text-[#a1a1aa]"
+                    }`}
                     aria-label="Date of birth"
                   />
                 </div>
@@ -532,8 +534,14 @@ const CreateWalletModal = ({ isOpen, onClose, onSuccess }: CreateWalletModalProp
                   </div>
                   <div className="flex justify-between text-[13px]">
                     <span className="text-[#686868]">NIN</span>
-                    <span className="text-[#1e1e1e] font-medium">{maskNin(nin)}</span>
+                    <span className="text-[#1e1e1e] font-medium">{maskNinOrBvn(nin)}</span>
                   </div>
+                  {isEtranzactProvider && (
+                    <div className="flex justify-between text-[13px]">
+                      <span className="text-[#686868]">BVN</span>
+                      <span className="text-[#1e1e1e] font-medium">{maskNinOrBvn(bvn)}</span>
+                    </div>
+                  )}
                   <div className="flex justify-between text-[13px]">
                     <span className="text-[#686868]">Date of birth</span>
                     <span className="text-[#1e1e1e] font-medium">{dob}</span>
@@ -566,8 +574,8 @@ const CreateWalletModal = ({ isOpen, onClose, onSuccess }: CreateWalletModalProp
               </div>
             </>
           )}
-        </div >
-      </Modal >
+        </div>
+      </Modal>
 
       <Modal
         width="539px"

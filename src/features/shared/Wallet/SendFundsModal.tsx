@@ -390,7 +390,7 @@ const SendFundsModal = ({ isOpen, onClose, onSuccess, wallets,  }: SendFundsModa
                                         aria-haspopup="listbox"
                                         aria-expanded={sourceDropdownOpen}
                                     >
-                                        <span>{sourceWallet ? sourceWallet.providerName : 'Select'}</span>
+                                        <span className={sourceWallet ? 'text-[#1E1E1E]' : 'text-[#B9B9B9]'}>{sourceWallet ? sourceWallet.providerName : 'Select'}</span>
                                         <ChevronDown className="h-4 w-4 text-[#686868]" />
                                     </button>
                                     {sourceDropdownOpen && (
