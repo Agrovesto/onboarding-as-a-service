@@ -11,6 +11,7 @@ export interface UserPayload {
   twoFactorEnabled: boolean;
   expiresIn: number;
   roles: string[];
+  activeRole: string;
   organizations: OrganizationDto[] | null;
   businesses: [
     {

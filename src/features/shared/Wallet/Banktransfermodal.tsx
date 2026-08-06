@@ -291,7 +291,7 @@ export const BankTransferModal = ({
                     </div>
                     <div className="space-y-4 bg-[#FCFCFC] -mx-4 p-4">
                         <div>
-                            <label className="block text-[#686868] text-[13px] font-medium mb-2">Choose Wallet</label>
+                            <label id="wallet-label" className="block text-[#686868] text-[13px] font-medium mb-2">Choose Wallet</label>
                             <div className="relative">
                                 <button
                                     type="button"
@@ -300,6 +300,7 @@ export const BankTransferModal = ({
                                     className="w-full flex items-center justify-between px-4 py-3 border border-[#e4e4e6] rounded-[12px] text-left text-[13px] text-[#1e1e1e] bg-white disabled:bg-[#f7f7f8] disabled:cursor-not-allowed"
                                     aria-haspopup="listbox"
                                     aria-expanded={walletDropdownOpen}
+                                    aria-labelledby="wallet-label"
                                 >
                                     <span className={selectedWallet ? 'text-[#1E1E1E]' : 'text-[#B9B9B9]'}>{selectedWallet ? selectedWallet.providerName : 'Select'}</span>
                                     {!isWalletLocked && <ChevronDown className="w-4 h-4 text-[#686868]" />}
@@ -329,7 +330,7 @@ export const BankTransferModal = ({
                         </div>
 
                         <div>
-                            <label className="block text-[#686868] text-[13px] font-medium mb-2">Bank Name</label>
+                            <label id="bank-label" className="block text-[#686868] text-[13px] font-medium mb-2">Bank Name</label>
                             <div className="relative">
                                 <button
                                     type="button"
@@ -337,6 +338,7 @@ export const BankTransferModal = ({
                                     className="w-full flex items-center justify-between px-4 py-3 border border-[#e4e4e6] rounded-[12px] text-left text-[13px] text-[#1e1e1e] bg-white"
                                     aria-haspopup="listbox"
                                     aria-expanded={bankDropdownOpen}
+                                    aria-labelledby="bank-label"
                                 >
                                     <span className={selectedBank ? 'text-[#1E1E1E]' : 'text-[#B9B9B9]'}>
                                     {selectedBank ? selectedBank.bankname : 'Select'}
@@ -378,16 +380,17 @@ export const BankTransferModal = ({
                         </div>
 
                         <div>
-                        <label className="block text-[#686868] text-[13px] font-medium mb-2">Account Number</label>
-                        <input
-                            type="text"
-                            inputMode="numeric"
-                            value={accountNumber}
-                            onChange={(e) => setAccountNumber(e.target.value.replace(/\D/g, '').slice(0, 10))}
-                            placeholder="Enter account number"
-                            className="w-full px-4 py-3 border border-[#e4e4e6] rounded-[12px] text-[13px] text-[#1e1e1e] outline-none focus:border-[#059669] focus:ring-1 focus:ring-[#059669]"
-                            aria-label="Account number"
-                        />
+                            <label htmlFor="accountNumber" className="block text-[#686868] text-[13px] font-medium mb-2">Account Number</label>
+                            <input
+                                id="accountNumber"
+                                type="text"
+                                inputMode="numeric"
+                                value={accountNumber}
+                                onChange={(e) => setAccountNumber(e.target.value.replace(/\D/g, '').slice(0, 10))}
+                                placeholder="Enter account number"
+                                className="w-full px-4 py-3 border border-[#e4e4e6] rounded-[12px] text-[13px] text-[#1e1e1e] outline-none focus:border-[#059669] focus:ring-1 focus:ring-[#059669]"
+                                aria-label="Account number"
+                            />
                         </div>
 
                         {(resolvingAccount || accountName) && (
@@ -400,8 +403,9 @@ export const BankTransferModal = ({
                         )}
 
                         <div>
-                            <label className="block text-[#686868] text-[13px] font-medium mb-2">Transfer Amount</label>
+                            <label htmlFor="transferAmount" className="block text-[#686868] text-[13px] font-medium mb-2">Transfer Amount</label>
                             <input
+                                id="transferAmount"
                                 type="text"
                                 inputMode="decimal"
                                 value={amount}
@@ -422,7 +426,7 @@ export const BankTransferModal = ({
                         </button>
                         <button
                             type="button"
-                            onClick={() => void handleContinueToConfirm()}
+                            onClick={ handleContinueToConfirm }
                             disabled={!canContinueStep1 || submitting}
                             className="flex-1 px-4 py-3 bg-[#059669] text-white rounded-[16px] text-[14px] font-medium disabled:opacity-50 disabled:cursor-not-allowed"
                         >
@@ -507,8 +511,9 @@ export const BankTransferModal = ({
                         <h2 className="text-[#1e1e1e] text-[18px] font-semibold">Enter Transaction PIN</h2>
                     </div>
                     <div className="bg-[#FCFCFC] -mx-4 p-4">
-                        <label className="block text-[#686868] text-[13px] font-medium mb-2">Enter 4 digit PIN</label>
+                        <label htmlFor="transactionPin" className="block text-[#686868] text-[13px] font-medium mb-2">Enter 4 digit PIN</label>
                         <input
+                            id="transactionPin"
                             type="password"
                             inputMode="numeric"
                             autoComplete="off"

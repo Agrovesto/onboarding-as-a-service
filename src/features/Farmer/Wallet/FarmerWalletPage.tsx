@@ -1,5 +1,5 @@
 /* eslint-disable @typescript-eslint/no-unsafe-assignment */
-/* eslint-disable no-nested-ternary */
+ 
 import { Banknote, PlusCircle } from 'lucide-react';
 import moment from 'moment';
 import { useCallback, useEffect, useState } from 'react';
@@ -8,13 +8,12 @@ import { useSelector } from 'react-redux';
 
 // components
 import StatCard from '@/components/dashboard/StatCard';
-import { Calendar_05_Icon, Invoice_01_Icon, Payment_1_Icon, Wallet_02_Icon } from '@/components/iconSvgs';
+import { Calendar05Icon, Invoice01Icon, Payment1Icon, Wallet02Icon } from '@/components/iconSvgs';
 import AppTable, { AppTableColumn } from '@/components/ui/AppTable';
 import WalletListTable from '@/components/ui/WalletListTable';
 import WalletTransactionTable from '@/components/ui/WalletTransactionTable';
 import CreateWalletModal from '@/features/shared/Wallet/CreateWalletModal';
 import TopUpWalletModal from '@/features/shared/Wallet/TopUpWalletModal';
-
 // services & state
 import { farmerApis } from '@/services/farmer';
 import { InputObligationItem } from '@/services/farmer/type';
@@ -22,6 +21,10 @@ import { sharedApis } from '@/services/shared';
 import { WalletListItem, WalletSummaryResponse, WalletTransactionItem } from '@/services/shared/type';
 import { selectUser, selectActiveOrganizationCode } from '@/states/slices/authReducer';
 import { selectBusinessCode } from '@/states/slices/businessReducer';
+
+const PackageNameCell = ({ name }: { name: string }) => (
+  <span className="text-[#1e1e1e] font-normal">{name}</span>
+);
 
 const FarmerWalletPage = () => {
   const businessCode = useSelector(selectBusinessCode);
@@ -112,8 +115,8 @@ const FarmerWalletPage = () => {
           pageSize: PAGE_SIZE,
         });
 
-        const list: WalletTransactionItem[] = res?.data ?? [];
-        setTotalTransactionPages(res?.totalPages && res.totalPages > 0 ? res.totalPages : 1);
+        const list: WalletTransactionItem[] = res?.data;
+        setTotalTransactionPages(res.totalPages && res.totalPages > 0 ? res.totalPages : 1);
 
         const formatted = list.map((tx) => ({
           id: tx.transactionId,
@@ -168,7 +171,7 @@ const FarmerWalletPage = () => {
     {
       key: 'name',
       header: 'Package Name',
-      accessor: (row) => <span className="text-[#1e1e1e] font-normal">{row.name}</span>,
+      accessor: (row) => <PackageNameCell name={row.name} />,
     },
     {
       key: 'totalCost',
@@ -219,12 +222,17 @@ const FarmerWalletPage = () => {
           }}
           className="inline-flex items-center gap-2 px-3 py-1.5 border border-[#E4E4E6] rounded-[10px] text-[13px] font-medium text-[#1e1e1e] hover:bg-[#F4F4F5] transition-colors"
         >
-          <Payment_1_Icon color='#686868' className="w-4 h-4 text-[#686868]" />
+          <Payment1Icon color='#686868' className="w-4 h-4 text-[#686868]" />
           Record Repayment
         </button>
       ),
     },
   ];
+  const TAB_LABELS: Record<'wallets' | 'obligations' | 'history', string> = {
+    wallets: 'Wallets',
+    obligations: 'Input Obligations',
+    history: 'Transaction History',
+  };
 
   return (
     <div className="w-full">
@@ -267,21 +275,21 @@ const FarmerWalletPage = () => {
             <StatCard
               title="Total Wallet Balance"
               value={`₦${totalBalance.toLocaleString('en-NG')}`}
-              icon={<Wallet_02_Icon color="#AC7F5E" className="w-4 h-4 text-[#686868]" />}
+              icon={<Wallet02Icon color="#AC7F5E" className="w-4 h-4 text-[#686868]" />}
               icon_bg_color="bg-[#F6EFEA]"
               footer={<span className="text-[#686868] text-[13px]">Across all wallets</span>}
             />
             <StatCard
               title="Outstanding Input Debt"
               value={`₦${outstandingDebt.toLocaleString('en-NG')}`}
-              icon={<Invoice_01_Icon color="#2E5A6B" className="w-4 h-4 text-[#686868]" />}
+              icon={<Invoice01Icon color="#2E5A6B" className="w-4 h-4 text-[#686868]" />}
               icon_bg_color="bg-[#EAF3F6]"
               footer={<span className="text-[#686868] text-[13px]">Outstanding balance from packages</span>}
             />
             <StatCard
               title="Next Repayment Due"
               value={`₦${nextRepayment.toLocaleString('en-NG')}`}
-              icon={<Calendar_05_Icon color="#5C2E6B" className="w-4 h-4 text-[#686868]" />}
+              icon={<Calendar05Icon color="#5C2E6B" className="w-4 h-4 text-[#686868]" />}
               icon_bg_color="bg-[#F3EAF6]"
               footer={<span className="text-[#686868] text-[13px]">Scheduled automatic deduction</span>}
             />
@@ -294,16 +302,13 @@ const FarmerWalletPage = () => {
                   key={tab}
                   type="button"
                   onClick={() => setActiveTab(tab)}
-                  className={`px-4 py-5 text-[13px] font-medium border-b-2 transition-colors ${activeTab === tab
-                    ? 'border-[#059669] text-[#059669]'
-                    : 'border-transparent text-[#686868] hover:text-[#1e1e1e]'
-                    }`}
+                  className={`px-4 py-5 text-[13px] font-medium border-b-2 transition-colors ${
+                    activeTab === tab
+                      ? 'border-[#059669] text-[#059669]'
+                      : 'border-transparent text-[#686868] hover:text-[#1e1e1e]'
+                  }`}
                 >
-                  {tab === 'wallets'
-                    ? 'Wallets'
-                    : tab === 'obligations'
-                      ? 'Input Obligations'
-                      : 'Transaction History'}
+                  {TAB_LABELS[tab]}
                 </button>
               ))}
             </div>
