@@ -1,6 +1,6 @@
 /* eslint-disable @typescript-eslint/no-unnecessary-condition */
 /* eslint-disable jsx-a11y/click-events-have-key-events */
-import { ChevronDown, Lock, Repeat } from 'lucide-react';
+import { ChevronDown, Lock } from 'lucide-react';
 import { useCallback, useLayoutEffect, useState } from 'react';
 import toast from 'react-hot-toast';
 import { useNavigate } from 'react-router-dom';

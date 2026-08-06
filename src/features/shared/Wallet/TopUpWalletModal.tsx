@@ -1,13 +1,19 @@
 /* eslint-disable @typescript-eslint/no-unnecessary-condition */
 /* eslint-disable jsx-a11y/click-events-have-key-events */
-import { CheckCircle2, ChevronDown, Copy, Hash, Landmark, Pencil, Wallet } from 'lucide-react';
+import { CheckCircle2, ChevronDown, Copy} from 'lucide-react';
 import { useCallback, useLayoutEffect, useState } from 'react';
 import toast from 'react-hot-toast';
+import { useSelector } from 'react-redux';
 import { useNavigate } from 'react-router-dom';
 
 import { Wallet_Stack_Icon, Pencil_Edit_02_Icon, Hash_Icon } from '@/components/iconSvgs';
 import Modal from '@/components/ui/modal';
 import {AgentWalletListItem} from '@/services/agent/type';
+import { sharedApis } from '@/services/shared';
+import { InitiateTopUpResponse, UserProfileResponse } from '@/services/shared/type';
+import { selectUser } from '@/states/slices/authReducer';
+import { selectBusinessCode } from '@/states/slices/businessReducer';
+import { formatCurrency } from '@/utils/currency';
 
 /* ------------------------------------------------------------------ */
 /*  Types                                                              */
@@ -15,115 +21,14 @@ import {AgentWalletListItem} from '@/services/agent/type';
 
 export type TopUpPaymentMethod = 'BANK_TRANSFER' | 'USSD';
 
-/**
- * Minimal shape this modal needs to know about a wallet. Map your real
- * `AgentWalletListItem` (or whatever list you already fetch) into this
- * shape when passing it in as the `wallets` prop.
- */
-export interface TopUpWalletOption {
-  code: number;
-  name: string;
-  /** Current balance, used to compute the simulated new balance after top up. */
-  balance?: number;
-}
-
-interface InitiateTopUpPayload {
-  walletCode: number;
-  amount: number;
-  paymentMethod: TopUpPaymentMethod;
-}
-
-interface InitiateTopUpResponse {
-  reference: string;
-  processingFee: number;
-  paymentMethod: TopUpPaymentMethod;
-  // USSD branch
-  ussdCode?: string;
-  // Bank transfer branch
-  bankName?: string;
-  accountNumber?: string;
-  accountName?: string;
-  referenceCode?: string;
-}
-
-interface ConfirmTopUpResponse {
-  newBalance: number;
-  amountCredited: number;
-}
-
-/* ------------------------------------------------------------------ */
-/*  Mock API layer                                                     */
-/*                                                                      */
-/*  TODO(api): replace the bodies of these two functions with real      */
-/*  network calls once the top-up endpoints exist. Keep the function    */
-/*  signatures (and the shapes above) the same so nothing else in this  */
-/*  component has to change, e.g.:                                      */
-/*                                                                      */
-/*    initiateTopUp: (payload) =>                                       */
-/*      walletTopUpApis.initiate(                                       */
-/*        { businessCode, organizationCode, userId },                   */
-/*        payload,                                                      */
-/*      ).then((res) => res.data)                                       */
-/*                                                                      */
-/*    confirmTopUp: (reference) =>                                      */
-/*      walletTopUpApis.confirm(                                        */
-/*        { businessCode, organizationCode, userId },                   */
-/*        reference,                                                    */
-/*      ).then((res) => res.data)                                       */
-/* ------------------------------------------------------------------ */
-
-const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
-
-// TODO: Mock fee calculation — replace once the backend returns an authoritative fee.
-function computeProcessingFee(amount: number): number {
-  if (!amount || amount <= 0) return 0;
-  return Math.min(500, Math.max(50, Math.round(amount * 0.004)));
-}
-
-const mockTopUpApis = {
-  initiateTopUp: async (payload: InitiateTopUpPayload): Promise<InitiateTopUpResponse> => {
-    await wait(900);
-    const reference = `TOPUP-${Date.now()}`;
-    const processingFee = computeProcessingFee(payload.amount);
-
-    if (payload.paymentMethod === 'USSD') {
-      return {
-        reference,
-        processingFee,
-        paymentMethod: 'USSD',
-        ussdCode: `*123000*${Math.round(payload.amount)}#`,
-      };
-    }
-
-    return {
-      reference,
-      processingFee,
-      paymentMethod: 'BANK_TRANSFER',
-      bankName: 'Wema Bank',
-      accountNumber: '8153489995',
-      accountName: 'Farmvest Wallet Ltd',
-      referenceCode: reference.slice(-7),
-    };
-  },
-
-  confirmTopUp: async (
-    _reference: string,
-    payload: { amount: number; currentBalance: number }
-  ): Promise<ConfirmTopUpResponse> => {
-    await wait(1200);
-    return {
-      newBalance: payload.currentBalance + payload.amount,
-      amountCredited: payload.amount,
-    };
-  },
-};
+// interface ConfirmTopUpResponse {
+//   newBalance: number;
+//   amountCredited: number;
+// }
 
 /* ------------------------------------------------------------------ */
 /*  Helpers                                                             */
 /* ------------------------------------------------------------------ */
-
-const formatCurrency = (value: number): string =>
-  `₦${value.toLocaleString('en-NG', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 
 const paymentMethodOptions: { code: TopUpPaymentMethod; name: string }[] = [
   { code: 'BANK_TRANSFER', name: 'Bank Transfer' },
@@ -163,17 +68,21 @@ const TopUpWalletModal = ({ isOpen, onClose, onSuccess, wallets, defaultWalletId
   const [walletCode, setWalletCode] = useState<number | null>(defaultWalletId ?? null);
   const [walletDropdownOpen, setWalletDropdownOpen] = useState(false);
   const [amount, setAmount] = useState('');
-  const [paymentMethod, setPaymentMethod] = useState<TopUpPaymentMethod | null>(null);
+  const [paymentMethod, setPaymentMethod] = useState<TopUpPaymentMethod | null>('USSD');
   const [paymentDropdownOpen, setPaymentDropdownOpen] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [topUpDetails, setTopUpDetails] = useState<InitiateTopUpResponse | null>(null);
-  const [successDetails, setSuccessDetails] = useState<ConfirmTopUpResponse | null>(null);
+  const [successDetails, setSuccessDetails] = useState<boolean | null>(null);//use bolean fro now, switch to ConfirmTopUpResponse type later
+  const [ussdRes, setUssdRes] = useState<string>('')
+  const bussinessCode = useSelector(selectBusinessCode) ?? (import.meta.env.VITE_BSCD as string | undefined) ?? '';
+  const user = useSelector(selectUser);
 
   const isWalletLocked = !!defaultWalletId;
   const selectedWallet = wallets.find((w) => w.id === walletCode) ?? null;
   const selectedPaymentMethod = paymentMethodOptions.find((p) => p.code === paymentMethod) ?? null;
   const amountNumber = Number(amount.replace(/,/g, '')) || 0;
-  const processingFee = topUpDetails?.processingFee ?? computeProcessingFee(amountNumber);
+  // const processingFee = topUpDetails?.processingFee ?? computeProcessingFee(amountNumber);
+  const processingFee = 0;//pending processing fee verification
   const total = amountNumber + processingFee;
 
   const reset = useCallback(() => {
@@ -181,7 +90,7 @@ const TopUpWalletModal = ({ isOpen, onClose, onSuccess, wallets, defaultWalletId
     setWalletCode(defaultWalletId ?? null);
     setWalletDropdownOpen(false);
     setAmount('');
-    setPaymentMethod(null);
+    setPaymentMethod('USSD');
     setPaymentDropdownOpen(false);
     setSubmitting(false);
     setTopUpDetails(null);
@@ -201,16 +110,34 @@ const TopUpWalletModal = ({ isOpen, onClose, onSuccess, wallets, defaultWalletId
 
   const canContinueStep1 = !!walletCode && amountNumber > 0 && !!paymentMethod;
 
+
   const handleProceedToPayment = async () => {
     if (!selectedWallet || !paymentMethod) return;
     setSubmitting(true);
     try {
-      const res = await mockTopUpApis.initiateTopUp({
-        walletCode: selectedWallet.id,
-        amount: amountNumber,
-        paymentMethod,
+      const res = await sharedApis.initiateTopup({
+        params: {
+          businessCode: bussinessCode,
+          userId: user?.id ?? '',
+        },
+        payload: {
+          userWalletId: selectedWallet.id,
+          amount: amountNumber,
+          walletProviderCode: selectedWallet.providerName, // e.g. "Momo"
+          description: 'Top up wallet',
+          email: user?.email ?? '',
+          phoneNumber: user?.phone_number ?? '',
+        },
       });
-      setTopUpDetails(res);
+
+      // Extract the string after "Dial " from res.data.message
+      const fullMessage = res.data?.message ?? '';
+      const extractedUssd = fullMessage.startsWith('Dial ')
+        ? fullMessage.slice(5)
+        : fullMessage;
+
+      setUssdRes(extractedUssd);
+      setTopUpDetails(res.data);
       setStep(3);
     } catch (error) {
       console.error('Initiate top up error:', error);
@@ -224,12 +151,23 @@ const TopUpWalletModal = ({ isOpen, onClose, onSuccess, wallets, defaultWalletId
     if (!topUpDetails || !selectedWallet) return;
     setSubmitting(true);
     try {
-      const res = await mockTopUpApis.confirmTopUp(topUpDetails.reference, {
-        amount: amountNumber,
-        currentBalance: selectedWallet.walletBalance ?? 0,
+      // Get the reference from the initiateTopup response payload structure
+      const reference =
+        topUpDetails?.providerReference ??
+        topUpDetails?.data?.transactionReference;
+
+      const res = await sharedApis.completeTransaction({
+        businessCode: 'AGROVESTO', // Replace with your state/context business code
+        reference: reference,
+        walletProviderCode: selectedWallet.providerName ?? '',
       });
-      setSuccessDetails(res);
-      setStep(4);
+
+      if (res.succeeded && res.data) {
+        setSuccessDetails(res.data);
+        setStep(4);
+      } else {
+        toast.error(res.message || 'Payment completion pending or failed.');
+      }
     } catch (error) {
       console.error('Confirm top up error:', error);
       toast.error("We couldn't confirm this payment. Please try again.");
@@ -313,7 +251,7 @@ const TopUpWalletModal = ({ isOpen, onClose, onSuccess, wallets, defaultWalletId
                   />
                 </div>
 
-                <div>
+                {/* <div>
                   <label className="block text-[#686868] text-[13px] font-medium mb-2">Payment Method</label>
                   <div className="relative">
                     <button
@@ -348,7 +286,7 @@ const TopUpWalletModal = ({ isOpen, onClose, onSuccess, wallets, defaultWalletId
                       </ul>
                     )}
                   </div>
-                </div>
+                </div> */}
               </div>
               <div className="flex gap-2 mt-6">
                 <button
@@ -433,7 +371,7 @@ const TopUpWalletModal = ({ isOpen, onClose, onSuccess, wallets, defaultWalletId
             </>
           )}
 
-          {step === 3 && topUpDetails?.paymentMethod === 'USSD' && (
+          {step === 3 && topUpDetails && (
             <>
               <div className="flex flex-col items-center py-6 gap-1">
                 <div className="p-1 bg-[#22FFB90D] rounded-2xl mb-2">
@@ -449,10 +387,10 @@ const TopUpWalletModal = ({ isOpen, onClose, onSuccess, wallets, defaultWalletId
               <div className="bg-[#FCFCFC] -mx-4 p-4">
                 <button
                   type="button"
-                  onClick={() => void copyToClipboard(topUpDetails.ussdCode ?? '', 'USSD code')}
+                  onClick={() => void copyToClipboard(ussdRes, 'USSD code')}
                   className="w-full flex items-center justify-center gap-2 px-4 py-4 border border-[#e4e4e6] rounded-[12px] bg-white text-[#1e1e1e] text-[18px] font-semibold tracking-wide"
                 >
-                  {topUpDetails.ussdCode}
+                  {ussdRes ?? '--'}
                   <Copy className="w-4 h-4 text-[#686868]" />
                 </button>
               </div>
@@ -476,7 +414,7 @@ const TopUpWalletModal = ({ isOpen, onClose, onSuccess, wallets, defaultWalletId
             </>
           )}
 
-          {step === 3 && topUpDetails?.paymentMethod === 'BANK_TRANSFER' && (
+          {/* {step === 3 && topUpDetails?.paymentMethod === 'BANK_TRANSFER' && (
             <>
               <div className="flex flex-col items-center py-6 gap-1">
                 <div className="p-1 bg-[#22FFB90D] rounded-2xl mb-2">
@@ -531,7 +469,7 @@ const TopUpWalletModal = ({ isOpen, onClose, onSuccess, wallets, defaultWalletId
                 </button>
               </div>
             </>
-          )}
+          )} */}
         </div>
       </Modal>
 
@@ -553,7 +491,7 @@ const TopUpWalletModal = ({ isOpen, onClose, onSuccess, wallets, defaultWalletId
                 <h2 className="text-[16px] font-semibold leading-[1.2] text-[#1e1e1e]">Created Successfully</h2>
                 <p className="text-[13px] font-normal leading-[1.2] text-[#686868]">
                   {successDetails
-                    ? `${formatCurrency(successDetails.amountCredited)} has been credited to your ${
+                    ? `${amount} has been credited to your ${
                         selectedWallet?.providerName ?? 'wallet'
                       }.`
                     : 'Wallet funded successfully'}
@@ -568,7 +506,7 @@ const TopUpWalletModal = ({ isOpen, onClose, onSuccess, wallets, defaultWalletId
                 <div className="flex w-full items-center justify-between gap-3">
                   <span className="shrink-0 text-[#686868]">New Balance</span>
                   <span className="min-w-0 text-right font-normal text-[#1e1e1e]">
-                    {successDetails ? formatCurrency(successDetails.newBalance) : '—'}
+                    {/* {successDetails ? formatCurrency(successDetails.newBalance) : '—'} */}
                   </span>
                 </div>
               </div>

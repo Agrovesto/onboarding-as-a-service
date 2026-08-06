@@ -101,17 +101,26 @@ function PinBoxes({ value, onChange, ariaLabel }: PinBoxesProps) {
           const char = value[i];
           const isRevealed = i === revealIndex && char !== undefined;
           const isActive = isFocused && i === activeIndex;
+
+          // Resolve border styling without nesting ternaries
+          let borderClass = 'border-[#e4e4e6]';
+          if (isActive) {
+            borderClass = 'border-[#059669] ring-2 ring-[#059669]/30';
+          } else if (char !== undefined) {
+            borderClass = 'border-[#059669]';
+          }
+
+          let displayValue = '';
+          if (char !== undefined) {
+            displayValue = isRevealed ? char : '•';
+          }
+
           return (
             <div
               key={i}
-              className={`flex h-12 w-12 items-center justify-center rounded-[12px] border text-[16px] font-medium text-[#1e1e1e] transition-shadow ${isActive
-                ? 'border-[#059669] ring-2 ring-[#059669]/30'
-                : char !== undefined
-                  ? 'border-[#059669]'
-                  : 'border-[#e4e4e6]'
-                }`}
+              className={`flex h-12 w-12 items-center justify-center rounded-[12px] border text-[16px] font-medium text-[#1e1e1e] transition-shadow ${borderClass}`}
             >
-              {char !== undefined ? (isRevealed ? char : '•') : ''}
+              {displayValue}
             </div>
           );
         })}
@@ -381,9 +390,9 @@ const CreateWalletModal = ({ isOpen, onClose, onSuccess }: CreateWalletModalProp
               <div className="flex flex-col items-center py-6 gap-1">
                 <div className="bg-white border-[1.3px] rounded-2xl overflow-hidden drop-shadow-[0px_1px_4px_2px_rgba(0,0,0,0.02)]">
                   {
-                    getWalletProviderIconSrc(provider?.name || '') ?
+                    getWalletProviderIconSrc(provider?.name ?? '') ?
                       <img
-                        src={getWalletProviderIconSrc(provider?.name || '') || ''}
+                        src={getWalletProviderIconSrc(provider?.name ?? '') ?? ''}
                         alt={provider?.name || ''}
                         className="w-16 h-16 object-contain"
                       />

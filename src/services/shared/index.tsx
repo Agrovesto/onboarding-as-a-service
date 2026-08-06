@@ -7,7 +7,7 @@ import {
 } from "../admin/agents/types";
 import { ApiResponse } from "../admin/warehouses/types";
 
-import { CreateWalletPayload, FarmerCredit, FarmerDetailDto, GetInputFinancingCategoriesResponse, NINVerificationResponse, NameEnquiryResponse, NinValidationResult, WalletProviderResponse, WalletTransactionsResponse, WalletsResponse } from "./type";
+import { CreateWalletPayload, FarmerCredit, FarmerDetailDto, GetInputFinancingCategoriesResponse, InitiateTopUpResponse, NINVerificationResponse, NameEnquiryResponse, NinValidationResult, UserProfileResponse, WalletProviderResponse, WalletTransactionsResponse, WalletsResponse } from "./type";
 
 import { API } from "@/config";
 
@@ -77,7 +77,7 @@ export const sharedApis = {
     };
   },
   userProfile: async (params: { userId: string }) => {
-    const response = await API.get<ApiResponse<any>>(
+    const response = await API.get<ApiResponse<UserProfileResponse>>(
       `api/business/user-profile?userId=${params.userId}`
     );
     return response.data;
@@ -100,6 +100,33 @@ export const sharedApis = {
     
     const response = await API.get<BankResponse>(
       `/api/bank?env=${encodeURIComponent(env)}&businessCode=${encodeURIComponent(businessCode)}`
+    );
+    return response.data;
+  },
+
+  walletWithdraw: async (
+    params: {
+      businessCodeCode: string;
+      env?: string;
+      UserId: string;
+    },
+    payload: {
+      UserWalletId: string;
+      Amount: number;
+      WalletProviderCode: string;
+      Description: string;
+      RecipientAccount: string;
+      RecipientName: string;
+      TransactionPin: string;
+    }
+
+  ) => {
+    const env = params.env ?? (import.meta.env.VITE_DEMO as string | undefined) ?? '';
+    const response = await API.post<ApiResponse<any>>(
+      `/api/v2/wallet/wallet-withdraw?businessCodeCode=${encodeURIComponent(
+        params.businessCodeCode
+      )}&env=${env}&UserId=${encodeURIComponent(params.UserId)}`,
+      payload
     );
     return response.data;
   },
@@ -259,6 +286,7 @@ export const sharedApis = {
     /** yyyy-mm-dd */
     dateTo?: string;
     search?: string;
+    reference?: string;
   }): Promise<WalletTransactionsResponse> => {
     const query = new URLSearchParams({
       businessCode: params.businessCode,
@@ -304,7 +332,52 @@ export const sharedApis = {
     return response.data as Blob;
   },
 
-  
+  initiateTopup: async ({
+    params,
+    payload,
+  }: {
+    params: {
+      businessCode: string;
+      userId: string;
+      env?: string;
+    };
+    payload: {
+      userWalletId: number;
+      amount: number;
+      walletProviderCode: string;
+      description?: string;
+      email?: string;
+      phoneNumber?: string;
+    };
+  }) => {
+    const env = params.env ?? (import.meta.env.VITE_DEMO as string | undefined) ?? '';
+    const response = await API.post<ApiResponse<InitiateTopUpResponse>>(
+      `/api/v2/farmer/wallet-topup?businessCode=${encodeURIComponent(
+        params.businessCode
+      )}&UserId=${encodeURIComponent(params.userId)}&env=${encodeURIComponent(env)}`,
+      payload
+    );
+    return response.data;
+  },
+
+  completeTransaction: async (params: {
+    businessCode: string;
+    reference: string;
+    walletProviderCode: string;
+    env?: string;
+  }) => {
+    const env = params.env ?? (import.meta.env.VITE_DEMO as string | undefined) ?? '';
+    const response = await API.get<ApiResponse<boolean>>(
+      `/api/v2/wallet/complete-payment?businessCode=${encodeURIComponent(
+        params.businessCode
+      )}&reference=${encodeURIComponent(
+        params.reference
+      )}&env=${encodeURIComponent(env)}&walletProviderCode=${encodeURIComponent(
+        params.walletProviderCode
+      )}`
+    );
+    return response.data;
+  },
 
   /*-------------------------------------------------------------*/
 
