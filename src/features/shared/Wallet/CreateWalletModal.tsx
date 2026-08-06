@@ -1,6 +1,6 @@
 /* eslint-disable @typescript-eslint/no-unnecessary-condition */
 /* eslint-disable jsx-a11y/click-events-have-key-events */
-import { CheckCircle2, ChevronDown } from 'lucide-react';
+import { CheckCircle2, ChevronDown, Loader2, Smartphone } from 'lucide-react';
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import toast from 'react-hot-toast';
 import { useSelector } from 'react-redux';
@@ -11,11 +11,12 @@ import { Wallet_Stack_Icon, Pencil_Edit_02_Icon, Wallet_02_Icon } from '@/compon
 import Modal from '@/components/ui/modal';
 import type { CreateFarmerWalletPayload } from '@/services/farmer/type';
 import { sharedApis } from '@/services/shared';
-import { WalletProvider } from '@/services/shared/type';
+import { UserProfileResponse, WalletProvider } from '@/services/shared/type';
 import { selectActiveOrganizationCode, selectUser } from '@/states/slices/authReducer';
 import { selectBusinessCode } from '@/states/slices/businessReducer';
 import { getNinValidationMessage, isNinBvnComplete, normalizeNinBvnInput, sanitizeNinBvnDigits } from '@/utils/ninBvn';
 import { isValidNigerianPhone } from '@/utils/phone';
+import { walletTypeDisplayName, getWalletProviderIconSrc } from '@/utils/wallets';
 
 
 function formatCreateWalletError(error: unknown): string {
@@ -39,8 +40,19 @@ function formatCreateWalletError(error: unknown): string {
   return 'Failed to create wallet. Please try again.';
 }
 
+/** Pulls a `succeeded` flag + `message` off a loosely-typed API envelope. */
+function readApiEnvelope(res: unknown): { succeeded: boolean; message?: string } {
+  const body = res as { succeeded?: boolean; message?: string; data?: { isValid?: boolean; valid?: boolean } } | undefined;
+  const dataValidity = body?.data?.isValid ?? body?.data?.valid;
+  const succeeded = typeof dataValidity === 'boolean' ? dataValidity : body?.succeeded !== false;
+  return { succeeded, message: body?.message };
+}
+
 const PIN_LENGTH = 4;
 const PIN_REVEAL_MS = 500;
+const OTP_LENGTH = 6;
+
+type VerificationStatus = 'idle' | 'verifying' | 'verified' | 'invalid';
 
 interface PinBoxesProps {
   value: string;
@@ -100,23 +112,110 @@ function PinBoxes({ value, onChange, ariaLabel }: PinBoxesProps) {
           const char = value[i];
           const isRevealed = i === revealIndex && char !== undefined;
           const isActive = isFocused && i === activeIndex;
+
+          // Resolve border styling without nesting ternaries
+          let borderClass = 'border-[#e4e4e6]';
+          if (isActive) {
+            borderClass = 'border-[#059669] ring-2 ring-[#059669]/30';
+          } else if (char !== undefined) {
+            borderClass = 'border-[#059669]';
+          }
+
+          let displayValue = '';
+          if (char !== undefined) {
+            displayValue = isRevealed ? char : '•';
+          }
+
           return (
             <div
               key={i}
-              className={`flex h-12 w-12 items-center justify-center rounded-[12px] border text-[16px] font-medium text-[#1e1e1e] transition-shadow ${isActive
-                ? 'border-[#059669] ring-2 ring-[#059669]/30'
-                : char !== undefined
-                  ? 'border-[#059669]'
-                  : 'border-[#e4e4e6]'
-                }`}
+              className={`flex h-12 w-12 items-center justify-center rounded-[12px] border text-[16px] font-medium text-[#1e1e1e] transition-shadow ${borderClass}`}
             >
-              {char !== undefined ? (isRevealed ? char : '•') : ''}
+              {displayValue}
             </div>
           );
         })}
       </div>
     </div>
   );
+}
+
+interface OtpBoxesProps {
+  value: string;
+  onChange: (value: string) => void;
+  ariaLabel: string;
+}
+
+/** 6-digit OTP input rendered as individual boxes (digits stay visible, unlike PinBoxes). */
+function OtpBoxes({ value, onChange, ariaLabel }: OtpBoxesProps) {
+  const [isFocused, setIsFocused] = useState(false);
+  const activeIndex = Math.min(value.length, OTP_LENGTH - 1);
+
+  const handleChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const digits = e.target.value.replace(/\D/g, '').slice(0, OTP_LENGTH);
+    onChange(digits);
+  };
+
+  return (
+    <div className="relative w-full">
+      <input
+        type="text"
+        inputMode="numeric"
+        autoComplete="one-time-code"
+        value={value}
+        onChange={handleChange}
+        onFocus={() => setIsFocused(true)}
+        onBlur={() => setIsFocused(false)}
+        maxLength={OTP_LENGTH}
+        aria-label={ariaLabel}
+        className="absolute inset-0 h-full w-full cursor-text opacity-0"
+      />
+      <div className="pointer-events-none grid grid-cols-6 gap-2">
+        {Array.from({ length: OTP_LENGTH }).map((_, i) => {
+          const char = value[i];
+          const isActive = isFocused && i === activeIndex;
+
+          let borderClass = 'border-[#e4e4e6]';
+          if (isActive) {
+            borderClass = 'border-[#059669] ring-2 ring-[#059669]/30';
+          } else if (char !== undefined) {
+            borderClass = 'border-[#059669]';
+          }
+
+          return (
+            <div
+              key={i}
+              className={`flex h-12 items-center justify-center rounded-[12px] border text-[16px] font-medium text-[#1e1e1e] transition-shadow ${borderClass}`}
+            >
+              {char ?? ''}
+            </div>
+          );
+        })}
+      </div>
+    </div>
+  );
+}
+
+/** Small inline status line shown under an NIN/BVN field while it verifies. */
+function VerificationStatusLine({ status }: { status: VerificationStatus }) {
+  if (status === 'verifying') {
+    return (
+      <p className="mt-1.5 flex items-center gap-1.5 text-[12px] text-[#686868]">
+        <Loader2 className="h-3 w-3 animate-spin" /> Verifying…
+      </p>
+    );
+  }
+  if (status === 'verified') {
+    return (
+      <p className="mt-1.5 flex items-center gap-1.5 text-[12px] text-[#059669]">
+        <CheckCircle2 className="h-3 w-3" /> Verified
+      </p>
+    );
+  }
+  if (status === 'invalid') {
+    return <p className="mt-1.5 text-[12px] text-red-500">Could not verify. Please check and try again.</p>;
+  }
+  return null;
 }
 
 interface CreateWalletModalProps {
@@ -127,7 +226,7 @@ interface CreateWalletModalProps {
 
 const CreateWalletModal = ({ isOpen, onClose, onSuccess }: CreateWalletModalProps) => {
   const navigate = useNavigate();
-  const businessCode = useSelector(selectBusinessCode);
+  const businessCode = useSelector(selectBusinessCode) ?? (import.meta.env.VITE_BSCD as string | undefined) ?? '';
   const user = useSelector(selectUser);
   const organizationCode = useSelector(selectActiveOrganizationCode);
 
@@ -137,6 +236,7 @@ const CreateWalletModal = ({ isOpen, onClose, onSuccess }: CreateWalletModalProp
   const [phone, setPhone] = useState('');
   const [fullName, setFullName] = useState('');
   const [nin, setNin] = useState('');
+  const [bvn, setBvn] = useState('');
   const [dob, setDob] = useState('');
   const [transactionPin, setTransactionPin] = useState('');
   const [confirmPin, setConfirmPin] = useState('');
@@ -145,49 +245,35 @@ const CreateWalletModal = ({ isOpen, onClose, onSuccess }: CreateWalletModalProp
   const [successDetails, setSuccessDetails] = useState<{ accountName?: string; walletAccountNumber?: string } | null>(null);
   const [walletProviders, setWalletProviders] = useState<WalletProvider[]>([]);
   const [isSuccessModalOpen, setIsSuccessModalOpen] = useState(false);
+  const [userProfile, setUserProfile] = useState<UserProfileResponse | null>(null);
 
-  const bizCode = businessCode ?? import.meta.env.VITE_BSCD ?? '';
+  // NIN / BVN inline verification
+  const [ninVerification, setNinVerification] = useState<VerificationStatus>('idle');
+  const [bvnVerification, setBvnVerification] = useState<VerificationStatus>('idle');
 
-  // Helper function to return the matching image src based on provider type
-  function getWalletProviderIconSrc(walletType: string): string | null {
-    const type = walletType?.toUpperCase() ?? '';
-    switch (type) {
-      case 'MOMO':
-        return Provider_Icon_Momo;
-      case 'PAGA':
-        return Provider_Icon_Paga;
-      case 'OPAY':
-        return Provider_Icon_Opay;
-      case 'PALMPAY':
-        return Provider_Icon_Palmpay;
-      case 'ETRANSACT'://!to account for potential name mismatch
-        return Provider_Icon_Etranzact;
-      default:
-        return null;
-    }
-  }
+  // Phone verification + OTP modal
+  const [phoneVerified, setPhoneVerified] = useState(false);
+  const [sendingOtp, setSendingOtp] = useState(false);
+  const [otpModalOpen, setOtpModalOpen] = useState(false);
+  const [otpValue, setOtpValue] = useState('');
+  const [verifyingOtp, setVerifyingOtp] = useState(false);
+  const [resendingOtp, setResendingOtp] = useState(false);
 
-  function walletTypeDisplayName(walletType: string): string {
-    const map: Record<string, string> = {
-      MTN_MOMO: 'MoMo',
-      PAGA: 'Paga',
-      OPAY: 'Opay',
-      PALMPAY: 'Palmpay',
-      ETRANSACT: 'Etranzact',
-      FLUTTERWAVE: 'Flutterwave Wallet',
-    };
-    return map[walletType?.toUpperCase() ?? ''] ?? walletType ?? 'Wallet';
-  }
-
+  const isEtranzactProvider = ((): boolean => {
+    if (!provider) return false;
+    const code = provider.code?.toUpperCase() ?? '';
+    const name = provider.name?.toUpperCase() ?? '';
+    return code.includes('ETRANZACT') || code.includes('ETRANSACT') || name.includes('ETRANZACT') || name.includes('ETRANSACT');
+  })();
 
   useEffect(() => {
     const loadProviders = async () => {
-      if (!bizCode) {
+      if (!businessCode) {
         setWalletProviders([]);
         return;
       }
       try {
-        const res = await sharedApis.getWalletProviders({ businessCode: bizCode });
+        const res = await sharedApis.getWalletProviders({ businessCode: businessCode });
         const list = res.data?.map((item) => item.walletProvider) ?? [];
         setWalletProviders(Array.isArray(list) ? list : []);
       } catch (error) {
@@ -196,8 +282,94 @@ const CreateWalletModal = ({ isOpen, onClose, onSuccess }: CreateWalletModalProp
         setWalletProviders([]);
       }
     };
+
+    const loadProfile = async () => {
+      if (!businessCode) {
+        setUserProfile(null);
+        return;
+      }
+      try {
+        const res = await sharedApis.getUserProfile({ userId: user?.id ?? '' });
+        const profile = res.data ?? null;
+        setUserProfile(profile);
+        if (profile?.phone) setPhone(profile.phone);
+        if (profile?.name) setFullName(profile.name);
+        if (profile?.nin) setNin(profile.nin);
+        if (profile?.bvn) setBvn(profile.bvn);
+        setPhoneVerified(Boolean(profile?.isPhoneVerified));
+      } catch (error) {
+        console.error('Fetch profile error:', error);
+        toast.error('Failed to fetch profile. Please try again.');
+        setUserProfile(null);
+      }
+    };
+    void loadProfile();
     void loadProviders();
-  }, [bizCode]);
+  }, [businessCode, user?.id]);
+
+  // Verify NIN automatically once it reaches 11 valid digits.
+  useEffect(() => {
+    if (!isNinBvnComplete(nin)) {
+      setNinVerification('idle');
+      return;
+    }
+    let cancelled = false;
+    const verify = async () => {
+      setNinVerification('verifying');
+      try {
+        const res = await sharedApis.verifyProfileNin({
+          userId: user?.id ?? '',
+          businessCode,
+          number: normalizeNinBvnInput(nin),
+        });
+        const { succeeded, message } = readApiEnvelope(res);
+        if (cancelled) return;
+        setNinVerification(succeeded ? 'verified' : 'invalid');
+        if (!succeeded) toast.error(message ?? 'NIN could not be verified.');
+      } catch (error) {
+        if (cancelled) return;
+        setNinVerification('invalid');
+        toast.error(formatCreateWalletError(error));
+      }
+    };
+    void verify();
+    return () => {
+      cancelled = true;
+    };
+     
+  }, [nin, businessCode, user?.id]);
+
+  // Verify BVN automatically once it reaches 11 valid digits (Etranzact providers only).
+  useEffect(() => {
+    if (!isEtranzactProvider || !isNinBvnComplete(bvn)) {
+      setBvnVerification('idle');
+      return;
+    }
+    let cancelled = false;
+    const verify = async () => {
+      setBvnVerification('verifying');
+      try {
+        const res = await sharedApis.verifyProfileBvn({
+          userId: user?.id ?? '',
+          businessCode,
+          number: normalizeNinBvnInput(bvn),
+        });
+        const { succeeded, message } = readApiEnvelope(res);
+        if (cancelled) return;
+        setBvnVerification(succeeded ? 'verified' : 'invalid');
+        if (!succeeded) toast.error(message ?? 'BVN could not be verified.');
+      } catch (error) {
+        if (cancelled) return;
+        setBvnVerification('invalid');
+        toast.error(formatCreateWalletError(error));
+      }
+    };
+    void verify();
+    return () => {
+      cancelled = true;
+    };
+     
+  }, [bvn, isEtranzactProvider, businessCode, user?.id]);
 
   const reset = useCallback(() => {
     setIsSuccessModalOpen(false);
@@ -206,6 +378,7 @@ const CreateWalletModal = ({ isOpen, onClose, onSuccess }: CreateWalletModalProp
     setPhone('');
     setFullName('');
     setNin('');
+    setBvn('');
     setDob('');
     setTransactionPin('');
     setConfirmPin('');
@@ -213,6 +386,14 @@ const CreateWalletModal = ({ isOpen, onClose, onSuccess }: CreateWalletModalProp
     setSubmitting(false);
     setSuccessDetails(null);
     setProviderDropdownOpen(false);
+    setNinVerification('idle');
+    setBvnVerification('idle');
+    setPhoneVerified(false);
+    setSendingOtp(false);
+    setOtpModalOpen(false);
+    setOtpValue('');
+    setVerifyingOtp(false);
+    setResendingOtp(false);
   }, []);
 
   /** Close the create drawer only (used after successful create so success modal keeps form state). */
@@ -228,6 +409,11 @@ const CreateWalletModal = ({ isOpen, onClose, onSuccess }: CreateWalletModalProp
   useLayoutEffect(() => {
     if (isOpen) {
       reset();
+      if (userProfile?.phone) setPhone(userProfile.phone);
+      if (userProfile?.name) setFullName(userProfile.name);
+      if (userProfile?.nin) setNin(userProfile.nin);
+      if (userProfile?.bvn) setBvn(userProfile.bvn);
+      setPhoneVerified(Boolean(userProfile?.isPhoneVerified));
     }
   }, [isOpen, reset]);
 
@@ -235,22 +421,99 @@ const CreateWalletModal = ({ isOpen, onClose, onSuccess }: CreateWalletModalProp
   const pinOk = /^\d{4}$/.test(transactionPin.trim());
   const pinsMatch = pinOk && transactionPin.trim() === confirmPin.trim();
   const phoneOk = isValidNigerianPhone(phone);
-  // const canContinueStep2 =
-  //   phone.trim().length > 0 &&
-  //   fullName.trim().length > 0 &&
-  //   isNinBvnComplete(nin) &&
-  //   dob.trim().length > 0;
+  const bvnOk = !isEtranzactProvider || isNinBvnComplete(bvn);
+
   const canContinueStep2 =
     phoneOk &&
     fullName.trim().length > 0 &&
     isNinBvnComplete(nin) &&
+    ninVerification === 'verified' &&
+    bvnOk &&
+    (!isEtranzactProvider || bvnVerification === 'verified') &&
     dob.trim().length > 0 &&
     pinOk &&
     pinsMatch;
 
-  const maskNin = (value: string) => {
+  const maskNinOrBvn = (value: string) => {
     if (value.length < 4) return value;
     return `*******${value.slice(-3)}`;
+  };
+
+  const handlePhoneChange = (value: string) => {
+    setPhone(value);
+    // Editing away from the number already on file invalidates whatever verification we had.
+    setPhoneVerified(userProfile?.phone === value ? Boolean(userProfile?.isPhoneVerified) : false);
+  };
+
+  /** Continue from step 2: if the phone isn't verified yet, send an OTP and pause on the popup first. */
+  const handleContinueStep2 = async () => {
+    if (!canContinueStep2 || sendingOtp) return;
+
+    if (!phoneVerified) {
+      if (!user?.id) return;
+      setSendingOtp(true);
+      try {
+        const res = await sharedApis.requestPhoneOtp({
+          userId: user.id,
+          businessCode,
+          number: phone.trim(),
+        });
+        const { succeeded, message } = readApiEnvelope(res);
+        if (succeeded) {
+          setOtpValue('');
+          setOtpModalOpen(true);
+        } else {
+          toast.error(message ?? 'Failed to send verification code.');
+        }
+      } catch (error) {
+        toast.error(formatCreateWalletError(error));
+      } finally {
+        setSendingOtp(false);
+      }
+      return;
+    }
+
+    setStep(3);
+  };
+
+  const handleVerifyOtp = async () => {
+    if (!user?.id || otpValue.trim().length !== OTP_LENGTH || verifyingOtp) return;
+    setVerifyingOtp(true);
+    try {
+      const res = await sharedApis.verifyPhoneOtp({ code: otpValue.trim(), userId: user.id });
+      const { succeeded, message } = readApiEnvelope(res);
+      if (succeeded) {
+        setPhoneVerified(true);
+        setOtpModalOpen(false);
+        setOtpValue('');
+        toast.success('Phone number verified.');
+        setStep(3);
+      } else {
+        toast.error(message ?? 'Invalid verification code.');
+      }
+    } catch (error) {
+      toast.error(formatCreateWalletError(error));
+    } finally {
+      setVerifyingOtp(false);
+    }
+  };
+
+  const handleResendOtp = async () => {
+    if (!user?.id || resendingOtp) return;
+    setResendingOtp(true);
+    try {
+      const res = await sharedApis.resendOtp({ userId: user.id, businessCode, otpTarget: 1 });
+      const { succeeded, message } = readApiEnvelope(res);
+      if (succeeded) {
+        toast.success('Verification code resent.');
+      } else {
+        toast.error(message ?? 'Failed to resend code.');
+      }
+    } catch (error) {
+      toast.error(formatCreateWalletError(error));
+    } finally {
+      setResendingOtp(false);
+    }
   };
 
   const handleCreate = async () => {
@@ -260,20 +523,30 @@ const CreateWalletModal = ({ isOpen, onClose, onSuccess }: CreateWalletModalProp
       toast.error(ninErr);
       return;
     }
+
+    if (isEtranzactProvider) {
+      const bvnErr = getNinValidationMessage(bvn, true);
+      if (bvnErr) {
+        toast.error(`BVN: ${bvnErr}`);
+        return;
+      }
+    }
+
     setSubmitting(true);
     try {
-      const payload: CreateFarmerWalletPayload = {
+      const payload: CreateFarmerWalletPayload & { bvn?: string } = {
         walletProviderCode: provider.code,
         isDefault,
         phoneNumber: phone.trim(),
         fullName: fullName.trim(),
         nin: normalizeNinBvnInput(nin),
+        ...(isEtranzactProvider && { bvn: normalizeNinBvnInput(bvn) }),
         dob: dob.trim(),
         transactionPin: transactionPin.trim(),
       };
       const response = await sharedApis.createUserWallet(
         {
-          businessCode: bizCode,
+          businessCode: businessCode,
           organizationCode,
           userId: user.id,
         },
@@ -344,7 +617,7 @@ const CreateWalletModal = ({ isOpen, onClose, onSuccess }: CreateWalletModalProp
                     aria-haspopup="listbox"
                     aria-expanded={providerDropdownOpen}
                   >
-                    <span>{provider ? provider.name : 'Select Wallet Provider'}</span>
+                    <span className={provider ? 'text-[#1E1E1E]' : 'text-[#B9B9B9]'}>{provider ? provider.name : 'Select Wallet Provider'}</span>
                     <ChevronDown className="w-4 h-4 text-[#686868]" />
                   </button>
                   {providerDropdownOpen && (
@@ -395,9 +668,9 @@ const CreateWalletModal = ({ isOpen, onClose, onSuccess }: CreateWalletModalProp
               <div className="flex flex-col items-center py-6 gap-1">
                 <div className="bg-white border-[1.3px] rounded-2xl overflow-hidden drop-shadow-[0px_1px_4px_2px_rgba(0,0,0,0.02)]">
                   {
-                    getWalletProviderIconSrc(provider?.name || '') ?
+                    getWalletProviderIconSrc(provider?.name ?? '') ?
                       <img
-                        src={getWalletProviderIconSrc(provider?.name || '') || ''}
+                        src={getWalletProviderIconSrc(provider?.name ?? '') ?? ''}
                         alt={provider?.name || ''}
                         className="w-16 h-16 object-contain"
                       />
@@ -416,16 +689,35 @@ const CreateWalletModal = ({ isOpen, onClose, onSuccess }: CreateWalletModalProp
               </div>
               <div className="space-y-4 bg-[#FCFCFC] -mx-4 p-4">
                 <div>
-                  <label className="block text-[#686868] text-[13px] font-medium mb-2">Registered Phone Number</label>
+                  <div className="mb-2 flex items-center justify-between">
+                    <label className="block text-[#686868] text-[13px] font-medium">Registered Phone Number</label>
+                    <span
+                      className={`inline-flex items-center gap-1 text-[12px] font-medium ${phoneVerified ? 'text-[#059669]' : 'text-[#989898]'
+                        }`}
+                    >
+                      {phoneVerified ? (
+                        <>
+                          <CheckCircle2 className="h-3 w-3" /> Verified
+                        </>
+                      ) : (
+                        'Not verified'
+                      )}
+                    </span>
+                  </div>
                   <input
                     type="tel"
                     value={phone}
-                    onChange={(e) => setPhone(e.target.value)}
+                    onChange={(e) => handlePhoneChange(e.target.value)}
                     placeholder="e.g. 08012345678"
                     className="w-full px-4 py-3 border border-[#e4e4e6] rounded-[12px] text-[13px] text-[#1e1e1e] outline-none focus:border-[#059669] focus:ring-1 focus:ring-[#059669]"
                     aria-label="Phone number"
                   />
-                </div >
+                  {!phoneVerified && (
+                    <p className="mt-1.5 text-[12px] text-[#989898]">
+                      We&apos;ll send a code to this number when you continue.
+                    </p>
+                  )}
+                </div>
                 <div>
                   <label className="block text-[#686868] text-[13px] font-medium mb-2">Full Name</label>
                   <input
@@ -445,19 +737,37 @@ const CreateWalletModal = ({ isOpen, onClose, onSuccess }: CreateWalletModalProp
                     pattern="[0-9]*"
                     value={nin}
                     onChange={(e) => setNin(sanitizeNinBvnDigits(e.target.value))}
-
                     placeholder="11-digit NIN"
                     className="w-full px-4 py-3 border border-[#e4e4e6] rounded-[12px] text-[13px] text-[#1e1e1e] outline-none focus:border-[#059669] focus:ring-1 focus:ring-[#059669]"
                     aria-label="NIN"
                   />
+                  <VerificationStatusLine status={ninVerification} />
                 </div>
+                {isEtranzactProvider && (
+                  <div>
+                    <label className="block text-[#686868] text-[13px] font-medium mb-2">Bank Verification Number (BVN)</label>
+                    <input
+                      type="text"
+                      inputMode="numeric"
+                      pattern="[0-9]*"
+                      value={bvn}
+                      onChange={(e) => setBvn(sanitizeNinBvnDigits(e.target.value))}
+                      placeholder="11-digit BVN"
+                      className="w-full px-4 py-3 border border-[#e4e4e6] rounded-[12px] text-[13px] text-[#1e1e1e] outline-none focus:border-[#059669] focus:ring-1 focus:ring-[#059669]"
+                      aria-label="BVN"
+                    />
+                    <VerificationStatusLine status={bvnVerification} />
+                  </div>
+                )}
                 <div>
                   <label className="block text-[#686868] text-[13px] font-medium mb-2">Date of Birth</label>
                   <input
                     type="date"
                     value={dob}
                     onChange={(e) => setDob(e.target.value)}
-                    className="dob-input w-full px-4 py-3 border border-[#e4e4e6] rounded-[12px] text-[13px] text-[#1e1e1e] outline-none focus:border-[#059669] focus:ring-1 focus:ring-[#059669]"
+                    className={`dob-input w-full px-4 py-3 border border-[#e4e4e6] rounded-[12px] text-[13px] outline-none focus:border-[#059669] focus:ring-1 focus:ring-[#059669] ${
+                      dob ? "text-[#1e1e1e]" : "text-[#a1a1aa]"
+                    }`}
                     aria-label="Date of birth"
                   />
                 </div>
@@ -484,11 +794,11 @@ const CreateWalletModal = ({ isOpen, onClose, onSuccess }: CreateWalletModalProp
                 </button>
                 <button
                   type="button"
-                  onClick={() => setStep(3)}
-                  disabled={!canContinueStep2}
+                  onClick={() => void handleContinueStep2()}
+                  disabled={!canContinueStep2 || sendingOtp}
                   className="flex-1 px-4 py-3 bg-[#059669] text-white rounded-[16px] text-[14px] font-medium disabled:opacity-50 disabled:cursor-not-allowed"
                 >
-                  Continue
+                  {sendingOtp ? 'Sending code…' : 'Continue'}
                 </button>
               </div>
             </>
@@ -532,8 +842,14 @@ const CreateWalletModal = ({ isOpen, onClose, onSuccess }: CreateWalletModalProp
                   </div>
                   <div className="flex justify-between text-[13px]">
                     <span className="text-[#686868]">NIN</span>
-                    <span className="text-[#1e1e1e] font-medium">{maskNin(nin)}</span>
+                    <span className="text-[#1e1e1e] font-medium">{maskNinOrBvn(nin)}</span>
                   </div>
+                  {isEtranzactProvider && (
+                    <div className="flex justify-between text-[13px]">
+                      <span className="text-[#686868]">BVN</span>
+                      <span className="text-[#1e1e1e] font-medium">{maskNinOrBvn(bvn)}</span>
+                    </div>
+                  )}
                   <div className="flex justify-between text-[13px]">
                     <span className="text-[#686868]">Date of birth</span>
                     <span className="text-[#1e1e1e] font-medium">{dob}</span>
@@ -566,8 +882,41 @@ const CreateWalletModal = ({ isOpen, onClose, onSuccess }: CreateWalletModalProp
               </div>
             </>
           )}
-        </div >
-      </Modal >
+        </div>
+      </Modal>
+
+      <Modal width="480px" isOpen={otpModalOpen} onClose={() => setOtpModalOpen(false)}>
+        <div className="flex flex-col items-center gap-6 px-4 py-10 text-center">
+          <div className="p-1 bg-[#22FFB90D] rounded-2xl">
+            <div className="p-3 bg-white border-[1.3px] border-[#008F62] rounded-2xl drop-shadow-[0px_1px_4px_2px_rgba(0,0,0,0.02)]">
+              <Smartphone color="#008F62" className="w-6 h-6" />
+            </div>
+          </div>
+          <div className="flex flex-col gap-2">
+            <h2 className="text-[#1e1e1e] text-[18px] font-semibold">Verify Phone Number</h2>
+            <p className="text-[#686868] text-[13px]">Enter the verification code we sent to your phone number</p>
+          </div>
+          <OtpBoxes value={otpValue} onChange={setOtpValue} ariaLabel="Phone verification code" />
+          <div className="flex w-full gap-2 pt-2">
+            <button
+              type="button"
+              onClick={() => void handleResendOtp()}
+              disabled={resendingOtp}
+              className="flex-1 px-4 py-3 border border-[#e4e4e6] rounded-full text-[#1e1e1e] text-[14px] font-medium disabled:opacity-50"
+            >
+              {resendingOtp ? 'Resending…' : 'Resend Code'}
+            </button>
+            <button
+              type="button"
+              onClick={() => void handleVerifyOtp()}
+              disabled={otpValue.trim().length !== OTP_LENGTH || verifyingOtp}
+              className="flex-1 px-4 py-3 bg-[#059669] text-white rounded-full text-[14px] font-medium disabled:opacity-50"
+            >
+              {verifyingOtp ? 'Verifying…' : 'Verify'}
+            </button>
+          </div>
+        </div>
+      </Modal>
 
       <Modal
         width="539px"

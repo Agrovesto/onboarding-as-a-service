@@ -11,11 +11,15 @@ import WalletTransferModal from './WalletTransferModal';
 
 import { Arrow_Data_Transfer_Horizontal_Icon, Banknote_Plus_Icon, Money_Send_01_Icon, Wallet_Stack_Icon } from '@/components/iconSvgs';
 import WalletTransactionTable, { DEFAULT_TRANSACTION_FILTERS, Transaction, TransactionFilters } from '@/components/ui/WalletTransactionTable';
+import type { TransactionExportFormat } from '@/components/ui/WalletTransactionTable';
+import { useExportAllPages } from '@/hooks/useExportAllPages';
 import { agentManagementApis } from '@/services/agent';
 import { sharedApis } from '@/services/shared';
 import type { WalletListItem, WalletSummaryResponse, WalletTransactionItem } from '@/services/shared/type';
 import { selectActiveRole, selectActiveOrganizationCode, selectUser } from '@/states/slices/authReducer';
 import { selectBusinessCode } from '@/states/slices/businessReducer';
+import { exportRowsToCsv } from '@/utils/exportRowsToCsv';
+import { exportTableToPdf } from '@/utils/exportTableToPdf';
 import { getWalletProviderIconSrc, walletDisplayName } from '@/utils/wallets';
 
 
@@ -57,14 +61,81 @@ const WalletOverviewPage = () => {
     setCurrentPage(1); // refetch from page 1 on any filter change
   };
 
-  const handleExport = async (filters: TransactionFilters) => {
-    const id = parseInt(walletId!, 10);
-    const res = await sharedApis.exportWalletTransactions({ businessCode: bizCode, id, ...filters });
-    // e.g. open res.data.downloadUrl, or trigger a blob download
-    toast.success('Export started');
+  const { fetchAll: fetchAllTransactions } = useExportAllPages<Transaction>({
+    fetchPage: async (pageNumber, pageSize) => {
+      if (!bizCode || !walletId) {
+        return { rows: [], totalPages: 1 };
+      }
+      const id = parseInt(walletId, 10);
+      const res = await sharedApis.getWalletTransactions({
+        businessCode: bizCode,
+        id,
+        pageNumber,
+        pageSize,
+        type: txnFilters.type,
+        dateFrom: txnFilters.dateFrom || undefined,
+        dateTo: txnFilters.dateTo || undefined,
+        search: txnFilters.search || undefined,
+      });
+
+      const list: WalletTransactionItem[] = res?.data ?? [];
+      const rows: Transaction[] = list.map((tx) => ({
+        id: tx.transactionId,
+        type: tx.transactionType?.toLowerCase() === 'credit' ? 'Credit' : 'Debit',
+        amount: `₦${(tx.amount || 0).toLocaleString('en-NG')}`,
+        description: tx.description || 'Transaction',
+        date: tx.timestamp ? moment(tx.timestamp).format('DD MMM YYYY, hh:mm A') : 'N/A',
+        balanceAfter: `₦${(tx.balanceAfter || 0).toLocaleString('en-NG')}`,
+      }));
+
+      return {
+        rows,
+        totalPages: res?.totalPages && res.totalPages > 0 ? res.totalPages : 1,
+      };
+    },
+  });
+
+  const handleTransactionExport = async (
+    _filters: TransactionFilters,
+    format: TransactionExportFormat,
+  ) => {
+    const allRows = await fetchAllTransactions();
+    if (allRows.length === 0) {
+      toast.error('No transactions to export.');
+      return;
+    }
+
+    const formatNgnForExport = (raw: string | number): string => {
+      const num = typeof raw === 'number' ? raw : Number(String(raw).replace(/[^\d.-]/g, ''));
+      return `NGN ${num.toLocaleString('en-NG', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+    };
+
+
+    const headers = ['Date', 'Description', 'Type', 'Amount', 'Balance After'];
+    const rows = allRows.map((t) => [
+      t.date,
+      t.description,
+      t.type,
+      formatNgnForExport(t.amount),
+      formatNgnForExport(t.balanceAfter),
+    ]);
+
+    if (format === 'pdf') {
+      exportTableToPdf({
+        title: 'Wallet Transactions',
+        headers,
+        rows,
+        fileName: 'wallet_transactions',
+      });
+      toast.success('PDF export downloaded.');
+      return;
+    }
+
+    exportRowsToCsv({ headers, rows, fileName: 'wallet_transactions' });
+    toast.success('CSV export downloaded.');
   };
 
-  const bizCode = businessCode ?? import.meta.env.VITE_BSCD ?? '';
+  const bizCode = businessCode ?? (import.meta.env.VITE_BSCD as string | undefined) ?? '';
 
   // dummy data
   const DUMMY_LINKED_PACKAGES = [
@@ -486,7 +557,7 @@ const WalletOverviewPage = () => {
                 showExport
                 filters={txnFilters}
                 onFilterChange={handleFilterChange}
-                onExport={handleExport}
+                onExport={handleTransactionExport}
               />
             </div>
           )}

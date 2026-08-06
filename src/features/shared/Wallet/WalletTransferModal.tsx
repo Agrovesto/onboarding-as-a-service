@@ -1,6 +1,6 @@
 /* eslint-disable @typescript-eslint/no-unnecessary-condition */
 /* eslint-disable jsx-a11y/click-events-have-key-events */
-import { ChevronDown, Lock, Repeat } from 'lucide-react';
+import { ChevronDown, Lock } from 'lucide-react';
 import { useCallback, useLayoutEffect, useState } from 'react';
 import toast from 'react-hot-toast';
 import { useNavigate } from 'react-router-dom';
@@ -269,7 +269,7 @@ const WalletTransferModal = ({
                                             aria-haspopup="listbox"
                                             aria-expanded={sourceDropdownOpen}
                                         >
-                                            <span>{sourceWallet ? sourceWallet.providerName : 'Select'}</span>
+                                            <span className={sourceWallet ? 'text-[#1E1E1E]' : 'text-[#B9B9B9]'}>{sourceWallet ? sourceWallet.providerName : 'Select'}</span>
                                             {!isSourceLocked && <ChevronDown className="w-4 h-4 text-[#686868]" />}
                                         </button>
                                         {sourceDropdownOpen && !isSourceLocked && (
@@ -306,7 +306,7 @@ const WalletTransferModal = ({
                                             aria-haspopup="listbox"
                                             aria-expanded={destinationDropdownOpen}
                                         >
-                                            <span>{destinationWallet ? destinationWallet.providerName : 'Select'}</span>
+                                            <span className={destinationWallet ? 'text-[#1E1E1E]' : 'text-[#B9B9B9]'}>{destinationWallet ? destinationWallet.providerName : 'Select'}</span>
                                             <ChevronDown className="w-4 h-4 text-[#686868]" />
                                         </button>
                                         {destinationDropdownOpen && (
