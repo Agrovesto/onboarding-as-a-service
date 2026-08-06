@@ -38,8 +38,8 @@ export interface BankResponse {
 
 export interface Cities{
   name:string;
-lgaId: number;
-statesStateId: number
+  lgaId: number;
+  statesStateId: number
 }
 
 export interface CitiesResponse {
@@ -51,10 +51,10 @@ export interface CitiesResponse {
 
 export interface Wards{
   name:string;
- lgaId: number;
- longitude: number;
- latitude: number;
- wardId: number
+  lgaId: number;
+  longitude: number;
+  latitude: number;
+  wardId: number
 }
 
 export interface WardResponse {
