@@ -867,7 +867,7 @@ export const Add_Agent_Icon = () => {
     )
 }
 
-export const Banknote_Plus_Icon: React.FC<IconProps> = ({
+export const BanknotePlusIcon: React.FC<IconProps> = ({
     color = '#686868',
     width = 16,
     height = 16,
@@ -948,7 +948,7 @@ export const Arrow_Data_Transfer_Horizontal_Icon: React.FC<IconProps> = ({
     );
 };
 
-export const Money_Send_01_Icon: React.FC<IconProps> = ({
+export const MoneySend01Icon: React.FC<IconProps> = ({
     color = '#686868',
     width = 16,
     height = 16,
@@ -1016,7 +1016,7 @@ export const Money_Send_01_Icon: React.FC<IconProps> = ({
     );
 };
 
-export const Wallet_Stack_Icon: React.FC<IconProps> = ({
+export const WalletStackIcon: React.FC<IconProps> = ({
     color = '#686868',
     width = 24,
     height = 24,
@@ -1039,7 +1039,7 @@ export const Wallet_Stack_Icon: React.FC<IconProps> = ({
     );
 };
 
-export const Pencil_Edit_02_Icon: React.FC<IconProps> = ({
+export const PencilEdit02Icon: React.FC<IconProps> = ({
     color = '#059669',
     width = 16,
     height = 16,
@@ -1071,7 +1071,7 @@ export const Pencil_Edit_02_Icon: React.FC<IconProps> = ({
     );
 };
 
-export const Hash_Icon: React.FC<IconProps> = ({
+export const HashIcon: React.FC<IconProps> = ({
     color = '#059669',
     width = 16,
     height = 16,
@@ -1117,7 +1117,7 @@ export const Check_Circle_Icon: React.FC<IconProps> = ({
     );
 };
 
-export const Payment_1_Icon: React.FC<IconProps> = ({
+export const Payment1Icon: React.FC<IconProps> = ({
     color = '#2E5A6B',
     width = 14,
     height = 14,
@@ -1154,7 +1154,7 @@ export const Payment_1_Icon: React.FC<IconProps> = ({
     );
 };
 
-export const Truck_Icon: React.FC<IconProps> = ({
+export const TruckIcon: React.FC<IconProps> = ({
     color = '#2E5A6B',
     width = 14,
     height = 14,
@@ -1175,7 +1175,7 @@ export const Truck_Icon: React.FC<IconProps> = ({
     );
 };
 
-export const User_Group_02_Icon: React.FC<IconProps> = ({
+export const UserGroup02Icon: React.FC<IconProps> = ({
     color = '#2E5A6B',
     width = 14,
     height = 14,
@@ -1193,7 +1193,7 @@ export const User_Group_02_Icon: React.FC<IconProps> = ({
     );
 };
 
-export const Money_02_Icon: React.FC<IconProps> = ({
+export const Money02Icon: React.FC<IconProps> = ({
     color = '#2E5A6B',
     width = 14,
     height = 14,
@@ -1209,7 +1209,7 @@ export const Money_02_Icon: React.FC<IconProps> = ({
     );
 };
 
-export const Wallet_02_Icon: React.FC<IconProps> = ({
+export const Wallet02Icon: React.FC<IconProps> = ({
     color = '#2E5A6B',
     width = 14,
     height = 14,
@@ -1225,7 +1225,7 @@ export const Wallet_02_Icon: React.FC<IconProps> = ({
     );
 };
 
-export const Wallet_Cards_Icon: React.FC<IconProps> = ({
+export const WalletCardsIcon: React.FC<IconProps> = ({
     color = '#2E5A6B',
     width = 14,
     height = 14,
@@ -1240,7 +1240,7 @@ export const Wallet_Cards_Icon: React.FC<IconProps> = ({
     );
 };
 
-export const Download_06_Icon: React.FC<IconProps> = ({
+export const Download06Icon: React.FC<IconProps> = ({
     color = '#2E5A6B',
     width = 14,
     height = 14,
@@ -1255,7 +1255,7 @@ export const Download_06_Icon: React.FC<IconProps> = ({
     );
 };
 
-export const Agreement_01_Icon: React.FC<IconProps> = ({
+export const Agreement01Icon: React.FC<IconProps> = ({
     color = '#2E5A6B',
     width = 14,
     height = 14,
@@ -1269,7 +1269,7 @@ export const Agreement_01_Icon: React.FC<IconProps> = ({
     );
 };
 
-export const Upload_06_Icon: React.FC<IconProps> = ({
+export const Upload06Icon: React.FC<IconProps> = ({
     color = '#2E5A6B',
     width = 14,
     height = 14,
@@ -1285,7 +1285,7 @@ export const Upload_06_Icon: React.FC<IconProps> = ({
 };
 
 
-export const Invoice_01_Icon: React.FC<IconProps> = ({
+export const Invoice01Icon: React.FC<IconProps> = ({
     color = '#5C2E6B',
     width = 14,
     height = 14,
@@ -1300,7 +1300,7 @@ export const Invoice_01_Icon: React.FC<IconProps> = ({
     );
 };
 
-export const Calendar_05_Icon: React.FC<IconProps> = ({
+export const Calendar05Icon: React.FC<IconProps> = ({
     color = '#5C2E6B',
     width = 14,
     height = 14,

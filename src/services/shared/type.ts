@@ -582,10 +582,18 @@ export interface WalletTransactionsResponse {
 }
 
 export interface NameEnquiryResponse {
-  accountName: string;
-  accountNumber: string;
-  bankCode: string;
-  bankName: string;
+  status: string | null;
+    message: string;
+    statusCode: number;
+  data: {
+    destinationBankCode: string | null;
+    destinationInstitutionCode: string | null;
+    accountNumber: string;
+    accountName: string;
+    phoneNumber: string | null;
+    emailAddress: string | null;
+    enquiryReference: string | null;
+  }
 }
 
 export interface InitiateTopUpResponse {
@@ -676,4 +684,21 @@ export interface ProfileVerificationResponse {
     valid?: boolean;
     [key: string]: unknown;
   };
+}
+
+export interface WalletWithdrawData {
+  isSuccess: boolean;
+  message: string;
+  providerReference: string | null;
+  data: {
+    transactionReference?: string;
+    reference?: string;
+    transactionId?: string;
+    updatedBalance?: number;
+    providerData?: {
+      reference: string;
+      providerReference: string;
+      status: string;
+    };
+  } //TODO: Replace 'any'with proovider specific metadata on success
 }

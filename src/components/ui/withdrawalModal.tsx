@@ -58,10 +58,10 @@ export default function WithdrawModal({ availableBalance }: WithdrawModalProps) 
             })
                 .then((data) => {
                     console.log('data', data.data);
-                    if (data?.data?.accountName) {
+                    if (data?.data?.data?.accountName) {
                         setFormData((prev) => ({
                             ...prev,
-                            destinationAccountName: data?.data.accountName,
+                            destinationAccountName: data?.data?.data?.accountName,
                         }));
                     } else {
                         setFormData((prev) => ({

@@ -4,7 +4,7 @@ import React from 'react';
 import { useNavigate } from 'react-router-dom';
 
 import { Total_Wallet_Balance_Icon } from '@/assets/images';
-import { Banknote_Plus_Icon } from '@/components/iconSvgs';
+import { BanknotePlusIcon } from '@/components/iconSvgs';
 import AppTable, { AppTableColumn } from '@/components/ui/AppTable';
 import type { WalletListItem } from '@/services/shared/type';
 import { getWalletProviderIconSrc, walletDisplayName, formatWalletBalance } from '@/utils/wallets';
@@ -137,7 +137,7 @@ export const WalletListTable: React.FC<WalletListTableProps> = ({
               }}
               className="flex items-center gap-1 px-3 py-2 border border-[#e4e4e6] rounded-[12px] text-[#686868] text-[13px] hover:bg-[#f1f1f3]"
             >
-              <Banknote_Plus_Icon className="w-4 h-4" />
+              <BanknotePlusIcon className="w-4 h-4" />
               Top Up
             </button>
           )}

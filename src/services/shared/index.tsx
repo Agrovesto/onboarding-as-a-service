@@ -7,7 +7,7 @@ import {
 } from "../admin/agents/types";
 import { ApiResponse } from "../admin/warehouses/types";
 
-import { CreateWalletPayload, FarmerCredit, FarmerDetailDto, GetInputFinancingCategoriesResponse, InitiateTopUpResponse, NINVerificationResponse, NameEnquiryResponse, NinValidationResult, UserProfileResponse, WalletProviderResponse, WalletTransactionsResponse, WalletsResponse, ProfileVerificationResponse } from "./type";
+import { CreateWalletPayload, FarmerCredit, FarmerDetailDto, GetInputFinancingCategoriesResponse, InitiateTopUpResponse, NINVerificationResponse, NameEnquiryResponse, NinValidationResult, UserProfileResponse, WalletProviderResponse, WalletTransactionsResponse, WalletsResponse, ProfileVerificationResponse, WalletWithdrawData } from "./type";
 
 import { API } from "@/config";
 const resolveEnv = (env?: string) => env ?? (import.meta.env.VITE_DEMO as string | undefined) ?? '';
@@ -168,7 +168,7 @@ export const sharedApis = {
 
   walletWithdraw: async (
     params: {
-      businessCodeCode: string;
+      businessCode: string;
       env?: string;
       UserId: string;
     },
@@ -184,9 +184,9 @@ export const sharedApis = {
 
   ) => {
     const env = params.env ?? (import.meta.env.VITE_DEMO as string | undefined) ?? '';
-    const response = await API.post<ApiResponse<any>>(
-      `/api/v2/wallet/wallet-withdraw?businessCodeCode=${encodeURIComponent(
-        params.businessCodeCode
+    const response = await API.post<ApiResponse<WalletWithdrawData>>(
+      `/api/v2/wallet/wallet-withdraw?businessCode=${encodeURIComponent(
+        params.businessCode
       )}&env=${env}&UserId=${encodeURIComponent(params.UserId)}`,
       payload
     );

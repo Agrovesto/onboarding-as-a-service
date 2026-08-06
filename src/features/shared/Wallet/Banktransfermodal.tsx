@@ -71,7 +71,9 @@ export const BankTransferModal = ({
     const [step, setStep] = useState(1);
     const [walletCode, setWalletCode] = useState<number | null>(defaultWalletId ?? null);
     const [walletDropdownOpen, setWalletDropdownOpen] = useState(false);
-    const [banks, setBanks] = useState<Bank[]>([]);
+    const [banks, setBanks] = useState<Bank[]>([
+        { id: 0, bankcode: '000', bankname: 'Loading...', cbn: '000', is_active: false, supports_readycash_ussd_funding: false },
+    ]);
     const [bankCode, setBankCode] = useState<string | null>(null);
     const [bankDropdownOpen, setBankDropdownOpen] = useState(false);
     const [accountNumber, setAccountNumber] = useState('');
@@ -147,7 +149,7 @@ export const BankTransferModal = ({
             .nameEnquiry({ accountNumber, bankCode, businessCode: businessCode })
             .then((res) => {
                 if (!cancelled) {
-                const resolvedName = res?.data?.accountName || '';
+                const resolvedName = res?.data?.data?.accountName || '';
                 setAccountName(resolvedName);
                 }
             })
@@ -204,7 +206,7 @@ export const BankTransferModal = ({
         try {
             const response = await sharedApis.walletWithdraw(
                 {
-                    businessCodeCode: businessCode,
+                    businessCode: businessCode,
                     UserId: userId,
                 },
                 {
@@ -218,9 +220,14 @@ export const BankTransferModal = ({
                 }
             );
 
+            if (response && !response.data.isSuccess) {
+                toast.error(response.data.message);
+                return;
+            }
+
             // Extract transaction reference and updated balance from response
-            const resData = response?.data;
-            const refId = resData?.reference || resData?.transactionId || `TRX-${Date.now()}`;
+            const resData = response?.data.data;
+            const refId = resData?.reference ?? resData?.transactionId ?? `TRX-${Date.now()}`;
             
             // Calculate new balance based on API return value, falling back to local calculation
             const newBalance = resData?.updatedBalance ?? (selectedWallet.walletBalance - transferSummary.totalDebit);
@@ -284,7 +291,7 @@ export const BankTransferModal = ({
                     </div>
                     <div className="space-y-4 bg-[#FCFCFC] -mx-4 p-4">
                         <div>
-                            <label className="block text-[#686868] text-[13px] font-medium mb-2">Choose Wallet</label>
+                            <label id="wallet-label" className="block text-[#686868] text-[13px] font-medium mb-2">Choose Wallet</label>
                             <div className="relative">
                                 <button
                                     type="button"
@@ -293,6 +300,7 @@ export const BankTransferModal = ({
                                     className="w-full flex items-center justify-between px-4 py-3 border border-[#e4e4e6] rounded-[12px] text-left text-[13px] text-[#1e1e1e] bg-white disabled:bg-[#f7f7f8] disabled:cursor-not-allowed"
                                     aria-haspopup="listbox"
                                     aria-expanded={walletDropdownOpen}
+                                    aria-labelledby="wallet-label"
                                 >
                                     <span className={selectedWallet ? 'text-[#1E1E1E]' : 'text-[#B9B9B9]'}>{selectedWallet ? selectedWallet.providerName : 'Select'}</span>
                                     {!isWalletLocked && <ChevronDown className="w-4 h-4 text-[#686868]" />}
@@ -322,53 +330,67 @@ export const BankTransferModal = ({
                         </div>
 
                         <div>
-                        <label className="block text-[#686868] text-[13px] font-medium mb-2">Bank Name</label>
-                        <div className="relative">
-                            <button
-                                type="button"
-                                onClick={() => setBankDropdownOpen((open) => !open)}
-                                className="w-full flex items-center justify-between px-4 py-3 border border-[#e4e4e6] rounded-[12px] text-left text-[13px] text-[#1e1e1e] bg-white"
-                                aria-haspopup="listbox"
-                                aria-expanded={bankDropdownOpen}
-                            >
-                                <span className={selectedBank ? 'text-[#1E1E1E]' : 'text-[#B9B9B9]'}>{selectedBank ? selectedBank.bankname : 'Select'}</span>
-                                <ChevronDown className="w-4 h-4 text-[#686868]" />
-                            </button>
-                            {bankDropdownOpen && (
-                            <ul
-                                className="absolute z-10 mt-1 w-full border border-[#e4e4e6] rounded-[12px] bg-white shadow-lg max-h-48 overflow-auto"
-                                role="listbox"
-                            >
-                                {banks.map((opt) => (
-                                <li
-                                    key={opt.bankcode}
-                                    role="option"
-                                    aria-selected={bankCode === opt.bankcode}
-                                    onClick={() => {
-                                    setBankCode(opt.bankcode);
-                                    setBankDropdownOpen(false);
-                                    }}
-                                    className="px-4 py-3 text-[13px] text-[#1e1e1e] hover:bg-[#f1f1f3] cursor-pointer"
+                            <label id="bank-label" className="block text-[#686868] text-[13px] font-medium mb-2">Bank Name</label>
+                            <div className="relative">
+                                <button
+                                    type="button"
+                                    onClick={() => setBankDropdownOpen((open) => !open)}
+                                    className="w-full flex items-center justify-between px-4 py-3 border border-[#e4e4e6] rounded-[12px] text-left text-[13px] text-[#1e1e1e] bg-white"
+                                    aria-haspopup="listbox"
+                                    aria-expanded={bankDropdownOpen}
+                                    aria-labelledby="bank-label"
                                 >
-                                    {opt.bankname}
-                                </li>
-                                ))}
-                            </ul>
-                            )}
-                        </div>
+                                    <span className={selectedBank ? 'text-[#1E1E1E]' : 'text-[#B9B9B9]'}>
+                                    {selectedBank ? selectedBank.bankname : 'Select'}
+                                    </span>
+                                    <ChevronDown className="w-4 h-4 text-[#686868]" />
+                                </button>
+                                {bankDropdownOpen && (
+                                    <ul
+                                    className="absolute z-10 mt-1 w-full border border-[#e4e4e6] rounded-[12px] bg-white shadow-lg max-h-48 overflow-auto"
+                                    role="listbox"
+                                    >
+                                        {banks.map((opt) => {
+                                            const isDisabled = opt.bankcode === '000';
+
+                                            return (
+                                            <li
+                                                key={opt.bankcode}
+                                                role="option"
+                                                aria-selected={bankCode === opt.bankcode}
+                                                aria-disabled={isDisabled}
+                                                onClick={() => {
+                                                if (isDisabled) return;
+                                                    setBankCode(opt.bankcode);
+                                                    setBankDropdownOpen(false);
+                                                }}
+                                                className={`px-4 py-3 text-[13px] ${
+                                                    isDisabled
+                                                        ? 'opacity-50 cursor-not-allowed bg-gray-50 text-[#8e8e8e]'
+                                                        : 'text-[#1e1e1e] hover:bg-[#f1f1f3] cursor-pointer'
+                                                }`}
+                                            >
+                                                {opt.bankname}
+                                            </li>
+                                            );
+                                        })}
+                                    </ul>
+                                )}
+                            </div>
                         </div>
 
                         <div>
-                        <label className="block text-[#686868] text-[13px] font-medium mb-2">Account Number</label>
-                        <input
-                            type="text"
-                            inputMode="numeric"
-                            value={accountNumber}
-                            onChange={(e) => setAccountNumber(e.target.value.replace(/\D/g, '').slice(0, 10))}
-                            placeholder="Enter account number"
-                            className="w-full px-4 py-3 border border-[#e4e4e6] rounded-[12px] text-[13px] text-[#1e1e1e] outline-none focus:border-[#059669] focus:ring-1 focus:ring-[#059669]"
-                            aria-label="Account number"
-                        />
+                            <label htmlFor="accountNumber" className="block text-[#686868] text-[13px] font-medium mb-2">Account Number</label>
+                            <input
+                                id="accountNumber"
+                                type="text"
+                                inputMode="numeric"
+                                value={accountNumber}
+                                onChange={(e) => setAccountNumber(e.target.value.replace(/\D/g, '').slice(0, 10))}
+                                placeholder="Enter account number"
+                                className="w-full px-4 py-3 border border-[#e4e4e6] rounded-[12px] text-[13px] text-[#1e1e1e] outline-none focus:border-[#059669] focus:ring-1 focus:ring-[#059669]"
+                                aria-label="Account number"
+                            />
                         </div>
 
                         {(resolvingAccount || accountName) && (
@@ -381,8 +403,9 @@ export const BankTransferModal = ({
                         )}
 
                         <div>
-                            <label className="block text-[#686868] text-[13px] font-medium mb-2">Transfer Amount</label>
+                            <label htmlFor="transferAmount" className="block text-[#686868] text-[13px] font-medium mb-2">Transfer Amount</label>
                             <input
+                                id="transferAmount"
                                 type="text"
                                 inputMode="decimal"
                                 value={amount}
@@ -403,7 +426,7 @@ export const BankTransferModal = ({
                         </button>
                         <button
                             type="button"
-                            onClick={() => void handleContinueToConfirm()}
+                            onClick={ handleContinueToConfirm }
                             disabled={!canContinueStep1 || submitting}
                             className="flex-1 px-4 py-3 bg-[#059669] text-white rounded-[16px] text-[14px] font-medium disabled:opacity-50 disabled:cursor-not-allowed"
                         >
@@ -488,8 +511,9 @@ export const BankTransferModal = ({
                         <h2 className="text-[#1e1e1e] text-[18px] font-semibold">Enter Transaction PIN</h2>
                     </div>
                     <div className="bg-[#FCFCFC] -mx-4 p-4">
-                        <label className="block text-[#686868] text-[13px] font-medium mb-2">Enter 4 digit PIN</label>
+                        <label htmlFor="transactionPin" className="block text-[#686868] text-[13px] font-medium mb-2">Enter 4 digit PIN</label>
                         <input
+                            id="transactionPin"
                             type="password"
                             inputMode="numeric"
                             autoComplete="off"

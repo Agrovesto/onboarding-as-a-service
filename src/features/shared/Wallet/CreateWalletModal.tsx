@@ -6,8 +6,7 @@ import toast from 'react-hot-toast';
 import { useSelector } from 'react-redux';
 import { useNavigate } from 'react-router-dom';
 
-import { Provider_Icon_Paga, Provider_Icon_Momo, Provider_Icon_Palmpay, Provider_Icon_Etranzact, Provider_Icon_Opay } from '@/assets/images';
-import { Wallet_Stack_Icon, Pencil_Edit_02_Icon, Wallet_02_Icon } from '@/components/iconSvgs';
+import { WalletStackIcon, PencilEdit02Icon, Wallet02Icon } from '@/components/iconSvgs';
 import Modal from '@/components/ui/modal';
 import type { CreateFarmerWalletPayload } from '@/services/farmer/type';
 import { sharedApis } from '@/services/shared';
@@ -16,7 +15,7 @@ import { selectActiveOrganizationCode, selectUser } from '@/states/slices/authRe
 import { selectBusinessCode } from '@/states/slices/businessReducer';
 import { getNinValidationMessage, isNinBvnComplete, normalizeNinBvnInput, sanitizeNinBvnDigits } from '@/utils/ninBvn';
 import { isValidNigerianPhone } from '@/utils/phone';
-import { walletTypeDisplayName, getWalletProviderIconSrc } from '@/utils/wallets';
+import { getWalletProviderIconSrc } from '@/utils/wallets';
 
 
 function formatCreateWalletError(error: unknown): string {
@@ -55,9 +54,9 @@ const OTP_LENGTH = 6;
 type VerificationStatus = 'idle' | 'verifying' | 'verified' | 'invalid';
 
 interface PinBoxesProps {
-  value: string;
-  onChange: (value: string) => void;
-  ariaLabel: string;
+  readonly value: string;
+  readonly onChange: (value: string) => void;
+  readonly ariaLabel: string;
 }
 
 /** 4-digit PIN input that briefly shows the digit just typed before masking it. */
@@ -108,7 +107,7 @@ function PinBoxes({ value, onChange, ariaLabel }: PinBoxesProps) {
         className="absolute inset-0 h-full w-full cursor-text opacity-0"
       />
       <div className="pointer-events-none flex gap-2">
-        {Array.from({ length: PIN_LENGTH }).map((_, i) => {
+        {Array.from({ length: PIN_LENGTH }, (_, i) => `pin-box-${i}`).map((boxKey, i) => {
           const char = value[i];
           const isRevealed = i === revealIndex && char !== undefined;
           const isActive = isFocused && i === activeIndex;
@@ -128,7 +127,7 @@ function PinBoxes({ value, onChange, ariaLabel }: PinBoxesProps) {
 
           return (
             <div
-              key={i}
+              key={boxKey}
               className={`flex h-12 w-12 items-center justify-center rounded-[12px] border text-[16px] font-medium text-[#1e1e1e] transition-shadow ${borderClass}`}
             >
               {displayValue}
@@ -141,9 +140,9 @@ function PinBoxes({ value, onChange, ariaLabel }: PinBoxesProps) {
 }
 
 interface OtpBoxesProps {
-  value: string;
-  onChange: (value: string) => void;
-  ariaLabel: string;
+  readonly value: string;
+  readonly onChange: (value: string) => void;
+  readonly ariaLabel: string;
 }
 
 /** 6-digit OTP input rendered as individual boxes (digits stay visible, unlike PinBoxes). */
@@ -171,7 +170,7 @@ function OtpBoxes({ value, onChange, ariaLabel }: OtpBoxesProps) {
         className="absolute inset-0 h-full w-full cursor-text opacity-0"
       />
       <div className="pointer-events-none grid grid-cols-6 gap-2">
-        {Array.from({ length: OTP_LENGTH }).map((_, i) => {
+        {Array.from({ length: OTP_LENGTH }, (_, i) => `otp-box-${i}`).map((boxKey, i) => {
           const char = value[i];
           const isActive = isFocused && i === activeIndex;
 
@@ -184,7 +183,7 @@ function OtpBoxes({ value, onChange, ariaLabel }: OtpBoxesProps) {
 
           return (
             <div
-              key={i}
+              key={boxKey}
               className={`flex h-12 items-center justify-center rounded-[12px] border text-[16px] font-medium text-[#1e1e1e] transition-shadow ${borderClass}`}
             >
               {char ?? ''}
@@ -336,7 +335,7 @@ const CreateWalletModal = ({ isOpen, onClose, onSuccess }: CreateWalletModalProp
     return () => {
       cancelled = true;
     };
-     
+
   }, [nin, businessCode, user?.id]);
 
   // Verify BVN automatically once it reaches 11 valid digits (Etranzact providers only).
@@ -368,7 +367,7 @@ const CreateWalletModal = ({ isOpen, onClose, onSuccess }: CreateWalletModalProp
     return () => {
       cancelled = true;
     };
-     
+
   }, [bvn, isEtranzactProvider, businessCode, user?.id]);
 
   const reset = useCallback(() => {
@@ -423,16 +422,12 @@ const CreateWalletModal = ({ isOpen, onClose, onSuccess }: CreateWalletModalProp
   const phoneOk = isValidNigerianPhone(phone);
   const bvnOk = !isEtranzactProvider || isNinBvnComplete(bvn);
 
-  const canContinueStep2 =
-    phoneOk &&
-    fullName.trim().length > 0 &&
-    isNinBvnComplete(nin) &&
-    ninVerification === 'verified' &&
-    bvnOk &&
-    (!isEtranzactProvider || bvnVerification === 'verified') &&
-    dob.trim().length > 0 &&
-    pinOk &&
-    pinsMatch;
+  const identityVerified = isNinBvnComplete(nin) && ninVerification === 'verified' && bvnOk;
+  const bvnStepOk = !isEtranzactProvider || bvnVerification === 'verified';
+  const basicDetailsOk = phoneOk && fullName.trim().length > 0 && dob.trim().length > 0;
+  const pinDetailsOk = pinOk && pinsMatch;
+
+  const canContinueStep2 = basicDetailsOk && identityVerified && bvnStepOk && pinDetailsOk;
 
   const maskNinOrBvn = (value: string) => {
     if (value.length < 4) return value;
@@ -573,10 +568,13 @@ const CreateWalletModal = ({ isOpen, onClose, onSuccess }: CreateWalletModalProp
     }
   };
 
+  //TODO: fix route to new wallet page
   const goToWallet = () => {
-    reset();
-    void onSuccess();
-    void navigate('/agent/wallet');
+      reset();
+      onSuccess();
+      const role = user?.activeRole ?? 'Farmer';
+      const path = `${role.toLocaleLowerCase()}/wallet`;
+      void navigate(path);
   };
 
   const displayAccountName = ((): string => {
@@ -601,14 +599,14 @@ const CreateWalletModal = ({ isOpen, onClose, onSuccess }: CreateWalletModalProp
               <div className="flex flex-col items-center py-6 gap-1">
                 <div className="p-1 bg-[#22FFB90D] rounded-2xl mb-2">
                   <div className="p-3 bg-white border-[1.3px] border-[#008F62] rounded-2xl drop-shadow-[0px_1px_4px_2px_rgba(0,0,0,0.02)]">
-                    <Wallet_Stack_Icon color="#008F62" className='w-6 h-6' />
+                    <WalletStackIcon color="#008F62" className='w-6 h-6' />
                   </div>
                 </div>
                 <h2 className="text-[#1e1e1e] text-[18px] font-semibold">Create Wallet</h2>
                 <p className="text-[#686868] text-[13px] mt-1 mb-4">Choose a wallet provider to get started.</p>
               </div>
               <div className='bg-[#FCFCFC] -mx-4 p-4'>
-                <label className="block text-[#686868] text-[13px] font-medium mb-2">Wallet Provider</label>
+                <label id="provider-label" className="block text-[#686868] text-[13px] font-medium mb-2">Wallet Provider</label>
                 <div className="relative">
                   <button
                     type="button"
@@ -616,6 +614,7 @@ const CreateWalletModal = ({ isOpen, onClose, onSuccess }: CreateWalletModalProp
                     className="w-full flex items-center justify-between px-4 py-3 border border-[#e4e4e6] rounded-[12px] text-left text-[13px] text-[#1e1e1e] bg-white"
                     aria-haspopup="listbox"
                     aria-expanded={providerDropdownOpen}
+                    aria-labelledby="provider-label"
                   >
                     <span className={provider ? 'text-[#1E1E1E]' : 'text-[#B9B9B9]'}>{provider ? provider.name : 'Select Wallet Provider'}</span>
                     <ChevronDown className="w-4 h-4 text-[#686868]" />
@@ -653,7 +652,7 @@ const CreateWalletModal = ({ isOpen, onClose, onSuccess }: CreateWalletModalProp
                 </button>
                 <button
                   type="button"
-                  onClick={() => void setStep(2)}
+                  onClick={() => setStep(2)}
                   disabled={!canContinueStep1}
                   className="flex-1 px-4 py-3 bg-[#059669] text-white rounded-[16px] text-[14px] font-medium disabled:opacity-50 disabled:cursor-not-allowed"
                 >
@@ -676,7 +675,7 @@ const CreateWalletModal = ({ isOpen, onClose, onSuccess }: CreateWalletModalProp
                       />
                       :
                       <div className="p-3 bg-white border-[1.3px] border-[#008F62] rounded-2xl drop-shadow-[0px_1px_4px_2px_rgba(0,0,0,0.02)]">
-                        <Wallet_02_Icon color="#008F62" className='w-6 h-6' />
+                        <Wallet02Icon color="#008F62" className='w-6 h-6' />
                       </div>
                   }
                 </div>
@@ -690,7 +689,7 @@ const CreateWalletModal = ({ isOpen, onClose, onSuccess }: CreateWalletModalProp
               <div className="space-y-4 bg-[#FCFCFC] -mx-4 p-4">
                 <div>
                   <div className="mb-2 flex items-center justify-between">
-                    <label className="block text-[#686868] text-[13px] font-medium">Registered Phone Number</label>
+                    <label htmlFor='phone-number' className="block text-[#686868] text-[13px] font-medium">Registered Phone Number</label>
                     <span
                       className={`inline-flex items-center gap-1 text-[12px] font-medium ${phoneVerified ? 'text-[#059669]' : 'text-[#989898]'
                         }`}
@@ -705,12 +704,12 @@ const CreateWalletModal = ({ isOpen, onClose, onSuccess }: CreateWalletModalProp
                     </span>
                   </div>
                   <input
+                    id="phone-number"
                     type="tel"
                     value={phone}
                     onChange={(e) => handlePhoneChange(e.target.value)}
                     placeholder="e.g. 08012345678"
                     className="w-full px-4 py-3 border border-[#e4e4e6] rounded-[12px] text-[13px] text-[#1e1e1e] outline-none focus:border-[#059669] focus:ring-1 focus:ring-[#059669]"
-                    aria-label="Phone number"
                   />
                   {!phoneVerified && (
                     <p className="mt-1.5 text-[12px] text-[#989898]">
@@ -719,8 +718,9 @@ const CreateWalletModal = ({ isOpen, onClose, onSuccess }: CreateWalletModalProp
                   )}
                 </div>
                 <div>
-                  <label className="block text-[#686868] text-[13px] font-medium mb-2">Full Name</label>
+                  <label htmlFor="full-name" className="block text-[#686868] text-[13px] font-medium mb-2">Full Name</label>
                   <input
+                    id="full-name"
                     type="text"
                     value={fullName}
                     onChange={(e) => setFullName(e.target.value)}
@@ -730,8 +730,9 @@ const CreateWalletModal = ({ isOpen, onClose, onSuccess }: CreateWalletModalProp
                   />
                 </div>
                 <div>
-                  <label className="block text-[#686868] text-[13px] font-medium mb-2">National Identification Number (NIN)</label>
+                  <label htmlFor="nin" className="block text-[#686868] text-[13px] font-medium mb-2">National Identification Number (NIN)</label>
                   <input
+                    id="nin"
                     type="text"
                     inputMode="numeric"
                     pattern="[0-9]*"
@@ -745,8 +746,9 @@ const CreateWalletModal = ({ isOpen, onClose, onSuccess }: CreateWalletModalProp
                 </div>
                 {isEtranzactProvider && (
                   <div>
-                    <label className="block text-[#686868] text-[13px] font-medium mb-2">Bank Verification Number (BVN)</label>
+                    <label htmlFor="bvn" className="block text-[#686868] text-[13px] font-medium mb-2">Bank Verification Number (BVN)</label>
                     <input
+                      id="bvn"
                       type="text"
                       inputMode="numeric"
                       pattern="[0-9]*"
@@ -760,24 +762,24 @@ const CreateWalletModal = ({ isOpen, onClose, onSuccess }: CreateWalletModalProp
                   </div>
                 )}
                 <div>
-                  <label className="block text-[#686868] text-[13px] font-medium mb-2">Date of Birth</label>
+                  <label htmlFor="dob" className="block text-[#686868] text-[13px] font-medium mb-2">Date of Birth</label>
                   <input
+                    id="dob"
                     type="date"
                     value={dob}
                     onChange={(e) => setDob(e.target.value)}
-                    className={`dob-input w-full px-4 py-3 border border-[#e4e4e6] rounded-[12px] text-[13px] outline-none focus:border-[#059669] focus:ring-1 focus:ring-[#059669] ${
-                      dob ? "text-[#1e1e1e]" : "text-[#a1a1aa]"
-                    }`}
+                    className={`dob-input w-full px-4 py-3 border border-[#e4e4e6] rounded-[12px] text-[13px] outline-none focus:border-[#059669] focus:ring-1 focus:ring-[#059669] ${dob ? "text-[#1e1e1e]" : "text-[#a1a1aa]"
+                      }`}
                     aria-label="Date of birth"
                   />
                 </div>
                 <div>
-                  <label className="block text-[#686868] text-[13px] font-medium mb-2">Transaction PIN</label>
+                  <label htmlFor="transaction-pin" className="block text-[#686868] text-[13px] font-medium mb-2">Transaction PIN</label>
                   <PinBoxes value={transactionPin} onChange={setTransactionPin} ariaLabel="Transaction PIN" />
                   <p className="text-[#989898] text-[12px] mt-1">Use 4 digits for wallet transactions.</p>
                 </div>
                 <div>
-                  <label className="block text-[#686868] text-[13px] font-medium mb-2">Confirm Transaction PIN</label>
+                  <label htmlFor="confirm-pin" className="block text-[#686868] text-[13px] font-medium mb-2">Confirm Transaction PIN</label>
                   <PinBoxes value={confirmPin} onChange={setConfirmPin} ariaLabel="Confirm transaction PIN" />
                   {confirmPin.length === PIN_LENGTH && !pinsMatch && (
                     <p className="text-red-500 text-[12px] mt-1">PINs do not match.</p>
@@ -809,7 +811,7 @@ const CreateWalletModal = ({ isOpen, onClose, onSuccess }: CreateWalletModalProp
               <div className="flex flex-col items-center py-6 gap-1">
                 <div className="p-1 bg-[#22FFB90D] rounded-2xl mb-2">
                   <div className="p-3 bg-white border-[1.3px] border-[#008F62] rounded-2xl drop-shadow-[0px_1px_4px_2px_rgba(0,0,0,0.02)]">
-                    <Wallet_Stack_Icon color="#008F62" className='w-6 h-6' />
+                    <WalletStackIcon color="#008F62" className='w-6 h-6' />
                   </div>
                 </div>
                 <h2 className="text-[#1e1e1e] text-[18px] font-semibold">Confirm Wallet Details</h2>
@@ -824,7 +826,7 @@ const CreateWalletModal = ({ isOpen, onClose, onSuccess }: CreateWalletModalProp
                         onClick={() => setStep(2)}
                         className="mt-2 flex items-center gap-1 text-[#059669] text-[13px] font-medium"
                       >
-                        <Pencil_Edit_02_Icon className="w-4 h-4" />
+                        <PencilEdit02Icon className="w-4 h-4" />
                       </button>
                     </span>
                   </div>
