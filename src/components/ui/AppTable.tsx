@@ -146,12 +146,12 @@ function SearchFilterField({
     onChange,
     placeholder,
     debounceMs = 400,
-}: {
+}: Readonly<{
     value: string;
     onChange: (v: string) => void;
     placeholder?: string;
     debounceMs?: number;
-}) {
+}>) {
     const [input, setInput] = useState(value ?? '');
 
     useEffect(() => {
@@ -267,10 +267,10 @@ function renderFilterField(
 function ExportMenu({
     config,
     filterValues,
-}: {
+}: Readonly<{
     config: AppTableExportConfig<any>;
     filterValues: Record<string, any>;
-}) {
+}>) {
     const [isOpen, setIsOpen] = useState(false);
     const [internalExporting, setInternalExporting] = useState(false);
     const menuRef = useRef<HTMLDivElement>(null);
@@ -382,7 +382,7 @@ export function AppTable<T, F extends Record<string, any> = Record<string, any>>
     toolbarClassName = '',
     className = '',
     rowClassName = '',
-}: AppTableProps<T, F>) {
+}: Readonly<AppTableProps<T, F>>) {
     const colSpan = columns.length + (showSerialNumber ? 1 : 0);
     const showToolbar = Boolean(filterConfig || exportConfig);
 

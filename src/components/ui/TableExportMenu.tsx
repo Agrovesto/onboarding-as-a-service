@@ -1,5 +1,4 @@
 import { Menu, Transition } from '@headlessui/react';
-import { ChevronDown } from 'lucide-react';
 import { Fragment } from 'react';
 
 import { Export_Icon } from '@/components/iconSvgs';

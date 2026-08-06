@@ -396,7 +396,7 @@ const SendFundsModal = ({ isOpen, onClose, onSuccess, wallets,  }: SendFundsModa
                                     {sourceDropdownOpen && (
                                         <ul
                                             className="absolute z-10 mt-1 max-h-48 w-full overflow-auto rounded-[12px] border border-[#e4e4e6] bg-white shadow-lg"
-                                            role="listbox"
+                                            role="listbox"f
                                         >
                                             {wallets.map((w) => (
                                                 <li

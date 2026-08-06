@@ -44,7 +44,7 @@ export default function ValidatedInput({
     error: externalError,
     required,
     onBlur,
-}: ValidatedInputProps) {
+}: Readonly<ValidatedInputProps>) {
     const [touched, setTouched] = useState(false);
 
     const computedError = externalError ?? (validate ? (validate(value) ?? null) : null);
@@ -53,6 +53,16 @@ export default function ValidatedInput({
     const handleBlur = () => {
         setTouched(true);
         onBlur?.();
+    };
+
+    const renderCaption = () => {
+        if (displayError) {
+            return <p className="text-red-500 text-[12px] mt-1">{displayError}</p>;
+        }
+        if (helperText) {
+            return <p className="text-[#989898] text-[12px] mt-1">{helperText}</p>;
+        }
+        return null;
     };
 
     return (
@@ -77,11 +87,7 @@ export default function ValidatedInput({
                         : 'border-[#e4e4e6] focus:border-[#059669] focus:ring-[#059669]'
                 } ${inputClassName}`}
             />
-            {displayError ? (
-                <p className="text-red-500 text-[12px] mt-1">{displayError}</p>
-            ) : helperText ? (
-                <p className="text-[#989898] text-[12px] mt-1">{helperText}</p>
-            ) : null}
+            {renderCaption()}
         </div>
     );
 }

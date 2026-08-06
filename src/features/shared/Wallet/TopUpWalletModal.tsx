@@ -1,16 +1,16 @@
 /* eslint-disable @typescript-eslint/no-unnecessary-condition */
 /* eslint-disable jsx-a11y/click-events-have-key-events */
-import { CheckCircle2, ChevronDown, Copy} from 'lucide-react';
+import { CheckCircle2, ChevronDown, Copy } from 'lucide-react';
 import { useCallback, useLayoutEffect, useState } from 'react';
 import toast from 'react-hot-toast';
 import { useSelector } from 'react-redux';
 import { useNavigate } from 'react-router-dom';
 
-import { Wallet_Stack_Icon, Pencil_Edit_02_Icon, Hash_Icon } from '@/components/iconSvgs';
+import { WalletStackIcon, PencilEdit02Icon, HashIcon } from '@/components/iconSvgs';
 import Modal from '@/components/ui/modal';
-import {AgentWalletListItem} from '@/services/agent/type';
+import { AgentWalletListItem } from '@/services/agent/type';
 import { sharedApis } from '@/services/shared';
-import { InitiateTopUpResponse, UserProfileResponse } from '@/services/shared/type';
+import { InitiateTopUpResponse } from '@/services/shared/type';
 import { selectUser } from '@/states/slices/authReducer';
 import { selectBusinessCode } from '@/states/slices/businessReducer';
 import { formatCurrency } from '@/utils/currency';
@@ -59,7 +59,7 @@ interface TopUpWalletModalProps {
    * modal from within a specific wallet's own page/card so the user can't
    * change which wallet is being funded.
    */
-  defaultWalletId?: number | undefined;
+  defaultWalletId?: number;
 }
 
 const TopUpWalletModal = ({ isOpen, onClose, onSuccess, wallets, defaultWalletId }: TopUpWalletModalProps) => {
@@ -178,7 +178,7 @@ const TopUpWalletModal = ({ isOpen, onClose, onSuccess, wallets, defaultWalletId
 
   const goToWallet = () => {
     reset();
-    void onSuccess();
+    onSuccess();
     void navigate('/agent/wallet');
   };
 
@@ -191,7 +191,7 @@ const TopUpWalletModal = ({ isOpen, onClose, onSuccess, wallets, defaultWalletId
               <div className="flex flex-col items-center py-6 gap-1">
                 <div className="p-1 bg-[#22FFB90D] rounded-2xl mb-2">
                   <div className="p-3 bg-white border-[1.3px] border-[#008F62] rounded-2xl drop-shadow-[0px_1px_4px_2px_rgba(0,0,0,0.02)]">
-                    <Wallet_Stack_Icon color="#008F62" className="w-6 h-6" />
+                    <WalletStackIcon color="#008F62" className="w-6 h-6" />
                   </div>
                 </div>
                 <h2 className="text-[#1e1e1e] text-[18px] font-semibold">Top Up Wallet</h2>
@@ -313,7 +313,7 @@ const TopUpWalletModal = ({ isOpen, onClose, onSuccess, wallets, defaultWalletId
               <div className="flex flex-col items-center py-6 gap-1">
                 <div className="p-1 bg-[#22FFB90D] rounded-2xl mb-2">
                   <div className="p-3 bg-white border-[1.3px] border-[#059669] rounded-2xl drop-shadow-[0px_1px_4px_2px_rgba(0,0,0,0.02)]">
-                    <Wallet_Stack_Icon color="#059669" className="w-6 h-6" />
+                    <WalletStackIcon color="#059669" className="w-6 h-6" />
                   </div>
                 </div>
                 <h2 className="text-[#1e1e1e] text-[18px] font-semibold">Confirm Details</h2>
@@ -327,7 +327,7 @@ const TopUpWalletModal = ({ isOpen, onClose, onSuccess, wallets, defaultWalletId
                       onClick={() => setStep(1)}
                       className="flex items-center gap-1 text-[#059669] text-[13px] font-medium"
                     >
-                      <Pencil_Edit_02_Icon className="w-4 h-4" />
+                      <PencilEdit02Icon className="w-4 h-4" />
                     </button>
                   </div>
                   <div className="flex justify-between text-[13px]">
@@ -376,7 +376,7 @@ const TopUpWalletModal = ({ isOpen, onClose, onSuccess, wallets, defaultWalletId
               <div className="flex flex-col items-center py-6 gap-1">
                 <div className="p-1 bg-[#22FFB90D] rounded-2xl mb-2">
                   <div className="p-3 bg-white border-[1.3px] border-[#008F62] rounded-2xl drop-shadow-[0px_1px_4px_2px_rgba(0,0,0,0.02)]">
-                    <Hash_Icon color="#059669" className="w-6 h-6" />
+                    <HashIcon color="#059669" className="w-6 h-6" />
                   </div>
                 </div>
                 <h2 className="text-[#1e1e1e] text-[18px] font-semibold">Complete via USSD</h2>
@@ -419,7 +419,7 @@ const TopUpWalletModal = ({ isOpen, onClose, onSuccess, wallets, defaultWalletId
               <div className="flex flex-col items-center py-6 gap-1">
                 <div className="p-1 bg-[#22FFB90D] rounded-2xl mb-2">
                   <div className="p-3 bg-white border-[1.3px] border-[#008F62] rounded-2xl drop-shadow-[0px_1px_4px_2px_rgba(0,0,0,0.02)]">
-                    <Hash_Icon color="#059669" className="w-6 h-6" />
+                    <HashIcon color="#059669" className="w-6 h-6" />
                   </div>
                 </div>
                 <h2 className="text-[#1e1e1e] text-[18px] font-semibold">Transfer to Fund Wallet</h2>
@@ -491,9 +491,8 @@ const TopUpWalletModal = ({ isOpen, onClose, onSuccess, wallets, defaultWalletId
                 <h2 className="text-[16px] font-semibold leading-[1.2] text-[#1e1e1e]">Created Successfully</h2>
                 <p className="text-[13px] font-normal leading-[1.2] text-[#686868]">
                   {successDetails
-                    ? `${amount} has been credited to your ${
-                        selectedWallet?.providerName ?? 'wallet'
-                      }.`
+                    ? `${amount} has been credited to your ${selectedWallet?.providerName ?? 'wallet'
+                    }.`
                     : 'Wallet funded successfully'}
                 </p>
               </div>

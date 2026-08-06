@@ -1,15 +1,14 @@
 /* eslint-disable @typescript-eslint/no-unsafe-assignment */
 
-import { Banknote, Calendar, CreditCard, Eye, FileText, Plus, PlusCircle, Wallet, Wallet2Icon } from 'lucide-react';
+import { PlusCircle } from 'lucide-react';
 import moment from 'moment';
 import { useCallback, useEffect, useState } from 'react';
 import toast from 'react-hot-toast';
 import { useSelector } from 'react-redux';
-import { useNavigate } from 'react-router-dom';
 
 // modals and drawers
 import StatCard from '@/components/dashboard/StatCard';
-import { Banknote_Plus_Icon, Money_Send_01_Icon, Wallet_02_Icon } from '@/components/iconSvgs';
+import { BanknotePlusIcon, MoneySend01Icon, Wallet02Icon } from '@/components/iconSvgs';
 import WalletListTable from '@/components/ui/WalletListTable';
 import WalletTransactionTable from '@/components/ui/WalletTransactionTable';
 import BulkFundFarmersDrawer from '@/features/shared/Wallet/BulkFundFarmersDrawer';
@@ -23,7 +22,6 @@ import { selectBusinessCode } from '@/states/slices/businessReducer';
 
 
 const AgentWalletPage = () => {
-  const navigate = useNavigate();
   const businessCode = useSelector(selectBusinessCode);
   const user = useSelector(selectUser);
   const organizationCode = useSelector(selectActiveOrganizationCode);
@@ -147,7 +145,7 @@ const AgentWalletPage = () => {
               onClick={() => setBulkFundFarmersDrawerOpen(true)}
               className="flex items-center gap-2 px-4 py-3 bg-white border border-[#e4e4e6] rounded-[16px] text-[#686868] text-[14px] font-medium hover:bg-[#f1f1f3] transition-colors"
             >
-              <Money_Send_01_Icon className="w-4 h-4" />
+              <MoneySend01Icon className="w-4 h-4" />
               Bulk Fund Farmer
             </button>
           )}
@@ -156,7 +154,7 @@ const AgentWalletPage = () => {
             onClick={() => { setTopUpModalOpen(true); setDefaultTopupId(undefined); }}
             className="flex items-center gap-2 px-4 py-3 bg-white border border-[#e4e4e6] rounded-[16px] text-[#686868] text-[14px] font-medium hover:bg-[#f1f1f3] transition-colors"
           >
-            <Banknote_Plus_Icon className="w-4 h-4" />
+            <BanknotePlusIcon className="w-4 h-4" />
             Top Up Wallet
           </button>
           <button
@@ -180,7 +178,7 @@ const AgentWalletPage = () => {
             <StatCard
               title="Total Wallet Balance"
               value={`₦${totalBalance.toLocaleString('en-NG')}`}
-              icon={<Wallet_02_Icon color="#AC7F5E" className="w-4 h-4 text-[#686868]" />}
+              icon={<Wallet02Icon color="#AC7F5E" className="w-4 h-4 text-[#686868]" />}
               icon_bg_color="bg-[#F6EFEA]"
               footer={<span className="text-[#686868] text-[13px]">Across all wallets</span>}
             />
@@ -194,11 +192,10 @@ const AgentWalletPage = () => {
                     key={tab}
                     type="button"
                     onClick={() => setActiveTab(tab)}
-                    className={`h-full border-b-2 px-4 text-[13px] font-medium transition-colors ${
-                      activeTab === tab
-                        ? 'border-[#059669] text-[#059669]'
-                        : 'border-transparent text-[#686868] hover:text-[#1e1e1e]'
-                    }`}
+                    className={`h-full border-b-2 px-4 text-[13px] font-medium transition-colors ${activeTab === tab
+                      ? 'border-[#059669] text-[#059669]'
+                      : 'border-transparent text-[#686868] hover:text-[#1e1e1e]'
+                      }`}
                   >
                     {tab === 'wallets' ? 'Wallets' : 'Transaction History'}
                   </button>
@@ -211,7 +208,7 @@ const AgentWalletPage = () => {
                     onClick={() => setSendFundsModalOpen(true)}
                     className="flex items-center gap-2 rounded-[16px] border border-[#e4e4e6] px-4 py-2 text-[14px] font-medium text-[#686868] transition-colors hover:bg-[#f1f1f3]"
                   >
-                    <Money_Send_01_Icon className="h-4 w-4" />
+                    <MoneySend01Icon className="h-4 w-4" />
                     Send Funds
                   </button>
                 )}
