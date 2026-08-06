@@ -22,6 +22,12 @@ import { exportRowsToCsv } from '@/utils/exportRowsToCsv';
 import { exportTableToPdf } from '@/utils/exportTableToPdf';
 import { getWalletProviderIconSrc, walletDisplayName } from '@/utils/wallets';
 
+interface LinkedPackage {
+    id: number;
+    packageName: string;
+    activeLoans: number;
+    outstandingPortfolio: number;
+}
 
 /** NGN with two decimals (matches design: ₦120,000.00). */
 function formatNgnDetailed(amount: number): string {
@@ -46,6 +52,7 @@ const WalletOverviewPage = () => {
   const [bankTransferModalOpen, setBankTransferModalOpen] = useState(false);
   const [walletTransferModalOpen, setWalletTransferModalOpen] = useState(false);
   const [wallets, setWallets] = useState<WalletListItem[]>([]);
+  const [linked_packages, setLinkedPackages] = useState<LinkedPackage[]>([]);
 
   // Transaction history state
   const [transactions, setTransactions] = useState<Transaction[]>([]);
@@ -514,14 +521,14 @@ const WalletOverviewPage = () => {
                       </tr>
                     </thead>
                     <tbody>
-                      {DUMMY_LINKED_PACKAGES.length === 0 ? (
+                      {linked_packages.length === 0 ? (
                         <tr>
                           <td colSpan={4} className="py-8 text-center text-[#686868]">
                             No linked packages found.
                           </td>
                         </tr>
                       ) : (
-                        DUMMY_LINKED_PACKAGES.map((item, idx) => (
+                        linked_packages.map((item, idx) => (
                           <tr key={item.id} className="border-b border-[#efeff3] hover:bg-[#fafafa]">
                             <td className="py-3 pl-4 pr-4 text-[#686868]">{idx + 1}</td>
                             <td className="py-3 pr-4 text-[#1e1e1e] font-medium">

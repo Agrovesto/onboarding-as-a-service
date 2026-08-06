@@ -71,7 +71,9 @@ export const BankTransferModal = ({
     const [step, setStep] = useState(1);
     const [walletCode, setWalletCode] = useState<number | null>(defaultWalletId ?? null);
     const [walletDropdownOpen, setWalletDropdownOpen] = useState(false);
-    const [banks, setBanks] = useState<Bank[]>([]);
+    const [banks, setBanks] = useState<Bank[]>([
+        { id: 0, bankcode: '000', bankname: 'Loading...', cbn: '000', is_active: false, supports_readycash_ussd_funding: false },
+    ]);
     const [bankCode, setBankCode] = useState<string | null>(null);
     const [bankDropdownOpen, setBankDropdownOpen] = useState(false);
     const [accountNumber, setAccountNumber] = useState('');
@@ -147,7 +149,7 @@ export const BankTransferModal = ({
             .nameEnquiry({ accountNumber, bankCode, businessCode: businessCode })
             .then((res) => {
                 if (!cancelled) {
-                const resolvedName = res?.data?.accountName || '';
+                const resolvedName = res?.data?.data?.accountName || '';
                 setAccountName(resolvedName);
                 }
             })
@@ -204,7 +206,7 @@ export const BankTransferModal = ({
         try {
             const response = await sharedApis.walletWithdraw(
                 {
-                    businessCodeCode: businessCode,
+                    businessCode: businessCode,
                     UserId: userId,
                 },
                 {
@@ -218,9 +220,14 @@ export const BankTransferModal = ({
                 }
             );
 
+            if (response && !response.data.isSuccess) {
+                toast.error(response.data.message);
+                return;
+            }
+
             // Extract transaction reference and updated balance from response
-            const resData = response?.data;
-            const refId = resData?.reference || resData?.transactionId || `TRX-${Date.now()}`;
+            const resData = response?.data.data;
+            const refId = resData?.reference ?? resData?.transactionId ?? `TRX-${Date.now()}`;
             
             // Calculate new balance based on API return value, falling back to local calculation
             const newBalance = resData?.updatedBalance ?? (selectedWallet.walletBalance - transferSummary.totalDebit);
@@ -322,40 +329,52 @@ export const BankTransferModal = ({
                         </div>
 
                         <div>
-                        <label className="block text-[#686868] text-[13px] font-medium mb-2">Bank Name</label>
-                        <div className="relative">
-                            <button
-                                type="button"
-                                onClick={() => setBankDropdownOpen((open) => !open)}
-                                className="w-full flex items-center justify-between px-4 py-3 border border-[#e4e4e6] rounded-[12px] text-left text-[13px] text-[#1e1e1e] bg-white"
-                                aria-haspopup="listbox"
-                                aria-expanded={bankDropdownOpen}
-                            >
-                                <span className={selectedBank ? 'text-[#1E1E1E]' : 'text-[#B9B9B9]'}>{selectedBank ? selectedBank.bankname : 'Select'}</span>
-                                <ChevronDown className="w-4 h-4 text-[#686868]" />
-                            </button>
-                            {bankDropdownOpen && (
-                            <ul
-                                className="absolute z-10 mt-1 w-full border border-[#e4e4e6] rounded-[12px] bg-white shadow-lg max-h-48 overflow-auto"
-                                role="listbox"
-                            >
-                                {banks.map((opt) => (
-                                <li
-                                    key={opt.bankcode}
-                                    role="option"
-                                    aria-selected={bankCode === opt.bankcode}
-                                    onClick={() => {
-                                    setBankCode(opt.bankcode);
-                                    setBankDropdownOpen(false);
-                                    }}
-                                    className="px-4 py-3 text-[13px] text-[#1e1e1e] hover:bg-[#f1f1f3] cursor-pointer"
+                            <label className="block text-[#686868] text-[13px] font-medium mb-2">Bank Name</label>
+                            <div className="relative">
+                                <button
+                                    type="button"
+                                    onClick={() => setBankDropdownOpen((open) => !open)}
+                                    className="w-full flex items-center justify-between px-4 py-3 border border-[#e4e4e6] rounded-[12px] text-left text-[13px] text-[#1e1e1e] bg-white"
+                                    aria-haspopup="listbox"
+                                    aria-expanded={bankDropdownOpen}
                                 >
-                                    {opt.bankname}
-                                </li>
-                                ))}
-                            </ul>
-                            )}
-                        </div>
+                                    <span className={selectedBank ? 'text-[#1E1E1E]' : 'text-[#B9B9B9]'}>
+                                    {selectedBank ? selectedBank.bankname : 'Select'}
+                                    </span>
+                                    <ChevronDown className="w-4 h-4 text-[#686868]" />
+                                </button>
+                                {bankDropdownOpen && (
+                                    <ul
+                                    className="absolute z-10 mt-1 w-full border border-[#e4e4e6] rounded-[12px] bg-white shadow-lg max-h-48 overflow-auto"
+                                    role="listbox"
+                                    >
+                                        {banks.map((opt) => {
+                                            const isDisabled = opt.bankcode === '000';
+
+                                            return (
+                                            <li
+                                                key={opt.bankcode}
+                                                role="option"
+                                                aria-selected={bankCode === opt.bankcode}
+                                                aria-disabled={isDisabled}
+                                                onClick={() => {
+                                                if (isDisabled) return;
+                                                    setBankCode(opt.bankcode);
+                                                    setBankDropdownOpen(false);
+                                                }}
+                                                className={`px-4 py-3 text-[13px] ${
+                                                    isDisabled
+                                                        ? 'opacity-50 cursor-not-allowed bg-gray-50 text-[#8e8e8e]'
+                                                        : 'text-[#1e1e1e] hover:bg-[#f1f1f3] cursor-pointer'
+                                                }`}
+                                            >
+                                                {opt.bankname}
+                                            </li>
+                                            );
+                                        })}
+                                    </ul>
+                                )}
+                            </div>
                         </div>
 
                         <div>
