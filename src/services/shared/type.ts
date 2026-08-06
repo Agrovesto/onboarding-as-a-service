@@ -665,3 +665,15 @@ export interface UserProfileResponse {
   membership: unknown;
   organization: unknown;
 }
+
+  
+/** Loose envelope shape shared by the /profile/* verification endpoints. */
+export interface ProfileVerificationResponse {
+  succeeded?: boolean;
+  message?: string;
+  data?: {
+    isValid?: boolean;
+    valid?: boolean;
+    [key: string]: unknown;
+  };
+}

@@ -7,9 +7,10 @@ import {
 } from "../admin/agents/types";
 import { ApiResponse } from "../admin/warehouses/types";
 
-import { CreateWalletPayload, FarmerCredit, FarmerDetailDto, GetInputFinancingCategoriesResponse, InitiateTopUpResponse, NINVerificationResponse, NameEnquiryResponse, NinValidationResult, UserProfileResponse, WalletProviderResponse, WalletTransactionsResponse, WalletsResponse } from "./type";
+import { CreateWalletPayload, FarmerCredit, FarmerDetailDto, GetInputFinancingCategoriesResponse, InitiateTopUpResponse, NINVerificationResponse, NameEnquiryResponse, NinValidationResult, UserProfileResponse, WalletProviderResponse, WalletTransactionsResponse, WalletsResponse, ProfileVerificationResponse } from "./type";
 
 import { API } from "@/config";
+const resolveEnv = (env?: string) => env ?? (import.meta.env.VITE_DEMO as string | undefined) ?? '';
 
 export const sharedApis = {
   // get banks
@@ -38,6 +39,8 @@ export const sharedApis = {
     );
     return response.data;
   },
+
+  // profile ------------------------------------------------------------------------
 
   nin: async (params: { nin: string; businessCode: string }) => {
     const response = await API.get<ApiResponse<NINVerificationResponse>>(
@@ -76,12 +79,72 @@ export const sharedApis = {
       rawResponse: payload,
     };
   },
-  userProfile: async (params: { userId: string }) => {
+  getUserProfile: async (params: { userId: string }) => {
     const response = await API.get<ApiResponse<UserProfileResponse>>(
-      `api/business/user-profile?userId=${params.userId}`
+      `api/v2/profile/user-profile?userId=${params.userId}`
     );
     return response.data;
   },
+
+
+  /** POST /api/v2/profile/verify-bvn?Env=&UserId=&businessCode= { number } */
+  verifyProfileBvn: async (params: { userId: string; businessCode: string; number: string; env?: string }) => {
+    const env = resolveEnv(params.env);
+    const response = await API.post<ApiResponse<ProfileVerificationResponse>>(
+      `api/v2/profile/verify-bvn?Env=${encodeURIComponent(env)}&UserId=${encodeURIComponent(
+        params.userId
+      )}&businessCode=${encodeURIComponent(params.businessCode)}`,
+      { number: params.number }
+    );
+    return response.data;
+  },
+
+  /** POST /api/v2/profile/verify-nin?UserId=&businessCode=&Env= { number } */
+  verifyProfileNin: async (params: { userId: string; businessCode: string; number: string; env?: string }) => {
+    const env = resolveEnv(params.env);
+    const response = await API.post<ApiResponse<ProfileVerificationResponse>>(
+      `api/v2/profile/verify-nin?UserId=${encodeURIComponent(params.userId)}&businessCode=${encodeURIComponent(
+        params.businessCode
+      )}&Env=${encodeURIComponent(env)}`,
+      { number: params.number }
+    );
+    return response.data;
+  },
+
+  /** POST /api/v2/profile/request-otp?Env=&UserId=&businessCode= { number } */
+  requestPhoneOtp: async (params: { userId: string; businessCode: string; number: string; env?: string }) => {
+    const env = resolveEnv(params.env);
+    const response = await API.post<ApiResponse<ProfileVerificationResponse>>(
+      `api/v2/profile/request-otp?Env=${encodeURIComponent(env)}&UserId=${encodeURIComponent(
+        params.userId
+      )}&businessCode=${encodeURIComponent(params.businessCode)}`,
+      { number: params.number }
+    );
+    return response.data;
+  },
+
+  /** POST /api/v2/profile/resend-otp?Env=&UserId=&businessCode= { otpTarget, userId } — Email=0, Phone=1 */
+  resendOtp: async (params: { userId: string; businessCode: string; otpTarget: 0 | 1; env?: string }) => {
+    const env = resolveEnv(params.env);
+    const response = await API.post<ApiResponse<ProfileVerificationResponse>>(
+      `api/v2/profile/resend-otp?Env=${encodeURIComponent(env)}&UserId=${encodeURIComponent(
+        params.userId
+      )}&businessCode=${encodeURIComponent(params.businessCode)}`,
+      { otpTarget: params.otpTarget, userId: params.userId }
+    );
+    return response.data;
+  },
+
+  /** POST /api/v2/profile/verify-otp { code, userId } */
+  verifyPhoneOtp: async (params: { code: string; userId: string }) => {
+    const response = await API.post<ApiResponse<ProfileVerificationResponse>>(`api/v2/profile/verify-otp`, {
+      code: params.code,
+      userId: params.userId,
+    });
+    return response.data;
+  },
+
+
   farmerDashboard: async (params: {
     userId: string;
     businessCode: string;
