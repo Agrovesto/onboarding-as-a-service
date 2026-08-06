@@ -66,7 +66,7 @@ export const BankTransferModal = ({
     onViewReceipt,
 }: BankTransferModalProps) => {
     const navigate = useNavigate();
-    const businessCode = useSelector(selectBusinessCode);
+    const businessCode = useSelector(selectBusinessCode) ?? (import.meta.env.VITE_BSCD as string | undefined) ?? '';
 
     const [step, setStep] = useState(1);
     const [walletCode, setWalletCode] = useState<number | null>(defaultWalletId ?? null);
@@ -90,14 +90,13 @@ export const BankTransferModal = ({
     const selectedBank = banks.find((b) => b.bankcode === bankCode) ?? null;
     const amountNumber = Number(amount.replace(/,/g, '')) || 0;
 
-    const bizCode = businessCode ?? (import.meta.env.VITE_BSCD as string | undefined) ?? '';
     const user = useSelector(selectUser);
     const userId = user?.id ?? '';
     
 
     const fetchBanks = useCallback(async () => {
         try {
-            const body = await sharedApis.getBanks(bizCode);
+            const body = await sharedApis.getBanks({ businessCode: businessCode });
             const raw = body.data;
             const list = Array.isArray(raw) ? raw : [];
             setBanks(list);
@@ -106,7 +105,7 @@ export const BankTransferModal = ({
             toast.error('Failed to load banks');
             setBanks([]);
         }
-    }, [bizCode]);
+    }, [businessCode]);
 
     const reset = useCallback(() => {
         setStep(1);
@@ -145,7 +144,7 @@ export const BankTransferModal = ({
         setResolvingAccount(true);
 
         sharedApis
-            .nameEnquiry({ accountNumber, bankCode, businessCode: bizCode })
+            .nameEnquiry({ accountNumber, bankCode, businessCode: businessCode })
             .then((res) => {
                 if (!cancelled) {
                 const resolvedName = res?.data?.accountName || '';
@@ -162,7 +161,7 @@ export const BankTransferModal = ({
         return () => {
             cancelled = true;
         };
-    }, [bankCode, accountNumber, bizCode]);
+    }, [bankCode, accountNumber, businessCode]);
 
     const canContinueStep1 = !!walletCode && !!bankCode && !!accountName && amountNumber > 0;
 
@@ -205,7 +204,7 @@ export const BankTransferModal = ({
         try {
             const response = await sharedApis.walletWithdraw(
                 {
-                    businessCodeCode: bizCode,
+                    businessCodeCode: businessCode,
                     UserId: userId,
                 },
                 {

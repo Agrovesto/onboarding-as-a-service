@@ -157,12 +157,11 @@ export const sharedApis = {
     return response.data;
   },
 
-  // getBanks: async (params: { businessCode: string }) => {
-  getBanks: async ( businessCode: string ) => {
+  getBanks: async (params: { businessCode: string }) => {
     const env = import.meta.env.VITE_DEMO as string;
     
     const response = await API.get<BankResponse>(
-      `/api/bank?env=${encodeURIComponent(env)}&businessCode=${encodeURIComponent(businessCode)}`
+      `/api/bank?env=${encodeURIComponent(env)}&businessCode=${encodeURIComponent(params.businessCode)}`
     );
     return response.data;
   },
