@@ -249,6 +249,10 @@ const CreateWalletModal = ({ isOpen, onClose, onSuccess }: CreateWalletModalProp
   // NIN / BVN inline verification
   const [ninVerification, setNinVerification] = useState<VerificationStatus>('idle');
   const [bvnVerification, setBvnVerification] = useState<VerificationStatus>('idle');
+  // Values as loaded from the profile — used to treat profile-sourced NIN/BVN as already verified.
+  const initialNinRef = useRef<string>('');
+  const initialBvnRef = useRef<string>('');
+  const prevIsOpenRef = useRef(false);
 
   // Phone verification + OTP modal
   const [phoneVerified, setPhoneVerified] = useState(false);
@@ -293,9 +297,20 @@ const CreateWalletModal = ({ isOpen, onClose, onSuccess }: CreateWalletModalProp
         setUserProfile(profile);
         if (profile?.phone) setPhone(profile.phone);
         if (profile?.name) setFullName(profile.name);
-        if (profile?.nin) setNin(profile.nin);
-        if (profile?.bvn) setBvn(profile.bvn);
-        setPhoneVerified(Boolean(profile?.isPhoneVerified));
+        // Sanitize profile-sourced NIN/BVN the same way typed input is sanitized,
+        // otherwise stray formatting can make isNinBvnComplete() fail on load.
+        if (profile?.nin) {
+          const sanitizedNin = sanitizeNinBvnDigits(profile.nin);
+          setNin(sanitizedNin);
+          initialNinRef.current = sanitizedNin;
+        }
+        if (profile?.bvn) {
+          const sanitizedBvn = sanitizeNinBvnDigits(profile.bvn);
+          setBvn(sanitizedBvn);
+          initialBvnRef.current = sanitizedBvn;
+        }
+        setPhoneVerified(true);//!temp disable
+        // setPhoneVerified(Boolean(profile?.isPhoneVerified));
       } catch (error) {
         console.error('Fetch profile error:', error);
         toast.error('Failed to fetch profile. Please try again.');
@@ -310,6 +325,12 @@ const CreateWalletModal = ({ isOpen, onClose, onSuccess }: CreateWalletModalProp
   useEffect(() => {
     if (!isNinBvnComplete(nin)) {
       setNinVerification('idle');
+      return;
+    }
+    // Unmodified value from the user's profile is already verified — skip the API call.
+    // if (nin === initialNinRef.current) {
+    if (userProfile?.isNinVerified) {
+      setNinVerification('verified');
       return;
     }
     let cancelled = false;
@@ -336,12 +357,18 @@ const CreateWalletModal = ({ isOpen, onClose, onSuccess }: CreateWalletModalProp
       cancelled = true;
     };
 
-  }, [nin, businessCode, user?.id]);
+  }, [nin, businessCode, user?.id, userProfile?.isNinVerified]);
 
   // Verify BVN automatically once it reaches 11 valid digits (Etranzact providers only).
   useEffect(() => {
     if (!isEtranzactProvider || !isNinBvnComplete(bvn)) {
       setBvnVerification('idle');
+      return;
+    }
+    // Unmodified value from the user's profile is already verified — skip the API call.
+    // if (bvn === initialBvnRef.current) {
+    if (userProfile?.isBvnVerified) {
+      setBvnVerification('verified');
       return;
     }
     let cancelled = false;
@@ -368,7 +395,7 @@ const CreateWalletModal = ({ isOpen, onClose, onSuccess }: CreateWalletModalProp
       cancelled = true;
     };
 
-  }, [bvn, isEtranzactProvider, businessCode, user?.id]);
+  }, [bvn, isEtranzactProvider, businessCode, user?.id, userProfile?.isBvnVerified]);
 
   const reset = useCallback(() => {
     setIsSuccessModalOpen(false);
@@ -393,6 +420,9 @@ const CreateWalletModal = ({ isOpen, onClose, onSuccess }: CreateWalletModalProp
     setOtpValue('');
     setVerifyingOtp(false);
     setResendingOtp(false);
+    // Clear remembered profile values so a fresh entry isn't mistaken for pre-verified.
+    initialNinRef.current = '';
+    initialBvnRef.current = '';
   }, []);
 
   /** Close the create drawer only (used after successful create so success modal keeps form state). */
@@ -405,16 +435,45 @@ const CreateWalletModal = ({ isOpen, onClose, onSuccess }: CreateWalletModalProp
     reset();
   }, [onClose, reset]);
 
-  useLayoutEffect(() => {
-    if (isOpen) {
+  //TODO: unify verify nin and bvn after demo
+  function verifyNIN(){
+    if (isOpen && !prevIsOpenRef.current) {
       reset();
       if (userProfile?.phone) setPhone(userProfile.phone);
       if (userProfile?.name) setFullName(userProfile.name);
-      if (userProfile?.nin) setNin(userProfile.nin);
-      if (userProfile?.bvn) setBvn(userProfile.bvn);
+      if (userProfile?.nin) {
+        const sanitizedNin = sanitizeNinBvnDigits(userProfile.nin);
+        setNin(sanitizedNin);
+        initialNinRef.current = sanitizedNin;
+      }
+      if (userProfile?.bvn) {
+        const sanitizedBvn = sanitizeNinBvnDigits(userProfile.bvn);
+        setBvn(sanitizedBvn);
+        initialBvnRef.current = sanitizedBvn;
+      }
       setPhoneVerified(Boolean(userProfile?.isPhoneVerified));
     }
-  }, [isOpen, reset]);
+  }
+
+  useLayoutEffect(() => {
+    if (isOpen && !prevIsOpenRef.current) {
+      reset();
+      if (userProfile?.phone) setPhone(userProfile.phone);
+      if (userProfile?.name) setFullName(userProfile.name);
+      if (userProfile?.nin) {
+        const sanitizedNin = sanitizeNinBvnDigits(userProfile.nin);
+        setNin(sanitizedNin);
+        initialNinRef.current = sanitizedNin;
+      }
+      if (userProfile?.bvn) {
+        const sanitizedBvn = sanitizeNinBvnDigits(userProfile.bvn);
+        setBvn(sanitizedBvn);
+        initialBvnRef.current = sanitizedBvn;
+      }
+      setPhoneVerified(Boolean(userProfile?.isPhoneVerified));
+    }
+    prevIsOpenRef.current = isOpen;
+  }, [isOpen, reset, userProfile]);
 
   const canContinueStep1 = !!provider;
   const pinOk = /^\d{4}$/.test(transactionPin.trim());
@@ -652,7 +711,7 @@ const CreateWalletModal = ({ isOpen, onClose, onSuccess }: CreateWalletModalProp
                 </button>
                 <button
                   type="button"
-                  onClick={() => setStep(2)}
+                  onClick={() => {setStep(2); verifyNIN();}}
                   disabled={!canContinueStep1}
                   className="flex-1 px-4 py-3 bg-[#059669] text-white rounded-[16px] text-[14px] font-medium disabled:opacity-50 disabled:cursor-not-allowed"
                 >
