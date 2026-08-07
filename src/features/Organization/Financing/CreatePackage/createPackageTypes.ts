@@ -257,19 +257,19 @@ export function validateCreatePackageStep(
     }
 
     const repaymentValue = parsePackageNumericValue(form.repaymentValue);
-    if (repaymentValue <= 0) {
+    if (repaymentValue < 0) {
       toast.error('Please enter a valid repayment value.');
       return false;
     }
-    if (!form.repaymentFrequency || form.repaymentFrequency <= 0) {
+    if (form.repaymentFrequency && form.repaymentFrequency < 0) {
       toast.error('Please select a repayment duration.');
       return false;
     }
-    if (!form.paybackWalletId || form.paybackWalletId <= 0) {
+    if (repaymentValue > 0 && (!form.paybackWalletId || form.paybackWalletId <= 0)) {
       toast.error('Please select a payback wallet.');
       return false;
     }
-    if (!form.repaymentModel || form.repaymentModel <= 0) {
+    if (repaymentValue > 0 && (!form.repaymentModel || form.repaymentModel <= 0)) {
       toast.error('Please select a repayment model.');
       return false;
     }

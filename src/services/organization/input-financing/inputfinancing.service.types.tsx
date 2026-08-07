@@ -120,6 +120,7 @@ export type GetPackagesDetailsResponse = {
         ,
         additionalCosts:
         {
+            id: number;
             name: string;
             amount: number;
         }[]
@@ -142,7 +143,13 @@ export type ChangePackageInputPayload = {
     unitCost: number;
     unitOfMeasure: string;
 }
-
+export type ChangeAdditionalCostPayload = {
+    amount: number;
+    name: string;
+    description?: string;
+    type?: number;
+    id: number;
+}
 export type ActionResponse = {
     succeeded: boolean;
     message: string;
