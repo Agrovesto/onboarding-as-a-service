@@ -667,6 +667,8 @@ export interface UserProfileResponse {
   bvn: string;
   isPhoneVerified: boolean;
   isEmailVerified: boolean;
+  isNinVerified: boolean,
+  isBvnVerified: boolean,
   roles: Role[];
   farmer: FarmerData;
   agent: unknown;
