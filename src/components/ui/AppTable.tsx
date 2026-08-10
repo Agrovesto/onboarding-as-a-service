@@ -112,7 +112,7 @@ export interface AppTableProps<T, F extends Record<string, any> = Record<string,
 }
 
 const inputClass =
-    'h-10 rounded-[10px] border border-[#e4e4e6] bg-white px-3 text-[13px] text-[#1e1e1e] outline-none transition-colors focus:border-[#059669] placeholder:text-[#686868] placeholder:opacity-100 [&::-webkit-datetime-edit]:text-[#1e1e1e] [&::-webkit-calendar-picker-indicator]:cursor-pointer [&::-webkit-calendar-picker-indicator]:opacity-60 [&::-webkit-calendar-picker-indicator]:transition-opacity hover:[&::-webkit-calendar-picker-indicator]:opacity-100';
+    'h-10 rounded-[10px] border border-[#e4e4e6] bg-white px-3 text-[13px] text-[#1e1e1e] outline-none transition-colors focus:border-[#059669] placeholder:text-[#686868] placeholder:opacity-100 [&::-webkit-datetime-edit]:text-[#686868] [&::-webkit-calendar-picker-indicator]:cursor-pointer [&::-webkit-calendar-picker-indicator]:opacity-60 [&::-webkit-calendar-picker-indicator]:transition-opacity hover:[&::-webkit-calendar-picker-indicator]:opacity-100';
 
 function getCellContent<T>(
     column: AppTableColumn<T>,
