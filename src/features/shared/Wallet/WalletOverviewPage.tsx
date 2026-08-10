@@ -1,23 +1,33 @@
-import { ArrowLeftRight, ChevronRight, Copy, CreditCard, PlusSquare, Wallet } from 'lucide-react';
+import { ChevronRight, Copy } from 'lucide-react';
 import moment from 'moment';
 import { useCallback, useEffect, useState } from 'react';
 import toast from 'react-hot-toast';
 import { useSelector } from 'react-redux';
-import { Link, useNavigate, useParams, useLocation } from 'react-router-dom';
+import { Link, useParams } from 'react-router-dom';
 
 import BankTransferModal from './Banktransfermodal';
 import TopUpWalletModal from './TopUpWalletModal';
 import WalletTransferModal from './WalletTransferModal';
 
-import { Arrow_Data_Transfer_Horizontal_Icon, Banknote_Plus_Icon, Money_Send_01_Icon, Wallet_Stack_Icon } from '@/components/iconSvgs';
+import { Arrow_Data_Transfer_Horizontal_Icon, BanknotePlusIcon, MoneySend01Icon, WalletStackIcon } from '@/components/iconSvgs';
 import WalletTransactionTable, { DEFAULT_TRANSACTION_FILTERS, Transaction, TransactionFilters } from '@/components/ui/WalletTransactionTable';
+import type { TransactionExportFormat } from '@/components/ui/WalletTransactionTable';
+import { useExportAllPages } from '@/hooks/useExportAllPages';
 import { agentManagementApis } from '@/services/agent';
 import { sharedApis } from '@/services/shared';
 import type { WalletListItem, WalletSummaryResponse, WalletTransactionItem } from '@/services/shared/type';
 import { selectActiveRole, selectActiveOrganizationCode, selectUser } from '@/states/slices/authReducer';
 import { selectBusinessCode } from '@/states/slices/businessReducer';
-import { getWalletProviderIconSrc, walletDisplayName } from '@/utils/wallets';
+import { exportRowsToCsv } from '@/utils/exportRowsToCsv';
+import { exportTableToPdf } from '@/utils/exportTableToPdf';
+import { walletDisplayName } from '@/utils/wallets';
 
+interface LinkedPackage {
+  id: number;
+  packageName: string;
+  activeLoans: number;
+  outstandingPortfolio: number;
+}
 
 /** NGN with two decimals (matches design: ₦120,000.00). */
 function formatNgnDetailed(amount: number): string {
@@ -36,12 +46,13 @@ const WalletOverviewPage = () => {
   const [activeTab, setActiveTab] = useState<'overview' | 'history'>('overview');
   const activeRole = useSelector(selectActiveRole)?.toLowerCase();
   const isMembershipOrOrg = activeRole === 'membership' || activeRole === 'organization';
-  const [activeOverviewTab, setActiveOverviewTab] = useState<'balance-summary-basic' | 'balance-summary' | 'linked-packages'>(isMembershipOrOrg ? 'balance-summary' : 'balance-summary-basic');  
+  const [activeOverviewTab, setActiveOverviewTab] = useState<'balance-summary-basic' | 'balance-summary' | 'linked-packages'>(isMembershipOrOrg ? 'balance-summary' : 'balance-summary-basic');
   const [defaultSourceWalletId, setDefaultSourceWalletId] = useState<number | undefined>(undefined);
   const [topUpModalOpen, setTopUpModalOpen] = useState(false);
   const [bankTransferModalOpen, setBankTransferModalOpen] = useState(false);
   const [walletTransferModalOpen, setWalletTransferModalOpen] = useState(false);
   const [wallets, setWallets] = useState<WalletListItem[]>([]);
+  const [linked_packages, setLinkedPackages] = useState<LinkedPackage[]>([]);
 
   // Transaction history state
   const [transactions, setTransactions] = useState<Transaction[]>([]);
@@ -57,14 +68,81 @@ const WalletOverviewPage = () => {
     setCurrentPage(1); // refetch from page 1 on any filter change
   };
 
-  const handleExport = async (filters: TransactionFilters) => {
-    const id = parseInt(walletId!, 10);
-    const res = await sharedApis.exportWalletTransactions({ businessCode: bizCode, id, ...filters });
-    // e.g. open res.data.downloadUrl, or trigger a blob download
-    toast.success('Export started');
+  const { fetchAll: fetchAllTransactions } = useExportAllPages<Transaction>({
+    fetchPage: async (pageNumber, pageSize) => {
+      if (!bizCode || !walletId) {
+        return { rows: [], totalPages: 1 };
+      }
+      const id = Number.parseInt(walletId, 10);
+      const res = await sharedApis.getWalletTransactions({
+        businessCode: bizCode,
+        id,
+        pageNumber,
+        pageSize,
+        type: txnFilters.type,
+        dateFrom: txnFilters.dateFrom || undefined,
+        dateTo: txnFilters.dateTo || undefined,
+        search: txnFilters.search || undefined,
+      });
+
+      const list: WalletTransactionItem[] = res?.data ?? [];
+      const rows: Transaction[] = list.map((tx) => ({
+        id: tx.transactionId,
+        type: tx.transactionType?.toLowerCase() === 'credit' ? 'Credit' : 'Debit',
+        amount: `₦${(tx.amount || 0).toLocaleString('en-NG')}`,
+        description: tx.description || 'Transaction',
+        date: tx.timestamp ? moment(tx.timestamp).format('DD MMM YYYY, hh:mm A') : 'N/A',
+        balanceAfter: `₦${(tx.balanceAfter || 0).toLocaleString('en-NG')}`,
+      }));
+
+      return {
+        rows,
+        totalPages: res?.totalPages && res.totalPages > 0 ? res.totalPages : 1,
+      };
+    },
+  });
+
+  const handleTransactionExport = async (
+    _filters: TransactionFilters,
+    format: TransactionExportFormat,
+  ) => {
+    const allRows = await fetchAllTransactions();
+    if (allRows.length === 0) {
+      toast.error('No transactions to export.');
+      return;
+    }
+
+    const formatNgnForExport = (raw: string | number): string => {
+      const num = typeof raw === 'number' ? raw : Number(String(raw).replace(/[^\d.-]/g, ''));
+      return `NGN ${num.toLocaleString('en-NG', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+    };
+
+
+    const headers = ['Date', 'Description', 'Type', 'Amount', 'Balance After'];
+    const rows = allRows.map((t) => [
+      t.date,
+      t.description,
+      t.type,
+      formatNgnForExport(t.amount),
+      formatNgnForExport(t.balanceAfter),
+    ]);
+
+    if (format === 'pdf') {
+      exportTableToPdf({
+        title: 'Wallet Transactions',
+        headers,
+        rows,
+        fileName: 'wallet_transactions',
+      });
+      toast.success('PDF export downloaded.');
+      return;
+    }
+
+    exportRowsToCsv({ headers, rows, fileName: 'wallet_transactions' });
+    toast.success('CSV export downloaded.');
   };
 
-  const bizCode = businessCode ?? import.meta.env.VITE_BSCD ?? '';
+  const bizCode = businessCode ?? (import.meta.env.VITE_BSCD as string | undefined) ?? '';
 
   // dummy data
   const DUMMY_LINKED_PACKAGES = [
@@ -109,7 +187,7 @@ const WalletOverviewPage = () => {
 
       const raw = body.data;
       const wallets = Array.isArray(raw) ? raw : [];
-      const id = walletId ? parseInt(walletId, 10) : NaN;
+      const id = walletId ? Number.parseInt(walletId, 10) : NaN;
       const found = wallets.find((wItem) => wItem.id === id) ?? null;
       setWallet(found);
 
@@ -165,7 +243,7 @@ const WalletOverviewPage = () => {
     if (!bizCode || !walletId) return;
     setLoadingTxns(true);
     try {
-      const id = parseInt(walletId, 10);
+      const id =  Number.parseInt(walletId, 10);
       const res = await sharedApis.getWalletTransactions({
         businessCode: bizCode,
         id,
@@ -288,7 +366,7 @@ const WalletOverviewPage = () => {
                           className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-[#EFEFF3] text-[#686868]"
                           aria-hidden
                         >
-                          <Wallet_Stack_Icon className="h-6 w-6" />
+                          <WalletStackIcon className="h-6 w-6" />
                         </div>
                         <div>
                           <p className="text-[13px] text-[#686868]">Service provider</p>
@@ -335,7 +413,7 @@ const WalletOverviewPage = () => {
                         Transfer to Another Wallet
                       </button>
                       <button type="button" className={secondaryBtnClass} onClick={() => { setBankTransferModalOpen(true); setDefaultSourceWalletId(wallet.id); }}>
-                        <Money_Send_01_Icon className="h-4 w-4 shrink-0 text-[#686868]" />
+                        <MoneySend01Icon className="h-4 w-4 shrink-0 text-[#686868]" />
                         Transfer to Bank
                       </button>
                       <button
@@ -343,7 +421,7 @@ const WalletOverviewPage = () => {
                         onClick={() => { setTopUpModalOpen(true); setDefaultSourceWalletId(wallet.id); }}
                         className="inline-flex items-center gap-2 rounded-[12px] border border-[#10D194] bg-[#059669] px-4 py-3 text-[13px] font-medium text-white shadow-[0px_1px_2px_0px_rgba(12,156,111,0.48)] transition-colors hover:bg-[#047857]"
                       >
-                        <Banknote_Plus_Icon color={'white'} className="h-4 w-4 shrink-0" />
+                        <BanknotePlusIcon color={'white'} className="h-4 w-4 shrink-0" />
                         Top Up
                       </button>
                     </div>
@@ -352,24 +430,24 @@ const WalletOverviewPage = () => {
                 </div>
               </div>
 
-              
+
               {/* overview section tabs | availble for memership role */}
               {(activeRole === 'membership' || activeRole === 'organization') && (
-              <div className="flex border-b border-[#e4e4e6] px-4 -mx-6 bg-white">
-                {(['balance-summary', 'linked-packages'] as const).map((tab) => (
-                  <button
-                    key={tab}
-                    type="button"
-                    onClick={() => setActiveOverviewTab(tab)}
-                    className={`border-b-2 px-4 py-3 text-[13px] font-medium transition-colors ${activeOverviewTab === tab
-                      ? 'border-[#059669] text-[#059669]'
-                      : 'border-transparent text-[#686868] hover:text-[#1e1e1e]'
-                      }`}
-                  >
-                    {tab === 'balance-summary' ? 'Balance Summary' : 'Linked Packages'}
-                  </button>
-                ))}
-              </div>)}
+                <div className="flex border-b border-[#e4e4e6] px-4 -mx-6 bg-white">
+                  {(['balance-summary', 'linked-packages'] as const).map((tab) => (
+                    <button
+                      key={tab}
+                      type="button"
+                      onClick={() => setActiveOverviewTab(tab)}
+                      className={`border-b-2 px-4 py-3 text-[13px] font-medium transition-colors ${activeOverviewTab === tab
+                        ? 'border-[#059669] text-[#059669]'
+                        : 'border-transparent text-[#686868] hover:text-[#1e1e1e]'
+                        }`}
+                    >
+                      {tab === 'balance-summary' ? 'Balance Summary' : 'Linked Packages'}
+                    </button>
+                  ))}
+                </div>)}
 
               {/* Balance section tab */}
               {activeOverviewTab === 'balance-summary-basic' && (<div className="overflow-hidden rounded-[12px] border border-[#e4e4e6] bg-white shadow-[0px_1px_2px_0px_rgba(255,255,255,0.05)]">
@@ -443,14 +521,14 @@ const WalletOverviewPage = () => {
                       </tr>
                     </thead>
                     <tbody>
-                      {DUMMY_LINKED_PACKAGES.length === 0 ? (
+                      {linked_packages.length === 0 ? (
                         <tr>
                           <td colSpan={4} className="py-8 text-center text-[#686868]">
                             No linked packages found.
                           </td>
                         </tr>
                       ) : (
-                        DUMMY_LINKED_PACKAGES.map((item, idx) => (
+                        linked_packages.map((item, idx) => (
                           <tr key={item.id} className="border-b border-[#efeff3] hover:bg-[#fafafa]">
                             <td className="py-3 pl-4 pr-4 text-[#686868]">{idx + 1}</td>
                             <td className="py-3 pr-4 text-[#1e1e1e] font-medium">
@@ -486,7 +564,7 @@ const WalletOverviewPage = () => {
                 showExport
                 filters={txnFilters}
                 onFilterChange={handleFilterChange}
-                onExport={handleExport}
+                onExport={handleTransactionExport}
               />
             </div>
           )}

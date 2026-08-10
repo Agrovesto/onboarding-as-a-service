@@ -1,33 +1,28 @@
 /* eslint-disable @typescript-eslint/no-unsafe-assignment */
 
 import { Banknote, PlusCircle } from 'lucide-react';
-import moment from 'moment';
 import { useCallback, useEffect, useState } from 'react';
 import toast from 'react-hot-toast';
 import { useSelector } from 'react-redux';
-import { useNavigate } from 'react-router-dom';
 
 //modals and drawers
 import StatCard from '@/components/dashboard/StatCard';
-import { Agreement_01_Icon, Download_06_Icon, Money_Send_01_Icon, Upload_06_Icon, Wallet_02_Icon } from '@/components/iconSvgs';
+import { Agreement01Icon, Download06Icon, MoneySend01Icon, Upload06Icon, Wallet02Icon } from '@/components/iconSvgs';
 import WalletListTable from '@/components/ui/WalletListTable';
 import BulkFundFarmersDrawer from '@/features/shared/Wallet/BulkFundFarmersDrawer';
 import CreateWalletModal from '@/features/shared/Wallet/CreateWalletModal';
 import TopUpWalletModal from '@/features/shared/Wallet/TopUpWalletModal';
 import { sharedApis } from '@/services/shared';
-import { WalletListItem, WalletSummaryResponse, WalletTransactionItem } from '@/services/shared/type';
+import { WalletListItem, WalletSummaryResponse } from '@/services/shared/type';
 import { selectUser, selectActiveOrganizationCode } from '@/states/slices/authReducer';
 import { selectBusinessCode } from '@/states/slices/businessReducer';
 
 const OrganizationWalletPage = () => {
-  const navigate = useNavigate();
   const businessCode = useSelector(selectBusinessCode);
   const user = useSelector(selectUser);
   const organizationCode = useSelector(selectActiveOrganizationCode);
   const [wallets, setWallets] = useState<WalletListItem[]>([]);
   const [summary, setSummary] = useState<WalletSummaryResponse | null>(null);
-  const [transactions, setTransactions] = useState<any[]>([]);
-  const [loadingTxns, setLoadingTxns] = useState(false);
   const [loading, setLoading] = useState(true);
   const [activeTab, setActiveTab] = useState<'wallets' | 'obligations' | 'history'>('wallets');
   const [defaultTopupId, setDefaultTopupId] = useState<number | undefined>(undefined);
@@ -71,64 +66,10 @@ const OrganizationWalletPage = () => {
     }
   }, [bizCode, user?.id, organizationCode]);
 
-  const [currentTransactionPage, setCurrentTransactionPage] = useState<number>(1);
-  const [totalTransactionPages, setTotalTransactionPages] = useState<number>(1);
-  const PAGE_SIZE = 5;
-
-  const fetchTransactions = useCallback(async (page: number = 1) => {
-    if (!bizCode || wallets.length === 0) return;
-    setLoadingTxns(true);
-    try {
-      const primaryWalletId = wallets[0].id;
-      const res = await sharedApis.getWalletTransactions({
-        businessCode: bizCode,
-        id: primaryWalletId,
-        pageNumber: page,
-        pageSize: PAGE_SIZE,
-      });
-
-      const list: WalletTransactionItem[] = res?.data ?? [];
-      setTotalTransactionPages(res?.totalPages && res.totalPages > 0 ? res.totalPages : 1);
-
-      const formatted = list.map((tx) => ({
-        id: tx.transactionId,
-        type: tx.transactionType?.toLowerCase() === 'credit' ? 'Credit' : 'Debit',
-        amount: `₦${(tx.amount || 0).toLocaleString('en-NG')}`,
-        description: tx.description || 'Transaction',
-        date: tx.timestamp ? moment(tx.timestamp).format('DD MMM YYYY, hh:mm A') : 'N/A',
-        balanceAfter: `₦${(tx.balanceAfter || 0).toLocaleString('en-NG')}`,
-      }));
-
-      setTransactions(formatted);
-    } catch (error) {
-      console.error('Error fetching transactions:', error);
-      toast.error('Failed to load wallet transactions');
-      setTransactions([]);
-    } finally {
-      setLoadingTxns(false);
-    }
-  }, [bizCode, wallets]);
-
-  useEffect(() => {
-    if (activeTab === 'history') {
-      void fetchTransactions(currentTransactionPage);
-    }
-  }, [activeTab, currentTransactionPage, fetchTransactions]);
-
-  const handlePageChange = (newPage: number) => {
-    setCurrentTransactionPage(newPage);
-  };
-
   useEffect(() => {
     setLoading(true);
     void Promise.all([fetchWallets(), fetchSummary()]).finally(() => setLoading(false));
   }, [fetchWallets, fetchSummary]);
-
-  useEffect(() => {
-    if (activeTab === 'history') {
-      void fetchTransactions();
-    }
-  }, [activeTab, fetchTransactions]);
 
   const totalBalance =
     summary?.totalBalance ??
@@ -151,7 +92,7 @@ const OrganizationWalletPage = () => {
               onClick={() => setBulkFundFarmersDrawerOpen(true)}
               className="flex items-center gap-2 px-4 py-3 bg-white border border-[#e4e4e6] rounded-[16px] text-[#686868] text-[14px] font-medium hover:bg-[#f1f1f3] transition-colors"
             >
-              <Money_Send_01_Icon className="w-4 h-4" />
+              <MoneySend01Icon className="w-4 h-4" />
               Bulk Fund Farmer
             </button>
           )}
@@ -166,7 +107,7 @@ const OrganizationWalletPage = () => {
           <button
             type="button"
             onClick={() => setCreateModalOpen(true)}
-              className="flex items-center gap-2 bg-[#059669] border border-[#10D194] text-white rounded-[16px] px-4 py-3 text-[14px] font-medium hover:bg-[#047857] transition-colors"
+            className="flex items-center gap-2 bg-[#059669] border border-[#10D194] text-white rounded-[16px] px-4 py-3 text-[14px] font-medium hover:bg-[#047857] transition-colors"
           >
             <PlusCircle className="w-4 h-4 text-white" />
             Create Wallet
@@ -184,28 +125,28 @@ const OrganizationWalletPage = () => {
             <StatCard
               title="Total Wallet Balance"
               value={`₦${totalBalance.toLocaleString('en-NG')}`}
-              icon={<Wallet_02_Icon color="#AC7F5E" className="w-4 h-4 text-[#686868]" />}
+              icon={<Wallet02Icon color="#AC7F5E" className="w-4 h-4 text-[#686868]" />}
               icon_title_vertical={true}
               icon_bg_color="bg-[#F6EFEA]"
             />
             <StatCard
               title="Pending Settlement"
               value={`₦${outstandingDebt.toLocaleString('en-NG')}`}
-              icon={<Agreement_01_Icon color="#2E5A6B" className="w-4 h-4 text-[#2E5A6B]" />}
+              icon={<Agreement01Icon color="#2E5A6B" className="w-4 h-4 text-[#2E5A6B]" />}
               icon_title_vertical={true}
               icon_bg_color="bg-[#EAF3F6]"
             />
             <StatCard
               title="Total Inflow"
               value={`₦${nextRepayment.toLocaleString('en-NG')}`}
-              icon={<Download_06_Icon color="#2E5A6B" className="w-4 h-4 text-[#2E5A6B]" />}
+              icon={<Download06Icon color="#2E5A6B" className="w-4 h-4 text-[#2E5A6B]" />}
               icon_title_vertical={true}
               icon_bg_color="bg-[#EAF3F6]"
             />
             <StatCard
               title="Total Outflows"
               value={`₦${nextRepayment.toLocaleString('en-NG')}`}
-              icon={<Upload_06_Icon color="#2E5A6B" className="w-4 h-4 text-[#2E5A6B]" />}
+              icon={<Upload06Icon color="#2E5A6B" className="w-4 h-4 text-[#2E5A6B]" />}
               icon_title_vertical={true}
               icon_bg_color="bg-[#EAF3F6]"
             />

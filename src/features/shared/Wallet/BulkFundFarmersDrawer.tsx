@@ -1,12 +1,11 @@
 /* eslint-disable @typescript-eslint/no-unnecessary-condition */
- 
-import { ChevronDown, CreditCard, Lock, Pencil, Search, Users2, Wallet, Wallet2, X } from 'lucide-react';
+
+import { ChevronDown, Lock, Pencil, Search, Wallet2, X } from 'lucide-react';
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import toast from 'react-hot-toast';
 
 
-import { Profile_Inactive_Icon } from '@/assets/images';
-import { Total_Farmers_Icon, Payment_1_Icon, Wallet_Stack_Icon, Truck_Icon, User_Group_02_Icon, Money_02_Icon, Wallet_Cards_Icon, Wallet_02_Icon } from '@/components/iconSvgs';
+import { Payment1Icon, TruckIcon, UserGroup02Icon, Money02Icon, WalletCardsIcon, Wallet02Icon } from '@/components/iconSvgs';
 import Drawer from '@/components/ui/Drawer';
 import TablePagination from '@/components/ui/TablePagination';
 import { AgentWalletListItem } from '@/services/agent/type';
@@ -142,6 +141,25 @@ interface BulkFundFarmersDrawerProps {
     wallets: AgentWalletListItem[];
 }
 
+interface StatCardProps {
+    label: string;
+    value: string;
+    icon: React.ComponentType<{ className?: string; color?: string; width?: number; height?: number }>;
+}
+
+const StatCard: React.FC<StatCardProps> = ({ label, value, icon: Icon }) => (
+    <div className="flex flex-col justify-between rounded-[16px] border border-[#e4e4e6] bg-white p-4 shadow-sm transition-all">
+        <div>
+            {/* Circular Light-Teal Badge */}
+            <div className="mb-3 flex h-8 w-8 items-center justify-center rounded-full bg-[#EAF3F6]">
+                <Icon className="h-4 w-4 text-[#2E5A6B]" width={16} height={16} color="#2E5A6B" />
+            </div>
+            <p className="text-[12px] font-medium leading-tight text-[#686868]">{label}</p>
+        </div>
+        <p className="mt-3 text-[18px] font-bold text-[#1e1e1e]">{value}</p>
+    </div>
+);
+
 const BulkFundFarmersDrawer = ({ isOpen, onClose, onSuccess, wallets }: BulkFundFarmersDrawerProps) => {
     const [step, setStep] = useState<1 | 2 | 3>(1);
 
@@ -175,6 +193,7 @@ const BulkFundFarmersDrawer = ({ isOpen, onClose, onSuccess, wallets }: BulkFund
 
     // Step 3 — PIN states
     const [pinDigits, setPinDigits] = useState<string[]>(['', '', '', '']);
+    const PIN_SLOT_IDS = ['pin-slot-1', 'pin-slot-2', 'pin-slot-3', 'pin-slot-4'] as const;
     const pinInputRefs = useRef<Array<HTMLInputElement | null>>([]);
 
     const [submitting, setSubmitting] = useState(false);
@@ -267,8 +286,16 @@ const BulkFundFarmersDrawer = ({ isOpen, onClose, onSuccess, wallets }: BulkFund
     };
 
     const handleIndividualAmountChange = (agentId: number, value: string) => {
+        // 1. Remove anything that isn't a digit or period
         const cleanVal = value.replace(/[^0-9.]/g, '');
-        setIndividualAmounts((prev) => ({ ...prev, [agentId]: cleanVal }));
+
+        // 2. Prevent multiple decimal points (keeps only the first one)
+        const parts = cleanVal.split('.');
+        const formattedVal = parts.length > 1 
+            ? `${parts[0]}.${parts.slice(1).join('')}` 
+            : cleanVal;
+
+        setIndividualAmounts((prev) => ({ ...prev, [agentId]: formattedVal }));
     };
 
     const canContinueStep1 = useMemo(() => {
@@ -367,25 +394,6 @@ const BulkFundFarmersDrawer = ({ isOpen, onClose, onSuccess, wallets }: BulkFund
         }
     };
 
-
-    interface StatCardProps {
-        label: string;
-        value: string;
-        icon: React.ComponentType<{ className?: string; color?: string; width?: number; height?: number }>;
-    }
-
-    const StatCard: React.FC<StatCardProps> = ({ label, value, icon: Icon }) => (
-        <div className="flex flex-col justify-between rounded-[16px] border border-[#e4e4e6] bg-white p-4 shadow-sm transition-all">
-            <div>
-                {/* Circular Light-Teal Badge */}
-                <div className="mb-3 flex h-8 w-8 items-center justify-center rounded-full bg-[#EAF3F6]">
-                    <Icon className="h-4 w-4 text-[#2E5A6B]" width={16} height={16} color="#2E5A6B" />
-                </div>
-                <p className="text-[12px] font-medium leading-tight text-[#686868]">{label}</p>
-            </div>
-            <p className="mt-3 text-[18px] font-bold text-[#1e1e1e]">{value}</p>
-        </div>
-    );
     return (
         <Drawer isOpen={isOpen} onClose={handleClose} maxWidth="max-w-[700px]" floatingCloseBtn={true}>
             <div className="p-4 sm:p-6">
@@ -405,9 +413,10 @@ const BulkFundFarmersDrawer = ({ isOpen, onClose, onSuccess, wallets }: BulkFund
                             {/* Wallet Selection Dropdown */}
                             {wallets.length > 0 && (
                                 <div className="mb-4">
-                                    <label className="mb-1.5 block text-[12px] font-medium text-[#686868]">Select Source Wallet</label>
+                                    <label htmlFor='sourceWallet' className="mb-1.5 block text-[12px] font-medium text-[#686868]">Select Source Wallet</label>
                                     <div className="relative">
                                         <select
+                                            id='sourceWallet'
                                             value={selectedWalletId}
                                             onChange={(e) => setSelectedWalletId(e.target.value)}
                                             className="w-full appearance-none rounded-[12px] border border-[#e4e4e6] bg-white px-3.5 py-2.5 text-[13px] font-medium text-[#1e1e1e] outline-none focus:border-[#059669] focus:ring-1 focus:ring-[#059669]"
@@ -425,9 +434,9 @@ const BulkFundFarmersDrawer = ({ isOpen, onClose, onSuccess, wallets }: BulkFund
                             {/* Top Stats Cards */}
                             <div className="mb-5 grid grid-cols-2 gap-3 sm:grid-cols-4">
                                 <StatCard label="Available Wallet Balance" value={formatCurrency(sourceWallet?.walletBalance ?? 0)} icon={Wallet2} />
-                                <StatCard label="Total Disbursement" value={formatCurrency(totalDisbursement)} icon={Payment_1_Icon} />
-                                <StatCard label="Selected Farmers" value={selectedFarmersCount.toLocaleString()} icon={Truck_Icon} />
-                                <StatCard label="Total Eligible Farmers" value={totalEligibleFarmers.toLocaleString()} icon={Truck_Icon} />
+                                <StatCard label="Total Disbursement" value={formatCurrency(totalDisbursement)} icon={Payment1Icon} />
+                                <StatCard label="Selected Farmers" value={selectedFarmersCount.toLocaleString()} icon={TruckIcon} />
+                                <StatCard label="Total Eligible Farmers" value={totalEligibleFarmers.toLocaleString()} icon={TruckIcon} />
                             </div>
 
                             {/* Configuration Controls (Amount Type & Main Amount) */}
@@ -511,7 +520,13 @@ const BulkFundFarmersDrawer = ({ isOpen, onClose, onSuccess, wallets }: BulkFund
                                                 pagedAgents.map((agent, idx) => {
                                                     const checked = selectedAgentIds.includes(agent.id);
                                                     const currentAmt = getAgentAmount(agent.id);
-
+                                                    let inputValue = '';
+                                                    if (amountType === 'same') {
+                                                        inputValue = currentAmt ? currentAmt.toString() : '';
+                                                    } else {
+                                                        inputValue = individualAmounts[agent.id] ?? '';
+                                                    }
+                                                        
                                                     return (
                                                         <tr
                                                             key={agent.id}
@@ -538,13 +553,7 @@ const BulkFundFarmersDrawer = ({ isOpen, onClose, onSuccess, wallets }: BulkFund
                                                                     type="text"
                                                                     inputMode="decimal"
                                                                     disabled={amountType === 'same'}
-                                                                    value={
-                                                                        amountType === 'same'
-                                                                            ? currentAmt
-                                                                                ? currentAmt.toString()
-                                                                                : ''
-                                                                            : individualAmounts[agent.id] ?? ''
-                                                                    }
+                                                                    value={inputValue}
                                                                     onChange={(e) => handleIndividualAmountChange(agent.id, e.target.value)}
                                                                     placeholder="Enter amount"
                                                                     className="w-28 rounded-[8px] border border-[#e4e4e6] px-2.5 py-1 text-right text-[12px] text-[#1e1e1e] outline-none focus:border-[#059669] disabled:bg-[#f9f9fb] disabled:text-[#686868]"
@@ -622,13 +631,13 @@ const BulkFundFarmersDrawer = ({ isOpen, onClose, onSuccess, wallets }: BulkFund
 
                             {/* Stats Cards */}
                             <div className="mb-5 grid grid-cols-2 gap-3 sm:grid-cols-4">
-                                <StatCard label="Selected Farmers" value={selectedFarmersCount.toLocaleString()} icon={User_Group_02_Icon} />
-                                <StatCard label="Total Amount" value={formatCurrency(transferDetails.totalAmount)} icon={Money_02_Icon} />
-                                <StatCard label="Wallet Balance" value={formatCurrency(sourceWallet?.walletBalance ?? 0)} icon={Wallet_02_Icon} />
+                                <StatCard label="Selected Farmers" value={selectedFarmersCount.toLocaleString()} icon={UserGroup02Icon} />
+                                <StatCard label="Total Amount" value={formatCurrency(transferDetails.totalAmount)} icon={Money02Icon} />
+                                <StatCard label="Wallet Balance" value={formatCurrency(sourceWallet?.walletBalance ?? 0)} icon={Wallet02Icon} />
                                 <StatCard
                                     label="Remaining Balance"
                                     value={formatCurrency((sourceWallet?.walletBalance ?? 0) - transferDetails.totalAmount)}
-                                    icon={Wallet_Cards_Icon}
+                                    icon={WalletCardsIcon}
                                 />
                             </div>
 
@@ -710,13 +719,13 @@ const BulkFundFarmersDrawer = ({ isOpen, onClose, onSuccess, wallets }: BulkFund
                         </p>
 
                         <div className="my-6">
-                            <label className="mb-2 block text-left text-[12px] font-medium text-[#686868]">
+                            <label id="pin-label" className="mb-2 block text-left text-[12px] font-medium text-[#686868]">
                                 Enter 4-digit PIN
                             </label>
-                            <div className="flex justify-center gap-3">
+                            <div className="flex justify-center gap-3" role="group" aria-labelledby="pin-label">
                                 {pinDigits.map((digit, index) => (
                                     <input
-                                        key={index}
+                                        key={PIN_SLOT_IDS[index]}
                                         ref={(el) => {
                                             pinInputRefs.current[index] = el;
                                         }}
@@ -726,6 +735,8 @@ const BulkFundFarmersDrawer = ({ isOpen, onClose, onSuccess, wallets }: BulkFund
                                         value={digit}
                                         onChange={(e) => handlePinChange(index, e.target.value)}
                                         onKeyDown={(e) => handlePinKeyDown(index, e)}
+                                        aria-labelledby="pin-label"
+                                        aria-label={`PIN digit ${index + 1} of 4`}
                                         className="h-12 w-12 rounded-[12px] border border-[#e4e4e6] text-center text-[18px] font-bold text-[#1e1e1e] outline-none focus:border-[#059669] focus:ring-1 focus:ring-[#059669]"
                                     />
                                 ))}
