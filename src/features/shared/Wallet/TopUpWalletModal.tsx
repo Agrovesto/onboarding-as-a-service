@@ -8,9 +8,8 @@ import { useNavigate } from 'react-router-dom';
 
 import { WalletStackIcon, PencilEdit02Icon, HashIcon } from '@/components/iconSvgs';
 import Modal from '@/components/ui/modal';
-import { AgentWalletListItem } from '@/services/agent/type';
 import { sharedApis } from '@/services/shared';
-import { InitiateTopUpResponse } from '@/services/shared/type';
+import { InitiateTopUpResponse, WalletListItem } from '@/services/shared/type';
 import { selectUser } from '@/states/slices/authReducer';
 import { selectBusinessCode } from '@/states/slices/businessReducer';
 import { formatCurrency } from '@/utils/currency';
@@ -21,10 +20,14 @@ import { formatCurrency } from '@/utils/currency';
 
 export type TopUpPaymentMethod = 'BANK_TRANSFER' | 'USSD';
 
-// interface ConfirmTopUpResponse {
-//   newBalance: number;
-//   amountCredited: number;
-// }
+/** Fields we display for the Etranzact bank-transfer step, broken apart from the raw response. */
+interface BankTransferDetails {
+  bankName: string;
+  accountNumber: string;
+  accountName: string;
+  referenceCode: string;
+  amount: number;
+}
 
 /* ------------------------------------------------------------------ */
 /*  Helpers                                                             */
@@ -44,6 +47,11 @@ async function copyToClipboard(value: string, label: string) {
   }
 }
 
+/** Etranzact wallets return a bank-transfer style payload instead of a USSD string. */
+const isEtranzactProvider = (providerName?: string) => {
+  const normalized = (providerName ?? '').toLowerCase();
+  return normalized.includes('etranzact') || normalized.includes('etransact');
+};
 /* ------------------------------------------------------------------ */
 /*  Component                                                           */
 /* ------------------------------------------------------------------ */
@@ -53,7 +61,7 @@ interface TopUpWalletModalProps {
   onClose: () => void;
   onSuccess: () => void;
   /** Wallets the user can top up. */
-  wallets: AgentWalletListItem[];
+  wallets: WalletListItem[];
   /**
    * Preselect (and lock) a specific wallet — pass this when opening the
    * modal from within a specific wallet's own page/card so the user can't
@@ -66,12 +74,13 @@ const TopUpWalletModal = ({ isOpen, onClose, onSuccess, wallets, defaultWalletId
   const navigate = useNavigate();
   const [step, setStep] = useState(1);
   const [walletCode, setWalletCode] = useState<number | null>(defaultWalletId ?? null);
+  const [wallet, setWallet] = useState<WalletListItem | null>(null);
   const [walletDropdownOpen, setWalletDropdownOpen] = useState(false);
   const [amount, setAmount] = useState('');
   const [paymentMethod, setPaymentMethod] = useState<TopUpPaymentMethod | null>('USSD');
-  const [paymentDropdownOpen, setPaymentDropdownOpen] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [topUpDetails, setTopUpDetails] = useState<InitiateTopUpResponse | null>(null);
+  const [bankTransferDetails, setBankTransferDetails] = useState<BankTransferDetails | null>(null);
   const [successDetails, setSuccessDetails] = useState<boolean | null>(null);//use bolean fro now, switch to ConfirmTopUpResponse type later
   const [ussdRes, setUssdRes] = useState<string>('')
   const bussinessCode = useSelector(selectBusinessCode) ?? (import.meta.env.VITE_BSCD as string | undefined) ?? '';
@@ -81,7 +90,6 @@ const TopUpWalletModal = ({ isOpen, onClose, onSuccess, wallets, defaultWalletId
   const selectedWallet = wallets.find((w) => w.id === walletCode) ?? null;
   const selectedPaymentMethod = paymentMethodOptions.find((p) => p.code === paymentMethod) ?? null;
   const amountNumber = Number(amount.replace(/,/g, '')) || 0;
-  // const processingFee = topUpDetails?.processingFee ?? computeProcessingFee(amountNumber);
   const processingFee = 0;//pending processing fee verification
   const total = amountNumber + processingFee;
 
@@ -91,9 +99,9 @@ const TopUpWalletModal = ({ isOpen, onClose, onSuccess, wallets, defaultWalletId
     setWalletDropdownOpen(false);
     setAmount('');
     setPaymentMethod('USSD');
-    setPaymentDropdownOpen(false);
     setSubmitting(false);
     setTopUpDetails(null);
+    setBankTransferDetails(null);
     setSuccessDetails(null);
   }, [defaultWalletId]);
 
@@ -130,13 +138,27 @@ const TopUpWalletModal = ({ isOpen, onClose, onSuccess, wallets, defaultWalletId
         },
       });
 
-      // Extract the string after "Dial " from res.data.message
-      const fullMessage = res.data?.message ?? '';
-      const extractedUssd = fullMessage.startsWith('Dial ')
-        ? fullMessage.slice(5)
-        : fullMessage;
+      if (isEtranzactProvider(selectedWallet.providerName)) {
+        // Etranzact doesn't return a "Dial ..." USSD string like Momo does — it returns
+        // a transfer payload (wallet number to send to + a transaction reference), so
+        // break it apart here the same way the bank-transfer UI below expects it.
+        setBankTransferDetails({
+          bankName: 'Etranzact', // hardcoded for now, provider doesn't return a bank name
+          accountNumber: res.data?.providerReference ?? '',
+          accountName: '—', // not returned by the provider yet
+          referenceCode: res.data?.data?.transactionReference ?? '',
+          amount: amountNumber,
+        });
+      } else {
+        // Extract the string after "Dial " from res.data.message
+        const fullMessage = res.data?.message ?? '';
+        const extractedUssd = fullMessage.startsWith('Dial ')
+          ? fullMessage.slice(5)
+          : fullMessage;
 
-      setUssdRes(extractedUssd);
+        setUssdRes(extractedUssd);
+      }
+
       setTopUpDetails(res.data);
       setStep(3);
     } catch (error) {
@@ -165,9 +187,10 @@ const TopUpWalletModal = ({ isOpen, onClose, onSuccess, wallets, defaultWalletId
       });
 
       if (res.succeeded && res.data) {
-        toast.success('Payment confirmed successfully!', { id: toastId, duration: 3000 });
-        setSuccessDetails(res.data);
-        setStep(4);
+          toast.success('Payment confirmed successfully!', { id: toastId, duration: 3000 });
+          setSuccessDetails(res.data);
+          await refreshWalletBalance();
+          setStep(4);
       } else {
         // Check if the transaction is pending versus explicitly failed
         const isPending = !res.data || res.message?.toLowerCase().includes('pending');
@@ -198,10 +221,30 @@ const TopUpWalletModal = ({ isOpen, onClose, onSuccess, wallets, defaultWalletId
     }
   };
 
+  const refreshWalletBalance = useCallback(async () => {
+    if (!bussinessCode || !walletCode) return;
+    try {
+      const body = await sharedApis.getUserWallets({
+        businessCode: bussinessCode,
+        userId: user?.id ?? '',
+      });
+      const raw = body.data;
+      const walletsList = Array.isArray(raw) ? raw : [];
+      const id = walletCode;
+      const found = walletsList.find((wItem) => wItem.id === id) ?? null;
+      if (found) {
+        setWallet(found);
+      }
+    } catch (error) {
+      console.error('Error refreshing wallet balance:', error);
+    }
+  }, [bussinessCode, walletCode, user?.id]);
+
   const goToWallet = () => {
     reset();
     onSuccess();
-    void navigate('/agent/wallet');
+    handleClose();
+    // void navigate('/agent/wallet');
   };
 
   return (
@@ -273,42 +316,6 @@ const TopUpWalletModal = ({ isOpen, onClose, onSuccess, wallets, defaultWalletId
                   />
                 </div>
 
-                {/* <div>
-                  <label className="block text-[#686868] text-[13px] font-medium mb-2">Payment Method</label>
-                  <div className="relative">
-                    <button
-                      type="button"
-                      onClick={() => setPaymentDropdownOpen((open) => !open)}
-                      className="w-full flex items-center justify-between px-4 py-3 border border-[#e4e4e6] rounded-[12px] text-left text-[13px] text-[#1e1e1e] bg-white"
-                      aria-haspopup="listbox"
-                      aria-expanded={paymentDropdownOpen}
-                    >
-                      <span className={selectedPaymentMethod ? 'text-[#1E1E1E]' : 'text-[#B9B9B9]'}>{selectedPaymentMethod ? selectedPaymentMethod.name : 'Select'}</span>
-                      <ChevronDown className="w-4 h-4 text-[#686868]" />
-                    </button>
-                    {paymentDropdownOpen && (
-                      <ul
-                        className="absolute z-10 mt-1 w-full border border-[#e4e4e6] rounded-[12px] bg-white shadow-lg max-h-48 overflow-auto"
-                        role="listbox"
-                      >
-                        {paymentMethodOptions.map((opt) => (
-                          <li
-                            key={opt.code}
-                            role="option"
-                            aria-selected={paymentMethod === opt.code}
-                            onClick={() => {
-                              setPaymentMethod(opt.code);
-                              setPaymentDropdownOpen(false);
-                            }}
-                            className="px-4 py-3 text-[13px] text-[#1e1e1e] hover:bg-[#f1f1f3] cursor-pointer"
-                          >
-                            {opt.name}
-                          </li>
-                        ))}
-                      </ul>
-                    )}
-                  </div>
-                </div> */}
               </div>
               <div className="flex gap-2 mt-6">
                 <button
@@ -360,7 +367,7 @@ const TopUpWalletModal = ({ isOpen, onClose, onSuccess, wallets, defaultWalletId
                     <span className="text-[#686868]">Amount</span>
                     <span className="text-[#1e1e1e] font-medium">{formatCurrency(amountNumber)}</span>
                   </div>
-                  <div className="flex justify-between text-[13px]">
+                  <div className="justify-between text-[13px] hidden">
                     <span className="text-[#686868]">Processing Fee</span>
                     <span className="text-[#1e1e1e] font-medium">{formatCurrency(processingFee)}</span>
                   </div>
@@ -393,7 +400,7 @@ const TopUpWalletModal = ({ isOpen, onClose, onSuccess, wallets, defaultWalletId
             </>
           )}
 
-          {step === 3 && topUpDetails && (
+          {step === 3 && topUpDetails && !bankTransferDetails && (
             <>
               <div className="flex flex-col items-center py-6 gap-1">
                 <div className="p-1 bg-[#22FFB90D] rounded-2xl mb-2">
@@ -436,7 +443,7 @@ const TopUpWalletModal = ({ isOpen, onClose, onSuccess, wallets, defaultWalletId
             </>
           )}
 
-          {/* {step === 3 && topUpDetails?.paymentMethod === 'BANK_TRANSFER' && (
+          {step === 3 && bankTransferDetails && (
             <>
               <div className="flex flex-col items-center py-6 gap-1">
                 <div className="p-1 bg-[#22FFB90D] rounded-2xl mb-2">
@@ -450,26 +457,30 @@ const TopUpWalletModal = ({ isOpen, onClose, onSuccess, wallets, defaultWalletId
                 <div className="p-4 border border-[#e4e4e6] rounded-[12px] bg-[#fafafa] space-y-3">
                   <div className="flex justify-between text-[13px]">
                     <span className="text-[#686868]">Bank Name</span>
-                    <span className="text-[#1e1e1e] font-medium">{topUpDetails.bankName}</span>
+                    <span className="text-[#1e1e1e] font-medium">{bankTransferDetails.bankName}</span>
                   </div>
                   <div className="flex justify-between text-[13px] items-center">
                     <span className="text-[#686868]">Account Number</span>
                     <button
                       type="button"
-                      onClick={() => void copyToClipboard(topUpDetails.accountNumber ?? '', 'Account number')}
+                      onClick={() => void copyToClipboard(bankTransferDetails.accountNumber ?? '', 'Account number')}
                       className="flex items-center gap-1 text-[#1e1e1e] font-medium"
                     >
-                      {topUpDetails.accountNumber}
+                      {bankTransferDetails.accountNumber}
                       <Copy className="w-3.5 h-3.5 text-[#686868]" />
                     </button>
                   </div>
                   <div className="flex justify-between text-[13px]">
                     <span className="text-[#686868]">Account Name</span>
-                    <span className="text-[#1e1e1e] font-medium">{topUpDetails.accountName}</span>
+                    <span className="text-[#1e1e1e] font-medium">{bankTransferDetails.accountName}</span>
+                  </div>
+                  <div className="flex justify-between text-[13px]">
+                    <span className="text-[#686868]">Amount</span>
+                    <span className="text-[#1e1e1e] font-medium">{formatCurrency(bankTransferDetails.amount)}</span>
                   </div>
                   <div className="flex justify-between text-[13px]">
                     <span className="text-[#686868]">Reference Code</span>
-                    <span className="text-[#1e1e1e] font-medium">{topUpDetails.referenceCode}</span>
+                    <span className="text-[#1e1e1e] font-medium">{bankTransferDetails.referenceCode}</span>
                   </div>
                 </div>
               </div>
@@ -491,7 +502,7 @@ const TopUpWalletModal = ({ isOpen, onClose, onSuccess, wallets, defaultWalletId
                 </button>
               </div>
             </>
-          )} */}
+          )}
         </div>
       </Modal>
 
@@ -527,6 +538,7 @@ const TopUpWalletModal = ({ isOpen, onClose, onSuccess, wallets, defaultWalletId
                 <div className="flex w-full items-center justify-between gap-3">
                   <span className="shrink-0 text-[#686868]">New Balance</span>
                   <span className="min-w-0 text-right font-normal text-[#1e1e1e]">
+                    {wallet ? formatCurrency(wallet.walletBalance) : '—'}
                     {/* {successDetails ? formatCurrency(successDetails.newBalance) : '—'} */}
                   </span>
                 </div>
