@@ -112,7 +112,7 @@ export interface AppTableProps<T, F extends Record<string, any> = Record<string,
 }
 
 const inputClass =
-    'h-10 rounded-[10px] border border-[#e4e4e6] bg-white px-3 text-[13px] text-[#1e1e1e] outline-none transition-colors focus:border-[#059669]';
+    'h-10 rounded-[10px] border border-[#e4e4e6] bg-white px-3 text-[13px] text-[#1e1e1e] outline-none transition-colors focus:border-[#059669] placeholder:text-[#686868] placeholder:opacity-100 [&::-webkit-datetime-edit]:text-[#1e1e1e] [&::-webkit-calendar-picker-indicator]:cursor-pointer [&::-webkit-calendar-picker-indicator]:opacity-60 [&::-webkit-calendar-picker-indicator]:transition-opacity hover:[&::-webkit-calendar-picker-indicator]:opacity-100';
 
 function getCellContent<T>(
     column: AppTableColumn<T>,
@@ -174,7 +174,7 @@ function SearchFilterField({
                 value={input}
                 onChange={(e) => setInput(e.target.value)}
                 placeholder={placeholder ?? 'Search'}
-                className={`${inputClass} w-full pl-9`}
+                className={`${inputClass} w-full pl-9 text-[#1e1e1e] placeholder:text-[#686868] placeholder:opacity-100`}
                 aria-label={placeholder ?? 'Search'}
             />
         </div>
@@ -221,7 +221,7 @@ function renderFilterField(
                     type="date"
                     value={values[field.key] ?? ''}
                     onChange={(e) => setField(field.key, e.target.value)}
-                    className={`${inputClass} ${field.className ?? ''}`}
+                    className={`${inputClass} text-[#1e1e1e] [&::-webkit-datetime-edit]:text-red-400 ${field.className ?? ''}`}
                     aria-label={field.label}
                 />
             );

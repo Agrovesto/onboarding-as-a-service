@@ -8,13 +8,15 @@ import { useNavigate } from 'react-router-dom';
 
 import { WalletStackIcon, PencilEdit02Icon, Wallet02Icon } from '@/components/iconSvgs';
 import Modal from '@/components/ui/modal';
+import ValidatedInput from '@/components/ui/ValidatedInput';
 import type { CreateFarmerWalletPayload } from '@/services/farmer/type';
 import { sharedApis } from '@/services/shared';
-import { UserProfileResponse, WalletProvider } from '@/services/shared/type';
-import { selectActiveOrganizationCode, selectUser } from '@/states/slices/authReducer';
+import { UserProfileResponse, WalletListItem, WalletProvider } from '@/services/shared/type';
+import { selectActiveOrganizationCode, selectActiveRole, selectUser } from '@/states/slices/authReducer';
 import { selectBusinessCode } from '@/states/slices/businessReducer';
-import { getNinValidationMessage, isNinBvnComplete, normalizeNinBvnInput, sanitizeNinBvnDigits } from '@/utils/ninBvn';
-import { isValidNigerianPhone } from '@/utils/phone';
+import { getBvnValidationMessage, getNinValidationMessage, isNinBvnComplete, normalizeNinBvnInput, sanitizeNinBvnDigits } from '@/utils/ninBvn';
+import { sanitizePhoneNumber, getPhoneNumberValidationMessage, validatePhoneNumber } from '@/utils/phoneNumber';
+import { validateFullName } from '@/utils/profile';
 import { getWalletProviderIconSrc } from '@/utils/wallets';
 
 
@@ -196,7 +198,7 @@ function OtpBoxes({ value, onChange, ariaLabel }: OtpBoxesProps) {
 }
 
 /** Small inline status line shown under an NIN/BVN field while it verifies. */
-function VerificationStatusLine({ status }: { status: VerificationStatus }) {
+function VerificationStatusLine({ status }: Readonly<{ status: VerificationStatus }>) {
   if (status === 'verifying') {
     return (
       <p className="mt-1.5 flex items-center gap-1.5 text-[12px] text-[#686868]">
@@ -227,10 +229,11 @@ const CreateWalletModal = ({ isOpen, onClose, onSuccess }: CreateWalletModalProp
   const navigate = useNavigate();
   const businessCode = useSelector(selectBusinessCode) ?? (import.meta.env.VITE_BSCD as string | undefined) ?? '';
   const user = useSelector(selectUser);
+  const activeRole = useSelector(selectActiveRole)?.toLowerCase();
   const organizationCode = useSelector(selectActiveOrganizationCode);
 
   const [step, setStep] = useState(1);
-  const [provider, setProvider] = useState<{ code: string; name: string } | null>(null);
+  const [provider, setProvider] = useState<{ providerId?: number; code: string; name: string } | null>(null);
   const [providerDropdownOpen, setProviderDropdownOpen] = useState(false);
   const [phone, setPhone] = useState('');
   const [fullName, setFullName] = useState('');
@@ -245,6 +248,7 @@ const CreateWalletModal = ({ isOpen, onClose, onSuccess }: CreateWalletModalProp
   const [walletProviders, setWalletProviders] = useState<WalletProvider[]>([]);
   const [isSuccessModalOpen, setIsSuccessModalOpen] = useState(false);
   const [userProfile, setUserProfile] = useState<UserProfileResponse | null>(null);
+  const [createdWalletId, setCreatedWalletId] = useState<string | null>(null); 
 
   // NIN / BVN inline verification
   const [ninVerification, setNinVerification] = useState<VerificationStatus>('idle');
@@ -268,6 +272,42 @@ const CreateWalletModal = ({ isOpen, onClose, onSuccess }: CreateWalletModalProp
     const name = provider.name?.toUpperCase() ?? '';
     return code.includes('ETRANZACT') || code.includes('ETRANSACT') || name.includes('ETRANZACT') || name.includes('ETRANSACT');
   })();
+
+  /**
+   * Re-fetches the user's wallets after a successful create and finds the one
+   * matching the provider we just created a wallet for, so we can link straight
+   * to it. Prefers matching by walletProviderId; falls back to a case-insensitive
+   * providerName match if the id isn't available. Returns null (and goToWallet()
+   * just navigates without an id) if nothing matches or the call fails.
+   */
+  const fetchCreatedWalletId = async (
+    createdProvider: { providerId?: number; code: string; name: string }
+  ): Promise<string | null> => {
+    if (!user?.id || !businessCode) return null;
+
+    try {
+      const res = await sharedApis.getUserWallets({
+        userId: user.id,
+        businessCode,
+      });
+
+      const wallets = res?.data ?? [];
+
+      let match: WalletListItem | undefined;
+      if (typeof createdProvider.providerId === 'number') {
+        match = wallets.find((w) => w.walletProviderId === createdProvider.providerId);
+      }
+      if (!match) {
+        const targetName = createdProvider.name.trim().toUpperCase();
+        match = wallets.find((w) => w.providerName?.trim().toUpperCase() === targetName);
+      }
+
+      return match ? String(match.id) : null;
+    } catch (error) {
+      console.error('Fetch user wallets error:', error);
+      return null;
+    }
+  };
 
   useEffect(() => {
     const loadProviders = async () => {
@@ -411,6 +451,7 @@ const CreateWalletModal = ({ isOpen, onClose, onSuccess }: CreateWalletModalProp
     setIsDefault(false);
     setSubmitting(false);
     setSuccessDetails(null);
+    setCreatedWalletId(null);
     setProviderDropdownOpen(false);
     setNinVerification('idle');
     setBvnVerification('idle');
@@ -435,7 +476,6 @@ const CreateWalletModal = ({ isOpen, onClose, onSuccess }: CreateWalletModalProp
     reset();
   }, [onClose, reset]);
 
-  //TODO: unify verify nin and bvn after demo
   function verifyNIN(){
     if (isOpen && !prevIsOpenRef.current) {
       reset();
@@ -478,15 +518,20 @@ const CreateWalletModal = ({ isOpen, onClose, onSuccess }: CreateWalletModalProp
   const canContinueStep1 = !!provider;
   const pinOk = /^\d{4}$/.test(transactionPin.trim());
   const pinsMatch = pinOk && transactionPin.trim() === confirmPin.trim();
-  const phoneOk = isValidNigerianPhone(phone);
-  const bvnOk = !isEtranzactProvider || isNinBvnComplete(bvn);
 
-  const identityVerified = isNinBvnComplete(nin) && ninVerification === 'verified' && bvnOk;
-  const bvnStepOk = !isEtranzactProvider || bvnVerification === 'verified';
-  const basicDetailsOk = phoneOk && fullName.trim().length > 0 && dob.trim().length > 0;
+  // 1. Core validations using proper rules
+  const phoneOk = validatePhoneNumber(phone, 'nigerian');
+  const ninOk = isNinBvnComplete(nin) && ninVerification === 'verified';
+  const bvnOk = !isEtranzactProvider || (isNinBvnComplete(bvn) && bvnVerification === 'verified');
+  const fullNameOk = fullName.trim().split(' ').filter(Boolean).length >= 2;
+  const dobOk = dob.trim().length > 0;
   const pinDetailsOk = pinOk && pinsMatch;
 
-  const canContinueStep2 = basicDetailsOk && identityVerified && bvnStepOk && pinDetailsOk;
+  // 2. Updated Step 2 evaluation logic
+  const basicDetailsOk = phoneOk && fullNameOk && dobOk;
+  const identityVerified = ninOk && bvnOk;
+
+  const canContinueStep2 = basicDetailsOk && identityVerified && pinDetailsOk;
 
   const maskNinOrBvn = (value: string) => {
     if (value.length < 4) return value;
@@ -614,6 +659,8 @@ const CreateWalletModal = ({ isOpen, onClose, onSuccess }: CreateWalletModalProp
 
       if (body?.succeeded) {
         setSuccessDetails(body.data ?? null);
+        const walletId = await fetchCreatedWalletId(provider);
+        setCreatedWalletId(walletId);
         setIsSuccessModalOpen(true);
         closeDrawerOnly();
       } else {
@@ -627,13 +674,13 @@ const CreateWalletModal = ({ isOpen, onClose, onSuccess }: CreateWalletModalProp
     }
   };
 
-  //TODO: fix route to new wallet page
   const goToWallet = () => {
-      reset();
-      onSuccess();
-      const role = user?.activeRole ?? 'Farmer';
-      const path = `${role.toLocaleLowerCase()}/wallet`;
-      void navigate(path);
+    const role = activeRole ?? 'Farmer';
+    const basePath = `/${role.toLocaleLowerCase()}/wallet`;
+    const path = createdWalletId ? `${basePath}/${createdWalletId}` : basePath;
+    reset();
+    onSuccess();
+    void navigate(path);
   };
 
   const displayAccountName = ((): string => {
@@ -746,12 +793,22 @@ const CreateWalletModal = ({ isOpen, onClose, onSuccess }: CreateWalletModalProp
                 </p>
               </div>
               <div className="space-y-4 bg-[#FCFCFC] -mx-4 p-4">
-                <div>
-                  <div className="mb-2 flex items-center justify-between">
-                    <label htmlFor='phone-number' className="block text-[#686868] text-[13px] font-medium">Registered Phone Number</label>
+                {/* Phone Number Input */}
+                <ValidatedInput
+                  label="Registered Phone Number"
+                  type="tel"
+                  value={phone}
+                  onChange={(val) => handlePhoneChange(sanitizePhoneNumber(val))}
+                  placeholder="e.g. 08012345678 or +2348012345678"
+                  validate={(val) => getPhoneNumberValidationMessage(val, { format: 'nigerian' })}
+                  helperText={
+                    phoneVerified ? undefined : "We'll send a code to this number when you continue."
+                  }
+                  labelRight={
                     <span
-                      className={`inline-flex items-center gap-1 text-[12px] font-medium ${phoneVerified ? 'text-[#059669]' : 'text-[#989898]'
-                        }`}
+                      className={`inline-flex items-center gap-1 text-[12px] font-medium ${
+                        phoneVerified ? 'text-[#059669]' : 'text-[#989898]'
+                      }`}
                     >
                       {phoneVerified ? (
                         <>
@@ -761,84 +818,77 @@ const CreateWalletModal = ({ isOpen, onClose, onSuccess }: CreateWalletModalProp
                         'Not verified'
                       )}
                     </span>
-                  </div>
-                  <input
-                    id="phone-number"
-                    type="tel"
-                    value={phone}
-                    onChange={(e) => handlePhoneChange(e.target.value)}
-                    placeholder="e.g. 08012345678"
-                    className="w-full px-4 py-3 border border-[#e4e4e6] rounded-[12px] text-[13px] text-[#1e1e1e] outline-none focus:border-[#059669] focus:ring-1 focus:ring-[#059669]"
-                  />
-                  {!phoneVerified && (
-                    <p className="mt-1.5 text-[12px] text-[#989898]">
-                      We&apos;ll send a code to this number when you continue.
-                    </p>
-                  )}
-                </div>
-                <div>
-                  <label htmlFor="full-name" className="block text-[#686868] text-[13px] font-medium mb-2">Full Name</label>
-                  <input
-                    id="full-name"
-                    type="text"
-                    value={fullName}
-                    onChange={(e) => setFullName(e.target.value)}
-                    placeholder="As on ID"
-                    className="w-full px-4 py-3 border border-[#e4e4e6] rounded-[12px] text-[13px] text-[#1e1e1e] outline-none focus:border-[#059669] focus:ring-1 focus:ring-[#059669]"
-                    aria-label="Full name"
-                  />
-                </div>
-                <div>
-                  <label htmlFor="nin" className="block text-[#686868] text-[13px] font-medium mb-2">National Identification Number (NIN)</label>
-                  <input
-                    id="nin"
-                    type="text"
+                  }
+                />
+
+                {/* Full Name Input */}
+                <ValidatedInput
+                  label="Full Name"
+                  value={fullName}
+                  onChange={setFullName}
+                  placeholder="As on ID"
+                  validate={validateFullName}
+                  ariaLabel="Full name"
+                />
+
+                {/* NIN Input */}
+                <ValidatedInput
+                  label="National Identification Number (NIN)"
+                  inputMode="numeric"
+                  pattern="[0-9]*"
+                  value={nin}
+                  onChange={(val) => setNin(sanitizeNinBvnDigits(val))}
+                  placeholder="11-digit NIN"
+                  validate={(val) => getNinValidationMessage(val, true)}
+                  ariaLabel="NIN"
+                  afterInput={<VerificationStatusLine status={ninVerification} />}
+                />
+
+                {/* BVN Input (Conditional) */}
+                {isEtranzactProvider && (
+                  <ValidatedInput
+                    label="Bank Verification Number (BVN)"
                     inputMode="numeric"
                     pattern="[0-9]*"
-                    value={nin}
-                    onChange={(e) => setNin(sanitizeNinBvnDigits(e.target.value))}
-                    placeholder="11-digit NIN"
-                    className="w-full px-4 py-3 border border-[#e4e4e6] rounded-[12px] text-[13px] text-[#1e1e1e] outline-none focus:border-[#059669] focus:ring-1 focus:ring-[#059669]"
-                    aria-label="NIN"
+                    value={bvn}
+                    onChange={(val) => setBvn(sanitizeNinBvnDigits(val))}
+                    placeholder="11-digit BVN"
+                    validate={(val) => getBvnValidationMessage(val, true)}
+                    ariaLabel="BVN"
+                    afterInput={<VerificationStatusLine status={bvnVerification} />}
                   />
-                  <VerificationStatusLine status={ninVerification} />
-                </div>
-                {isEtranzactProvider && (
-                  <div>
-                    <label htmlFor="bvn" className="block text-[#686868] text-[13px] font-medium mb-2">Bank Verification Number (BVN)</label>
-                    <input
-                      id="bvn"
-                      type="text"
-                      inputMode="numeric"
-                      pattern="[0-9]*"
-                      value={bvn}
-                      onChange={(e) => setBvn(sanitizeNinBvnDigits(e.target.value))}
-                      placeholder="11-digit BVN"
-                      className="w-full px-4 py-3 border border-[#e4e4e6] rounded-[12px] text-[13px] text-[#1e1e1e] outline-none focus:border-[#059669] focus:ring-1 focus:ring-[#059669]"
-                      aria-label="BVN"
-                    />
-                    <VerificationStatusLine status={bvnVerification} />
-                  </div>
                 )}
+
+                {/* Date of Birth Input */}
                 <div>
-                  <label htmlFor="dob" className="block text-[#686868] text-[13px] font-medium mb-2">Date of Birth</label>
+                  <label htmlFor="dob" className="block text-[#686868] text-[13px] font-medium mb-2">
+                    Date of Birth
+                  </label>
                   <input
                     id="dob"
                     type="date"
                     value={dob}
                     onChange={(e) => setDob(e.target.value)}
-                    className={`dob-input w-full px-4 py-3 border border-[#e4e4e6] rounded-[12px] text-[13px] outline-none focus:border-[#059669] focus:ring-1 focus:ring-[#059669] ${dob ? "text-[#1e1e1e]" : "text-[#a1a1aa]"
-                      }`}
+                    className={`dob-input w-full px-4 py-3 border border-[#e4e4e6] rounded-[12px] text-[13px] outline-none focus:border-[#059669] focus:ring-1 focus:ring-[#059669] ${
+                      dob ? "text-[#1e1e1e]" : "text-[#a1a1aa]"
+                    }`}
                     aria-label="Date of birth"
                   />
                 </div>
+
+                {/* Transaction PIN Inputs */}
                 <div>
-                  <label htmlFor="transaction-pin" className="block text-[#686868] text-[13px] font-medium mb-2">Transaction PIN</label>
+                  <label htmlFor="transaction-pin" className="block text-[#686868] text-[13px] font-medium mb-2">
+                    Transaction PIN
+                  </label>
                   <PinBoxes value={transactionPin} onChange={setTransactionPin} ariaLabel="Transaction PIN" />
                   <p className="text-[#989898] text-[12px] mt-1">Use 4 digits for wallet transactions.</p>
                 </div>
+
                 <div>
-                  <label htmlFor="confirm-pin" className="block text-[#686868] text-[13px] font-medium mb-2">Confirm Transaction PIN</label>
+                  <label htmlFor="confirm-pin" className="block text-[#686868] text-[13px] font-medium mb-2">
+                    Confirm Transaction PIN
+                  </label>
                   <PinBoxes value={confirmPin} onChange={setConfirmPin} ariaLabel="Confirm transaction PIN" />
                   {confirmPin.length === PIN_LENGTH && !pinsMatch && (
                     <p className="text-red-500 text-[12px] mt-1">PINs do not match.</p>

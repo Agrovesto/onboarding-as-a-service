@@ -300,8 +300,6 @@ export const sharedApis = {
       pageSize: pageSize.toString(),
     }).toString();
 
-    // console.log("getUserWallets query:", `/api/v2/wallet/user-wallet?${query}`); // Debugging line
-
     const response = await API.get<WalletsResponse>(
       `/api/v2/wallet/user-wallet?${query}`
     );

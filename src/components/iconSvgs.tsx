@@ -915,7 +915,7 @@ export const BanknotePlusIcon: React.FC<IconProps> = ({
 };
 
 
-export const Arrow_Data_Transfer_Horizontal_Icon: React.FC<IconProps> = ({
+export const ArrowDataTransferHorizontalIcon: React.FC<IconProps> = ({
     color = '#686868',
     width = 16,
     height = 16,

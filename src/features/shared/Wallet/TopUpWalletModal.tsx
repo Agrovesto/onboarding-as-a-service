@@ -149,28 +149,50 @@ const TopUpWalletModal = ({ isOpen, onClose, onSuccess, wallets, defaultWalletId
 
   const handleConfirmPayment = async () => {
     if (!topUpDetails || !selectedWallet) return;
+
     setSubmitting(true);
+    const toastId = toast.loading('Confirming payment status...');
+
     try {
-      // Get the reference from the initiateTopup response payload structure
       const reference =
         topUpDetails?.providerReference ??
         topUpDetails?.data?.transactionReference;
 
       const res = await sharedApis.completeTransaction({
-        businessCode: 'AGROVESTO', // Replace with your state/context business code
+        businessCode: bussinessCode,
         reference: reference,
         walletProviderCode: selectedWallet.providerName ?? '',
       });
 
       if (res.succeeded && res.data) {
+        toast.success('Payment confirmed successfully!', { id: toastId, duration: 3000 });
         setSuccessDetails(res.data);
         setStep(4);
       } else {
-        toast.error(res.message || 'Payment completion pending or failed.');
+        // Check if the transaction is pending versus explicitly failed
+        const isPending = !res.data || res.message?.toLowerCase().includes('pending');
+
+        if (isPending) {
+          // Use custom styling or toast/info for non-fatal pending statuses
+          // toast(res.message || 'Payment is still processing. Please check back shortly.', {
+          toast('Payment is still pending.', {
+            id: toastId,
+            icon: '⏳',
+            duration: 5000,
+          });
+        } else {
+          toast.error(res.message || 'Payment completion failed.', {
+            id: toastId,
+            duration: 4000,
+          });
+        }
       }
     } catch (error) {
       console.error('Confirm top up error:', error);
-      toast.error("We couldn't confirm this payment. Please try again.");
+      toast.error("We couldn't reach the payment provider. Please try again.", {
+        id: toastId,
+        duration: 4000,
+      });
     } finally {
       setSubmitting(false);
     }

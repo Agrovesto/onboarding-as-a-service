@@ -9,7 +9,7 @@ import BankTransferModal from './Banktransfermodal';
 import TopUpWalletModal from './TopUpWalletModal';
 import WalletTransferModal from './WalletTransferModal';
 
-import { Arrow_Data_Transfer_Horizontal_Icon, BanknotePlusIcon, MoneySend01Icon, WalletStackIcon } from '@/components/iconSvgs';
+import { ArrowDataTransferHorizontalIcon, BanknotePlusIcon, MoneySend01Icon, WalletStackIcon } from '@/components/iconSvgs';
 import WalletTransactionTable, { DEFAULT_TRANSACTION_FILTERS, Transaction, TransactionFilters } from '@/components/ui/WalletTransactionTable';
 import type { TransactionExportFormat } from '@/components/ui/WalletTransactionTable';
 import { useExportAllPages } from '@/hooks/useExportAllPages';
@@ -144,14 +144,6 @@ const WalletOverviewPage = () => {
 
   const bizCode = businessCode ?? (import.meta.env.VITE_BSCD as string | undefined) ?? '';
 
-  // dummy data
-  const DUMMY_LINKED_PACKAGES = [
-    { id: 1, packageName: 'Maize Growth 2026', activeLoans: 76, outstandingPortfolio: 4200000 },
-    { id: 2, packageName: 'Maize Growth 2026', activeLoans: 42, outstandingPortfolio: 4200000 },
-    { id: 3, packageName: 'Vegetable Boost', activeLoans: 89, outstandingPortfolio: 4200000 },
-    { id: 4, packageName: 'Vegetable Boost', activeLoans: 27, outstandingPortfolio: 4200000 },
-  ];
-
   const fetchWallets = useCallback(async () => {
     if (!bizCode) return;
     try {
@@ -243,7 +235,7 @@ const WalletOverviewPage = () => {
     if (!bizCode || !walletId) return;
     setLoadingTxns(true);
     try {
-      const id =  Number.parseInt(walletId, 10);
+      const id = Number.parseInt(walletId, 10);
       const res = await sharedApis.getWalletTransactions({
         businessCode: bizCode,
         id,
@@ -409,7 +401,7 @@ const WalletOverviewPage = () => {
                     </div>
                     <div className="grid grid-cols-2 sm:flex gap-2 sm:flex-row sm:flex-wrap lg:justify-end">
                       <button type="button" className={`${secondaryBtnClass}  col-span-2`} onClick={() => { setWalletTransferModalOpen(true); setDefaultSourceWalletId(wallet.id); }}>
-                        <Arrow_Data_Transfer_Horizontal_Icon className="h-4 w-4 shrink-0 text-[#686868]" />
+                        <ArrowDataTransferHorizontalIcon className="h-4 w-4 shrink-0 text-[#686868]" />
                         Transfer to Another Wallet
                       </button>
                       <button type="button" className={secondaryBtnClass} onClick={() => { setBankTransferModalOpen(true); setDefaultSourceWalletId(wallet.id); }}>
