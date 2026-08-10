@@ -1,31 +1,24 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import { Eye, EyeOff, Loader2, CheckCircle2 } from "lucide-react";
-import React, { useCallback, useEffect, useState } from "react";
+import React, { useEffect, useState } from "react";
 import toast from "react-hot-toast";
+import { useSelector } from "react-redux";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 
 import { Auth_Image } from "@/assets/images";
 import { useAppDispatch } from "@/hooks";
-import authApis from "@/services/auth/authApis";
 import { sharedApis } from "@/services/shared";
 import { UserModel, education, valueChainData } from "@/services/shared/type";
-import {
-  setBusinessCode,
-  setBusinessLogo,
-  setBusinessName,
-  setBusinessWebsite,
-  setSignage,
-} from "@/states/slices/businessReducer";
+import { selectBusinessCode } from "@/states/slices/businessReducer";
+import { getEnvBusinessCode } from "@/utils/businessEnv";
+import { ensureAuthBusinessBootstrap } from "@/utils/ensureAuthBusinessBootstrap";
 
 const Cooperative = () => {
   const navigate = useNavigate();
   const dispatch = useAppDispatch();
   const [searchParams] = useSearchParams();
-  const bsCd = searchParams.get("bsCd") || import.meta.env.VITE_BSCD;
-  const signage = searchParams.get("signage") || import.meta.env.VITE_SIGNAGE;
-
-  dispatch(setBusinessCode(bsCd));
-  dispatch(setSignage(signage));
+  const businessCodeFromStore = useSelector(selectBusinessCode);
+  const bsCd = businessCodeFromStore || getEnvBusinessCode();
 
   const [businessData, setBusinessData] = useState<any>(null);
   const [step, setStep] = useState(1);
@@ -59,28 +52,12 @@ const Cooperative = () => {
     valueChainDto: [{ valueChainType: "", items: [""] }],
   });
 
-  // Load business details
-  const getBusinessCode = useCallback(async () => {
-    if (!bsCd || !signage) return;
-    try {
-      const response = await authApis.loadBusiness({
-        businessCode: bsCd,
-        signage,
-      });
-      setBusinessData(response);
-      const data = response?.data;
-      dispatch(setBusinessName(data?.businessName));
-      dispatch(setBusinessCode(data?.businessCode));
-      dispatch(setBusinessLogo(data?.businessLogo));
-      dispatch(setBusinessWebsite(data?.website));
-    } catch {
-      toast.error("Failed to fetch business data");
-    }
-  }, [bsCd, signage]);
-
   useEffect(() => {
-    getBusinessCode();
-  }, [getBusinessCode]);
+    void (async () => {
+      const result = await ensureAuthBusinessBootstrap(dispatch, searchParams);
+      setBusinessData(result.businessData);
+    })();
+  }, [dispatch, searchParams]);
 
   // ---------- Value chain logic ----------
   const handleChange = (
@@ -259,19 +236,17 @@ const Cooperative = () => {
             {[1, 2, 3, 4].map((num) => (
               <div key={num} className="flex items-center w-full">
                 <div
-                  className={`w-8 h-8 flex items-center justify-center rounded-full border-2 ${
-                    num <= step
+                  className={`w-8 h-8 flex items-center justify-center rounded-full border-2 ${num <= step
                       ? "bg-green-600 border-green-600 text-white"
                       : "border-gray-300 text-gray-400"
-                  }`}
+                    }`}
                 >
                   {num < step ? <CheckCircle2 size={18} /> : num}
                 </div>
                 {num < 4 && (
                   <div
-                    className={`flex-1 h-1 ${
-                      num < step ? "bg-green-600" : "bg-gray-200"
-                    }`}
+                    className={`flex-1 h-1 ${num < step ? "bg-green-600" : "bg-gray-200"
+                      }`}
                   />
                 )}
               </div>
@@ -288,11 +263,10 @@ const Cooperative = () => {
                       key={tab}
                       type="button"
                       onClick={() => setSelectedTab(tab)}
-                      className={`flex-1 py-2 font-medium transition ${
-                        selectedTab === tab
+                      className={`flex-1 py-2 font-medium transition ${selectedTab === tab
                           ? "bg-green-600 text-white"
                           : "text-gray-600 hover:bg-gray-200"
-                      }`}
+                        }`}
                     >
                       {tab === "email" ? "Email" : "Phone"}
                     </button>
@@ -587,9 +561,8 @@ const Cooperative = () => {
                   </p>
                   <p>
                     <b>Full Name:</b>{" "}
-                    {`${formData.firstName || ""} ${
-                      formData.middleName || ""
-                    } ${formData.lastName || ""}`}
+                    {`${formData.firstName || ""} ${formData.middleName || ""
+                      } ${formData.lastName || ""}`}
                   </p>
 
                   <p>

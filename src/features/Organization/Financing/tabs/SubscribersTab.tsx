@@ -117,6 +117,7 @@ const SubscribersTab: React.FC<SubscribersTabProps> = ({
     [onAddSubscriberOpenChange],
   );
 
+  // fetch subscribers for input financing
   const fetchSubscribers = useCallback(async (): Promise<void> => {
     if (!businessCode || !organizationCode) return;
     setLoading(true);

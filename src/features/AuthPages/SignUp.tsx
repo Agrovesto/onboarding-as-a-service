@@ -1,7 +1,6 @@
 /* eslint-disable @typescript-eslint/no-unsafe-assignment */
 import { motion } from 'framer-motion';
-import { useCallback, useEffect, useState } from 'react';
-import { toast } from 'react-hot-toast';
+import { useEffect, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 
 import AgentOnboardingProcess from './AgentOnboardingProcess';
@@ -12,57 +11,23 @@ import OrganizationOnboardingProcess from './OrganizationOnboardingProcess';
 import { Arrow_Right_Icon, Signup_User_Icon } from '@/assets/images';
 import { AuthWrapper } from '@/components/auth';
 import { useAppDispatch } from '@/hooks';
-import authApis from '@/services/auth/authApis';
-import {
-  setBusinessCode,
-  setBusinessLogo,
-  setBusinessName,
-  setBusinessWebsite,
-  setSignage,
-} from '@/states/slices/businessReducer';
-
-
+import type { LoadBusinessResponsePayload } from '@/services/auth/types';
+import { ensureAuthBusinessBootstrap } from '@/utils/ensureAuthBusinessBootstrap';
 
 const SignUp = () => {
   const dispatch = useAppDispatch();
   const [searchParams] = useSearchParams();
-  const bsCd = searchParams.get('bsCd') ?? import.meta.env.VITE_BSCD;
-  const signage = searchParams.get('signage') ?? import.meta.env.VITE_SIGNAGE;
 
-  dispatch(setBusinessCode(bsCd));
-  dispatch(setSignage(signage));
-
-  const [businessData, setBusinessData] = useState<{
-    data?: {
-      businessLogo?: string;
-      businessName?: string;
-    };
-  } | null>(null);
+  const [businessData, setBusinessData] = useState<LoadBusinessResponsePayload | null>(null);
   const [selectedRole, setSelectedRole] = useState<string>('');
   const [showForm, setShowForm] = useState(false);
 
-  // Load business details
-  const getBusinessCode = useCallback(async () => {
-    if (!bsCd || !signage) return;
-    try {
-      const response = await authApis.loadBusiness({
-        businessCode: bsCd,
-        signage,
-      });
-      setBusinessData(response);
-      const { data } = response;
-      dispatch(setBusinessName(data.businessName));
-      dispatch(setBusinessCode(data.businessCode));
-      dispatch(setBusinessLogo(data.businessLogo));
-      dispatch(setBusinessWebsite(data.website));
-    } catch {
-      toast.error('Failed to fetch business data');
-    }
-  }, [bsCd, signage, dispatch]);
-
   useEffect(() => {
-    void getBusinessCode();
-  }, [getBusinessCode]);
+    void (async () => {
+      const result = await ensureAuthBusinessBootstrap(dispatch, searchParams);
+      setBusinessData(result.businessData);
+    })();
+  }, [dispatch, searchParams]);
 
   const handleRoleSelect = (role: string) => {
     setSelectedRole(role);
@@ -87,7 +52,6 @@ const SignUp = () => {
       setSelectedRole('Farmer');
     }
   };
-
 
   const handleGoBack = () => {
     setShowForm(false);

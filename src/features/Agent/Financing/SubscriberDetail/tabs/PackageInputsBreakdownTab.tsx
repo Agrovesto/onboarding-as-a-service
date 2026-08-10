@@ -1,6 +1,6 @@
 import React, { useMemo, useState } from 'react';
 
-import TablePagination from '@/components/common/TablePagination';
+import AppTable, { type AppTableColumn } from '@/components/ui/AppTable';
 import { formatInputFinancingCurrency } from '@/features/shared/InputFinancing/utils/inputFinancingHelpers';
 import type { GetSubscriptionDetailForInputFinancingResponse } from '@/services/organization/input-financing/inputfinancing.service.types';
 
@@ -16,14 +16,37 @@ export interface PackageInputsBreakdownTabProps {
   inputBreakdown: GetSubscriptionDetailForInputFinancingResponse['data']['inputBreakdown'];
 }
 
-const pageSize = 10;
+const PAGE_SIZE = 10;
 
-const TABLE_HEADERS = ['S/n', 'Input Type', 'Quantity', 'Unit', 'Total Value'] as const;
+const COLUMNS: AppTableColumn<InputBreakdownItem>[] = [
+  {
+    key: 'inputName',
+    header: 'Input Type',
+    render: (row) => row.inputName,
+  },
+  {
+    key: 'quantity',
+    header: 'Quantity',
+    render: (row) => row.quantity,
+  },
+  {
+    key: 'unitCost',
+    header: 'Unit',
+    render: (row) => formatInputFinancingCurrency(row.unitCost),
+  },
+  {
+    key: 'totalCost',
+    header: 'Total Value',
+    render: (row) => formatInputFinancingCurrency(row.totalCost),
+  },
+];
 
 /**
  * Agent POV pending-approval tab listing package input breakdown per Figma node 1674:78003.
  */
-const PackageInputsBreakdownTab: React.FC<PackageInputsBreakdownTabProps> = ({ inputBreakdown }) => {
+const PackageInputsBreakdownTab: React.FC<PackageInputsBreakdownTabProps> = ({
+  inputBreakdown,
+}) => {
   const [pageNumber, setPageNumber] = useState<number>(1);
 
   const rows = useMemo(
@@ -32,12 +55,12 @@ const PackageInputsBreakdownTab: React.FC<PackageInputsBreakdownTabProps> = ({ i
   );
 
   const totalPages = useMemo(
-    () => Math.max(1, Math.ceil(rows.length / pageSize)),
+    () => Math.max(1, Math.ceil(rows.length / PAGE_SIZE)),
     [rows.length],
   );
 
   const paginatedRows = useMemo(
-    () => rows.slice((pageNumber - 1) * pageSize, pageNumber * pageSize),
+    () => rows.slice((pageNumber - 1) * PAGE_SIZE, pageNumber * PAGE_SIZE),
     [rows, pageNumber],
   );
 
@@ -48,55 +71,25 @@ const PackageInputsBreakdownTab: React.FC<PackageInputsBreakdownTabProps> = ({ i
 
   return (
     <div className="p-4">
-      <div className="overflow-x-auto rounded-[12px] border border-[#efeff3]">
-        <table className="min-w-full">
-          <thead className="bg-[#fafafa]">
-            <tr>
-              {TABLE_HEADERS.map((header) => (
-                <th
-                  key={header}
-                  className="px-4 py-3 text-left text-[12px] font-medium text-[#686868]"
-                >
-                  {header}
-                </th>
-              ))}
-            </tr>
-          </thead>
-          <tbody className="divide-y divide-[#efeff3]">
-            {rows.length === 0 ? (
-              <tr>
-                <td className="p-6 text-center text-[13px] text-[#686868]" colSpan={5}>
-                  No package inputs found.
-                </td>
-              </tr>
-            ) : (
-              paginatedRows.map((row, index) => (
-                <tr key={`${row.inputName}-${row.quantity}-${row.unitCost}-${index}`}>
-                  <td className="px-4 py-3 text-[13px] text-[#686868]">
-                    {(pageNumber - 1) * pageSize + index + 1}
-                  </td>
-                  <td className="px-4 py-3 text-[13px] text-[#686868]">{row.inputName}</td>
-                  <td className="px-4 py-3 text-[13px] text-[#686868]">{row.quantity}</td>
-                  <td className="px-4 py-3 text-[13px] text-[#686868]">
-                    {formatInputFinancingCurrency(row.unitCost)}
-                  </td>
-                  <td className="px-4 py-3 text-[13px] text-[#686868]">
-                    {formatInputFinancingCurrency(row.totalCost)}
-                  </td>
-                </tr>
-              ))
-            )}
-          </tbody>
-        </table>
-      </div>
-
-      {rows.length > 0 ? (
-        <TablePagination
-          pageNumber={pageNumber}
-          totalPages={totalPages}
-          onPageChange={handlePageChange}
+      <div className="overflow-x-auto">
+        <AppTable<InputBreakdownItem>
+          columns={COLUMNS}
+          data={paginatedRows}
+          rowKey={(row, index) => `${row.inputName}-${row.quantity}-${row.unitCost}-${index}`}
+          emptyMessage="No package inputs found."
+          showSerialNumber
+          serialNumberOffset={(pageNumber - 1) * PAGE_SIZE}
+          pagination={
+            rows.length > 0
+              ? {
+                  pageNumber,
+                  totalPages,
+                  onPageChange: handlePageChange,
+                }
+              : undefined
+          }
         />
-      ) : null}
+      </div>
     </div>
   );
 };

@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+
 import { formatDateOfBirthForEditApi, namesMatchIgnoreCase, splitAgentDisplayName } from './agentName';
 
 describe('agent name helpers', () => {

@@ -1,11 +1,12 @@
 import { describe, expect, it } from 'vitest';
+
 import { labelFromLocationLovRow, normalizeLocationLovRows, resolveLovIdByLabel } from './locationLovNormalize';
 
 describe('location LOV normalization', () => {
   it('uses the first available display field and fallback', () => {
-    expect(labelFromLocationLovRow({ id: 1, name: '  State ' } as never)).toBe('State');
-    expect(labelFromLocationLovRow({ id: 2, type: 'Cold store' } as never)).toBe('Cold store');
-    expect(labelFromLocationLovRow({ id: 3 } as never)).toBe('Item 3');
+    expect(labelFromLocationLovRow({ id: 1, name: '  State ' })).toBe('State');
+    expect(labelFromLocationLovRow({ id: 2, type: 'Cold store' })).toBe('Cold store');
+    expect(labelFromLocationLovRow({ id: 3 })).toBe('Item 3');
   });
 
   it('normalizes rows and resolves labels case-insensitively', () => {

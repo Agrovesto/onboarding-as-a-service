@@ -771,8 +771,13 @@ const ViewMembership = () => {
         </div>
       )}
 
-      {/* Add Farmer Drawer */}
-      <AddFarmerDrawer isOpen={isDrawerOpen} onClose={handleDrawerClose} />
+      {/* Add Farmer Drawer — pass cooperative id so create-profile links the farmer */}
+      <AddFarmerDrawer
+        isOpen={isDrawerOpen}
+        onClose={handleDrawerClose}
+        agentCooperativeIds={[id !== '' ? id : String(membership.id)]}
+        assignedMembershipName={membership.name}
+      />
 
       {/* Bulk Upload Modal */}
       {businessCode && (
