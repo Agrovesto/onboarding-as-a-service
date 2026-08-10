@@ -5,7 +5,8 @@ import { motion } from 'framer-motion';
 import { Loader2, CheckCircle2, Search, ChevronDown } from 'lucide-react';
 import React, { useEffect, useState } from 'react';
 import toast from 'react-hot-toast';
-import { useNavigate } from 'react-router-dom';
+import { useSelector } from 'react-redux';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 
 import {
   Email_Icon,
@@ -34,8 +35,10 @@ import {
 import { createOrganizationProfile } from '@/services/organization';
 import { OrganizationProfilePayload } from '@/services/organization/type';
 import { sharedApis } from '@/services/shared';
-import { setBusinessCode } from '@/states/slices/businessReducer';
+import { selectBusinessCode } from '@/states/slices/businessReducer';
+import { getEnvBusinessCode } from '@/utils/businessEnv';
 import { interpretCreateAccountResponse } from '@/utils/createAccountFlow';
+import { ensureAuthBusinessBootstrap } from '@/utils/ensureAuthBusinessBootstrap';
 import { UserType } from '@/utils/functions/Enums';
 
 const ORGANIZATION_TYPES: OrganizationType[] = [
@@ -67,9 +70,13 @@ interface OrganizationOnboardingProcessProps {
 const OrganizationOnboardingProcess = ({ onGoBack }: OrganizationOnboardingProcessProps) => {
   const navigate = useNavigate();
   const dispatch = useAppDispatch();
-  const bsCd = import.meta.env.VITE_BUSINESS_CODE;
+  const [searchParams] = useSearchParams();
+  const businessCodeFromStore = useSelector(selectBusinessCode);
+  const bsCd = businessCodeFromStore || getEnvBusinessCode();
 
-  dispatch(setBusinessCode(bsCd));
+  useEffect(() => {
+    void ensureAuthBusinessBootstrap(dispatch, searchParams);
+  }, [dispatch, searchParams]);
 
   const [step, setStep] = useState(1);
   const [selectedTab, setSelectedTab] = useState<'phone' | 'email'>('phone');

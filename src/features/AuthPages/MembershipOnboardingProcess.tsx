@@ -30,6 +30,7 @@ import authApis from '@/services/auth/authApis';
 import { CreateAccountPayloadTypes } from '@/services/auth/types';
 import { sharedApis } from '@/services/shared';
 import { selectBusinessCode } from '@/states/slices/businessReducer';
+import { getEnvBusinessCode } from '@/utils/businessEnv';
 import { interpretCreateAccountResponse } from '@/utils/createAccountFlow';
 import { UserType } from '@/utils/functions/Enums';
 
@@ -39,7 +40,8 @@ interface MembershipOnboardingProcessProps {
 
 const MembershipOnboardingProcess = ({ onGoBack }: MembershipOnboardingProcessProps) => {
   const navigate = useNavigate();
-  const businessCode = useAppSelector(selectBusinessCode) || import.meta.env.VITE_BUSINESS_CODE || '';
+  const businessCode =
+    useAppSelector(selectBusinessCode) || getEnvBusinessCode();
 
   const [step, setStep] = useState(1);
   const [selectedTab, setSelectedTab] = useState<'phone' | 'email'>('phone');

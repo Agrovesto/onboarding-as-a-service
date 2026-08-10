@@ -4,6 +4,7 @@ import { motion } from "framer-motion";
 import { Loader2, CheckCircle2, Search, ChevronDown } from "lucide-react";
 import React, { useEffect, useState } from "react";
 import toast from "react-hot-toast";
+import { useSelector } from "react-redux";
 import { useNavigate, useSearchParams } from "react-router-dom";
 
 import {
@@ -33,8 +34,10 @@ import {
   CreateProfilePayloadTypes,
 } from "@/services/auth/types";
 import { sharedApis } from "@/services/shared";
-import { setBusinessCode } from "@/states/slices/businessReducer";
+import { selectBusinessCode } from "@/states/slices/businessReducer";
+import { getEnvBusinessCode } from "@/utils/businessEnv";
 import { interpretCreateAccountResponse } from "@/utils/createAccountFlow";
+import { ensureAuthBusinessBootstrap } from "@/utils/ensureAuthBusinessBootstrap";
 
 interface CooperativeOnboardingProcessProps {
   onGoBack?: () => void;
@@ -44,11 +47,12 @@ const CooperativeOnboardingProcess = ({ onGoBack }: CooperativeOnboardingProcess
   const navigate = useNavigate();
   const dispatch = useAppDispatch();
   const [searchParams] = useSearchParams();
-  const bsCd = import.meta.env.VITE_BUSINESS_CODE;
-  // const signage = searchParams.get("signage") || import.meta.env.VITE_SIGNAGE;
+  const businessCodeFromStore = useSelector(selectBusinessCode);
+  const bsCd = businessCodeFromStore || getEnvBusinessCode();
 
-  dispatch(setBusinessCode(bsCd));
-  //dispatch(setSignage(signage));
+  useEffect(() => {
+    void ensureAuthBusinessBootstrap(dispatch, searchParams);
+  }, [dispatch, searchParams]);
 
   // const [businessData, setBusinessData] = useState<any>(null);
   const [step, setStep] = useState(1);
@@ -207,29 +211,6 @@ const CooperativeOnboardingProcess = ({ onGoBack }: CooperativeOnboardingProcess
       getCities();
     }
   }, [selectedState]);
-
-  // // Load business details
-  // const getBusinessCode = useCallback(async () => {
-  //   if (!bsCd) return;
-  //   try {
-  //     const response = await authApis.loadBusiness({
-  //       businessCode: bsCd,
-  //       signage,
-  //     });
-  //     setBusinessData(response);
-  //     const data = response?.data;
-  //     dispatch(setBusinessName(data?.businessName));
-  //     dispatch(setBusinessCode(data?.businessCode));
-  //     dispatch(setBusinessLogo(data?.businessLogo));
-  //     dispatch(setBusinessWebsite(data?.website));
-  //   } catch {
-  //     toast.error("Failed to fetch business data");
-  //   }
-  // }, [bsCd, signage]);
-
-  // useEffect(() => {
-  //   getBusinessCode();
-  // }, [getBusinessCode]);
 
   // ---------- Value chain logic ----------
   const handleChange = (

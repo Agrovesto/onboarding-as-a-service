@@ -50,11 +50,28 @@ export const authApis = {
 
   // create profile (payload is CreateProfilePayloadTypes for Farmer/Agent or CreateMembershipPayload for Membership)
   CreateProfile: async (
-    params: { userType: string; userId: string; businessCode: string },
+    params: {
+      userType: string;
+      userId: string;
+      businessCode: string;
+      cooperativeIds?: string[];
+      agentIds?: string[];
+    },
     payload: CreateProfilePayloadTypes | CreateMembershipPayload
   ) => {
+    const query = new URLSearchParams({
+      userType: params.userType,
+      UserId: params.userId,
+      businessCode: params.businessCode,
+    });
+    if (params.cooperativeIds?.length) {
+      query.set('cooperativeIds', params.cooperativeIds.join(','));
+    }
+    if (params.agentIds?.length) {
+      query.set('agentIds', params.agentIds.join(','));
+    }
     const response = await API.post<ApiResponse<string>>(
-      `/api/v2/account/create-profile?userType=${params.userType}&UserId=${params.userId}&businessCode=${params.businessCode}`,
+      `/api/v2/account/create-profile?${query.toString()}`,
       { ...payload }
     );
     return response.data;
