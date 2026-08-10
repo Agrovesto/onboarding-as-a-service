@@ -1,12 +1,12 @@
-import { ActionResponse, AddSubscriberToInputPackagePayload, ApproveSubscriberForInputFinancingPayload, ChangePackageInputPayload, CreatePackagePayload, CreatePackageResponse, DisburseInputForInputFinancingPayload, GetInputFinancingDashboardResponse, GetPackagesDetailsResponse, GetPackagesResponse, GetRepaymentLedgerResponse, GetRepaymentScheduleResponse, GetSubscribersForInputFinancingResponse, GetSubscriptionDetailForInputFinancingResponse, GetSubscriptionDocumentsResponse, InitiateCommitmentPaymentPayload, RecordRepaymentPayload, ReviewSubscriptionForInputFinancingResponse } from './inputfinancing.service.types';
+import { ActionResponse, AddSubscriberToInputPackagePayload, ApproveSubscriberForInputFinancingPayload, ChangeAdditionalCostPayload, ChangePackageInputPayload, CreatePackagePayload, CreatePackageResponse, DisburseInputForInputFinancingPayload, GetInputFinancingDashboardResponse, GetPackagesDetailsResponse, GetPackagesResponse, GetRepaymentLedgerResponse, GetRepaymentScheduleResponse, GetSubscribersForInputFinancingResponse, GetSubscriptionDetailForInputFinancingResponse, GetSubscriptionDocumentsResponse, InitiateCommitmentPaymentPayload, RecordRepaymentPayload, ReviewSubscriptionForInputFinancingResponse } from './inputfinancing.service.types';
 
 import { API } from '@/config';
 import { ExportFormat, SubscriberType } from '@/utils/functions/Enums';
 
 /** Shared query params for input-financing APIs that are scoped to an organization. */
 export type InputFinancingScopedParams = {
-  businessCode: string;
-  organizationCode: string;
+    businessCode: string;
+    organizationCode: string;
 };
 
 /**
@@ -16,12 +16,12 @@ export type InputFinancingScopedParams = {
  * @param organizationCode - Active organization code
  */
 const appendOrganizationCode = (
-  searchParams: URLSearchParams,
-  organizationCode: string,
+    searchParams: URLSearchParams,
+    organizationCode: string,
 ): void => {
-  if (organizationCode) {
-    searchParams.set('organizationCode', organizationCode);
-  }
+    if (organizationCode) {
+        searchParams.set('organizationCode', organizationCode);
+    }
 };
 
 // Endpoints for CONFIGURATION 
@@ -33,21 +33,21 @@ export const createInputPackage = async (params: { businessCode: string }, paylo
 }
 
 export const getInputPackages = async (params: {
-  businessCode: string;
-  pageNumber?: number;
-  pageSize?: number;
+    businessCode: string;
+    pageNumber?: number;
+    pageSize?: number;
 }) => {
-  const searchParams = new URLSearchParams({ businessCode: params.businessCode });
-  if (params.pageNumber != null) {
-    searchParams.set('pageNumber', String(params.pageNumber));
-  }
-  if (params.pageSize != null) {
-    searchParams.set('pageSize', String(params.pageSize));
-  }
-  const response = await API.get<GetPackagesResponse>(
-    `/api/v2/input-financing/packages?${searchParams.toString()}`,
-  );
-  return response.data;
+    const searchParams = new URLSearchParams({ businessCode: params.businessCode });
+    if (params.pageNumber != null) {
+        searchParams.set('pageNumber', String(params.pageNumber));
+    }
+    if (params.pageSize != null) {
+        searchParams.set('pageSize', String(params.pageSize));
+    }
+    const response = await API.get<GetPackagesResponse>(
+        `/api/v2/input-financing/packages?${searchParams.toString()}`,
+    );
+    return response.data;
 }
 
 export const getInputPackageById = async (params: { businessCode: string }, id: number) => {
@@ -75,6 +75,15 @@ export const addInputToPackage = async (params: { businessCode: string }, packag
     return response.data;
 }
 
+export const addAdditionalCostToPackage = async (params: { businessCode: string }, packageId: number, payload: ChangeAdditionalCostPayload) => {
+    const response = await API.post<ActionResponse>(`/api/v2/input-financing/package/add-additional-cost?businessCode=${params.businessCode}&packageId=${packageId}`, payload);
+    return response.data;
+}
+
+export const updatePackageAdditionalCost = async (params: { businessCode: string }, packageId: number, additionalCostId: number, payload: ChangeAdditionalCostPayload) => {
+    const response = await API.patch<ActionResponse>(`/api/v2/input-financing/package/update-additional-cost?businessCode=${params.businessCode}&packageId=${packageId}&additionalCostId=${additionalCostId}`, payload);
+    return response.data;
+}
 export const removeInputFromPackage = async (params: { businessCode: string }, packageId: number, inputId: number) => {
     const response = await API.delete<ActionResponse>(`/api/v2/input-financing/remove-package-input?businessCode=${params.businessCode}&packageId=${packageId}&inputId=${inputId}`);
     return response.data;

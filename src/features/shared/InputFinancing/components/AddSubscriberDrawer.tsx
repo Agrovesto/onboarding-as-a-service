@@ -1,5 +1,5 @@
 import { Loader2 } from 'lucide-react';
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { type UIEvent, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import toast from 'react-hot-toast';
 
 import { useInputFinancingContextOptional } from '../config/InputFinancingContext';
@@ -47,6 +47,8 @@ const OUTLINE_BUTTON_CLASS =
 const PRIMARY_BUTTON_CLASS =
   'flex-1 rounded-[16px] border border-[#059669] bg-[#059669] px-2 py-4 text-[14px] leading-none text-white hover:bg-[#047857] disabled:cursor-not-allowed disabled:opacity-50';
 
+const SUBSCRIBER_PAGE_SIZE = 10;
+
 /**
  * Two-step drawer for adding a farmer or membership subscriber to a financing package.
  */
@@ -62,6 +64,10 @@ const AddSubscriberDrawer: React.FC<AddSubscriberDrawerProps> = ({
   const [step, setStep] = useState<AddSubscriberStep>('form');
   const [subscriberKind, setSubscriberKind] = useState<SubscriberKind | null>(null);
   const [subscribers, setSubscribers] = useState<SubscriberSelectOption[]>([]);
+  const [subscribersPage, setSubscribersPage] = useState<number>(1);
+  const [subscribersHasMore, setSubscribersHasMore] = useState<boolean>(false);
+  const [subscribersLoadingMore, setSubscribersLoadingMore] = useState<boolean>(false);
+  const [isSubscriberListOpen, setIsSubscriberListOpen] = useState<boolean>(false);
   const [packages, setPackages] = useState<InputPackageOption[]>([]);
   const [selectedSubscriberUserId, setSelectedSubscriberUserId] = useState<string>('');
   const [selectedPackageId, setSelectedPackageId] = useState<number>(0);
@@ -72,11 +78,16 @@ const AddSubscriberDrawer: React.FC<AddSubscriberDrawerProps> = ({
   const [packagesLoading, setPackagesLoading] = useState<boolean>(false);
   const [detailLoading, setDetailLoading] = useState<boolean>(false);
   const [isSubmitting, setIsSubmitting] = useState<boolean>(false);
+  const lastLoadKeyRef = useRef<string | null>(null);
 
   const resetDrawerState = useCallback((): void => {
     setStep('form');
     setSubscriberKind(null);
     setSubscribers([]);
+    setSubscribersPage(1);
+    setSubscribersHasMore(false);
+    setSubscribersLoadingMore(false);
+    setIsSubscriberListOpen(false);
     setPackages([]);
     setSelectedSubscriberUserId('');
     setSelectedPackageId(0);
@@ -113,54 +124,115 @@ const AddSubscriberDrawer: React.FC<AddSubscriberDrawerProps> = ({
     }
   }, [businessCode]);
 
-  const loadSubscribers = useCallback(async (): Promise<void> => {
-    if (!businessCode || !subscriberKind) {
-      setSubscribers([]);
-      setSubscribersLoading(false);
-      return;
-    }
-    setSubscribersLoading(true);
-    try {
-      if (isAgent) {
-        const agentUserId = user?.id ?? '';
-        if (!agentUserId) {
-          throw new Error('Unable to identify the current agent.');
-        }
-        if (subscriberKind === 'farmer') {
-          const rows = await fetchAgentFarmersForSelect(businessCode, agentUserId);
-          setSubscribers(rows);
+  const loadSubscribers = useCallback(
+    async (pageNumber = 1, append = false): Promise<void> => {
+      if (!businessCode || !subscriberKind) {
+        setSubscribers([]);
+        setSubscribersPage(1);
+        setSubscribersHasMore(false);
+        setSubscribersLoading(false);
+        setSubscribersLoadingMore(false);
+        return;
+      }
+
+      if (append) {
+        setSubscribersLoadingMore(true);
+      } else {
+        setSubscribersLoading(true);
+        setSubscribers([]);
+        setSubscribersPage(1);
+        setSubscribersHasMore(false);
+      }
+
+      try {
+        if (isAgent) {
+          const agentUserId = user?.id ?? '';
+          if (!agentUserId) {
+            throw new Error('Unable to identify the current agent.');
+          }
+          if (subscriberKind === 'farmer') {
+            const pageResult = await fetchAgentFarmersForSelect(
+              businessCode,
+              agentUserId,
+              pageNumber,
+              SUBSCRIBER_PAGE_SIZE,
+            );
+            setSubscribers((prev) => (append ? [...prev, ...pageResult.rows] : pageResult.rows));
+            setSubscribersPage(pageResult.pageNumber);
+            setSubscribersHasMore(pageResult.hasMore);
+            return;
+          }
+          const pageResult = await fetchAgentMembershipsForSelect(
+            businessCode,
+            pageNumber,
+            SUBSCRIBER_PAGE_SIZE,
+          );
+          setSubscribers((prev) => (append ? [...prev, ...pageResult.rows] : pageResult.rows));
+          setSubscribersPage(pageResult.pageNumber);
+          setSubscribersHasMore(pageResult.hasMore);
           return;
         }
-        const rows = await fetchAgentMembershipsForSelect(businessCode);
-        setSubscribers(rows);
-        return;
-      }
 
-      if (subscriberKind === 'farmer') {
-        const rows = await fetchOrganizationFarmersForSelect(businessCode);
-        setSubscribers(rows);
-        return;
+        if (subscriberKind === 'farmer') {
+          const pageResult = await fetchOrganizationFarmersForSelect(
+            businessCode,
+            pageNumber,
+            SUBSCRIBER_PAGE_SIZE,
+          );
+          setSubscribers((prev) => (append ? [...prev, ...pageResult.rows] : pageResult.rows));
+          setSubscribersPage(pageResult.pageNumber);
+          setSubscribersHasMore(pageResult.hasMore);
+          return;
+        }
+        const pageResult = await fetchOrganizationMembershipsForSelect(
+          businessCode,
+          pageNumber,
+          SUBSCRIBER_PAGE_SIZE,
+        );
+        setSubscribers((prev) => (append ? [...prev, ...pageResult.rows] : pageResult.rows));
+        setSubscribersPage(pageResult.pageNumber);
+        setSubscribersHasMore(pageResult.hasMore);
+      } catch (error) {
+        console.error('Failed to load subscribers', error);
+        toast.error(
+          subscriberKind === 'farmer'
+            ? 'Unable to load farmers.'
+            : 'Unable to load memberships.',
+        );
+        if (!append) {
+          setSubscribers([]);
+        }
+      } finally {
+        setSubscribersLoading(false);
+        setSubscribersLoadingMore(false);
       }
-      const rows = await fetchOrganizationMembershipsForSelect(businessCode);
-      setSubscribers(rows);
-    } catch (error) {
-      console.error('Failed to load subscribers', error);
-      toast.error(
-        subscriberKind === 'farmer'
-          ? 'Unable to load farmers.'
-          : 'Unable to load memberships.',
-      );
-      setSubscribers([]);
-    } finally {
-      setSubscribersLoading(false);
-    }
-  }, [businessCode, isAgent, subscriberKind, user?.id]);
+    },
+    [businessCode, isAgent, subscriberKind, user?.id],
+  );
 
   useEffect(() => {
-    if (!isOpen || !businessCode) return;
+    if (!isOpen || !businessCode) {
+      lastLoadKeyRef.current = null;
+      return;
+    }
+
     void loadPackages();
-    void loadSubscribers();
-  }, [isOpen, businessCode, loadSubscribers, loadPackages]);
+
+    if (!subscriberKind) {
+      setSubscribers([]);
+      setSubscribersPage(1);
+      setSubscribersHasMore(false);
+      return;
+    }
+
+    const loadKey = `${businessCode}:${subscriberKind}`;
+    if (lastLoadKeyRef.current === loadKey) {
+      return;
+    }
+
+    lastLoadKeyRef.current = loadKey;
+    void loadSubscribers(1, false);
+  }, [businessCode, isOpen, loadPackages, loadSubscribers, subscriberKind]);
 
   const filteredPackages = useMemo(
     () =>
@@ -196,6 +268,7 @@ const AddSubscriberDrawer: React.FC<AddSubscriberDrawerProps> = ({
     selectedSubscriberUserId.trim() !== '' &&
     selectedPackageId > 0 &&
     !subscribersLoading &&
+    !subscribersLoadingMore &&
     !packagesLoading &&
     !detailLoading;
 
@@ -204,7 +277,22 @@ const AddSubscriberDrawer: React.FC<AddSubscriberDrawerProps> = ({
     setSelectedSubscriberUserId('');
     setSelectedPackageId(0);
     setPackageDetail(null);
+    setSubscribers([]);
+    setSubscribersPage(1);
+    setSubscribersHasMore(false);
+    setIsSubscriberListOpen(false);
     setStep('form');
+  };
+
+  const handleSubscriberListScroll = (event: UIEvent<HTMLDivElement>): void => {
+    const { scrollTop, scrollHeight, clientHeight } = event.currentTarget;
+    const isNearBottom = scrollHeight - scrollTop - clientHeight < 32;
+
+    if (!isNearBottom || !subscribersHasMore || subscribersLoading || subscribersLoadingMore) {
+      return;
+    }
+
+    void loadSubscribers(subscribersPage + 1, true);
   };
 
   const handleContinue = async (): Promise<void> => {
@@ -213,7 +301,7 @@ const AddSubscriberDrawer: React.FC<AddSubscriberDrawerProps> = ({
     setDetailLoading(true);
     try {
       const response = await getInputPackageById({ businessCode }, selectedPackageId);
-      if (!response.succeeded || response.data == null) {
+      if (!response.succeeded) {
         toast.error(response.message || 'Unable to load package details.');
         return;
       }
@@ -279,8 +367,8 @@ const AddSubscriberDrawer: React.FC<AddSubscriberDrawerProps> = ({
       label: 'Total Value',
       value: formatInputFinancingCurrency(
         packageDetail?.financialStructure.totalFinancingValue ??
-          selectedPackage?.totalFinancingValue ??
-          0,
+        selectedPackage?.totalFinancingValue ??
+        0,
       ),
     },
     {
@@ -291,7 +379,7 @@ const AddSubscriberDrawer: React.FC<AddSubscriberDrawerProps> = ({
     },
     {
       label: 'Repayment Duration',
-      value: packageDetail?.financialStructure.repaymentPeriod?.trim() || '—',
+      value: packageDetail?.financialStructure.repaymentPeriod.trim() ?? '—',
     },
   ];
 
@@ -316,11 +404,10 @@ const AddSubscriberDrawer: React.FC<AddSubscriberDrawerProps> = ({
                       key={kind}
                       type="button"
                       onClick={() => handleSubscriberKindChange(kind)}
-                      className={`rounded-[12px] border px-4 py-3 text-left transition-colors ${
-                        isSelected
-                          ? 'border-[#059669] bg-[#ecfdf5] text-[#059669]'
-                          : 'border-[#e4e4e6] bg-white text-[#686868] hover:bg-[#fafafa]'
-                      }`}
+                      className={`rounded-[12px] border px-4 py-3 text-left transition-colors ${isSelected
+                        ? 'border-[#059669] bg-[#ecfdf5] text-[#059669]'
+                        : 'border-[#e4e4e6] bg-white text-[#686868] hover:bg-[#fafafa]'
+                        }`}
                     >
                       <span className="text-[14px] font-medium capitalize">{kind}</span>
                     </button>
@@ -335,36 +422,69 @@ const AddSubscriberDrawer: React.FC<AddSubscriberDrawerProps> = ({
                 >
                   Select Subscriber
                 </label>
-                {subscribersLoading ? (
-                  <div className="flex items-center gap-2 text-[13px] text-[#686868]">
-                    <Loader2 className="h-4 w-4 animate-spin" />
-                    Loading subscribers...
-                  </div>
-                ) : (
-                  <select
-                    id="select-subscriber"
-                    value={selectedSubscriberUserId}
-                    onChange={(event) => setSelectedSubscriberUserId(event.target.value)}
+                <div className="space-y-2">
+                  <button
+                    type="button"
+                    onClick={() => setIsSubscriberListOpen((prev) => !prev)}
                     disabled={subscriberKind == null}
-                    className={`${FIELD_SELECT_CLASS} ${
-                      selectedSubscriberUserId === '' ? 'text-[#9ca3af]' : ''
-                    }`}
+                    className={`flex w-full items-center justify-between rounded-[10px] border border-[#e4e4e6] bg-white px-3 py-2.5 text-left text-[14px] text-[#1e1e1e] ${subscriberKind == null ? 'cursor-not-allowed opacity-60' : ''}`}
                   >
-                    <option value="">Select</option>
-                    {subscriberOptions.map((option) => (
-                      <option key={option.value} value={option.value} className="text-[#1e1e1e]">
-                        {option.label}
-                      </option>
-                    ))}
-                  </select>
-                )}
-                {subscriberKind != null &&
-                !subscribersLoading &&
-                subscriberOptions.length === 0 ? (
-                  <p className="mt-1 text-[12px] text-[#9ca3af]">
-                    No {subscriberKind === 'farmer' ? 'farmers' : 'memberships'} found.
-                  </p>
-                ) : null}
+                    <span>{selectedSubscriberUserId ? selectedSubscriberName : 'Select subscriber'}</span>
+                    <span className="text-[12px] text-[#686868]">{isSubscriberListOpen ? '▲' : '▼'}</span>
+                  </button>
+
+                  {isSubscriberListOpen ? (
+                    <div
+                      className="max-h-60 overflow-y-auto rounded-[10px] border border-[#e4e4e6] bg-white"
+                      onScroll={handleSubscriberListScroll}
+                    >
+                      {subscribersLoading && subscribers.length === 0 ? (
+                        <div className="flex items-center gap-2 px-3 py-3 text-[13px] text-[#686868]">
+                          <Loader2 className="h-4 w-4 animate-spin" />
+                          Loading subscribers...
+                        </div>
+                      ) : null}
+
+                      {!subscribersLoading && subscribers.length === 0 && subscriberKind != null ? (
+                        <div className="px-3 py-3 text-[13px] text-[#9ca3af]">
+                          No {subscriberKind === 'farmer' ? 'farmers' : 'memberships'} found.
+                        </div>
+                      ) : null}
+
+                      {subscriberOptions.map((option) => {
+                        const isSelected = option.value === selectedSubscriberUserId;
+                        return (
+                          <button
+                            key={option.value}
+                            type="button"
+                            onClick={() => {
+                              setSelectedSubscriberUserId(option.value);
+                              setIsSubscriberListOpen(false);
+                            }}
+                            className={`flex w-full items-center justify-between px-3 py-2.5 text-left text-[13px] transition-colors ${isSelected
+                              ? 'bg-[#ecfdf5] text-[#059669]'
+                              : 'text-[#1e1e1e] hover:bg-[#fafafa]'
+                              }`}
+                          >
+                            <span>{option.label}</span>
+                            {isSelected ? <span className="text-[12px]">Selected</span> : null}
+                          </button>
+                        );
+                      })}
+
+                      {subscribersLoadingMore ? (
+                        <div className="flex items-center justify-center gap-2 px-3 py-3 text-[13px] text-[#686868]">
+                          <Loader2 className="h-4 w-4 animate-spin" />
+                          Loading more...
+                        </div>
+                      ) : null}
+
+                      {!subscribersLoading && !subscribersLoadingMore && !subscribersHasMore && subscribers.length > 0 ? (
+                        <div className="px-3 py-2 text-[12px] text-[#9ca3af]">End of list</div>
+                      ) : null}
+                    </div>
+                  ) : null}
+                </div>
               </div>
 
               <div>
@@ -386,9 +506,8 @@ const AddSubscriberDrawer: React.FC<AddSubscriberDrawerProps> = ({
                       );
                     }}
                     disabled={subscriberKind == null}
-                    className={`${FIELD_SELECT_CLASS} ${
-                      selectedPackageId <= 0 ? 'text-[#9ca3af]' : ''
-                    }`}
+                    className={`${FIELD_SELECT_CLASS} ${selectedPackageId <= 0 ? 'text-[#9ca3af]' : ''
+                      }`}
                   >
                     <option value="">Select</option>
                     {filteredPackages.map((pkg) => (
@@ -399,8 +518,8 @@ const AddSubscriberDrawer: React.FC<AddSubscriberDrawerProps> = ({
                   </select>
                 )}
                 {subscriberKind != null &&
-                !packagesLoading &&
-                filteredPackages.length === 0 ? (
+                  !packagesLoading &&
+                  filteredPackages.length === 0 ? (
                   <p className="mt-1 text-[12px] text-[#9ca3af]">
                     No compatible active packages found.
                   </p>

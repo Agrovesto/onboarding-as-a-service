@@ -6,6 +6,7 @@ import { Link, useNavigate, useParams } from 'react-router-dom';
 import CreatePackageDrawer from '../CreatePackage/CreatePackageDrawer';
 
 import DeactivatePackageModal from './components/DeactivatePackageModal';
+import AdditionalCostsTab from './tabs/AdditionalCostsTab';
 import FinancialStructureTab from './tabs/FinancialStructureTab';
 import PackageInputsTab from './tabs/PackageInputsTab';
 import RepaymentBreakdownTab from './tabs/RepaymentBreakdownTab';
@@ -22,12 +23,13 @@ import type { GetPackagesDetailsResponse } from '@/services/organization/input-f
 import { selectBusinessCode } from '@/states/slices/businessReducer';
 
 type PackageDetail = GetPackagesDetailsResponse['data'];
-type PackageDetailTab = 'financial-structure' | 'repayment-breakdown' | 'package-inputs';
+type PackageDetailTab = 'financial-structure' | 'repayment-breakdown' | 'package-inputs' | 'additional-costs';
 
 const DETAIL_TABS: { id: PackageDetailTab; label: string }[] = [
   { id: 'financial-structure', label: 'Financial Structure' },
   { id: 'repayment-breakdown', label: 'Repayment Breakdown' },
   { id: 'package-inputs', label: 'Package Inputs (Breakdown)' },
+  { id: 'additional-costs', label: 'Additional Costs' },
 ];
 
 const deactivateBtn =
@@ -64,7 +66,7 @@ const InputFinancingPackageDetailPage: React.FC = () => {
     setError(null);
     try {
       const response = await getInputPackageById({ businessCode }, packageId);
-      if (!response.succeeded || response.data == null) {
+      if (!response.succeeded) {
         setDetail(null);
         setError(response.message || 'Unable to load package.');
         return;
@@ -84,7 +86,7 @@ const InputFinancingPackageDetailPage: React.FC = () => {
   }, [loadDetail]);
 
   const breadcrumbTitle = useMemo((): string => {
-    if (detail?.name?.trim()) {
+    if (detail?.name.trim()) {
       return detail.name;
     }
     return 'Package';
@@ -122,6 +124,14 @@ const InputFinancingPackageDetailPage: React.FC = () => {
           <PackageInputsTab
             packageId={packageId}
             packageInputs={detail.packageInputs}
+            onRefresh={() => void loadDetail()}
+          />
+        );
+      case 'additional-costs':
+        return (
+          <AdditionalCostsTab
+            packageId={packageId}
+            additionalCosts={detail.additionalCosts}
             onRefresh={() => void loadDetail()}
           />
         );
