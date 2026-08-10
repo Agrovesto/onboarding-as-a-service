@@ -18,8 +18,11 @@ import type {
   GetOrganizationFarmerFinancePaymentHistoryResponse,
   GetOrganizationFarmerFinancePaymentOverviewResponse,
 } from '@/services/organization/type';
+import { getApiErrorMessage } from '@/utils/getApiErrorMessage';
 
 const FINANCE_PAYMENT_PAGE_SIZE = 10;
+const OVERVIEW_FALLBACK_ERROR = 'Unable to load repayment overview.';
+const HISTORY_FALLBACK_ERROR = 'Unable to load repayment records.';
 
 const formatPaymentDate = (dateString: string | undefined): string => {
   if (!dateString) return 'N/A';
@@ -60,7 +63,8 @@ const OrganizationFarmerFinancePaymentTab = ({
     setOverviewError(null);
     setHistoryError(null);
     try {
-      const [overviewResponse, historyResponse] = await Promise.all([
+      // Use allSettled so one failing request still surfaces the other response/error.
+      const [overviewResult, historyResult] = await Promise.allSettled([
         getOrganizationFarmerFinancePaymentOverview({
           farmerUserId,
           businessCode,
@@ -73,34 +77,49 @@ const OrganizationFarmerFinancePaymentTab = ({
         }),
       ]);
 
-      if (!overviewResponse.succeeded) {
-        setOverview(null);
-        setOverviewError(overviewResponse.message || 'Unable to load repayment overview.');
+      if (overviewResult.status === 'fulfilled') {
+        const overviewResponse = overviewResult.value;
+        if (!overviewResponse.succeeded) {
+          setOverview(null);
+          setOverviewError(overviewResponse.message || OVERVIEW_FALLBACK_ERROR);
+        } else {
+          setOverview(overviewResponse.data);
+        }
       } else {
-        setOverview(overviewResponse.data);
+        console.error('Finance payment overview fetch failed', overviewResult.reason);
+        setOverview(null);
+        setOverviewError(getApiErrorMessage(overviewResult.reason, OVERVIEW_FALLBACK_ERROR));
       }
 
-      if (!historyResponse.succeeded) {
-        setRows([]);
-        setHistoryError(historyResponse.message || 'Unable to load repayment records.');
-        setTotalPages(1);
-      } else {
-        setRows(Array.isArray(historyResponse.data) ? historyResponse.data : []);
-        setTotalPages(
-          typeof historyResponse.totalPages === 'number' && historyResponse.totalPages > 0
-            ? historyResponse.totalPages
-            : 1,
-        );
-        if (typeof historyResponse.pageSize === 'number' && historyResponse.pageSize > 0) {
-          setPageSize(historyResponse.pageSize);
+      if (historyResult.status === 'fulfilled') {
+        const historyResponse = historyResult.value;
+        if (!historyResponse.succeeded) {
+          setRows([]);
+          setHistoryError(historyResponse.message || HISTORY_FALLBACK_ERROR);
+          setTotalPages(1);
+        } else {
+          setRows(Array.isArray(historyResponse.data) ? historyResponse.data : []);
+          setTotalPages(
+            typeof historyResponse.totalPages === 'number' && historyResponse.totalPages > 0
+              ? historyResponse.totalPages
+              : 1,
+          );
+          if (typeof historyResponse.pageSize === 'number' && historyResponse.pageSize > 0) {
+            setPageSize(historyResponse.pageSize);
+          }
         }
+      } else {
+        console.error('Finance payment history fetch failed', historyResult.reason);
+        setRows([]);
+        setHistoryError(getApiErrorMessage(historyResult.reason, HISTORY_FALLBACK_ERROR));
+        setTotalPages(1);
       }
     } catch (error) {
       console.error('Finance payment tab fetch failed', error);
       setOverview(null);
       setRows([]);
-      setOverviewError('Unable to load repayment overview.');
-      setHistoryError('Unable to load repayment records.');
+      setOverviewError(getApiErrorMessage(error, OVERVIEW_FALLBACK_ERROR));
+      setHistoryError(getApiErrorMessage(error, HISTORY_FALLBACK_ERROR));
     } finally {
       setLoading(false);
     }
@@ -170,20 +189,26 @@ const OrganizationFarmerFinancePaymentTab = ({
             </div>
             <div>
               <p className="text-[13px] text-[#686868]">Repayment Percentage</p>
-              {loading ? (
+              {loading && (
                 <p className="mt-1 h-6 w-6 animate-spin rounded-full border-2 border-[#686868] border-dashed" />
-              ) : (
+              )}
+              {!loading && overview && (
                 <div className="mt-2 flex items-center gap-2">
                   <div className="h-[8px] flex-1 overflow-hidden rounded-full bg-[#E4E4E6]">
                     <div
                       className="h-full rounded-full bg-[#059669]"
-                      style={{ width: `${Math.max(0, Math.min(100, overview?.repaymentPercentage ?? 0))}%` }}
+                      style={{
+                        width: `${Math.max(0, Math.min(100, overview.repaymentPercentage))}%`,
+                      }}
                     />
                   </div>
                   <p className="text-[20px] font-semibold leading-[120%] text-[#212121]">
-                    {`${Math.round(overview?.repaymentPercentage ?? 0)}%`}
+                    {`${Math.round(overview.repaymentPercentage)}%`}
                   </p>
                 </div>
+              )}
+              {!loading && !overview && (
+                <p className="mt-1 text-[20px] font-semibold leading-[120%] text-[#212121]">—</p>
               )}
             </div>
           </div>

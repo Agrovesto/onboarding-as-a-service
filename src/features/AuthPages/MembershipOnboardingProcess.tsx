@@ -288,7 +288,7 @@ const MembershipOnboardingProcess = ({ onGoBack }: MembershipOnboardingProcessPr
       const response = await authApis.CreateAccount(params, payload);
       const outcome = interpretCreateAccountResponse(response);
 
-      if (outcome.isExisting) {
+      if (outcome.shouldLogin) {
         toast.success(outcome.message);
         void navigate('/login');
         return;
