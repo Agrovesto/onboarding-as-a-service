@@ -36,7 +36,9 @@ import {
   setUser,
   type OrganizationDto,
 } from "@/states/slices/authReducer";
-import { setBusinessCode } from "@/states/slices/businessReducer";
+import { selectBusinessCode } from "@/states/slices/businessReducer";
+import { getEnvBusinessCode } from "@/utils/businessEnv";
+import { ensureAuthBusinessBootstrap } from "@/utils/ensureAuthBusinessBootstrap";
 import { getSuperRole } from "@/utils/functions/Enums";
 import { handleNavigation } from "@/utils/functions/Navigation";
 
@@ -46,40 +48,12 @@ const Login = () => {
   const dispatch = useAppDispatch();
   const navigate = useNavigate();
   //const [showSignupModal, setShowSignupModal] = useState(false);
+  const businessCodeFromStore = useSelector(selectBusinessCode);
+  const bsCd = businessCodeFromStore || getEnvBusinessCode();
 
-  const bsCd = import.meta.env.VITE_BUSINESS_CODE || "";
-
-  if (!bsCd) {
-    console.error("VITE_BUSINESS_CODE is not set in environment variables");
-  }
-
-  dispatch(setBusinessCode(bsCd));
-  // dispatch(setSignage(signage));
-
-  // const [businessData, setBusinessData] =
-  //   useState<LoadBusinessResponsePayload | null>(null);
-
-  // get business data
-  // const getBusinessCode = useCallback(async () => {
-  //   if (!bsCd) return;
-  //   const params = {
-  //     businessCode: bsCd,
-  //   };
-  //   try {
-  //     const response = await authApis.loadBusiness(params);
-  //     setBusinessData(response);
-  //     dispatch(setBusinessName(response?.data?.businessName));
-  //     dispatch(setBusinessCode(response?.data?.businessCode));
-  //     dispatch(setBusinessLogo(response?.data?.businessLogo));
-  //     dispatch(setBusinessWebsite(response?.data?.website));
-  //   } catch (error) {
-  //     toast.error("Failed to fetch business data");
-  //   }
-  // }, [bsCd, signage, dispatch]);
-
-  // useEffect(() => {
-  //   getBusinessCode();
-  // }, [getBusinessCode]);
+  useEffect(() => {
+    void ensureAuthBusinessBootstrap(dispatch);
+  }, [dispatch]);
 
   const [selectedTab, setSelectedTab] = useState("phone");
   const [email, setEmail] = useState("");
