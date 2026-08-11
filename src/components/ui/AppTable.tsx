@@ -18,6 +18,24 @@ export interface AppTableColumn<T> {
     headerClassName?: string;
     /** Width hint, e.g. 'w-32' */
     width?: string;
+    /**
+     * Omit this column from the stacked mobile card view (e.g. redundant
+     * data, or a column that only makes sense in a wide grid). Still shown
+     * in the desktop table.
+     */
+    hideOnMobile?: boolean;
+    /**
+     * Label used for this field in the mobile card view. Defaults to
+     * `header`. Useful when `header` is a node (icon, etc.) that doesn't
+     * read well as an inline label.
+     */
+    mobileLabel?: React.ReactNode;
+    /**
+     * Render this column in the mobile card's top row (next to the serial
+     * number) instead of the field list below. Intended for row actions
+     * (view/edit/delete buttons) that should stay reachable at a glance.
+     */
+    mobileHeaderAction?: boolean;
 }
 
 /* ---------------------------------------------------------------------- */
@@ -105,14 +123,21 @@ export interface AppTableProps<T, F extends Record<string, any> = Record<string,
     /** Extra classes for the toolbar wrapper (filters + export row) */
     toolbarClassName?: string;
 
+    /**
+     * Full control over how a row renders as a card on small screens
+     * (below `sm`). If omitted, cards are auto-generated from `columns`
+     * (skipping any with `hideOnMobile`).
+     */
+    mobileCardRender?: (row: T, index: number, serialNumber: number) => React.ReactNode;
+
     /** Extra classes appended to the outer wrapper */
     className?: string;
-    /** Extra classes appended to each row */
+    /** Extra classes appended to each row (table row + mobile card) */
     rowClassName?: string | ((row: T, index: number) => string);
 }
 
 const inputClass =
-    'h-10 rounded-[10px] border border-[#e4e4e6] bg-white px-3 text-[13px] text-[#1e1e1e] outline-none transition-colors focus:border-[#059669] placeholder:text-[#686868] placeholder:opacity-100 [&::-webkit-datetime-edit]:text-[#686868] [&::-webkit-calendar-picker-indicator]:cursor-pointer [&::-webkit-calendar-picker-indicator]:opacity-60 [&::-webkit-calendar-picker-indicator]:transition-opacity hover:[&::-webkit-calendar-picker-indicator]:opacity-100';
+    'h-10 w-full rounded-[10px] border border-[#e4e4e6] bg-white px-3 text-[13px] text-[#1e1e1e] outline-none transition-colors focus:border-[#059669] placeholder:text-[#686868] placeholder:opacity-100 [&::-webkit-datetime-edit]:text-[#686868] [&::-webkit-calendar-picker-indicator]:cursor-pointer [&::-webkit-calendar-picker-indicator]:opacity-60 [&::-webkit-calendar-picker-indicator]:transition-opacity hover:[&::-webkit-calendar-picker-indicator]:opacity-100 sm:w-auto';
 
 function getCellContent<T>(
     column: AppTableColumn<T>,
@@ -167,14 +192,14 @@ function SearchFilterField({
     }, [input]);
 
     return (
-        <div className="relative flex-1 sm:max-w-[240px]">
+        <div className="relative w-full flex-1 sm:max-w-[240px]">
             <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[#686868]" />
             <input
                 type="text"
                 value={input}
                 onChange={(e) => setInput(e.target.value)}
                 placeholder={placeholder ?? 'Search'}
-                className={`${inputClass} w-full pl-9 text-[#1e1e1e] placeholder:text-[#686868] placeholder:opacity-100`}
+                className={`${inputClass} pl-9 text-[#1e1e1e] placeholder:text-[#686868] placeholder:opacity-100`}
                 aria-label={placeholder ?? 'Search'}
             />
         </div>
@@ -230,7 +255,7 @@ function renderFilterField(
             const fromKey = field.fromKey ?? `${field.key}From`;
             const toKey = field.toKey ?? `${field.key}To`;
             return (
-                <div className="flex items-center gap-2">
+                <div className="flex w-full flex-wrap items-center gap-2 sm:w-auto sm:flex-nowrap">
                     <input
                         type="date"
                         value={values[fromKey] ?? ''}
@@ -303,7 +328,7 @@ function ExportMenu({
     };
 
     const triggerClass =
-        'inline-flex h-10 items-center justify-center gap-2 rounded-[10px] border border-[#e4e4e6] bg-white px-4 text-[13px] font-medium text-[#1e1e1e] shadow-[0px_1px_2px_0px_rgba(16,24,40,0.05)] transition-colors hover:bg-[#fafafa] disabled:cursor-not-allowed disabled:opacity-60';
+        'inline-flex h-10 w-full items-center justify-center gap-2 rounded-[10px] border border-[#e4e4e6] bg-white px-4 text-[13px] font-medium text-[#1e1e1e] shadow-[0px_1px_2px_0px_rgba(16,24,40,0.05)] transition-colors hover:bg-[#fafafa] disabled:cursor-not-allowed disabled:opacity-60 sm:w-auto';
 
     // Single format: skip the dropdown, act as a direct button.
     if (formats.length <= 1) {
@@ -321,7 +346,7 @@ function ExportMenu({
     }
 
     return (
-        <div className="relative self-start lg:self-auto" ref={menuRef}>
+        <div className="relative w-full self-start sm:w-auto lg:self-auto" ref={menuRef}>
             <button
                 type="button"
                 onClick={() => setIsOpen((open) => !open)}
@@ -380,11 +405,19 @@ export function AppTable<T, F extends Record<string, any> = Record<string, any>>
     filterConfig,
     exportConfig,
     toolbarClassName = '',
+    mobileCardRender,
     className = '',
     rowClassName = '',
 }: Readonly<AppTableProps<T, F>>) {
     const colSpan = columns.length + (showSerialNumber ? 1 : 0);
-    const showToolbar = Boolean(filterConfig || exportConfig);
+    const showToolbar = Boolean(filterConfig ?? exportConfig);
+    const mobileColumns = columns.filter((c) => !c.hideOnMobile);
+    const mobileActionColumns = mobileColumns.filter((c) => c.mobileHeaderAction);
+    const mobileBodyColumns = mobileColumns.filter((c) => !c.mobileHeaderAction);
+
+    const statusBlock = (message: React.ReactNode) => (
+        <div className="py-8 text-center text-[13px] text-[#686868]">{message}</div>
+    );
 
     return (
         <div className={className}>
@@ -427,87 +460,160 @@ export function AppTable<T, F extends Record<string, any> = Record<string, any>>
                 </div>
             )}
 
-            <table className="w-full text-left text-[13px] border-separate border-spacing-0">
-                <thead className="text-[#686868] bg-[#FAFAFA]">
-                    <tr>
-                        {showSerialNumber && (
-                            <th className="py-3 pl-4 pr-4 border-y border-l border-[#E4E4E6] font-normal rounded-l-xl">
-                                {serialNumberHeader}
-                            </th>
-                        )}
-                        {columns.map((column, colIdx) => {
-                            //styling to enable border radius on edges of table header
-                            const isFirst = !showSerialNumber && colIdx === 0;
-                            const isLast = colIdx === columns.length - 1;
-                            return (
-                                <th
-                                    key={column.key}
-                                    className={`py-3 pr-4 border-y border-[#E4E4E6] font-normal ${isFirst ? 'pl-4 border-l rounded-l-xl' : ''
-                                        } ${isLast ? 'border-r rounded-r-xl' : ''} ${column.width ?? ''
-                                        } ${column.headerClassName ?? ''}`}
-                                >
-                                    {column.header}
-                                </th>
-                            );
-                        })}
-                    </tr>
-                </thead>
-                <tbody>
-                {(() => {
-                    // 1. Loading State
-                    if (isLoading) {
-                        return (
-                            <tr>
-                                <td colSpan={colSpan} className="py-8 text-center text-[#686868]">
-                                    {loadingMessage}
-                                </td>
-                            </tr>
-                        );
-                    }
-
-                    // 2. Empty State
-                    if (data.length === 0) {
-                        return (
-                            <tr>
-                                <td colSpan={colSpan} className="py-8 text-center text-[#686868]">
-                                    {emptyMessage}
-                                </td>
-                            </tr>
-                        );
-                    }
-
-                    // 3. Data Rows Mapping
-                    return data.map((row, idx) => {
-                        const serialNumber = serialNumberOffset + idx + 1;
-                        const computedRowClassName = typeof rowClassName === 'function' ? rowClassName(row, idx) : rowClassName;
-                        const cursorClass = onRowClick ? 'cursor-pointer' : '';
-
-                        return (
-                            <tr
-                                key={rowKey(row, idx)}
-                                onClick={onRowClick ? () => onRowClick(row, idx) : undefined}
-                                className={`border-b border-[#efeff3] hover:bg-[#fafafa] ${cursorClass} ${computedRowClassName}`.trim()}
-                            >
+            {/* ---------------- Desktop / tablet: real table, sm and up ---------------- */}
+            <div className="hidden overflow-x-auto sm:block">
+                <table className="w-full text-left text-[13px] border-separate border-spacing-0">
+                    <thead className="text-[#686868] bg-[#FAFAFA]">
+                        <tr>
                             {showSerialNumber && (
-                                <td className="py-3 pl-4 pr-4 text-[#686868]">{serialNumber}</td>
+                                <th className="py-3 pl-4 pr-4 border-y border-l border-[#E4E4E6] font-normal rounded-l-xl whitespace-nowrap">
+                                    {serialNumberHeader}
+                                </th>
                             )}
-                            {columns.map((column) => (
-                                <td
-                                key={column.key}
-                                className={`py-3 pr-4 text-[#686868] ${column.cellClassName ?? ''}`.trim()}
+                            {columns.map((column, colIdx) => {
+                                //styling to enable border radius on edges of table header
+                                const isFirst = !showSerialNumber && colIdx === 0;
+                                const isLast = colIdx === columns.length - 1;
+                                return (
+                                    <th
+                                        key={column.key}
+                                        className={`py-3 pr-4 border-y border-[#E4E4E6] font-normal whitespace-nowrap ${isFirst ? 'pl-4 border-l rounded-l-xl' : ''
+                                            } ${isLast ? 'border-r rounded-r-xl' : ''} ${column.width ?? ''
+                                            } ${column.headerClassName ?? ''}`}
+                                    >
+                                        {column.header}
+                                    </th>
+                                );
+                            })}
+                        </tr>
+                    </thead>
+                    <tbody>
+                    {(() => {
+                        // 1. Loading State
+                        if (isLoading) {
+                            return (
+                                <tr>
+                                    <td colSpan={colSpan} className="py-8 text-center text-[#686868]">
+                                        {loadingMessage}
+                                    </td>
+                                </tr>
+                            );
+                        }
+
+                        // 2. Empty State
+                        if (data.length === 0) {
+                            return (
+                                <tr>
+                                    <td colSpan={colSpan} className="py-8 text-center text-[#686868]">
+                                        {emptyMessage}
+                                    </td>
+                                </tr>
+                            );
+                        }
+
+                        // 3. Data Rows Mapping
+                        return data.map((row, idx) => {
+                            const serialNumber = serialNumberOffset + idx + 1;
+                            const computedRowClassName = typeof rowClassName === 'function' ? rowClassName(row, idx) : rowClassName;
+                            const cursorClass = onRowClick ? 'cursor-pointer' : '';
+
+                            return (
+                                <tr
+                                    key={rowKey(row, idx)}
+                                    onClick={onRowClick ? () => onRowClick(row, idx) : undefined}
+                                    className={`border-b border-[#efeff3] hover:bg-[#fafafa] ${cursorClass} ${computedRowClassName}`.trim()}
                                 >
-                                {getCellContent(column, row, idx, serialNumber)}
-                                </td>
-                            ))}
-                            </tr>
-                        );
-                    });
+                                {showSerialNumber && (
+                                    <td className="py-3 pl-4 pr-4 text-[#686868]">{serialNumber}</td>
+                                )}
+                                {columns.map((column) => (
+                                    <td
+                                    key={column.key}
+                                    className={`py-3 pr-4 text-[#686868] ${column.cellClassName ?? ''}`.trim()}
+                                    >
+                                    {getCellContent(column, row, idx, serialNumber)}
+                                    </td>
+                                ))}
+                                </tr>
+                            );
+                        });
+                    })()}
+                    </tbody>
+                </table>
+            </div>
+
+            {/* ---------------- Mobile: stacked cards, below sm ---------------- */}
+            <div className="sm:hidden">
+                {(() => {
+                    if (isLoading) return statusBlock(loadingMessage);
+                    if (data.length === 0) return statusBlock(emptyMessage);
+
+                    return (
+                        <div className="flex flex-col gap-3">
+                            {data.map((row, idx) => {
+                                const serialNumber = serialNumberOffset + idx + 1;
+                                const computedRowClassName = typeof rowClassName === 'function' ? rowClassName(row, idx) : rowClassName;
+                                const cursorClass = onRowClick ? 'cursor-pointer active:bg-[#fafafa]' : '';
+                                const showHeaderRow = showSerialNumber || mobileActionColumns.length > 0;
+
+                                // Use <button> when clickable, otherwise fallback to standard <div>
+                                const CardComponent = onRowClick ? 'button' : 'div';
+
+                                return (
+                                    <CardComponent
+                                        key={rowKey(row, idx)}
+                                        type={onRowClick ? 'button' : undefined}
+                                        onClick={onRowClick ? () => onRowClick(row, idx) : undefined}
+                                        className={`w-full text-left rounded-xl border border-[#e4e4e6] bg-white px-4 ${cursorClass} ${computedRowClassName}`.trim()}
+                                    >
+                                        {mobileCardRender ? (
+                                            mobileCardRender(row, idx, serialNumber)
+                                        ) : (
+                                            <div className="divide-y divide-[#efeff3]">
+                                                {showHeaderRow && (
+                                                    <div className="flex items-center justify-between gap-3 py-3">
+                                                        {showSerialNumber ? (
+                                                            <span className="text-[13px] text-[#1e1e1e]">#{serialNumber}</span>
+                                                        ) : (
+                                                            <span />
+                                                        )}
+                                                        {mobileActionColumns.length > 0 && (
+                                                            <div
+                                                                className="flex items-center gap-2"
+                                                                onClick={(e) => e.stopPropagation()}
+                                                                onKeyDown={(e) => e.stopPropagation()}
+                                                            >
+                                                                {mobileActionColumns.map((column) => (
+                                                                    <React.Fragment key={column.key}>
+                                                                        {getCellContent(column, row, idx, serialNumber)}
+                                                                    </React.Fragment>
+                                                                ))}
+                                                            </div>
+                                                        )}
+                                                    </div>
+                                                )}
+                                                {mobileBodyColumns.map((column) => (
+                                                    <div key={column.key} className="flex items-baseline justify-between gap-3 py-3">
+                                                        <span className="shrink-0 text-[13px] text-[#686868]">
+                                                            {column.mobileLabel ?? column.header}
+                                                        </span>
+                                                        <span className={`text-right text-[13px] text-[#1e1e1e] ${column.cellClassName ?? ''}`.trim()}>
+                                                            {getCellContent(column, row, idx, serialNumber)}
+                                                        </span>
+                                                    </div>
+                                                ))}
+                                            </div>
+                                        )}
+                                    </CardComponent>
+                                );
+                            })}
+                        </div>
+                    );
                 })()}
-                </tbody>
-            </table>
+            </div>
 
             {pagination && (data.length > 0 || pagination.totalPages > 1) && (
-                <div className="flex justify-center pt-2">
+                <div className="flex justify-center pt-2 pb-20">
                     <TablePagination
                         pageNumber={pagination.pageNumber}
                         totalPages={pagination.totalPages}
