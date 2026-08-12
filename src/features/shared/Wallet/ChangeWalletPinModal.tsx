@@ -1,16 +1,15 @@
- 
- 
 import { CheckCircle2, Lock, Smartphone } from 'lucide-react';
 import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import toast from 'react-hot-toast';
 import { useSelector } from 'react-redux';
 
 import Modal from '@/components/ui/modal';
+import { sharedApis } from '@/services/shared';
 import { selectUser } from '@/states/slices/authReducer';
 import { selectBusinessCode } from '@/states/slices/businessReducer';
 
 /* ------------------------------------------------------------------ */
-/*  Types & Utility Helpers                                            */
+/*  Types & Utility Helpers                                           */
 /* ------------------------------------------------------------------ */
 
 type Step =
@@ -23,54 +22,23 @@ type Step =
 interface ChangeWalletPinModalProps {
     isOpen: boolean;
     onClose: () => void;
+    walletId: number;
     onSuccess?: () => void;
 }
 
 /** Obfuscates user email for privacy (e.g. j*****@example.com) */
 const obfuscateEmail = (email: string): string => {
-    if (!email?.includes('@')) return 'j*****@example.com';
+    if (!email?.includes('@')) return 'N/A';
     const [local, domain] = email.split('@');
     const visible = local.slice(0, 1);
     return `${visible}*****@${domain}`;
 };
 
 /* ------------------------------------------------------------------ */
-/*  Mock API Service Layer (Replace with actual service once ready)   */
+/*  Component                                                         */
 /* ------------------------------------------------------------------ */
 
-const mockApis = {
-    verifyOldPin: async (payload: { oldPin: string; businessCode: string; userId: string }) => {
-        await new Promise((resolve) => setTimeout(resolve, 800)); // Simulate latency
-        if (payload.oldPin === '1111') {
-            return { succeeded: true, token: 'mock_reset_token_xyz_123' };
-        }
-        return { succeeded: false, message: 'Invalid current PIN. Please try again.' };
-    },
-
-    requestPinResetOtp: async (payload: { email: string; businessCode: string }) => {
-        await new Promise((resolve) => setTimeout(resolve, 800));
-        return { succeeded: true, message: 'Verification code sent successfully.' };
-    },
-
-    verifyOtp: async (payload: { otp: string; businessCode: string }) => {
-        await new Promise((resolve) => setTimeout(resolve, 800));
-        if (payload.otp.length === 6) {
-            return { succeeded: true, token: 'mock_reset_token_otp_456' };
-        }
-        return { succeeded: false, message: 'Invalid verification code.' };
-    },
-
-    setNewPin: async (payload: { token: string; newPin: string; businessCode: string; userId: string }) => {
-        await new Promise((resolve) => setTimeout(resolve, 800));
-        return { succeeded: true, message: 'Wallet PIN changed successfully.' };
-    },
-};
-
-/* ------------------------------------------------------------------ */
-/*  Component                                                          */
-/* ------------------------------------------------------------------ */
-
-    const ChangeWalletPinModal: React.FC<ChangeWalletPinModalProps> = ({ isOpen, onClose, onSuccess }) => {
+    const ChangeWalletPinModal: React.FC<ChangeWalletPinModalProps> = ({ isOpen, onClose, walletId, onSuccess }) => {
         const [step, setStep] = useState<Step>('ENTER_OLD_PIN');
         const [submitting, setSubmitting] = useState(false);
 
@@ -143,20 +111,23 @@ const mockApis = {
         }
         setSubmitting(true);
         try {
-            const res = await mockApis.verifyOldPin({
-                oldPin,
+            const res = await sharedApis.validateWalletPin({
                 businessCode,
-                userId: user?.id ?? '',
+                userId: user?.id,
+                payload: {
+                    walletId,
+                    pin: oldPin,
+                },
             });
 
-            if (res.succeeded && res.token) {
-                setResetToken(res.token);
+            if (res.succeeded && res.data?.token) {
+                setResetToken(res.data.token);
                 setStep('CREATE_NEW_PIN');
             } else {
                 toast.error(res.message ?? 'Incorrect PIN entered.');
             }
-        } catch {
-            toast.error('Unable to verify PIN. Please try again.');
+        } catch (err: any) {
+            toast.error(err?.response?.data?.message ?? 'Unable to verify PIN. Please try again.');
         } finally {
             setSubmitting(false);
         }
@@ -166,21 +137,21 @@ const mockApis = {
     const handleSendVerificationCode = async () => {
         setSubmitting(true);
         try {
-            const res = await mockApis.requestPinResetOtp({
-                email: user?.email ?? '',
+            const res = await sharedApis.sendPinResetOtp({
                 businessCode,
+                userId: user?.id,
             });
 
             if (res.succeeded) {
-                toast.success('Verification code sent to your email.');
+                toast.success(res.message || 'Verification code sent to your email.');
                 setStep('VERIFY_OTP');
                 setResendTimer(58);
                 setIsTimerActive(true);
             } else {
                 toast.error(res.message || 'Failed to send verification code.');
             }
-        } catch {
-            toast.error('Network error. Please try again.');
+        } catch (err: any) {
+            toast.error(err?.response?.data?.message ?? 'Network error. Please try again.');
         } finally {
             setSubmitting(false);
         }
@@ -195,15 +166,21 @@ const mockApis = {
         }
         setSubmitting(true);
         try {
-            const res = await mockApis.verifyOtp({ otp: otpCode, businessCode });
-            if (res.succeeded && res.token) {
-                setResetToken(res.token);
+            const res = await sharedApis.verifyPinResetOtp({
+                businessCode,
+                userId: user?.id,
+                payload: {
+                    otp: otpCode,
+                },
+            });
+            if (res.succeeded && res.data?.token) {
+                setResetToken(res.data.token);
                 setStep('CREATE_NEW_PIN');
             } else {
                 toast.error(res.message ?? 'Invalid verification code.');
             }
-        } catch {
-            toast.error('Verification failed. Please try again.');
+        } catch (err: any) {
+            toast.error(err?.response?.data?.message ?? 'Verification failed. Please try again.');
         } finally {
             setSubmitting(false);
         }
@@ -227,21 +204,29 @@ const mockApis = {
 
         setSubmitting(true);
         try {
-            const res = await mockApis.setNewPin({
-                token: resetToken,
-                newPin,
+            const res = await sharedApis.updateWalletPin({
                 businessCode,
-                userId: user?.id ?? '',
+                userId: user?.id,
+                payload: {
+                    walletId,
+                    newPin,
+                    confirmNewPin: confirmPin,
+                    token: resetToken,
+                },
             });
 
             if (res.succeeded) {
                 setStep('SUCCESS');
-                if (onSuccess) onSuccess();
+                if (onSuccess) {
+                    toast.success(res.message || 'PIN changed successfully.');
+                    onSuccess()
+                };
+                
             } else {
                 toast.error(res.message || 'Failed to change PIN.');
             }
-        } catch {
-            toast.error('Unable to update PIN. Please try again.');
+        } catch (err: any) {
+            toast.error(err?.response?.data?.message ?? 'Unable to update PIN. Please try again.');
         } finally {
             setSubmitting(false);
         }

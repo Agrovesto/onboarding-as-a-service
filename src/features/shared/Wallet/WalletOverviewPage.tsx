@@ -647,6 +647,7 @@ const WalletOverviewPage = () => {
       <ChangeWalletPinModal
         isOpen={changePinModalOpen}
         onClose={() => setChangePinModalOpen(false)}
+        walletId={defaultSourceWalletId ?? 0}
         onSuccess={() => {
           setChangePinModalOpen(false);
         }} />
