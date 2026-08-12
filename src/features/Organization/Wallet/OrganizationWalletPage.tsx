@@ -81,36 +81,37 @@ const OrganizationWalletPage = () => {
     <div className="w-full ">
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 p-4 lg:p-6 pb-0 lg:pb-0 bg-[#fcfcfc]">
         <div>
-          <p className="text-[#686868] text-[16px] mt-1">
+          <p className="text-[#686868] text-[15px] sm:text-[16px] mt-1">
             Control repayment wallets and track financing inflows and payouts.
           </p>
         </div>
-        <div className="flex items-center gap-2">
+        
+        <div className="grid grid-cols-1 xs:grid-cols-2 sm:flex sm:items-center gap-2.5 w-full sm:w-auto">
           {activeTab === 'wallets' && (
             <button
               type="button"
               onClick={() => setBulkFundFarmersDrawerOpen(true)}
-              className="flex items-center gap-2 px-4 py-3 bg-white border border-[#e4e4e6] rounded-[16px] text-[#686868] text-[14px] font-medium hover:bg-[#f1f1f3] transition-colors"
+              className="flex items-center justify-center gap-2 px-4 py-3 bg-white border border-[#e4e4e6] rounded-[16px] text-[#686868] text-[14px] font-medium hover:bg-[#f1f1f3] transition-colors whitespace-nowrap"
             >
-              <MoneySend01Icon className="w-4 h-4" />
-              Bulk Fund Farmer
+              <MoneySend01Icon className="w-4 h-4 shrink-0" />
+              <span>Bulk Fund Farmer</span>
             </button>
           )}
           <button
             type="button"
             onClick={() => { setTopUpModalOpen(true); setDefaultTopupId(undefined); }}
-            className="flex items-center gap-2 px-4 py-3 bg-white border border-[#e4e4e6] rounded-[16px] text-[#686868] text-[14px] font-medium hover:bg-[#f1f1f3] transition-colors"
+            className="flex items-center justify-center gap-2 px-4 py-3 bg-white border border-[#e4e4e6] rounded-[16px] text-[#686868] text-[14px] font-medium hover:bg-[#f1f1f3] transition-colors whitespace-nowrap"
           >
-            <Banknote className="w-4 h-4" />
-            Top Up Wallet
+            <Banknote className="w-4 h-4 shrink-0" />
+            <span>Top Up Wallet</span>
           </button>
           <button
             type="button"
             onClick={() => setCreateModalOpen(true)}
-            className="flex items-center gap-2 bg-[#059669] border border-[#10D194] text-white rounded-[16px] px-4 py-3 text-[14px] font-medium hover:bg-[#047857] transition-colors"
+            className="flex items-center justify-center gap-2 bg-[#059669] border border-[#10D194] text-white rounded-[16px] px-4 py-3 text-[14px] font-medium hover:bg-[#047857] transition-colors whitespace-nowrap xs:col-span-2 sm:col-span-1"
           >
-            <PlusCircle className="w-4 h-4 text-white" />
-            Create Wallet
+            <PlusCircle className="w-4 h-4 text-white shrink-0" />
+            <span>Create Wallet</span>
           </button>
         </div>
       </div>
