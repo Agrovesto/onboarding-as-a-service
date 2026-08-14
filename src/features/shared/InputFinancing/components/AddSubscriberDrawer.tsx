@@ -59,7 +59,7 @@ const AddSubscriberDrawer: React.FC<AddSubscriberDrawerProps> = ({
   organizationCode,
   onSuccess,
 }) => {
-  const { isAgent } = useInputFinancingContextOptional();
+  const { isAgent, isMembership } = useInputFinancingContextOptional();
   const user = useAppSelector(selectUser);
   const [step, setStep] = useState<AddSubscriberStep>('form');
   const [subscriberKind, setSubscriberKind] = useState<SubscriberKind | null>(null);
@@ -82,7 +82,11 @@ const AddSubscriberDrawer: React.FC<AddSubscriberDrawerProps> = ({
 
   const resetDrawerState = useCallback((): void => {
     setStep('form');
-    setSubscriberKind(null);
+    if(isMembership){
+      setSubscriberKind('farmer');
+    }else{
+      setSubscriberKind(null);
+    }
     setSubscribers([]);
     setSubscribersPage(1);
     setSubscribersHasMore(false);
@@ -383,6 +387,14 @@ const AddSubscriberDrawer: React.FC<AddSubscriberDrawerProps> = ({
     },
   ];
 
+  // set default subscriber kind to farmer for membership POV
+  useEffect(() => {
+    if(isMembership){
+      handleSubscriberKindChange('farmer');
+    }
+  }, [isMembership]);
+
+
   return (
     <Drawer isOpen={isOpen} onClose={handleClose}>
       <div className="flex h-full flex-col pb-8">
@@ -397,22 +409,24 @@ const AddSubscriberDrawer: React.FC<AddSubscriberDrawerProps> = ({
           {step === 'form' ? (
             <div className="space-y-4">
               <div className="grid grid-cols-2 gap-3">
-                {(['farmer', 'membership'] as const).map((kind) => {
-                  const isSelected = subscriberKind === kind;
-                  return (
-                    <button
-                      key={kind}
-                      type="button"
-                      onClick={() => handleSubscriberKindChange(kind)}
-                      className={`rounded-[12px] border px-4 py-3 text-left transition-colors ${isSelected
-                        ? 'border-[#059669] bg-[#ecfdf5] text-[#059669]'
-                        : 'border-[#e4e4e6] bg-white text-[#686868] hover:bg-[#fafafa]'
-                        }`}
-                    >
-                      <span className="text-[14px] font-medium capitalize">{kind}</span>
-                    </button>
-                  );
-                })}
+                {!isMembership && 
+                  (['farmer', 'membership'] as const).map((kind) => {
+                    const isSelected = subscriberKind === kind;
+                    return (
+                      <button
+                        key={kind}
+                        type="button"
+                        onClick={() => handleSubscriberKindChange(kind)}
+                        className={`rounded-[12px] border px-4 py-3 text-left transition-colors ${isSelected
+                          ? 'border-[#059669] bg-[#ecfdf5] text-[#059669]'
+                          : 'border-[#e4e4e6] bg-white text-[#686868] hover:bg-[#fafafa]'
+                          }`}
+                      >
+                        <span className="text-[14px] font-medium capitalize">{kind}</span>
+                      </button>
+                    );
+                  })
+                }
               </div>
 
               <div>
@@ -549,12 +563,19 @@ const AddSubscriberDrawer: React.FC<AddSubscriberDrawerProps> = ({
         <div className="flex gap-3 px-6 pt-6">
           <button
             type="button"
-            onClick={handleClose}
+            onClick={() => {
+              if (step === 'summary') {
+                setStep('form');
+              } else {
+                handleClose();
+              }
+            }}
             disabled={isSubmitting || detailLoading}
             className={OUTLINE_BUTTON_CLASS}
           >
-            Cancel
+            {step === 'summary' ? 'Back' : 'Cancel'}
           </button>
+
           {step === 'form' ? (
             <button
               type="button"

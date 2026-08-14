@@ -1,5 +1,7 @@
-import { ChevronDown, Download, Loader2, Search } from 'lucide-react';
+import { ChevronDown, Loader2, Search } from 'lucide-react';
 import React, { useEffect, useRef, useState } from 'react';
+
+import { ExportIcon } from '../iconSvgs';
 
 import TablePagination, { TablePaginationProps } from './TablePagination';
 
@@ -88,6 +90,8 @@ export interface AppTableExportConfig<F extends Record<string, any> = Record<str
     /** Defaults to a single CSV option if omitted */
     formats?: AppTableExportOption[];
     onExport: (filters: F, format: string) => Promise<void> | void;
+    /** Server generates the file; AppTable handles the actual download. */
+    onExportBlob?: (filters: F, format: string) => Promise<{ blob: Blob; fileName: string }>;
     buttonLabel?: string;
     /** Pass to control loading state externally; otherwise managed internally */
     isExporting?: boolean;
@@ -120,6 +124,12 @@ export interface AppTableProps<T, F extends Record<string, any> = Record<string,
     filterConfig?: AppTableFilterConfig<F>;
     /** Optional export button/dropdown. Off by default — pass a config to enable it. */
     exportConfig?: AppTableExportConfig<F>;
+    /**
+     * Optional description shown above the table. Renders on the same
+     * toolbar row as filters/export, stacked above the filters when both
+     * are present.
+     */
+    description?: React.ReactNode
     /** Extra classes for the toolbar wrapper (filters + export row) */
     toolbarClassName?: string;
 
@@ -321,7 +331,17 @@ function ExportMenu({
         setIsOpen(false);
         if (!isControlled) setInternalExporting(true);
         try {
-            await config.onExport(filterValues, format);
+            if (config.onExportBlob) {
+                const { blob, fileName } = await config.onExportBlob(filterValues, format);
+                const url = URL.createObjectURL(blob);
+                const a = document.createElement('a');
+                a.href = url;
+                a.download = fileName;
+                a.click();
+                URL.revokeObjectURL(url);
+            } else {
+                await config.onExport?.(filterValues, format);
+            }
         } finally {
             if (!isControlled) setInternalExporting(false);
         }
@@ -338,7 +358,7 @@ function ExportMenu({
                 {isExporting ? (
                     <Loader2 className="h-4 w-4 animate-spin text-[#686868]" />
                 ) : (
-                    <Download className="h-4 w-4 text-[#686868]" />
+                    <ExportIcon />
                 )}
                 {isExporting ? 'Exporting...' : buttonLabel}
             </button>
@@ -358,7 +378,7 @@ function ExportMenu({
                 {isExporting ? (
                     <Loader2 className="h-4 w-4 animate-spin text-[#686868]" />
                 ) : (
-                    <Download className="h-4 w-4 text-[#686868]" />
+                    <ExportIcon />
                 )}
                 {isExporting ? 'Exporting...' : buttonLabel}
                 {!isExporting && <ChevronDown className="h-4 w-4 text-[#686868]" />}
@@ -404,6 +424,7 @@ export function AppTable<T, F extends Record<string, any> = Record<string, any>>
     pagination,
     filterConfig,
     exportConfig,
+    description,
     toolbarClassName = '',
     mobileCardRender,
     className = '',
@@ -421,32 +442,35 @@ export function AppTable<T, F extends Record<string, any> = Record<string, any>>
 
     return (
         <div className={className}>
-            {showToolbar && (
+            {(showToolbar || description) && (
                 <div className={`mb-4 flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between ${toolbarClassName}`}>
-                    {filterConfig ? (
-                        <div className="flex flex-1 flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-center">
-                            {filterConfig.fields.map((field) => (
-                                <React.Fragment key={field.key}>
-                                    {/*
-                                        `filterConfig.values`/`onChange` are typed against the
-                                        caller's specific `F` here, but `renderFilterField` is a
-                                        shared helper typed against the widened
-                                        `Record<string, any>` shape (see note above the toolbar
-                                        sub-components). The cast is safe: at runtime `F` is
-                                        always a plain object, and `renderFilterField` only ever
-                                        reads/writes by string key.
-                                    */}
-                                    {renderFilterField(
-                                        field,
-                                        filterConfig.values as Record<string, any>,
-                                        filterConfig.onChange as (values: Record<string, any>) => void
-                                    )}
-                                </React.Fragment>
-                            ))}
-                        </div>
-                    ) : (
-                        <div />
-                    )}
+                    <div className="flex flex-1 flex-col gap-3">
+                        {description && (
+                            <div className="text-[13px] text-[#1e1e1e]">{description}</div>
+                        )}
+                        {filterConfig && (
+                            <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-center">
+                                {filterConfig.fields.map((field) => (
+                                    <React.Fragment key={field.key}>
+                                        {/*
+                                            `filterConfig.values`/`onChange` are typed against the
+                                            caller's specific `F` here, but `renderFilterField` is a
+                                            shared helper typed against the widened
+                                            `Record<string, any>` shape (see note above the toolbar
+                                            sub-components). The cast is safe: at runtime `F` is
+                                            always a plain object, and `renderFilterField` only ever
+                                            reads/writes by string key.
+                                        */}
+                                        {renderFilterField(
+                                            field,
+                                            filterConfig.values as Record<string, any>,
+                                            filterConfig.onChange as (values: Record<string, any>) => void
+                                        )}
+                                    </React.Fragment>
+                                ))}
+                            </div>
+                        )}
+                    </div>
 
                     {exportConfig && (
                         // Same reasoning as above: widen `F` to `any` for the shared
