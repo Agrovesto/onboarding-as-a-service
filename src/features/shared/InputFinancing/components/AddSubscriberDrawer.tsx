@@ -12,11 +12,13 @@ import {
   type InputPackageOption,
   type SubscriberKind,
   type SubscriberSelectOption,
+  fetchMembershipFarmersForSelect,
 } from '../utils/addSubscriberHelpers';
 import { formatInputFinancingCurrency } from '../utils/inputFinancingHelpers';
 
 import { Add_Agent_Icon } from '@/components/iconSvgs';
 import Drawer from '@/components/ui/Drawer';
+import SearchableSelect, { type PagedResult } from '@/components/ui/SearchableSelect';
 import { useAppSelector } from '@/hooks';
 import {
   addSubscriberToInputFinancing,
@@ -387,6 +389,16 @@ const AddSubscriberDrawer: React.FC<AddSubscriberDrawerProps> = ({
     },
   ];
 
+  const toPagedResult = (page: {
+    rows: SubscriberSelectOption[];
+    hasMore: boolean;
+    pageNumber: number;
+  }): PagedResult => ({
+    rows: page.rows.map((s) => ({ value: s.userId, label: s.name })),
+    hasMore: page.hasMore,
+    pageNumber: page.pageNumber,
+  });
+
   // set default subscriber kind to farmer for membership POV
   useEffect(() => {
     if(isMembership){
@@ -429,111 +441,72 @@ const AddSubscriberDrawer: React.FC<AddSubscriberDrawerProps> = ({
                 }
               </div>
 
-              <div>
-                <label
-                  className="mb-1 block text-[13px] text-[#686868]"
-                  htmlFor="select-subscriber"
-                >
-                  Select Subscriber
-                </label>
-                <div className="space-y-2">
-                  <button
-                    type="button"
-                    onClick={() => setIsSubscriberListOpen((prev) => !prev)}
-                    disabled={subscriberKind == null}
-                    className={`flex w-full items-center justify-between rounded-[10px] border border-[#e4e4e6] bg-white px-3 py-2.5 text-left text-[14px] text-[#1e1e1e] ${subscriberKind == null ? 'cursor-not-allowed opacity-60' : ''}`}
-                  >
-                    <span>{selectedSubscriberUserId ? selectedSubscriberName : 'Select subscriber'}</span>
-                    <span className="text-[12px] text-[#686868]">{isSubscriberListOpen ? '▲' : '▼'}</span>
-                  </button>
+              <SearchableSelect
+                mode="paged"
+                label="Select Subscriber"
+                value={selectedSubscriberUserId}
+                onChange={setSelectedSubscriberUserId}
+                disabled={subscriberKind == null}
+                emptyText={`No ${subscriberKind === 'farmer' ? 'farmers' : 'memberships'} found.`}
+                fetchPage={(page, search) => {
+                  if (!businessCode) {
+                    return Promise.resolve({ rows: [], hasMore: false, pageNumber: page });
+                  }
 
-                  {isSubscriberListOpen ? (
-                    <div
-                      className="max-h-60 overflow-y-auto rounded-[10px] border border-[#e4e4e6] bg-white"
-                      onScroll={handleSubscriberListScroll}
-                    >
-                      {subscribersLoading && subscribers.length === 0 ? (
-                        <div className="flex items-center gap-2 px-3 py-3 text-[13px] text-[#686868]">
-                          <Loader2 className="h-4 w-4 animate-spin" />
-                          Loading subscribers...
-                        </div>
-                      ) : null}
+                  if (subscriberKind === 'farmer') {
+                    if (isAgent) {
+                      const agentUserId = user?.id;
+                      if (!agentUserId) {
+                        return Promise.resolve({ rows: [], hasMore: false, pageNumber: page });
+                      }
+                      return fetchAgentFarmersForSelect(
+                        businessCode,
+                        agentUserId,
+                        page,
+                        SUBSCRIBER_PAGE_SIZE,
+                        search,
+                      ).then(toPagedResult);
+                    }
+                    if (isMembership) {
+                      return fetchMembershipFarmersForSelect(
+                        businessCode,
+                        page,
+                        SUBSCRIBER_PAGE_SIZE,
+                        search,
+                      ).then(toPagedResult);
+                    }
+                    return fetchOrganizationFarmersForSelect(
+                      businessCode,
+                      page,
+                      SUBSCRIBER_PAGE_SIZE,
+                      search,
+                    ).then(toPagedResult);
+                  }
 
-                      {!subscribersLoading && subscribers.length === 0 && subscriberKind != null ? (
-                        <div className="px-3 py-3 text-[13px] text-[#9ca3af]">
-                          No {subscriberKind === 'farmer' ? 'farmers' : 'memberships'} found.
-                        </div>
-                      ) : null}
-
-                      {subscriberOptions.map((option) => {
-                        const isSelected = option.value === selectedSubscriberUserId;
-                        return (
-                          <button
-                            key={option.value}
-                            type="button"
-                            onClick={() => {
-                              setSelectedSubscriberUserId(option.value);
-                              setIsSubscriberListOpen(false);
-                            }}
-                            className={`flex w-full items-center justify-between px-3 py-2.5 text-left text-[13px] transition-colors ${isSelected
-                              ? 'bg-[#ecfdf5] text-[#059669]'
-                              : 'text-[#1e1e1e] hover:bg-[#fafafa]'
-                              }`}
-                          >
-                            <span>{option.label}</span>
-                            {isSelected ? <span className="text-[12px]">Selected</span> : null}
-                          </button>
-                        );
-                      })}
-
-                      {subscribersLoadingMore ? (
-                        <div className="flex items-center justify-center gap-2 px-3 py-3 text-[13px] text-[#686868]">
-                          <Loader2 className="h-4 w-4 animate-spin" />
-                          Loading more...
-                        </div>
-                      ) : null}
-
-                      {!subscribersLoading && !subscribersLoadingMore && !subscribersHasMore && subscribers.length > 0 ? (
-                        <div className="px-3 py-2 text-[12px] text-[#9ca3af]">End of list</div>
-                      ) : null}
-                    </div>
-                  ) : null}
-                </div>
-              </div>
+                  return (
+                    isAgent
+                      ? fetchAgentMembershipsForSelect(businessCode, page, SUBSCRIBER_PAGE_SIZE, search)
+                      : fetchOrganizationMembershipsForSelect(businessCode, page, SUBSCRIBER_PAGE_SIZE, search)
+                  ).then(toPagedResult);
+                }}
+              />
 
               <div>
-                <label className="mb-1 block text-[13px] text-[#686868]" htmlFor="select-package">
-                  Select Financing Package
-                </label>
-                {packagesLoading ? (
-                  <div className="flex items-center gap-2 text-[13px] text-[#686868]">
-                    <Loader2 className="h-4 w-4 animate-spin" />
-                    Loading packages...
-                  </div>
-                ) : (
-                  <select
-                    id="select-package"
-                    value={selectedPackageId > 0 ? String(selectedPackageId) : ''}
-                    onChange={(event) => {
-                      setSelectedPackageId(
-                        event.target.value === '' ? 0 : Number(event.target.value),
-                      );
-                    }}
-                    disabled={subscriberKind == null}
-                    className={`${FIELD_SELECT_CLASS} ${selectedPackageId <= 0 ? 'text-[#9ca3af]' : ''
-                      }`}
-                  >
-                    <option value="">Select</option>
-                    {filteredPackages.map((pkg) => (
-                      <option key={pkg.id} value={pkg.id} className="text-[#1e1e1e]">
-                        {pkg.name}
-                      </option>
-                    ))}
-                  </select>
-                )}
-                {subscriberKind != null &&
-                  !packagesLoading &&
-                  filteredPackages.length === 0 ? (
+                <SearchableSelect
+                  mode="static"
+                  label="Select Financing Package"
+                  value={selectedPackageId > 0 ? String(selectedPackageId) : null}
+                  onChange={(val) => setSelectedPackageId(val === '' ? 0 : Number(val))}
+                  options={filteredPackages.map((pkg) => ({
+                    value: String(pkg.id),
+                    label: pkg.name,
+                  }))}
+                  disabled={subscriberKind == null || packagesLoading}
+                  placeholder={packagesLoading ? 'Loading packages…' : 'Select'}
+                  emptyText="No compatible active packages found."
+                />
+
+                {subscriberKind != null && !packagesLoading && filteredPackages.length === 0 ? (
                   <p className="mt-1 text-[12px] text-[#9ca3af]">
                     No compatible active packages found.
                   </p>

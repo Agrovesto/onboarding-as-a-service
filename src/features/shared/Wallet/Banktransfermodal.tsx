@@ -9,6 +9,7 @@ import { useNavigate } from 'react-router-dom';
 
 import { Check_Circle_Icon } from '@/components/iconSvgs';
 import Modal from '@/components/ui/modal';
+import SearchableSelect from '@/components/ui/SearchableSelect';
 import { Bank } from '@/services/admin/agents/types';
 import { AgentWalletListItem } from '@/services/agent/type';
 import { sharedApis } from '@/services/shared';
@@ -330,53 +331,17 @@ export const BankTransferModal = ({
                         </div>
 
                         <div>
-                            <label id="bank-label" className="block text-[#686868] text-[13px] font-medium mb-2">Bank Name</label>
-                            <div className="relative">
-                                <button
-                                    type="button"
-                                    onClick={() => setBankDropdownOpen((open) => !open)}
-                                    className="w-full flex items-center justify-between px-4 py-3 border border-[#e4e4e6] rounded-[12px] text-left text-[13px] text-[#1e1e1e] bg-white"
-                                    aria-haspopup="listbox"
-                                    aria-expanded={bankDropdownOpen}
-                                    aria-labelledby="bank-label"
-                                >
-                                    <span className={selectedBank ? 'text-[#1E1E1E]' : 'text-[#B9B9B9]'}>
-                                    {selectedBank ? selectedBank.bankname : 'Select'}
-                                    </span>
-                                    <ChevronDown className="w-4 h-4 text-[#686868]" />
-                                </button>
-                                {bankDropdownOpen && (
-                                    <ul
-                                    className="absolute z-10 mt-1 w-full border border-[#e4e4e6] rounded-[12px] bg-white shadow-lg max-h-48 overflow-auto"
-                                    role="listbox"
-                                    >
-                                        {banks.map((opt) => {
-                                            const isDisabled = opt.bankcode === '000';
-
-                                            return (
-                                            <li
-                                                key={opt.bankcode}
-                                                role="option"
-                                                aria-selected={bankCode === opt.bankcode}
-                                                aria-disabled={isDisabled}
-                                                onClick={() => {
-                                                if (isDisabled) return;
-                                                    setBankCode(opt.bankcode);
-                                                    setBankDropdownOpen(false);
-                                                }}
-                                                className={`px-4 py-3 text-[13px] ${
-                                                    isDisabled
-                                                        ? 'opacity-50 cursor-not-allowed bg-gray-50 text-[#8e8e8e]'
-                                                        : 'text-[#1e1e1e] hover:bg-[#f1f1f3] cursor-pointer'
-                                                }`}
-                                            >
-                                                {opt.bankname}
-                                            </li>
-                                            );
-                                        })}
-                                    </ul>
-                                )}
-                            </div>
+                            <SearchableSelect
+                                mode="static"
+                                label="Bank Name"
+                                value={bankCode}
+                                onChange={setBankCode}
+                                options={banks.map((b) => ({
+                                    value: b.bankcode,
+                                    label: b.bankname,
+                                    disabled: b.bankcode === '000',
+                                }))}
+                            />
                         </div>
 
                         <div>

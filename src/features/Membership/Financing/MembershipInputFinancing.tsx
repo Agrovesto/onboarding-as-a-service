@@ -95,7 +95,7 @@ const MembershipInputFinancingContent: React.FC = () => {
 
   return (
     <div className="w-full">
-      <div className="mb-0 flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between p-4 lg:p-6">
+      <div className="mb-0 flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between p-4 lg:p-6 pb-0 lg:pb-0">
         <div>
           <h1 className="text-[20px] font-semibold text-[#1e1e1e]">Input Financing</h1>
           <p className="mt-2 max-w-[640px] text-[14px] text-[#686868]">
