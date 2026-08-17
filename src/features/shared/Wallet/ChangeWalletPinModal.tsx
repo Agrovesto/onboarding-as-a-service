@@ -1,4 +1,4 @@
-import { CheckCircle2, Lock, Smartphone } from 'lucide-react';
+import { CheckCircle2, Lock, Mail, Smartphone } from 'lucide-react';
 import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import toast from 'react-hot-toast';
 import { useSelector } from 'react-redux';
@@ -14,10 +14,13 @@ import { selectBusinessCode } from '@/states/slices/businessReducer';
 
 type Step =
     | 'ENTER_OLD_PIN'
+    | 'FORGOT_PIN_TARGET'
     | 'FORGOT_PIN_EMAIL'
     | 'VERIFY_OTP'
     | 'CREATE_NEW_PIN'
     | 'SUCCESS';
+
+type DeliveryChannel = 'EMAIL' | 'SMS';
 
 interface ChangeWalletPinModalProps {
     isOpen: boolean;
@@ -28,10 +31,17 @@ interface ChangeWalletPinModalProps {
 
 /** Obfuscates user email for privacy (e.g. j*****@example.com) */
 const obfuscateEmail = (email: string): string => {
-    if (!email?.includes('@')) return 'N/A';
+    if (!email.includes('@')) return 'N/A';
     const [local, domain] = email.split('@');
     const visible = local.slice(0, 1);
     return `${visible}*****@${domain}`;
+};
+
+/** Obfuscates user phone for privacy (e.g. ******90) */
+const obfuscatePhone = (phone: string): string => {
+    if (!phone || phone.length < 4) return '******';
+    const lastDigits = phone.slice(-2);
+    return `******${lastDigits}`;
 };
 
 /* ------------------------------------------------------------------ */
@@ -48,6 +58,7 @@ const obfuscateEmail = (email: string): string => {
         const [newPin, setNewPin] = useState('');
         const [confirmPin, setConfirmPin] = useState('');
         const [resetToken, setResetToken] = useState<string | null>(null);
+        const [selectedChannel, setSelectedChannel] = useState<DeliveryChannel>('EMAIL');
 
         // OTP Timer State
         const [resendTimer, setResendTimer] = useState(58);
@@ -59,6 +70,7 @@ const obfuscateEmail = (email: string): string => {
         const user = useSelector(selectUser);
 
         const maskedEmail = obfuscateEmail(user?.email ?? '');
+        const maskedPhone = obfuscatePhone(user?.phone_number ?? '');
 
         // Reset Modal Form State
         const reset = useCallback(() => {
@@ -69,6 +81,7 @@ const obfuscateEmail = (email: string): string => {
             setNewPin('');
             setConfirmPin('');
             setResetToken(null);
+            setSelectedChannel('EMAIL');
             setResendTimer(58);
             setIsTimerActive(false);
         }, []);
@@ -120,14 +133,17 @@ const obfuscateEmail = (email: string): string => {
                 },
             });
 
-            if (res.succeeded && res.data?.token) {
+            if (res.succeeded && res.data.token) {
                 setResetToken(res.data.token);
                 setStep('CREATE_NEW_PIN');
             } else {
-                toast.error(res.message ?? 'Incorrect PIN entered.');
+                toast.error(res.message || 'Incorrect PIN entered.');
             }
-        } catch (err: any) {
-            toast.error(err?.response?.data?.message ?? 'Unable to verify PIN. Please try again.');
+        } catch (err: unknown) {
+            const errorObj = err as { response?: { data?: { message?: string } } };
+            const errorMessage = errorObj.response?.data?.message ?? 'Unable to verify PIN. Please try again.';
+            
+            toast.error(errorMessage);
         } finally {
             setSubmitting(false);
         }
@@ -140,18 +156,22 @@ const obfuscateEmail = (email: string): string => {
             const res = await sharedApis.sendPinResetOtp({
                 businessCode,
                 userId: user?.id,
+                channel: selectedChannel,
             });
 
             if (res.succeeded) {
-                toast.success(res.message || 'Verification code sent to your email.');
+                toast.success(res.message || `Verification code sent via ${selectedChannel === 'EMAIL' ? 'email' : 'SMS'}.`);
                 setStep('VERIFY_OTP');
                 setResendTimer(58);
                 setIsTimerActive(true);
             } else {
                 toast.error(res.message || 'Failed to send verification code.');
             }
-        } catch (err: any) {
-            toast.error(err?.response?.data?.message ?? 'Network error. Please try again.');
+        } catch (err: unknown) {
+            const errorObj = err as { response?: { data?: { message?: string } } };
+            const errorMessage = errorObj.response?.data?.message ?? 'Network error. Please try again.';
+            
+            toast.error(errorMessage);
         } finally {
             setSubmitting(false);
         }
@@ -173,14 +193,17 @@ const obfuscateEmail = (email: string): string => {
                     otp: otpCode,
                 },
             });
-            if (res.succeeded && res.data?.token) {
+            if (res.succeeded && res.data.token) {
                 setResetToken(res.data.token);
                 setStep('CREATE_NEW_PIN');
             } else {
-                toast.error(res.message ?? 'Invalid verification code.');
+                toast.error(res.message || 'Invalid verification code.');
             }
-        } catch (err: any) {
-            toast.error(err?.response?.data?.message ?? 'Verification failed. Please try again.');
+        } catch (err: unknown) {
+            const errorObj = err as { response?: { data?: { message?: string } } };
+            const errorMessage = errorObj.response?.data?.message ?? 'Verification failed. Please try again.';
+
+            toast.error(errorMessage);
         } finally {
             setSubmitting(false);
         }
@@ -225,8 +248,10 @@ const obfuscateEmail = (email: string): string => {
             } else {
                 toast.error(res.message || 'Failed to change PIN.');
             }
-        } catch (err: any) {
-            toast.error(err?.response?.data?.message ?? 'Unable to update PIN. Please try again.');
+        } catch (err: unknown) {
+            const errObj = err as { response?: { data?: { message?: string } } };
+            toast.error(errObj.response?.data?.message ?? 'Unable to update PIN. Please try again.');
+
         } finally {
             setSubmitting(false);
         }
@@ -282,7 +307,7 @@ const obfuscateEmail = (email: string): string => {
                         <div className="flex justify-end mt-2">
                             <button
                             type="button"
-                            onClick={() => setStep('FORGOT_PIN_EMAIL')}
+                            onClick={() => setStep('FORGOT_PIN_TARGET')}
                             className="text-[#059669] text-[13px] font-medium hover:underline"
                             >
                             Forgot PIN
@@ -310,7 +335,129 @@ const obfuscateEmail = (email: string): string => {
                 </>
                 )}
 
-                {/* STEP 2: Forgot PIN - Email Prompt */}
+                {/* STEP 2A: Forgot PIN - Select Channel Target */}
+                {step === 'FORGOT_PIN_TARGET' && (
+                    <>
+                        <div className="flex flex-col items-center py-4 text-center">
+                            <div className="p-1 bg-[#22FFB90D] rounded-2xl mb-2">
+                                <div className="p-3 bg-white border-[1.3px] border-[#008F62] rounded-2xl drop-shadow-[0px_1px_4px_2px_rgba(0,0,0,0.02)]">
+                                    <Lock className="w-6 h-6 text-[#008F62]" />
+                                </div>
+                            </div>
+                            <h2 className="text-[#1e1e1e] text-[18px] font-semibold">Forgot your Wallet PIN?</h2>
+                            <p className="text-[#686868] text-[13px] mt-1 max-w-[320px]">
+                                Select where you would like to receive your verification code to reset your PIN.
+                            </p>
+                        </div>
+
+                        <fieldset className="bg-[#FCFCFC] -mx-4 p-4 my-2 space-y-3 border-0">
+                            <legend className="block text-[#686868] text-[13px] font-medium mb-1">Send Code To</legend>
+
+                            {/* Option 1: Email */}
+                            {(() => {
+                                const hasEmail = Boolean(user?.email);
+                                let emailContainerStyle = 'border-[#e4e4e6] bg-white hover:border-[#b0b0b5] cursor-pointer';
+
+                                if (!hasEmail) {
+                                    emailContainerStyle = 'opacity-50 bg-[#f7f7f8] border-[#e4e4e6] cursor-not-allowed';
+                                } else if (selectedChannel === 'EMAIL') {
+                                    emailContainerStyle = 'border-[#059669] bg-[#059669]/5 cursor-pointer';
+                                }
+
+                                return (
+                                    <label
+                                        className={`flex items-center justify-between p-3.5 border rounded-[12px] transition-all ${emailContainerStyle}`}
+                                    >
+                                        <div className="flex items-center gap-3">
+                                            <div className="p-2 bg-[#f4f4f5] rounded-lg">
+                                                <Mail className="w-5 h-5 text-[#008F62]" />
+                                            </div>
+                                            <div>
+                                                <p className="text-[13px] font-medium text-[#1e1e1e]">Email Address</p>
+                                                <p className="text-[12px] text-[#686868]">
+                                                    {hasEmail ? maskedEmail : 'Not available'}
+                                                </p>
+                                            </div>
+                                        </div>
+                                        <input
+                                            type="radio"
+                                            name="deliveryChannel"
+                                            value="EMAIL"
+                                            disabled={!hasEmail}
+                                            checked={selectedChannel === 'EMAIL' && hasEmail}
+                                            onChange={() => setSelectedChannel('EMAIL')}
+                                            className="accent-[#059669] w-4 h-4 cursor-pointer disabled:cursor-not-allowed"
+                                        />
+                                    </label>
+                                );
+                            })()}
+
+                            {/* Option 2: SMS / Phone */}
+                            {(() => {
+                                const userPhone = user?.phone_number ?? '';
+                                const hasPhone = Boolean(userPhone);
+                                let smsContainerStyle = 'border-[#e4e4e6] bg-white hover:border-[#b0b0b5] cursor-pointer';
+
+                                if (!hasPhone) {
+                                    smsContainerStyle = 'opacity-50 bg-[#f7f7f8] border-[#e4e4e6] cursor-not-allowed';
+                                } else if (selectedChannel === 'SMS') {
+                                    smsContainerStyle = 'border-[#059669] bg-[#059669]/5 cursor-pointer';
+                                }
+
+                                return (
+                                    <label
+                                        className={`flex items-center justify-between p-3.5 border rounded-[12px] transition-all ${smsContainerStyle}`}
+                                    >
+                                        <div className="flex items-center gap-3">
+                                            <div className="p-2 bg-[#f4f4f5] rounded-lg">
+                                                <Smartphone className="w-5 h-5 text-[#008F62]" />
+                                            </div>
+                                            <div>
+                                                <p className="text-[13px] font-medium text-[#1e1e1e]">Phone Number</p>
+                                                <p className="text-[12px] text-[#686868]">
+                                                    {hasPhone ? maskedPhone : 'Not available'}
+                                                </p>
+                                            </div>
+                                        </div>
+                                        <input
+                                            type="radio"
+                                            name="deliveryChannel"
+                                            value="SMS"
+                                            disabled={!hasPhone}
+                                            checked={selectedChannel === 'SMS' && hasPhone}
+                                            onChange={() => setSelectedChannel('SMS')}
+                                            className="accent-[#059669] w-4 h-4 cursor-pointer disabled:cursor-not-allowed"
+                                        />
+                                    </label>
+                                );
+                            })()}
+                        </fieldset>
+
+                        <div className="flex gap-2 mt-4">
+                            <button
+                                type="button"
+                                onClick={() => setStep('ENTER_OLD_PIN')}
+                                className="flex-1 px-4 py-3 border border-[#e4e4e6] rounded-[16px] text-[#686868] text-[14px] font-medium"
+                            >
+                                Back
+                            </button>
+                            <button
+                                type="button"
+                                onClick={() => void handleSendVerificationCode()}
+                                disabled={
+                                    submitting ||
+                                    (selectedChannel === 'EMAIL' && !user?.email) ||
+                                    (selectedChannel === 'SMS' && !(user?.phone_number ?? ''))
+                                }
+                                className="flex-1 px-4 py-3 bg-[#059669] text-white rounded-[16px] text-[14px] font-medium disabled:opacity-50 disabled:cursor-not-allowed"
+                            >
+                                {submitting ? 'Sending…' : 'Continue'}
+                            </button>
+                        </div>
+                    </>
+                )}
+
+                {/* STEP 2B: Forgot PIN - Email Prompt */}
                 {step === 'FORGOT_PIN_EMAIL' && (
                 <>
                     <div className="flex flex-col items-center py-4 text-center">
@@ -367,12 +514,15 @@ const obfuscateEmail = (email: string): string => {
                         </div>
                         <h2 className="text-[#1e1e1e] text-[18px] font-semibold">Verification Code Sent</h2>
                         <p className="text-[#686868] text-[13px] mt-1 max-w-[320px]">
-                            We&apos;ve sent a 6 digit verification code to your registered email address.
+                            We&apos;ve sent a 6 digit verification code to{' '}
+                            <span className="font-semibold text-[#1e1e1e]">
+                                {selectedChannel === 'EMAIL' ? maskedEmail : maskedPhone}
+                            </span>.
                         </p>
                         </div>
 
                         <div className="bg-[#FCFCFC] -mx-4 p-4 my-2">
-                            <label className="block text-[#686868] text-[13px] font-medium mb-3">Verification Code</label>
+                            <p className="block text-[#686868] text-[13px] font-medium mb-3">Verification Code</p>
                             <div className="flex justify-between gap-2">
                                 {otp.map((digit, index) => (
                                 <input
