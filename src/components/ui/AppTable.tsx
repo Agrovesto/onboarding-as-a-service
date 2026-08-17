@@ -84,14 +84,42 @@ export interface AppTableFilterConfig<F extends Record<string, any> = Record<str
 export interface AppTableExportOption {
     label: string;
     value: string;
+    /**
+     * Numeric format code some export APIs expect (e.g. the input-financing
+     * export endpoint: 1 = CSV, 2 = PDF). Only needed when using
+     * `onExportRequest`; falls back to `Number(value)` if omitted.
+     */
+    formatCode?: number;
 }
 
 export interface AppTableExportConfig<F extends Record<string, any> = Record<string, any>> {
     /** Defaults to a single CSV option if omitted */
     formats?: AppTableExportOption[];
-    onExport: (filters: F, format: string) => Promise<void> | void;
-    /** Server generates the file; AppTable handles the actual download. */
+
+    /** Simple callback: you handle the download yourself (or don't need one). */
+    onExport?: (filters: F, format: string) => Promise<void> | void;
+
+    /** Server generates the file as a raw Blob; AppTable handles the actual download. */
     onExportBlob?: (filters: F, format: string) => Promise<{ blob: Blob; fileName: string }>;
+
+    /**
+     * Point this straight at an axios-style service function, e.g.:
+     *   (filters, format, formatCode) => exportSubscribersForInputFinancing(
+     *       { businessCode, organizationCode }, viewType, formatCode
+     *   )
+     * AppTable calls it with the selected format's `formatCode` and handles
+     * the download itself, deriving a filename from `Content-Disposition`
+     * when present (falling back to `${exportFileName}.<ext>`).
+     */
+    onExportRequest?: (
+        filters: F,
+        format: string,
+        formatCode: number,
+    ) => Promise<{ data: Blob; headers?: Record<string, any> }>;
+
+    /** Base filename (no extension) used when onExportRequest's response has no Content-Disposition header. Defaults to 'export'. */
+    exportFileName?: string;
+
     buttonLabel?: string;
     /** Pass to control loading state externally; otherwise managed internally */
     isExporting?: boolean;
@@ -293,6 +321,38 @@ function renderFilterField(
     }
 }
 
+function downloadBlob(blob: Blob, fileName: string): void {
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = fileName;
+    a.click();
+    URL.revokeObjectURL(url);
+}
+
+function extensionForFormatValue(value: string): string {
+    const v = value.toLowerCase();
+    if (v.includes('csv')) return 'csv';
+    if (v.includes('pdf')) return 'pdf';
+    if (v.includes('xlsx') || v.includes('excel')) return 'xlsx';
+    return v || 'dat';
+}
+
+function parseFileNameFromContentDisposition(headers?: Record<string, any>): string | null {
+    const cd = headers?.['content-disposition'] ?? headers?.['Content-Disposition'];
+    if (!cd) return null;
+    const utf8Match = /filename\*=UTF-8''([^;]+)/i.exec(cd);
+    if (utf8Match?.[1]) {
+        try {
+            return decodeURIComponent(utf8Match[1]);
+        } catch {
+            /* fall through to plain filename */
+        }
+    }
+    const match = /filename="?([^";]+)"?/i.exec(cd);
+    return match?.[1] ?? null;
+}
+
 /**
  * `config` is typed `AppTableExportConfig<any>` rather than a specific `F`
  * because this component is shared across every `AppTable<T, F>` instance
@@ -331,14 +391,17 @@ function ExportMenu({
         setIsOpen(false);
         if (!isControlled) setInternalExporting(true);
         try {
-            if (config.onExportBlob) {
+            if (config.onExportRequest) {
+                const option = formats.find((f) => f.value === format);
+                const formatCode = option?.formatCode ?? Number(format);
+                const response = await config.onExportRequest(filterValues, format, formatCode);
+                const fileName =
+                    parseFileNameFromContentDisposition(response.headers) ??
+                    `${config.exportFileName ?? 'export'}.${extensionForFormatValue(format)}`;
+                downloadBlob(response.data, fileName);
+            } else if (config.onExportBlob) {
                 const { blob, fileName } = await config.onExportBlob(filterValues, format);
-                const url = URL.createObjectURL(blob);
-                const a = document.createElement('a');
-                a.href = url;
-                a.download = fileName;
-                a.click();
-                URL.revokeObjectURL(url);
+                downloadBlob(blob, fileName);
             } else {
                 await config.onExport?.(filterValues, format);
             }

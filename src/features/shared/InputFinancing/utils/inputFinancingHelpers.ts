@@ -3,6 +3,7 @@ import moment from 'moment';
 import type { SubscriberStatusTab } from '../data/inputFinancingMockData';
 
 import type { StatusBadgeTone } from '@/components/common/StatusBadge';
+import { AppTableExportOption } from '@/components/ui/AppTable';
 import { ExportFormat, SubscriberType } from '@/utils/functions/Enums';
 
 /** Maps UI subscriber sub-tab ids to API viewType enum values */
@@ -97,6 +98,11 @@ export const getSubscriberStatusTone = (statusTab: SubscriberStatusTab): StatusB
 export const EXPORT_FORMAT_OPTIONS: { label: string; format: ExportFormat }[] = [
   { label: 'Excel', format: ExportFormat.EXCEL },
   { label: 'PDF', format: ExportFormat.PDF },
+];
+
+export const EXPORT_FORMAT_OPTIONS_V2: AppTableExportOption[] = [
+  { label: 'CSV', value: 'csv', formatCode: ExportFormat.EXCEL },
+  { label: 'PDF', value: 'pdf', formatCode: ExportFormat.PDF },
 ];
 
 /**

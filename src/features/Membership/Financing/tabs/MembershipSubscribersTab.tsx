@@ -15,7 +15,6 @@ import {
 
 import StatusBadge from '@/components/common/StatusBadge';
 import AppTable, { type AppTableColumn } from '@/components/ui/AppTable';
-import TableExportMenu from '@/components/ui/TableExportMenu';
 import AddSubscriberDrawer from '@/features/shared/InputFinancing/components/AddSubscriberDrawer';
 import InitiateCommitmentPaymentModal from '@/features/shared/InputFinancing/components/InitiateCommitmentPaymentModal';
 import InputFinancingTabBar from '@/features/shared/InputFinancing/components/InputFinancingTabBar';
@@ -23,14 +22,13 @@ import ReviewSubscriptionModal from '@/features/shared/InputFinancing/components
 import TableRowActionMenu from '@/features/shared/InputFinancing/components/TableRowActionMenu';
 import { useInputFinancingContext } from '@/features/shared/InputFinancing/config/InputFinancingContext';
 import {
-  EXPORT_FORMAT_OPTIONS,
+  EXPORT_FORMAT_OPTIONS_V2,
   getSubscriberStatusTone,
   SUBSCRIBER_STATUS_LABELS,
   SUBSCRIBER_STATUS_TO_VIEW_TYPE,
 } from '@/features/shared/InputFinancing/utils/inputFinancingHelpers';
 import { getSubscriberListCellValue } from '@/features/shared/InputFinancing/utils/subscriberListTableCells';
 import { useAppSelector } from '@/hooks';
-import { useExportAllPages } from '@/hooks/useExportAllPages';
 import {
   exportSubscribersForInputFinancing,
   getSubscribersForInputFinancing,
@@ -38,10 +36,6 @@ import {
 import type { GetSubscribersForInputFinancingResponse } from '@/services/organization/input-financing/inputfinancing.service.types';
 import { selectActiveOrganizationCode } from '@/states/slices/authReducer';
 import { selectBusinessCode } from '@/states/slices/businessReducer';
-import { downloadFileFromResponse } from '@/utils/downloadFileFromResponse';
-import { exportRowsToCsv } from '@/utils/exportRowsToCsv';
-import { exportTableToPdf } from '@/utils/exportTableToPdf';
-import { ExportFormat } from '@/utils/functions/Enums';
 import { getApiErrorMessage } from '@/utils/getApiErrorMessage';
 
 type SubscriberRow = GetSubscribersForInputFinancingResponse['data'][number];
@@ -68,13 +62,15 @@ const getCellClassName = (columnId: SubscriberTableColumnId): string => {
   if (columnId === 'createdBy' || columnId === 'package') {
     return 'max-w-[120px] truncate';
   }
-  if (
-    columnId === 'totalFinancing' ||
-    columnId === 'inputValue' ||
-    columnId === 'totalRepayable' ||
-    columnId === 'totalRepaid' ||
-    columnId === 'outstandingBalance'
-  ) {
+  const FINANCIAL_COLUMNS = new Set([
+    'totalFinancing',
+    'inputValue',
+    'totalRepayable',
+    'totalRepaid',
+    'outstandingBalance',
+  ]);
+
+  if (FINANCIAL_COLUMNS.has(columnId)) {
     return 'max-w-[100px] truncate';
   }
   if (columnId === 'riskLevel') {
@@ -100,7 +96,6 @@ const MembershipSubscribersTab: React.FC<MembershipSubscribersTabProps> = ({
   const [subscribers, setSubscribers] = useState<SubscriberRow[]>([]);
   const [loading, setLoading] = useState<boolean>(false);
   const [error, setError] = useState<string | null>(null);
-  const [exporting, setExporting] = useState<boolean>(false);
   const [internalAddSubscriberOpen, setInternalAddSubscriberOpen] = useState<boolean>(false);
   const [pageNumber, setPageNumber] = useState<number>(1);
   const [totalPages, setTotalPages] = useState<number>(1);
@@ -182,82 +177,24 @@ const MembershipSubscribersTab: React.FC<MembershipSubscribersTabProps> = ({
     setPageNumber(nextPage);
   };
 
-  const { fetchAll: fetchAllSubscribers } = useExportAllPages<SubscriberRow>({
-    fetchPage: async (pageNumber, pageSize) => {
+  const handleExportRequest = useCallback(
+    async (_filters: unknown, _format: string, formatCode: number) => {
       if (!businessCode || !organizationCode) {
-        return { rows: [], totalPages: 1 };
+        throw new Error('Missing business or organization context.');
       }
-      const response = await getSubscribersForInputFinancing({
-        businessCode,
-        organizationCode,
-        viewType: SUBSCRIBER_STATUS_TO_VIEW_TYPE[activeStatusTab],
-        pageNumber,
-        pageSize,
-      });
-      if (!response.succeeded) {
-        return { rows: [], totalPages: 1 };
-      }
-      return {
-        rows: Array.isArray(response.data) ? response.data : [],
-        totalPages:
-          typeof response.totalPages === 'number' && response.totalPages > 0
-            ? response.totalPages
-            : 1,
-      };
-    },
-  });
-
-  const exportColumns = useMemo(
-    () => tableColumns.filter((c) => c.id !== 'sn' && c.id !== 'action'),
-    [tableColumns],
-  );
-
-  const handleExport = useCallback(
-    async (_filters: unknown, format: string): Promise<void> => {
-      if (!businessCode || !organizationCode || exporting) return;
-      setExporting(true);
       try {
-        const allRows = await fetchAllSubscribers();
-        if (allRows.length === 0) {
-          toast.error('No subscribers to export.');
-          return;
-        }
-
-        const headers = exportColumns.map((c) => c.label);
-        const rows = allRows.map((row, idx) =>
-          exportColumns.map((c) =>
-            c.id === 'status'
-              ? statusLabel
-              : String(
-                  getSubscriberListCellValue(c.id, row, {
-                    serialNumber: idx + 1,
-                    statusLabel,
-                  }),
-                ),
-          ),
+        return await exportSubscribersForInputFinancing(
+          { businessCode, organizationCode },
+          SUBSCRIBER_STATUS_TO_VIEW_TYPE[activeStatusTab],
+          formatCode,
         );
-
-        if (format === 'pdf') {
-          exportTableToPdf({
-            title: `${statusLabel} Subscribers`,
-            headers,
-            rows,
-            fileName: `${activeStatusTab}_subscriptions`,
-          });
-          toast.success('PDF export downloaded.');
-          return;
-        }
-
-        exportRowsToCsv({ headers, rows, fileName: `${activeStatusTab}_subscriptions` });
-        toast.success('CSV export downloaded.');
       } catch (exportError) {
         console.error('Failed to export input financing subscribers', exportError);
-        toast.error('Failed to export subscribers.');
-      } finally {
-        setExporting(false);
+        toast.error(getApiErrorMessage(exportError, 'Failed to export subscribers.'));
+        throw exportError;
       }
     },
-    [businessCode, organizationCode, exporting, fetchAllSubscribers, exportColumns, statusLabel, activeStatusTab],
+    [businessCode, organizationCode, activeStatusTab],
   );
 
   const handleViewSubscriber = useCallback(
@@ -290,24 +227,26 @@ const MembershipSubscribersTab: React.FC<MembershipSubscribersTabProps> = ({
             return <StatusBadge label={statusLabel} tone={statusTone} />;
           }
 
+          const handleReview = activeStatusTab === 'pending-approval' 
+            ? () => {
+                setReviewSubscriptionId(row.subscriptionId);
+                setReviewSubscriberName(row.subscriberName);
+              }
+            : undefined;
+
+          const handleInitiatePayment = activeStatusTab === 'pending-commitment' 
+            ? () => setPaymentRow(row) 
+            : undefined;
+
+          const handleView = () => handleViewSubscriber(row);
+
           if (column.id === 'action') {
             return (
               <TableRowActionMenu
                 tabType="subscribers"
-                onView={() => handleViewSubscriber(row)}
-                onReview={
-                  activeStatusTab === 'pending-approval'
-                    ? () => {
-                      setReviewSubscriptionId(row.subscriptionId);
-                      setReviewSubscriberName(row.subscriberName);
-                    }
-                    : undefined
-                }
-                onInitiatePayment={
-                  activeStatusTab === 'pending-commitment'
-                    ? () => setPaymentRow(row)
-                    : undefined
-                }
+                onView={handleView}
+                onReview={handleReview}
+                onInitiatePayment={handleInitiatePayment}
                 initiatePaymentLabel={
                   activeStatusTab === 'pending-commitment' ? 'Collect Commitment' : undefined
                 }
@@ -372,12 +311,9 @@ const MembershipSubscribersTab: React.FC<MembershipSubscribersTabProps> = ({
               </span>
             }
             exportConfig={{
-              formats: [
-                { label: 'CSV', value: 'csv' },
-                { label: 'PDF', value: 'pdf' },
-              ],
-              onExport: handleExport,
-              isExporting: exporting,
+              formats: EXPORT_FORMAT_OPTIONS_V2,
+              onExportRequest: handleExportRequest,
+              exportFileName: `${activeStatusTab}_subscriptions`,
             }}
             pagination={{
               pageNumber,
