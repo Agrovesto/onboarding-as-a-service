@@ -1,5 +1,7 @@
-import { ChevronDown, Download, Loader2, Search } from 'lucide-react';
+import { ChevronDown, Loader2, Search } from 'lucide-react';
 import React, { useEffect, useRef, useState } from 'react';
+
+import { ExportIcon } from '../iconSvgs';
 
 import TablePagination, { TablePaginationProps } from './TablePagination';
 
@@ -82,12 +84,42 @@ export interface AppTableFilterConfig<F extends Record<string, any> = Record<str
 export interface AppTableExportOption {
     label: string;
     value: string;
+    /**
+     * Numeric format code some export APIs expect (e.g. the input-financing
+     * export endpoint: 1 = CSV, 2 = PDF). Only needed when using
+     * `onExportRequest`; falls back to `Number(value)` if omitted.
+     */
+    formatCode?: number;
 }
 
 export interface AppTableExportConfig<F extends Record<string, any> = Record<string, any>> {
     /** Defaults to a single CSV option if omitted */
     formats?: AppTableExportOption[];
-    onExport: (filters: F, format: string) => Promise<void> | void;
+
+    /** Simple callback: you handle the download yourself (or don't need one). */
+    onExport?: (filters: F, format: string) => Promise<void> | void;
+
+    /** Server generates the file as a raw Blob; AppTable handles the actual download. */
+    onExportBlob?: (filters: F, format: string) => Promise<{ blob: Blob; fileName: string }>;
+
+    /**
+     * Point this straight at an axios-style service function, e.g.:
+     *   (filters, format, formatCode) => exportSubscribersForInputFinancing(
+     *       { businessCode, organizationCode }, viewType, formatCode
+     *   )
+     * AppTable calls it with the selected format's `formatCode` and handles
+     * the download itself, deriving a filename from `Content-Disposition`
+     * when present (falling back to `${exportFileName}.<ext>`).
+     */
+    onExportRequest?: (
+        filters: F,
+        format: string,
+        formatCode: number,
+    ) => Promise<{ data: Blob; headers?: Record<string, any> }>;
+
+    /** Base filename (no extension) used when onExportRequest's response has no Content-Disposition header. Defaults to 'export'. */
+    exportFileName?: string;
+
     buttonLabel?: string;
     /** Pass to control loading state externally; otherwise managed internally */
     isExporting?: boolean;
@@ -120,6 +152,12 @@ export interface AppTableProps<T, F extends Record<string, any> = Record<string,
     filterConfig?: AppTableFilterConfig<F>;
     /** Optional export button/dropdown. Off by default — pass a config to enable it. */
     exportConfig?: AppTableExportConfig<F>;
+    /**
+     * Optional description shown above the table. Renders on the same
+     * toolbar row as filters/export, stacked above the filters when both
+     * are present.
+     */
+    description?: React.ReactNode
     /** Extra classes for the toolbar wrapper (filters + export row) */
     toolbarClassName?: string;
 
@@ -283,6 +321,38 @@ function renderFilterField(
     }
 }
 
+function downloadBlob(blob: Blob, fileName: string): void {
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = fileName;
+    a.click();
+    URL.revokeObjectURL(url);
+}
+
+function extensionForFormatValue(value: string): string {
+    const v = value.toLowerCase();
+    if (v.includes('csv')) return 'csv';
+    if (v.includes('pdf')) return 'pdf';
+    if (v.includes('xlsx') || v.includes('excel')) return 'xlsx';
+    return v || 'dat';
+}
+
+function parseFileNameFromContentDisposition(headers?: Record<string, any>): string | null {
+    const cd = headers?.['content-disposition'] ?? headers?.['Content-Disposition'];
+    if (!cd) return null;
+    const utf8Match = /filename\*=UTF-8''([^;]+)/i.exec(cd);
+    if (utf8Match?.[1]) {
+        try {
+            return decodeURIComponent(utf8Match[1]);
+        } catch {
+            /* fall through to plain filename */
+        }
+    }
+    const match = /filename="?([^";]+)"?/i.exec(cd);
+    return match?.[1] ?? null;
+}
+
 /**
  * `config` is typed `AppTableExportConfig<any>` rather than a specific `F`
  * because this component is shared across every `AppTable<T, F>` instance
@@ -321,7 +391,20 @@ function ExportMenu({
         setIsOpen(false);
         if (!isControlled) setInternalExporting(true);
         try {
-            await config.onExport(filterValues, format);
+            if (config.onExportRequest) {
+                const option = formats.find((f) => f.value === format);
+                const formatCode = option?.formatCode ?? Number(format);
+                const response = await config.onExportRequest(filterValues, format, formatCode);
+                const fileName =
+                    parseFileNameFromContentDisposition(response.headers) ??
+                    `${config.exportFileName ?? 'export'}.${extensionForFormatValue(format)}`;
+                downloadBlob(response.data, fileName);
+            } else if (config.onExportBlob) {
+                const { blob, fileName } = await config.onExportBlob(filterValues, format);
+                downloadBlob(blob, fileName);
+            } else {
+                await config.onExport?.(filterValues, format);
+            }
         } finally {
             if (!isControlled) setInternalExporting(false);
         }
@@ -338,7 +421,7 @@ function ExportMenu({
                 {isExporting ? (
                     <Loader2 className="h-4 w-4 animate-spin text-[#686868]" />
                 ) : (
-                    <Download className="h-4 w-4 text-[#686868]" />
+                    <ExportIcon />
                 )}
                 {isExporting ? 'Exporting...' : buttonLabel}
             </button>
@@ -358,7 +441,7 @@ function ExportMenu({
                 {isExporting ? (
                     <Loader2 className="h-4 w-4 animate-spin text-[#686868]" />
                 ) : (
-                    <Download className="h-4 w-4 text-[#686868]" />
+                    <ExportIcon />
                 )}
                 {isExporting ? 'Exporting...' : buttonLabel}
                 {!isExporting && <ChevronDown className="h-4 w-4 text-[#686868]" />}
@@ -404,6 +487,7 @@ export function AppTable<T, F extends Record<string, any> = Record<string, any>>
     pagination,
     filterConfig,
     exportConfig,
+    description,
     toolbarClassName = '',
     mobileCardRender,
     className = '',
@@ -421,32 +505,35 @@ export function AppTable<T, F extends Record<string, any> = Record<string, any>>
 
     return (
         <div className={className}>
-            {showToolbar && (
+            {(showToolbar || description) && (
                 <div className={`mb-4 flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between ${toolbarClassName}`}>
-                    {filterConfig ? (
-                        <div className="flex flex-1 flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-center">
-                            {filterConfig.fields.map((field) => (
-                                <React.Fragment key={field.key}>
-                                    {/*
-                                        `filterConfig.values`/`onChange` are typed against the
-                                        caller's specific `F` here, but `renderFilterField` is a
-                                        shared helper typed against the widened
-                                        `Record<string, any>` shape (see note above the toolbar
-                                        sub-components). The cast is safe: at runtime `F` is
-                                        always a plain object, and `renderFilterField` only ever
-                                        reads/writes by string key.
-                                    */}
-                                    {renderFilterField(
-                                        field,
-                                        filterConfig.values as Record<string, any>,
-                                        filterConfig.onChange as (values: Record<string, any>) => void
-                                    )}
-                                </React.Fragment>
-                            ))}
-                        </div>
-                    ) : (
-                        <div />
-                    )}
+                    <div className="flex flex-1 flex-col gap-3">
+                        {description && (
+                            <div className="text-[13px] text-[#1e1e1e]">{description}</div>
+                        )}
+                        {filterConfig && (
+                            <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-center">
+                                {filterConfig.fields.map((field) => (
+                                    <React.Fragment key={field.key}>
+                                        {/*
+                                            `filterConfig.values`/`onChange` are typed against the
+                                            caller's specific `F` here, but `renderFilterField` is a
+                                            shared helper typed against the widened
+                                            `Record<string, any>` shape (see note above the toolbar
+                                            sub-components). The cast is safe: at runtime `F` is
+                                            always a plain object, and `renderFilterField` only ever
+                                            reads/writes by string key.
+                                        */}
+                                        {renderFilterField(
+                                            field,
+                                            filterConfig.values as Record<string, any>,
+                                            filterConfig.onChange as (values: Record<string, any>) => void
+                                        )}
+                                    </React.Fragment>
+                                ))}
+                            </div>
+                        )}
+                    </div>
 
                     {exportConfig && (
                         // Same reasoning as above: widen `F` to `any` for the shared

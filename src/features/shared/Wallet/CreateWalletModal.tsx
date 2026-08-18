@@ -258,6 +258,9 @@ const CreateWalletModal = ({ isOpen, onClose, onSuccess }: CreateWalletModalProp
   const initialBvnRef = useRef<string>('');
   const prevIsOpenRef = useRef(false);
 
+  const autofilledFieldsRef = useRef<Set<'fullName' | 'phone' | 'nin' | 'bvn'>>(new Set());
+  const [step2ValidationForced, setStep2ValidationForced] = useState(false);
+
   // Phone verification + OTP modal
   const [phoneVerified, setPhoneVerified] = useState(false);
   const [sendingOtp, setSendingOtp] = useState(false);
@@ -309,6 +312,32 @@ const CreateWalletModal = ({ isOpen, onClose, onSuccess }: CreateWalletModalProp
     }
   };
 
+  const applyProfileDefaults = useCallback((profile: UserProfileResponse | null) => {
+    autofilledFieldsRef.current.clear();
+
+    if (profile?.phone) {
+      setPhone(profile.phone);
+      autofilledFieldsRef.current.add('phone');
+    }
+    if (profile?.name) {
+      setFullName(profile.name);
+      autofilledFieldsRef.current.add('fullName');
+    }
+    if (profile?.nin) {
+      const sanitizedNin = sanitizeNinBvnDigits(profile.nin);
+      setNin(sanitizedNin);
+      initialNinRef.current = sanitizedNin;
+      autofilledFieldsRef.current.add('nin');
+    }
+    if (profile?.bvn) {
+      const sanitizedBvn = sanitizeNinBvnDigits(profile.bvn);
+      setBvn(sanitizedBvn);
+      initialBvnRef.current = sanitizedBvn;
+      autofilledFieldsRef.current.add('bvn');
+    }
+    setPhoneVerified(Boolean(profile?.isPhoneVerified));
+  }, []);
+
   useEffect(() => {
     const loadProviders = async () => {
       if (!businessCode) {
@@ -339,18 +368,8 @@ const CreateWalletModal = ({ isOpen, onClose, onSuccess }: CreateWalletModalProp
         if (profile?.name) setFullName(profile.name);
         // Sanitize profile-sourced NIN/BVN the same way typed input is sanitized,
         // otherwise stray formatting can make isNinBvnComplete() fail on load.
-        if (profile?.nin) {
-          const sanitizedNin = sanitizeNinBvnDigits(profile.nin);
-          setNin(sanitizedNin);
-          initialNinRef.current = sanitizedNin;
-        }
-        if (profile?.bvn) {
-          const sanitizedBvn = sanitizeNinBvnDigits(profile.bvn);
-          setBvn(sanitizedBvn);
-          initialBvnRef.current = sanitizedBvn;
-        }
-        setPhoneVerified(true);//!temp disable
-        // setPhoneVerified(Boolean(profile?.isPhoneVerified));
+        setUserProfile(profile);
+        applyProfileDefaults(profile);
       } catch (error) {
         console.error('Fetch profile error:', error);
         toast.error('Failed to fetch profile. Please try again.');
@@ -363,12 +382,11 @@ const CreateWalletModal = ({ isOpen, onClose, onSuccess }: CreateWalletModalProp
 
   // Verify NIN automatically once it reaches 11 valid digits.
   useEffect(() => {
+    if (!businessCode || !user?.id) return;
     if (!isNinBvnComplete(nin)) {
       setNinVerification('idle');
       return;
     }
-    // Unmodified value from the user's profile is already verified — skip the API call.
-    // if (nin === initialNinRef.current) {
     if (userProfile?.isNinVerified) {
       setNinVerification('verified');
       return;
@@ -378,7 +396,7 @@ const CreateWalletModal = ({ isOpen, onClose, onSuccess }: CreateWalletModalProp
       setNinVerification('verifying');
       try {
         const res = await sharedApis.verifyProfileNin({
-          userId: user?.id ?? '',
+          userId: user.id,
           businessCode,
           number: normalizeNinBvnInput(nin),
         });
@@ -396,11 +414,11 @@ const CreateWalletModal = ({ isOpen, onClose, onSuccess }: CreateWalletModalProp
     return () => {
       cancelled = true;
     };
-
-  }, [nin, businessCode, user?.id, userProfile?.isNinVerified]);
+  }, [nin, businessCode, user?.id, userProfile?.isNinVerified, step]);
 
   // Verify BVN automatically once it reaches 11 valid digits (Etranzact providers only).
   useEffect(() => {
+    if (!businessCode || !user?.id) return;
     if (!isEtranzactProvider || !isNinBvnComplete(bvn)) {
       setBvnVerification('idle');
       return;
@@ -435,7 +453,7 @@ const CreateWalletModal = ({ isOpen, onClose, onSuccess }: CreateWalletModalProp
       cancelled = true;
     };
 
-  }, [bvn, isEtranzactProvider, businessCode, user?.id, userProfile?.isBvnVerified]);
+  }, [bvn, isEtranzactProvider, businessCode, user?.id, userProfile?.isBvnVerified, step]);
 
   const reset = useCallback(() => {
     setIsSuccessModalOpen(false);
@@ -464,6 +482,9 @@ const CreateWalletModal = ({ isOpen, onClose, onSuccess }: CreateWalletModalProp
     // Clear remembered profile values so a fresh entry isn't mistaken for pre-verified.
     initialNinRef.current = '';
     initialBvnRef.current = '';
+
+    setStep2ValidationForced(false);
+    autofilledFieldsRef.current.clear();
   }, []);
 
   /** Close the create drawer only (used after successful create so success modal keeps form state). */
@@ -498,22 +519,10 @@ const CreateWalletModal = ({ isOpen, onClose, onSuccess }: CreateWalletModalProp
   useLayoutEffect(() => {
     if (isOpen && !prevIsOpenRef.current) {
       reset();
-      if (userProfile?.phone) setPhone(userProfile.phone);
-      if (userProfile?.name) setFullName(userProfile.name);
-      if (userProfile?.nin) {
-        const sanitizedNin = sanitizeNinBvnDigits(userProfile.nin);
-        setNin(sanitizedNin);
-        initialNinRef.current = sanitizedNin;
-      }
-      if (userProfile?.bvn) {
-        const sanitizedBvn = sanitizeNinBvnDigits(userProfile.bvn);
-        setBvn(sanitizedBvn);
-        initialBvnRef.current = sanitizedBvn;
-      }
-      setPhoneVerified(Boolean(userProfile?.isPhoneVerified));
+      applyProfileDefaults(userProfile);
     }
     prevIsOpenRef.current = isOpen;
-  }, [isOpen, reset, userProfile]);
+  }, [isOpen, reset, userProfile, applyProfileDefaults]);
 
   const canContinueStep1 = !!provider;
   const pinOk = /^\d{4}$/.test(transactionPin.trim());
@@ -546,6 +555,7 @@ const CreateWalletModal = ({ isOpen, onClose, onSuccess }: CreateWalletModalProp
 
   /** Continue from step 2: if the phone isn't verified yet, send an OTP and pause on the popup first. */
   const handleContinueStep2 = async () => {
+    console.log('fullNameOk', fullNameOk,'basicDetailsOk', basicDetailsOk,'identityVerified', identityVerified,'pinDetailsOk', pinDetailsOk);
     if (!canContinueStep2 || sendingOtp) return;
 
     if (!phoneVerified) {
@@ -758,7 +768,10 @@ const CreateWalletModal = ({ isOpen, onClose, onSuccess }: CreateWalletModalProp
                 </button>
                 <button
                   type="button"
-                  onClick={() => {setStep(2); verifyNIN();}}
+                  onClick={() => {
+                    setStep2ValidationForced(true);
+                    setStep(2);
+                  }}
                   disabled={!canContinueStep1}
                   className="flex-1 px-4 py-3 bg-[#059669] text-white rounded-[16px] text-[14px] font-medium disabled:opacity-50 disabled:cursor-not-allowed"
                 >
@@ -801,6 +814,7 @@ const CreateWalletModal = ({ isOpen, onClose, onSuccess }: CreateWalletModalProp
                   onChange={(val) => handlePhoneChange(sanitizePhoneNumber(val))}
                   placeholder="e.g. 08012345678 or +2348012345678"
                   validate={(val) => getPhoneNumberValidationMessage(val, { format: 'nigerian' })}
+                  forceTouched={step2ValidationForced && autofilledFieldsRef.current.has('phone')}
                   helperText={
                     phoneVerified ? undefined : "We'll send a code to this number when you continue."
                   }
@@ -828,6 +842,7 @@ const CreateWalletModal = ({ isOpen, onClose, onSuccess }: CreateWalletModalProp
                   onChange={setFullName}
                   placeholder="As on ID"
                   validate={validateFullName}
+                  forceTouched={step2ValidationForced && autofilledFieldsRef.current.has('fullName')}
                   ariaLabel="Full name"
                 />
 
@@ -840,6 +855,7 @@ const CreateWalletModal = ({ isOpen, onClose, onSuccess }: CreateWalletModalProp
                   onChange={(val) => setNin(sanitizeNinBvnDigits(val))}
                   placeholder="11-digit NIN"
                   validate={(val) => getNinValidationMessage(val, true)}
+                  forceTouched={step2ValidationForced && autofilledFieldsRef.current.has('nin')}
                   ariaLabel="NIN"
                   afterInput={<VerificationStatusLine status={ninVerification} />}
                 />
@@ -854,6 +870,7 @@ const CreateWalletModal = ({ isOpen, onClose, onSuccess }: CreateWalletModalProp
                     onChange={(val) => setBvn(sanitizeNinBvnDigits(val))}
                     placeholder="11-digit BVN"
                     validate={(val) => getBvnValidationMessage(val, true)}
+                    forceTouched={step2ValidationForced && autofilledFieldsRef.current.has('bvn')}
                     ariaLabel="BVN"
                     afterInput={<VerificationStatusLine status={bvnVerification} />}
                   />

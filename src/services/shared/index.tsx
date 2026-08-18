@@ -464,14 +464,16 @@ export const sharedApis = {
     businessCode,
     env = resolveEnv(),
     userId,
+    channel
   }: {
     businessCode: string;
     env?: string;
     userId?: string;
+    channel: 'EMAIL' | 'SMS';
   }) => {
     const userQuery = userId ? `&UserId=${encodeURIComponent(userId)}` : '';
     const response = await API.post<ApiResponse<WalletPinResetOtpResult>>(
-      `/api/v2/wallet/send-pin-reset-otp?businessCode=${encodeURIComponent(businessCode)}&env=${env}${userQuery}`
+      `/api/v2/wallet/send-pin-reset-otp?businessCode=${encodeURIComponent(businessCode)}&env=${env}${userQuery}&channel=${channel}`,
     );
     return response.data;
   },

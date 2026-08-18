@@ -25,6 +25,13 @@ export interface ValidatedInputProps {
     labelRight?: React.ReactNode;
     /** Rendered after the helper/error caption (e.g. VerificationStatusLine). */
     afterInput?: React.ReactNode;
+    /**
+     * Force the error to show even before the field has been blurred.
+     * Use for values the user didn't type themselves (e.g. autofilled from
+     * a profile) so a bad value is flagged immediately instead of hiding
+     * until they happen to click into and out of the field.
+     */
+    forceTouched?: boolean;
 }
 
 export default function ValidatedInput({
@@ -45,14 +52,16 @@ export default function ValidatedInput({
     onBlur,
     labelRight,
     afterInput,
+    forceTouched = false,
 }: Readonly<ValidatedInputProps>) {
-    const [touched, setTouched] = useState(false);
+    const [blurred, setBlurred] = useState(false);
+    const touched = blurred || forceTouched;
 
     const computedError = externalError ?? (validate ? (validate(value) ?? null) : null);
     const displayError = touched ? computedError : null;
 
     const handleBlur = () => {
-        setTouched(true);
+        setBlurred(true);
         onBlur?.();
     };
 
