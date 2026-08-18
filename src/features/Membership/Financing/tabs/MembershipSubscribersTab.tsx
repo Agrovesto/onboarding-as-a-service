@@ -254,12 +254,6 @@ const MembershipSubscribersTab: React.FC<MembershipSubscribersTabProps> = ({
             );
           }
 
-          if (column.id === 'subscriberName') {
-            return (
-              <span className="text-[#1e1e1e]">{getSubscriberListCellValue(column.id, row)}</span>
-            );
-          }
-
           return getSubscriberListCellValue(column.id, row, {
             serialNumber,
             statusLabel,
