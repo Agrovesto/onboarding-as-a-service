@@ -4,7 +4,6 @@ import { CheckCircle2, ChevronDown, Copy } from 'lucide-react';
 import { useCallback, useLayoutEffect, useState } from 'react';
 import toast from 'react-hot-toast';
 import { useSelector } from 'react-redux';
-import { useNavigate } from 'react-router-dom';
 
 import { WalletStackIcon, PencilEdit02Icon, HashIcon } from '@/components/iconSvgs';
 import Modal from '@/components/ui/modal';
@@ -71,7 +70,6 @@ interface TopUpWalletModalProps {
 }
 
 const TopUpWalletModal = ({ isOpen, onClose, onSuccess, wallets, defaultWalletId }: TopUpWalletModalProps) => {
-  const navigate = useNavigate();
   const [step, setStep] = useState(1);
   const [walletCode, setWalletCode] = useState<number | null>(defaultWalletId ?? null);
   const [wallet, setWallet] = useState<WalletListItem | null>(null);
@@ -88,7 +86,6 @@ const TopUpWalletModal = ({ isOpen, onClose, onSuccess, wallets, defaultWalletId
 
   const isWalletLocked = !!defaultWalletId;
   const selectedWallet = wallets.find((w) => w.id === walletCode) ?? null;
-  const selectedPaymentMethod = paymentMethodOptions.find((p) => p.code === paymentMethod) ?? null;
   const amountNumber = Number(amount.replace(/,/g, '')) || 0;
   const processingFee = 0;//pending processing fee verification
   const total = amountNumber + processingFee;
@@ -138,26 +135,13 @@ const TopUpWalletModal = ({ isOpen, onClose, onSuccess, wallets, defaultWalletId
         },
       });
 
-      if (isEtranzactProvider(selectedWallet.providerName)) {
-        // Etranzact doesn't return a "Dial ..." USSD string like Momo does — it returns
-        // a transfer payload (wallet number to send to + a transaction reference), so
-        // break it apart here the same way the bank-transfer UI below expects it.
-        setBankTransferDetails({
-          bankName: 'Etranzact', // hardcoded for now, provider doesn't return a bank name
-          accountNumber: res.data?.providerReference ?? '',
-          accountName: '—', // not returned by the provider yet
-          referenceCode: res.data?.data?.transactionReference ?? '',
-          amount: amountNumber,
-        });
-      } else {
-        // Extract the string after "Dial " from res.data.message
-        const fullMessage = res.data?.message ?? '';
-        const extractedUssd = fullMessage.startsWith('Dial ')
-          ? fullMessage.slice(5)
-          : fullMessage;
-
-        setUssdRes(extractedUssd);
-      }
+      setBankTransferDetails({
+        bankName: selectedWallet.providerName,
+        accountNumber: selectedWallet.walletNumber ?? '',
+        accountName: user?.name ?? '',
+        referenceCode: res.data?.data?.transactionReference ?? '',
+        amount: amountNumber,
+      });
 
       setTopUpDetails(res.data);
       setStep(3);
@@ -244,7 +228,6 @@ const TopUpWalletModal = ({ isOpen, onClose, onSuccess, wallets, defaultWalletId
     reset();
     onSuccess();
     handleClose();
-    // void navigate('/agent/wallet');
   };
 
   return (

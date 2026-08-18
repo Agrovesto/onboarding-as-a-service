@@ -6,7 +6,7 @@ import MembershipFarmersList from '@/features/Membership/FarmersManagement/Membe
 import MembershipFarmLandMeasurementView from '@/features/Membership/FarmersManagement/MembershipFarmLandMeasurementView';
 import ViewMembershipFarmDetails from '@/features/Membership/FarmersManagement/ViewMembershipFarmDetails';
 import ViewMembershipFarmer from '@/features/Membership/FarmersManagement/ViewMembershipFarmer';
-import MembershipInputFinancingContent from '@/features/Membership/Financing/MembershipInputFinancing';
+import MembershipInputFinancing from '@/features/Membership/Financing/MembershipInputFinancing';
 import MembershipDashboard from '@/features/Membership/overview/MembershipDashboard';
 import MembershipWalletPage from '@/features/Membership/Wallet/MembershipWalletPage';
 import MembershipWarehouseManagement from '@/features/Membership/WarehouseManagement/MembershipWarehouseManagement';
@@ -90,6 +90,6 @@ export const membershipDashboardRoutes: MembershipRoute[] = [
     id: 11,
     name: 'Input Financing',
     path: 'membership/input-financing',
-    element: MembershipInputFinancingContent,
+    element: MembershipInputFinancing,
   },
 ];
