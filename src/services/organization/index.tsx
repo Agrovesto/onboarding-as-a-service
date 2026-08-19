@@ -283,6 +283,7 @@ export const createOrganizationFarmer = async (params: {
 
 export const getOrganizationFarmers = async (params: {
   businessCode: string;
+  search?: string;
   pageNumber?: number;
   pageSize?: number;
 }): Promise<GetOrganizationFarmersResponse> => {
@@ -292,6 +293,9 @@ export const getOrganizationFarmers = async (params: {
   }
   if (params.pageSize != null) {
     searchParams.set('pageSize', String(params.pageSize));
+  }
+  if (params.search != null) {
+    searchParams.set('searchParam', String(params.search));
   }
   const response = await API.get<GetOrganizationFarmersResponse>(
     `/api/v2/organization/farmers?${searchParams.toString()}`,
@@ -527,9 +531,10 @@ export const getOrganizationMemberships = async (params: {
   businessCode: string;
   pageNumber: number;
   pageSize: number;
+  search?: string;
 }): Promise<GetOrganizationMembershipsResponse> => {
   const response = await API.get<GetOrganizationMembershipsResponse>(
-    `/api/v2/organization/memberships?businessCode=${params.businessCode}&pageNumber=${params.pageNumber}&pageSize=${params.pageSize}`,
+    `/api/v2/organization/memberships?businessCode=${params.businessCode}&pageNumber=${params.pageNumber}&pageSize=${params.pageSize}&searchParam=${params.search}`,
   );
   return response.data;
 };

@@ -20,9 +20,10 @@ import {
 // get memberships
 export const getMemberships = async (params: {
   businessCode: string;
+  search?: string;
 }) => {
   const response = await API.get<ApiResponse<Membership[]>>(
-    `/api/v2/agent/memberships?businessCode=${params.businessCode}`
+    `/api/v2/agent/memberships?businessCode=${params.businessCode}&searchParam=${params.search}`
   );
   return response.data;
 }
@@ -185,6 +186,7 @@ export const farmersByAgent = async (params: {
   state: string;
   mappingStatus: string;
   cooperativeStatus: string;
+  search?: string
 }): Promise<FarmersResponse> => {
   const queryParams = new URLSearchParams({
     pageSize: params.pageSize.toString(),
@@ -196,6 +198,7 @@ export const farmersByAgent = async (params: {
     state: params.state,
     mappingStatus: params.mappingStatus,
     cooperativeStatus: params.cooperativeStatus,
+    search: params.search ?? '',
   });
 
   const response = await API.get<FarmersResponse>(
