@@ -2,7 +2,7 @@ import { Menu, Transition } from '@headlessui/react';
 import { ChevronDown, CloudUpload, Download, FileText } from 'lucide-react';
 import React, { Fragment } from 'react';
 
-export interface AgentPendingCommitmentMoreMenuProps {
+export interface PendingCommitmentMoreMenuProps {
   /** Downloads the commission letter for the subscription. */
   onDownloadCommissionLetter: () => void;
   /** Opens the upload commission letter modal. */
@@ -19,13 +19,13 @@ const MENU_ITEM_CLASS =
   'flex w-full items-center gap-2 rounded-[8px] p-2 text-left text-[13px] text-[#686868]';
 
 /**
- * More actions dropdown for Agent pending-commitment subscriber detail.
+ * More actions dropdown for pending-commitment subscriber detail (agent and organization).
  * Matches Figma: Upload / Download Commission Letter, Payment Invoice.
  *
  * @param props - Action handlers and loading state.
  * @returns More button with dropdown menu.
  */
-const AgentPendingCommitmentMoreMenu: React.FC<AgentPendingCommitmentMoreMenuProps> = ({
+const PendingCommitmentMoreMenu: React.FC<PendingCommitmentMoreMenuProps> = ({
   onDownloadCommissionLetter,
   onUploadCommissionLetter,
   onPaymentInvoice,
@@ -100,4 +100,4 @@ const AgentPendingCommitmentMoreMenu: React.FC<AgentPendingCommitmentMoreMenuPro
   </Menu>
 );
 
-export default AgentPendingCommitmentMoreMenu;
+export default PendingCommitmentMoreMenu;

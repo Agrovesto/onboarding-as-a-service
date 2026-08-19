@@ -1,4 +1,5 @@
 import {
+  AdditionalCostType,
   CommitmentType,
   InputPackageRepaymentMode,
   InputSubScriptionType,
@@ -11,6 +12,9 @@ export type SelectOption = {
   label: string;
 };
 
+/** Sentinel value for the custom/other target crop option. */
+export const CUSTOM_CROP_OPTION = '__custom__';
+
 export const TARGET_CROP_OPTIONS: SelectOption[] = [
   { value: 'Maize', label: 'Maize' },
   { value: 'Rice', label: 'Rice' },
@@ -19,6 +23,7 @@ export const TARGET_CROP_OPTIONS: SelectOption[] = [
   { value: 'Wheat', label: 'Wheat' },
   { value: 'Tomato', label: 'Tomato' },
   { value: 'Cocoa', label: 'Cocoa' },
+  { value: CUSTOM_CROP_OPTION, label: 'Custom / Other' },
 ];
 
 export const PRODUCTION_SEASON_OPTIONS: SelectOption[] = [
@@ -63,21 +68,29 @@ export const REPAYMENT_MODEL_OPTIONS = buildEnumOptions(InputPackageRepaymentMod
   [InputPackageRepaymentMode.CASH]: 'Cash',
   [InputPackageRepaymentMode.PRODUCE]: 'Produce',
   [InputPackageRepaymentMode.HYBRID]: 'Hybrid',
-  [InputPackageRepaymentMode.REVENUE_SHARE]: 'Revenue Share',
+  [InputPackageRepaymentMode.REVENUE_SHARE]: 'Revenue-based',
 });
 
 export const REPAYMENT_FREQUENCY_OPTIONS = buildEnumOptions(RepaymentFrequency, {
+  [RepaymentFrequency.DAILY]: 'Daily',
   [RepaymentFrequency.WEEKLY]: 'Weekly',
-  [RepaymentFrequency.BI_WEEKLY]: 'Bi-Weekly',
   [RepaymentFrequency.MONTHLY]: 'Monthly',
   [RepaymentFrequency.QUARTERLY]: 'Quarterly',
-  [RepaymentFrequency.ANNUALLY]: 'Annually',
+  [RepaymentFrequency.YEARLY]: 'Yearly',
 });
 
 export const RISK_CATEGORY_OPTIONS = buildEnumOptions(RiskCategory, {
   [RiskCategory.LOW]: 'Low',
   [RiskCategory.MEDIUM]: 'Medium',
   [RiskCategory.HIGH]: 'High',
+});
+
+export const ADDITIONAL_COST_TYPE_OPTIONS = buildEnumOptions(AdditionalCostType, {
+  [AdditionalCostType.LOGISTICS]: 'Logistics',
+  [AdditionalCostType.LABOR]: 'Labor',
+  [AdditionalCostType.INSURANCE]: 'Insurance',
+  [AdditionalCostType.SERVICE]: 'Service',
+  [AdditionalCostType.OTHER]: 'Other',
 });
 
 /**
@@ -93,4 +106,19 @@ export function getSelectOptionLabel(
 ): string {
   const match = options.find((option) => option.value === value);
   return match?.label ?? '—';
+}
+
+/**
+ * Returns true when a target crop value is one of the predefined (non-custom) options.
+ *
+ * @param value - Target crop value from form state
+ * @returns Whether the value matches a predefined crop option
+ */
+export function isPredefinedTargetCrop(value: string): boolean {
+  if (!value.trim() || value === CUSTOM_CROP_OPTION) {
+    return false;
+  }
+  return TARGET_CROP_OPTIONS.some(
+    (option) => option.value !== CUSTOM_CROP_OPTION && option.value === value,
+  );
 }

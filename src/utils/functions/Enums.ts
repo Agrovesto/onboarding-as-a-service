@@ -148,6 +148,7 @@ export enum UserType {
     REJECTED = 8,
     COMMITMENT_PAID = 9,
     INPUT_RELEASED = 10,
+    INPUT_RELEASE_REQUEST = 11,
   }
 
   export enum ExportFormat {
@@ -167,12 +168,13 @@ export enum UserType {
     BOTH = 3
   }
   export enum RepaymentFrequency {
-    WEEKLY = 1,
-    BI_WEEKLY = 2,
+    DAILY = 1,
+    WEEKLY = 2,
     MONTHLY = 3,
     QUARTERLY = 4,
-    ANNUALLY = 5
+    YEARLY = 5
   }
+
   export enum InputStructureType {
     PHYSICAL = 1,
     MONETARY = 2
