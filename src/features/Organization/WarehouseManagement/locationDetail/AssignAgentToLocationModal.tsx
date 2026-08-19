@@ -1,7 +1,7 @@
 /* eslint-disable jsx-a11y/role-supports-aria-props */
 import { Dialog, Transition } from '@headlessui/react';
 import { Loader2, Search, X } from 'lucide-react';
-import { Fragment, useCallback, useEffect, useMemo, useState } from 'react';
+import { Fragment, useCallback, useEffect, useMemo, useState, type UIEvent } from 'react';
 import toast from 'react-hot-toast';
 
 import AssignAgentToWarehouseForm from './AssignAgentToWarehouseForm';
@@ -11,6 +11,30 @@ import { assignAgentLocation, getAgents, reassignPrimaryAgent } from '@/services
 import type { GetAgentsResponse } from '@/services/organization/type';
 
 type AgentListRow = GetAgentsResponse['data'][number];
+
+const AGENT_PAGE_SIZE = 10;
+
+/**
+ * Determines whether another agents page should be fetched after the current response.
+ *
+ * @param response - Paginated agents API response.
+ * @param pageNumber - Page that was just loaded.
+ * @param rowCount - Number of rows returned on that page.
+ * @returns True when more pages remain.
+ */
+function resolveAgentsHasMore(
+  response: GetAgentsResponse,
+  pageNumber: number,
+  rowCount: number,
+): boolean {
+  if (typeof response.totalPages === 'number' && response.totalPages > 0) {
+    return pageNumber < response.totalPages;
+  }
+  if (response.count > 0) {
+    return pageNumber * AGENT_PAGE_SIZE < response.count;
+  }
+  return rowCount >= AGENT_PAGE_SIZE;
+}
 
 export type AssignAgentToLocationModalIntent = 'assignToLocation' | 'changePrimaryAtLocation';
 
@@ -70,7 +94,10 @@ const AssignAgentToLocationModal = ({
   defaultLocationRole,
 }: AssignAgentToLocationModalProps) => {
   const [agents, setAgents] = useState<AgentListRow[]>([]);
+  const [agentsPage, setAgentsPage] = useState(1);
+  const [agentsHasMore, setAgentsHasMore] = useState(false);
   const [listLoading, setListLoading] = useState(false);
+  const [listLoadingMore, setListLoadingMore] = useState(false);
   const [listError, setListError] = useState<string | null>(null);
   const [searchTerm, setSearchTerm] = useState('');
   const [selectedAgentUserId, setSelectedAgentUserId] = useState('');
@@ -78,41 +105,94 @@ const AssignAgentToLocationModal = ({
   const [selectedAgentId, setSelectedAgentId] = useState<number | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
 
-  const loadAgents = useCallback(async (): Promise<void> => {
-    if (!businessCode.trim()) {
-      setListError('Business code is required.');
-      setAgents([]);
-      return;
-    }
-    setListLoading(true);
-    setListError(null);
-    try {
-      const agentsRes = await getAgents({ businessCode });
-      const agentChunk = Array.isArray(agentsRes.data) ? agentsRes.data : [];
-      if (agentChunk.length > 0) {
-        setAgents(agentChunk);
-        setListError(null);
-      } else if (!agentsRes.succeeded) {
-        setListError(
-          agentsRes.message.trim() !== '' ? agentsRes.message : 'Failed to load agents.',
-        );
+  const loadAgents = useCallback(
+    async (pageNumber = 1, append = false): Promise<void> => {
+      if (!businessCode.trim()) {
+        setListError('Business code is required.');
         setAgents([]);
-      } else {
-        setAgents([]);
+        setAgentsPage(1);
+        setAgentsHasMore(false);
+        return;
       }
-    } catch (e) {
-      console.error('AssignAgentToLocationModal load failed', e);
-      setListError('Failed to load agents.');
-      setAgents([]);
-    } finally {
-      setListLoading(false);
-    }
-  }, [businessCode]);
+
+      if (append) {
+        setListLoadingMore(true);
+      } else {
+        setListLoading(true);
+        setListError(null);
+        setAgents([]);
+        setAgentsPage(1);
+        setAgentsHasMore(false);
+      }
+
+      try {
+        const agentsRes = await getAgents({
+          businessCode,
+          pageNumber,
+          pageSize: AGENT_PAGE_SIZE,
+        });
+        const agentChunk = Array.isArray(agentsRes.data) ? agentsRes.data : [];
+
+        if (agentChunk.length > 0 || agentsRes.succeeded) {
+          setAgents((prev) => (append ? [...prev, ...agentChunk] : agentChunk));
+          setAgentsPage(pageNumber);
+          setAgentsHasMore(resolveAgentsHasMore(agentsRes, pageNumber, agentChunk.length));
+          if (!append && agentChunk.length === 0 && !agentsRes.succeeded) {
+            setListError(
+              agentsRes.message.trim() !== '' ? agentsRes.message : 'Failed to load agents.',
+            );
+          } else {
+            setListError(null);
+          }
+          return;
+        }
+
+        if (!agentsRes.succeeded) {
+          setListError(
+            agentsRes.message.trim() !== '' ? agentsRes.message : 'Failed to load agents.',
+          );
+          if (!append) {
+            setAgents([]);
+          }
+          return;
+        }
+
+        if (!append) {
+          setAgents([]);
+        }
+        setAgentsHasMore(false);
+      } catch (e) {
+        console.error('AssignAgentToLocationModal load failed', e);
+        setListError('Failed to load agents.');
+        if (!append) {
+          setAgents([]);
+        }
+      } finally {
+        setListLoading(false);
+        setListLoadingMore(false);
+      }
+    },
+    [businessCode],
+  );
 
   useEffect(() => {
     if (!isOpen) return;
-    void loadAgents();
+    void loadAgents(1, false);
   }, [isOpen, loadAgents]);
+
+  const handleAgentListScroll = useCallback(
+    (event: UIEvent<HTMLDivElement>): void => {
+      const { scrollTop, scrollHeight, clientHeight } = event.currentTarget;
+      const isNearBottom = scrollHeight - scrollTop - clientHeight < 32;
+
+      if (!isNearBottom || !agentsHasMore || listLoading || listLoadingMore) {
+        return;
+      }
+
+      void loadAgents(agentsPage + 1, true);
+    },
+    [agentsHasMore, agentsPage, listLoading, listLoadingMore, loadAgents],
+  );
 
   useEffect(() => {
     if (!isOpen) {
@@ -121,6 +201,8 @@ const AssignAgentToLocationModal = ({
       setSelectedLocationRole('');
       setSelectedAgentId(null);
       setListError(null);
+      setAgentsPage(1);
+      setAgentsHasMore(false);
       return;
     }
     if (intent === 'assignToLocation' && defaultLocationRole) {
@@ -342,11 +424,14 @@ const AssignAgentToLocationModal = ({
                   <AssignAgentToWarehouseForm
                     agents={agents}
                     listLoading={listLoading}
+                    listLoadingMore={listLoadingMore}
+                    agentsHasMore={agentsHasMore}
                     listError={listError}
                     selectedAgentUserId={selectedAgentUserId}
                     onSelectedAgentUserIdChange={setSelectedAgentUserId}
                     selectedLocationRole={selectedLocationRole}
                     onSelectedLocationRoleChange={setSelectedLocationRole}
+                    onAgentListScroll={handleAgentListScroll}
                   />
                 ) : (
                   <div className="space-y-3 border-t border-[#e4e4e6] bg-[#fcfcfc] p-4">
@@ -366,8 +451,11 @@ const AssignAgentToLocationModal = ({
                       <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[#b9b9b9]" />
                     </div>
 
-                    <div className="max-h-56 overflow-auto rounded-[12px] border border-[#e4e4e6] bg-white">
-                      {listLoading && (
+                    <div
+                      className="max-h-56 overflow-auto rounded-[12px] border border-[#e4e4e6] bg-white"
+                      onScroll={handleAgentListScroll}
+                    >
+                      {listLoading && filteredAgents.length === 0 && (
                         <div className="flex items-center justify-center gap-2 p-6 text-[13px] text-[#686868]">
                           <Loader2 className="h-5 w-5 animate-spin" />
                           Loading agents…
@@ -425,6 +513,21 @@ const AssignAgentToLocationModal = ({
                             </button>
                           );
                         })}
+                      {listLoadingMore ? (
+                        <div className="flex items-center justify-center gap-2 px-3 py-3 text-[13px] text-[#686868]">
+                          <Loader2 className="h-4 w-4 animate-spin" />
+                          Loading more…
+                        </div>
+                      ) : null}
+                      {!listLoading &&
+                        !listLoadingMore &&
+                        !agentsHasMore &&
+                        agents.length > 0 &&
+                        !listError ? (
+                        <div className="px-3 py-2 text-center text-[12px] text-[#9ca3af]">
+                          End of list
+                        </div>
+                      ) : null}
                     </div>
                   </div>
                 )}

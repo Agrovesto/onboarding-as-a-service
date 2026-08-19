@@ -9,6 +9,7 @@ import { ExportFormat, SubscriberType } from '@/utils/functions/Enums';
 export const SUBSCRIBER_STATUS_TO_VIEW_TYPE: Record<SubscriberStatusTab, SubscriberType> = {
   'pending-approval': SubscriberType.PENDING_APPROVAL,
   'pending-commitment': SubscriberType.PENDING_COMMITMENT,
+  'input-release-request': SubscriberType.INPUT_RELEASE_REQUEST,
   'commitment-paid': SubscriberType.COMMITMENT_PAID,
   'input-released': SubscriberType.INPUT_RELEASED,
   active: SubscriberType.ACTIVE,
@@ -21,6 +22,7 @@ export const SUBSCRIBER_STATUS_TO_VIEW_TYPE: Record<SubscriberStatusTab, Subscri
 export const SUBSCRIBER_STATUS_LABELS: Record<SubscriberStatusTab, string> = {
   'pending-approval': 'Pending Approval',
   'pending-commitment': 'Pending Commitment',
+  'input-release-request': 'Input Release Requests',
   'commitment-paid': 'Commitment Paid',
   'input-released': 'Input Released',
   active: 'Active',
@@ -64,6 +66,40 @@ export const formatInputFinancingNumber = (value: number): string =>
 export const formatRecoveryRate = (value: number): string => `${value}%`;
 
 /**
+ * Formats an ISO date string for compact table display (e.g. "20 Jan 2026").
+ *
+ * @param dateString - Raw date from API
+ * @returns Formatted date or fallback dash
+ */
+export const formatInputFinancingShortDate = (dateString: string | undefined): string => {
+  if (!dateString) return '—';
+  const parsed = moment(dateString);
+  return parsed.isValid() ? parsed.format('D MMM YYYY') : dateString;
+};
+
+/**
+ * Returns Tailwind text classes for a subscriber risk level.
+ *
+ * Low is green, Medium is amber, High is red. Unknown values stay default body color.
+ *
+ * @param riskLevel - Raw risk label from the list API.
+ * @returns Tailwind class string for colored risk text.
+ */
+export const getRiskLevelTextClass = (riskLevel: string): string => {
+  const normalized = riskLevel.trim().toLowerCase();
+  if (normalized === 'low') {
+    return 'font-medium text-[#16A34A]';
+  }
+  if (normalized === 'medium') {
+    return 'font-medium text-[#F59E0B]';
+  }
+  if (normalized === 'high') {
+    return 'font-medium text-[#DC2626]';
+  }
+  return 'text-[#1e1e1e]';
+};
+
+/**
  * Formats an ISO date string for table display.
  *
  * @param dateString - Raw date from API
@@ -73,6 +109,85 @@ export const formatInputFinancingDate = (dateString: string | undefined): string
   if (!dateString) return '—';
   const parsed = moment(dateString);
   return parsed.isValid() ? parsed.format('D MMM, YYYY') : dateString;
+};
+
+/**
+ * Formats an ISO date string with an ordinal day (e.g. "1st Feb, 2026").
+ *
+ * @param dateString - Raw date from API
+ * @returns Formatted date or fallback dash
+ */
+export const formatInputFinancingOrdinalDate = (dateString: string | undefined): string => {
+  if (!dateString) return '—';
+  const parsed = moment(dateString);
+  return parsed.isValid() ? parsed.format('Do MMM, YYYY') : dateString;
+};
+
+/**
+ * Formats a start/end ISO date pair for display.
+ *
+ * @param startDate - Range start from API
+ * @param endDate - Range end from API
+ * @returns Formatted range, single date, or dash when both empty
+ */
+export const formatInputFinancingDateRange = (
+  startDate: string | undefined,
+  endDate: string | undefined,
+): string => {
+  const start = startDate?.trim() ? formatInputFinancingDate(startDate) : '';
+  const end = endDate?.trim() ? formatInputFinancingDate(endDate) : '';
+  if (start && end && start !== '—' && end !== '—') {
+    return `${start} - ${end}`;
+  }
+  if (start && start !== '—') {
+    return start;
+  }
+  if (end && end !== '—') {
+    return end;
+  }
+  return '—';
+};
+
+/**
+ * Converts a date-only input (`YYYY-MM-DD`) to an ISO-8601 datetime string for the API.
+ *
+ * @param dateOnly - Date from `<input type="date" />`
+ * @returns ISO datetime string, or empty string when invalid
+ * @sideEffects None
+ */
+export const mapDateOnlyToIsoDateTime = (dateOnly: string): string => {
+  const trimmed = dateOnly.trim();
+  if (!trimmed) {
+    return '';
+  }
+  if (/^\d{4}-\d{2}-\d{2}$/.test(trimmed)) {
+    return `${trimmed}T00:00:00.000Z`;
+  }
+  const parsed = new Date(trimmed);
+  if (Number.isNaN(parsed.getTime())) {
+    return '';
+  }
+  return parsed.toISOString();
+};
+
+/**
+ * Converts an API ISO datetime to a date-only value for `<input type="date" />`.
+ *
+ * @param isoDateTime - ISO datetime from the API
+ * @returns `YYYY-MM-DD` or empty string when invalid
+ * @sideEffects None
+ */
+export const mapIsoDateTimeToDateOnly = (isoDateTime: string | undefined): string => {
+  const trimmed = isoDateTime?.trim() ?? '';
+  if (!trimmed) {
+    return '';
+  }
+  const slice = trimmed.slice(0, 10);
+  if (/^\d{4}-\d{2}-\d{2}$/.test(slice)) {
+    return slice;
+  }
+  const parsed = moment(trimmed);
+  return parsed.isValid() ? parsed.format('YYYY-MM-DD') : '';
 };
 
 /**
@@ -93,6 +208,26 @@ export const formatSubscriptionTypeLabel = (subscriptionType: number): string =>
 export const getSubscriberStatusTone = (statusTab: SubscriberStatusTab): StatusBadgeTone =>
   statusTab === 'active' || statusTab === 'completed' ? 'active' : 'inactive';
 
+/**
+ * Maps `subscriptionStatusName` from the subscribers list API to a badge tone.
+ *
+ * @param statusName - Raw status label from the API.
+ * @returns Badge tone: blue for Paid, amber for Partial, green for Active/Completed, otherwise grey.
+ */
+export const getSubscriptionStatusNameTone = (statusName: string): StatusBadgeTone => {
+  const normalized = statusName.trim().toLowerCase();
+  if (normalized === 'paid') {
+    return 'paid';
+  }
+  if (normalized === 'partial' || normalized === 'partially paid') {
+    return 'partial';
+  }
+  if (normalized === 'active' || normalized === 'completed') {
+    return 'active';
+  }
+  return 'inactive';
+};
+
 /** Export format options for the subscribers export dropdown */
 export const EXPORT_FORMAT_OPTIONS: { label: string; format: ExportFormat }[] = [
   { label: 'Excel', format: ExportFormat.EXCEL },
@@ -100,14 +235,26 @@ export const EXPORT_FORMAT_OPTIONS: { label: string; format: ExportFormat }[] = 
 ];
 
 /**
- * Formats commitment equity as currency with percentage of total package value.
+ * Formats commitment equity as currency with percentage.
  *
- * @param commitmentValue - Equity commitment amount
- * @param totalValue - Total package/financing value
- * @returns Formatted string e.g. "₦90,000 (20%)"
+ * Prefers `commitmentPercentage` from the API when provided (decimal, e.g. 0.09 = 9%).
+ * Falls back to deriving the percentage from amount ÷ total value.
+ *
+ * @param commitmentValue - Equity commitment amount from API
+ * @param totalValue - Total package/financing value (fallback for percentage)
+ * @param commitmentPercentage - Optional API decimal percentage (e.g. 0.09 = 9%)
+ * @returns Formatted string e.g. "₦1.26 (9%)"
  */
-export const formatEquityPercent = (commitmentValue: number, totalValue: number): string => {
+export const formatEquityPercent = (
+  commitmentValue: number,
+  totalValue: number,
+  commitmentPercentage?: number,
+): string => {
   const currency = formatInputFinancingCurrency(commitmentValue);
+  if (commitmentPercentage != null && Number.isFinite(commitmentPercentage)) {
+    const percent = Math.round(commitmentPercentage * 100);
+    return `${currency} (${percent}%)`;
+  }
   if (totalValue <= 0) {
     return currency;
   }
