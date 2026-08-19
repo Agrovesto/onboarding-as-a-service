@@ -102,7 +102,7 @@ export const useOrganizationSubscriberDetail = () => {
   }, [loadDetail]);
 
   return {
-    businessCode,
+    businessCode: businessCode ?? '',
     organizationCode,
     subscriptionId,
     viewType,

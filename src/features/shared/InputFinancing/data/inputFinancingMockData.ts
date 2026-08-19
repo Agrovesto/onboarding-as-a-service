@@ -66,6 +66,8 @@ export const MEMBERSHIP_SUBSCRIBER_STATUS_DESCRIPTIONS: Record<SubscriberStatusT
     'Subscribers awaiting organization approval before they can start financing.',
   'pending-commitment':
     'Approved subscribers who still need to complete their commitment payment.',
+  'input-release-request':
+    'Subscribers with pending input release requests awaiting organization approval.',
   'commitment-paid':
     'Subscribers who have paid their commitment and are awaiting input release.',
     'input-released':
