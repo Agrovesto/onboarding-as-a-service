@@ -13,7 +13,7 @@ import {
   Total_Agent_Equity_Paid_Icon,
   Total_Agent_Subscribers_Icon,
   Total_Loan_Repaid_Icon,
-  Total_Membership_Input_Disbursed_Icon,
+  TotalMembershipInputDisbursedIcon,
 } from '@/components/iconSvgs';
 import { InputFinancingProvider } from '@/features/shared/InputFinancing/config/InputFinancingContext';
 import { formatInputFinancingNumber } from '@/features/shared/InputFinancing/utils/inputFinancingHelpers';
@@ -25,7 +25,7 @@ const AGENT_OVERVIEW_ICONS = [
   <Total_Agent_Subscribers_Icon key="total-subscribers" />,
   <Total_Loan_Repaid_Icon key="pending-approval" />,
   <Total_Agent_Equity_Paid_Icon key="pending-commitment" />,
-  <Total_Membership_Input_Disbursed_Icon key="inputs-released" />,
+  <TotalMembershipInputDisbursedIcon key="inputs-released" />,
   <Active_Farmers_Icon key="active-subscribers" />,
 ];
 

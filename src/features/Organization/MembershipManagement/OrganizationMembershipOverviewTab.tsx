@@ -1,6 +1,6 @@
 import { Cell, Pie, PieChart, BarChart, Bar, ResponsiveContainer, XAxis, YAxis, Tooltip } from 'recharts';
 
-import { Total_Membership_Farmers_Icon, Total_Membership_Input_Disbursed_Icon } from '@/components/iconSvgs';
+import { Total_Membership_Farmers_Icon, TotalMembershipInputDisbursedIcon } from '@/components/iconSvgs';
 import type { GetOrganizationMembershipOverviewResponse, GetOrganizationMembershipsResponse } from '@/services/organization/type';
 
 interface OrganizationMembershipOverviewTabProps {
@@ -133,7 +133,7 @@ const OrganizationMembershipOverviewTab = ({
         <div className="rounded-[16px] border border-[#e4e4e6] bg-white p-4">
           <div className="mb-4 flex items-center justify-between">
             <div className="flex items-center gap-2">
-              <Total_Membership_Input_Disbursed_Icon />
+              <TotalMembershipInputDisbursedIcon />
               <span className="text-[14px] font-medium text-[#686868]">Input Disbursement</span>
             </div>
             <span className="text-[13px] text-[#8d8d8d]">Month</span>

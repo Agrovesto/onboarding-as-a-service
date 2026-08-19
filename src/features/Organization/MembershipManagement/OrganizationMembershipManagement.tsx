@@ -18,7 +18,7 @@ import { useNavigate } from 'react-router-dom';
 import OrganizationAddMembershipModal from './OrganizationAddMembershipModal';
 
 import OverviewCard from '@/components/dashboard/OverviewCard';
-import { Total_Membership_Farmers_Icon, Total_Membership_Input_Disbursed_Icon, Total_Membership_Recovery_Amount_Icon, Total_Membership_UnVerified_Farmers_Icon, Total_Membership_Verified_Farmers_Icon, Total_Memberships_Icon } from '@/components/iconSvgs';
+import { Total_Membership_Farmers_Icon, TotalMembershipInputDisbursedIcon, Total_Membership_Recovery_Amount_Icon, Total_Membership_UnVerified_Farmers_Icon, Total_Membership_Verified_Farmers_Icon, Total_Memberships_Icon } from '@/components/iconSvgs';
 import BulkUploadModal from '@/components/membership/BulkUploadModal';
 import TablePagination from '@/components/ui/TablePagination';
 import { useAppSelector } from '@/hooks';
@@ -208,7 +208,7 @@ const OrganizationMembershipManagement = () => {
         <OverviewCard
           title="Total Input Disbursed"
           value={numberFormatter.format(overview?.totalInputDisbursed ?? 0)}
-          icon={<Total_Membership_Input_Disbursed_Icon />}
+          icon={<TotalMembershipInputDisbursedIcon />}
           error={overviewError}
           loading={overviewLoading}
         />

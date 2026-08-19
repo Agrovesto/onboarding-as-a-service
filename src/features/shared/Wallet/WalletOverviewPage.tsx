@@ -1,4 +1,4 @@
-import { ChevronRight, Copy } from 'lucide-react';
+import { ChevronDownIcon, ChevronRight, Copy, LockIcon } from 'lucide-react';
 import moment from 'moment';
 import { useCallback, useEffect, useState } from 'react';
 import toast from 'react-hot-toast';
@@ -6,6 +6,7 @@ import { useSelector } from 'react-redux';
 import { Link, useParams } from 'react-router-dom';
 
 import BankTransferModal from './Banktransfermodal';
+import ChangeWalletPinModal from './ChangeWalletPinModal';
 import TopUpWalletModal from './TopUpWalletModal';
 import WalletTransferModal from './WalletTransferModal';
 
@@ -48,9 +49,11 @@ const WalletOverviewPage = () => {
   const isMembershipOrOrg = activeRole === 'membership' || activeRole === 'organization';
   const [activeOverviewTab, setActiveOverviewTab] = useState<'balance-summary-basic' | 'balance-summary' | 'linked-packages'>(isMembershipOrOrg ? 'balance-summary' : 'balance-summary-basic');
   const [defaultSourceWalletId, setDefaultSourceWalletId] = useState<number | undefined>(undefined);
+  const [isTransferOpen, setIsTransferOpen] = useState(false);
   const [topUpModalOpen, setTopUpModalOpen] = useState(false);
   const [bankTransferModalOpen, setBankTransferModalOpen] = useState(false);
   const [walletTransferModalOpen, setWalletTransferModalOpen] = useState(false);
+  const [changePinModalOpen, setChangePinModalOpen] = useState(false);
   const [wallets, setWallets] = useState<WalletListItem[]>([]);
   const [linked_packages, setLinkedPackages] = useState<LinkedPackage[]>([]);
 
@@ -399,21 +402,72 @@ const WalletOverviewPage = () => {
                         </div>
                       </div>
                     </div>
-                    <div className="grid grid-cols-2 sm:flex gap-2 sm:flex-row sm:flex-wrap lg:justify-end">
-                      <button type="button" className={`${secondaryBtnClass}  col-span-2`} onClick={() => { setWalletTransferModalOpen(true); setDefaultSourceWalletId(wallet.id); }}>
-                        <ArrowDataTransferHorizontalIcon className="h-4 w-4 shrink-0 text-[#686868]" />
-                        Transfer to Another Wallet
-                      </button>
-                      <button type="button" className={secondaryBtnClass} onClick={() => { setBankTransferModalOpen(true); setDefaultSourceWalletId(wallet.id); }}>
-                        <MoneySend01Icon className="h-4 w-4 shrink-0 text-[#686868]" />
-                        Transfer to Bank
-                      </button>
+                    <div className="flex flex-wrap items-center gap-2 lg:justify-end text-[#686868]">
+                      {/* Change PIN Button (White Button) */}
                       <button
                         type="button"
-                        onClick={() => { setTopUpModalOpen(true); setDefaultSourceWalletId(wallet.id); }}
-                        className="inline-flex items-center gap-2 rounded-[12px] border border-[#10D194] bg-[#059669] px-4 py-3 text-[13px] font-medium text-white shadow-[0px_1px_2px_0px_rgba(12,156,111,0.48)] transition-colors hover:bg-[#047857]"
+                        className={secondaryBtnClass}
+                        onClick={() => {
+                          setChangePinModalOpen(true)
+                          setDefaultSourceWalletId(wallet.id)}
+                        }
                       >
-                        <BanknotePlusIcon color={'white'} className="h-4 w-4 shrink-0" />
+                        <LockIcon className="h-4 w-4 shrink-0 text-[#686868]" />
+                        <span className='text-[#686868]'>Change PIN</span>
+                      </button>
+
+                      {/* Transfer Dropdown (White Button) */}
+                      <div className="relative inline-block text-left">
+                        <button
+                          type="button"
+                          className={secondaryBtnClass}
+                          onClick={() => setIsTransferOpen((prev) => !prev)}
+                        >
+                          <ArrowDataTransferHorizontalIcon className="h-4 w-4 shrink-0 text-[#686868]" />
+                          <span className='text-[#686868]'>Transfer</span>
+                          <ChevronDownIcon className="h-4 w-4 shrink-0 text-[#686868]" />
+                        </button>
+
+                        {isTransferOpen && (
+                          <div className="absolute right-0 z-10 mt-2 w-56 origin-top-right rounded-xl bg-white p-1 shadow-[0px_0px_0px_1px_#E5E5E5,0px_1px_2px_0px_rgba(229,229,229,0.58)] focus:outline-none">
+                            <button
+                              type="button"
+                              className="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-xs font-medium text-gray-700 hover:bg-gray-50"
+                              onClick={() => {
+                                setIsTransferOpen(false);
+                                setWalletTransferModalOpen(true);
+                                setDefaultSourceWalletId(wallet.id);
+                              }}
+                            >
+                              <ArrowDataTransferHorizontalIcon className="h-4 w-4 shrink-0 text-[#686868]" />
+                              Transfer to Another Wallet
+                            </button>
+                            <button
+                              type="button"
+                              className="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-xs font-medium text-gray-700 hover:bg-gray-50"
+                              onClick={() => {
+                                setIsTransferOpen(false);
+                                setBankTransferModalOpen(true);
+                                setDefaultSourceWalletId(wallet.id);
+                              }}
+                            >
+                              <MoneySend01Icon className="h-4 w-4 shrink-0 text-[#686868]" />
+                              Transfer to Bank
+                            </button>
+                          </div>
+                        )}
+                      </div>
+
+                      {/* Top Up Button (Green Button) */}
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setTopUpModalOpen(true);
+                          setDefaultSourceWalletId(wallet.id);
+                        }}
+                        className="inline-flex items-center gap-2 rounded-[12px] bg-[#059669] px-4 py-3 text-[13px] font-medium text-white shadow-[0px_0px_0px_1px_#10D194,0px_1px_2px_0px_rgba(12,156,111,0.48)] transition-colors hover:bg-[#047857]"
+                      >
+                        <BanknotePlusIcon color="white" className="h-4 w-4 shrink-0" />
                         Top Up
                       </button>
                     </div>
@@ -588,6 +642,14 @@ const WalletOverviewPage = () => {
         onClose={() => setWalletTransferModalOpen(false)}
         onSuccess={() => {
           setWalletTransferModalOpen(false);
+        }} />
+
+      <ChangeWalletPinModal
+        isOpen={changePinModalOpen}
+        onClose={() => setChangePinModalOpen(false)}
+        walletId={defaultSourceWalletId ?? 0}
+        onSuccess={() => {
+          setChangePinModalOpen(false);
         }} />
     </div>
   );

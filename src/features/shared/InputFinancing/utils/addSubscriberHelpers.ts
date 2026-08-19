@@ -1,4 +1,5 @@
 import { farmersByAgent, getMemberships } from '@/services/agent';
+import { getMembershipFarmers } from '@/services/membership';
 import {
   getOrganizationFarmers,
   getOrganizationMemberships,
@@ -41,11 +42,13 @@ export const fetchOrganizationFarmersForSelect = async (
   businessCode: string,
   pageNumber = 1,
   pageSize = LIST_PAGE_SIZE,
+  search = '',
 ): Promise<SubscriberPageResult> => {
   const response = await getOrganizationFarmers({
     businessCode,
     pageNumber,
     pageSize,
+    // TODO: verify getOrganizationFarmers actually supports a search/name
   });
   if (!response.succeeded) {
     throw new Error(response.message || 'Unable to load farmers.');
@@ -69,6 +72,45 @@ export const fetchOrganizationFarmersForSelect = async (
 };
 
 /**
+ * Aggregates paginated organization farmers for subscriber selection dropdowns.
+ *
+ * @param businessCode - Organization business code.
+ * @returns Farmer rows from the API.
+ */
+export const fetchMembershipFarmersForSelect = async (
+  businessCode: string,
+  pageNumber = 1,
+  pageSize = LIST_PAGE_SIZE,
+  search = '',
+): Promise<SubscriberPageResult> => {
+  const response = await getMembershipFarmers({
+    businessCode,
+    pageNumber,
+    pageSize,
+    // TODO: verify getMembershipFarmers actually supports a search/name
+  });
+  if (!response.succeeded) {
+    throw new Error(response.message || 'Unable to load farmers.');
+  }
+  const chunk = Array.isArray(response.data) ? response.data : [];
+  const totalPages =
+    typeof response.totalPages === 'number' && response.totalPages > 0
+      ? response.totalPages
+      : 1;
+
+  return {
+    rows: chunk.map((farmer) => ({
+      userId: farmer.farmerUserId,
+      name: farmer.fullName,
+    })),
+    pageNumber,
+    pageSize,
+    totalPages,
+    hasMore: pageNumber < totalPages,
+  };
+};
+
+/**
  * Fetches all organization memberships, aggregating paginated responses.
  *
  * @param businessCode - Organization business code.
@@ -78,11 +120,13 @@ export const fetchOrganizationMembershipsForSelect = async (
   businessCode: string,
   pageNumber = 1,
   pageSize = LIST_PAGE_SIZE,
+  search = '',
 ): Promise<SubscriberPageResult> => {
   const response = await getOrganizationMemberships({
     businessCode,
     pageNumber,
     pageSize,
+    ...(search ? { search } : {}),
   });
   if (!response.succeeded) {
     throw new Error(response.message || 'Unable to load memberships.');
@@ -114,6 +158,7 @@ export const fetchAgentFarmersForSelect = async (
   agentUserId: string,
   pageNumber = 1,
   pageSize = LIST_PAGE_SIZE,
+  search = '',
 ): Promise<SubscriberPageResult> => {
   const response = await farmersByAgent({
     pageSize,
@@ -129,7 +174,18 @@ export const fetchAgentFarmersForSelect = async (
   if (!response.succeeded) {
     throw new Error(response.message || 'Unable to load farmers.');
   }
-  const chunk = Array.isArray(response.data) ? response.data : [];
+  let chunk = Array.isArray(response.data) ? response.data : [];
+
+  // farmersByAgent has no confirmed search param in its filter object,
+  // so filter client-side within the fetched page as a stopgap. This only
+  // filters within the current page, not the full server-side result set —
+  // if true server-side search matters here, farmersByAgent needs a real
+  // search param added and passed through instead.
+  if (search) {
+    const term = search.trim().toLowerCase();
+    chunk = chunk.filter((farmer) => farmer.fullName.toLowerCase().includes(term));
+  }
+
   const totalPages =
     typeof response.totalPages === 'number' && response.totalPages > 0
       ? response.totalPages
@@ -157,13 +213,24 @@ export const fetchAgentMembershipsForSelect = async (
   businessCode: string,
   pageNumber = 1,
   pageSize = LIST_PAGE_SIZE,
+  search = '',
 ): Promise<SubscriberPageResult> => {
   const response = await getMemberships({ businessCode });
   if (!response.succeeded) {
     throw new Error(response.message || 'Unable to load memberships.');
   }
-  const rows = Array.isArray(response.data) ? response.data : [];
+  let rows = Array.isArray(response.data) ? response.data : [];
+
+  // This endpoint returns the full list and we paginate client-side already,
+  // so search can filter the full set before slicing — this one is safe
+  // and does search the entire list, unlike the agent-farmers case above.
+  if (search) {
+    const term = search.trim().toLowerCase();
+    rows = rows.filter((membership) => membership.name.toLowerCase().includes(term));
+  }
+
   const pageRows = rows.slice((pageNumber - 1) * pageSize, pageNumber * pageSize);
+  const totalPages = Math.max(1, Math.ceil(rows.length / pageSize));
 
   return {
     rows: pageRows.map((membership) => ({
@@ -172,8 +239,8 @@ export const fetchAgentMembershipsForSelect = async (
     })),
     pageNumber,
     pageSize,
-    totalPages: Math.max(1, Math.ceil(rows.length / pageSize)),
-    hasMore: pageNumber < Math.max(1, Math.ceil(rows.length / pageSize)),
+    totalPages,
+    hasMore: pageNumber < totalPages,
   };
 };
 

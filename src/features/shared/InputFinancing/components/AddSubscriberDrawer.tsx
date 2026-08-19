@@ -12,11 +12,13 @@ import {
   type InputPackageOption,
   type SubscriberKind,
   type SubscriberSelectOption,
+  fetchMembershipFarmersForSelect,
 } from '../utils/addSubscriberHelpers';
 import { formatInputFinancingCurrency } from '../utils/inputFinancingHelpers';
 
 import { Add_Agent_Icon } from '@/components/iconSvgs';
 import Drawer from '@/components/ui/Drawer';
+import SearchableSelect, { type PagedResult } from '@/components/ui/SearchableSelect';
 import { useAppSelector } from '@/hooks';
 import {
   addSubscriberToInputFinancing,
@@ -76,7 +78,7 @@ const AddSubscriberDrawer: React.FC<AddSubscriberDrawerProps> = ({
   organizationCode,
   onSuccess,
 }) => {
-  const { isAgent } = useInputFinancingContextOptional();
+  const { isAgent, isMembership } = useInputFinancingContextOptional();
   const user = useAppSelector(selectUser);
   const [step, setStep] = useState<AddSubscriberStep>('form');
   const [subscriberKind, setSubscriberKind] = useState<SubscriberKind | null>(null);
@@ -99,7 +101,11 @@ const AddSubscriberDrawer: React.FC<AddSubscriberDrawerProps> = ({
 
   const resetDrawerState = useCallback((): void => {
     setStep('form');
-    setSubscriberKind(null);
+    if (isMembership) {
+      setSubscriberKind('farmer');
+    } else {
+      setSubscriberKind(null);
+    }
     setSubscribers([]);
     setSubscribersPage(1);
     setSubscribersHasMore(false);
@@ -113,7 +119,7 @@ const AddSubscriberDrawer: React.FC<AddSubscriberDrawerProps> = ({
     setPackagesLoading(false);
     setDetailLoading(false);
     setIsSubmitting(false);
-  }, []);
+  }, [isMembership]);
 
   const handleClose = useCallback((): void => {
     if (isSubmitting) return;
@@ -289,7 +295,7 @@ const AddSubscriberDrawer: React.FC<AddSubscriberDrawerProps> = ({
     !packagesLoading &&
     !detailLoading;
 
-  const handleSubscriberKindChange = (kind: SubscriberKind): void => {
+  const handleSubscriberKindChange = useCallback((kind: SubscriberKind): void => {
     setSubscriberKind(kind);
     setSelectedSubscriberUserId('');
     setSelectedPackageId(0);
@@ -299,18 +305,18 @@ const AddSubscriberDrawer: React.FC<AddSubscriberDrawerProps> = ({
     setSubscribersHasMore(false);
     setIsSubscriberListOpen(false);
     setStep('form');
-  };
+  }, []);
 
-  const handleSubscriberListScroll = (event: UIEvent<HTMLDivElement>): void => {
-    const { scrollTop, scrollHeight, clientHeight } = event.currentTarget;
-    const isNearBottom = scrollHeight - scrollTop - clientHeight < 32;
+  // const handleSubscriberListScroll = (event: UIEvent<HTMLDivElement>): void => {
+  //   const { scrollTop, scrollHeight, clientHeight } = event.currentTarget;
+  //   const isNearBottom = scrollHeight - scrollTop - clientHeight < 32;
 
-    if (!isNearBottom || !subscribersHasMore || subscribersLoading || subscribersLoadingMore) {
-      return;
-    }
+  //   if (!isNearBottom || !subscribersHasMore || subscribersLoading || subscribersLoadingMore) {
+  //     return;
+  //   }
 
-    void loadSubscribers(subscribersPage + 1, true);
-  };
+  //   void loadSubscribers(subscribersPage + 1, true);
+  // };
 
   const handleContinue = async (): Promise<void> => {
     if (!businessCode || !subscriberKind || !canContinue) return;
@@ -400,6 +406,24 @@ const AddSubscriberDrawer: React.FC<AddSubscriberDrawerProps> = ({
     },
   ];
 
+  const toPagedResult = (page: {
+    rows: SubscriberSelectOption[];
+    hasMore: boolean;
+    pageNumber: number;
+  }): PagedResult => ({
+    rows: page.rows.map((s) => ({ value: s.userId, label: s.name })),
+    hasMore: page.hasMore,
+    pageNumber: page.pageNumber,
+  });
+
+  // set default subscriber kind to farmer for membership POV
+  useEffect(() => {
+    if (isMembership) {
+      handleSubscriberKindChange('farmer');
+    }
+  }, [isMembership, handleSubscriberKindChange]);
+
+
   return (
     <Drawer isOpen={isOpen} onClose={handleClose}>
       <div className="flex h-full flex-col pb-8">
@@ -414,128 +438,90 @@ const AddSubscriberDrawer: React.FC<AddSubscriberDrawerProps> = ({
           {step === 'form' ? (
             <div className="space-y-4">
               <div className="grid grid-cols-2 gap-3">
-                {(['farmer', 'membership'] as const).map((kind) => {
-                  const isSelected = subscriberKind === kind;
+                {!isMembership &&
+                  (['farmer', 'membership'] as const).map((kind) => {
+                    const isSelected = subscriberKind === kind;
+                    return (
+                      <button
+                        key={kind}
+                        type="button"
+                        onClick={() => handleSubscriberKindChange(kind)}
+                        className={`flex items-center gap-2 rounded-[12px] border border-[#e4e4e6] bg-white px-4 py-3 text-left transition-colors hover:bg-[#fafafa] ${isSelected ? 'text-[#059669]' : 'text-[#686868]'
+                          }`}
+                      >
+                        <SubscriberKindRadioIndicator selected={isSelected} />
+                        <span className="text-[14px] font-medium">{SUBSCRIBER_KIND_LABELS[kind]}</span>
+                      </button>
+                    );
+                  })}
+              </div>
+
+              <SearchableSelect
+                mode="paged"
+                label="Select Subscriber"
+                value={selectedSubscriberUserId}
+                onChange={setSelectedSubscriberUserId}
+                disabled={subscriberKind == null}
+                emptyText={`No ${subscriberKind === 'farmer' ? 'farmers' : 'memberships'} found.`}
+                fetchPage={(page, search) => {
+                  if (!businessCode) {
+                    return Promise.resolve({ rows: [], hasMore: false, pageNumber: page });
+                  }
+
+                  if (subscriberKind === 'farmer') {
+                    if (isAgent) {
+                      const agentUserId = user?.id;
+                      if (!agentUserId) {
+                        return Promise.resolve({ rows: [], hasMore: false, pageNumber: page });
+                      }
+                      return fetchAgentFarmersForSelect(
+                        businessCode,
+                        agentUserId,
+                        page,
+                        SUBSCRIBER_PAGE_SIZE,
+                        search,
+                      ).then(toPagedResult);
+                    }
+                    if (isMembership) {
+                      return fetchMembershipFarmersForSelect(
+                        businessCode,
+                        page,
+                        SUBSCRIBER_PAGE_SIZE,
+                        search,
+                      ).then(toPagedResult);
+                    }
+                    return fetchOrganizationFarmersForSelect(
+                      businessCode,
+                      page,
+                      SUBSCRIBER_PAGE_SIZE,
+                      search,
+                    ).then(toPagedResult);
+                  }
+
                   return (
-                    <button
-                      key={kind}
-                      type="button"
-                      onClick={() => handleSubscriberKindChange(kind)}
-                      className={`flex items-center gap-2 rounded-[12px] border border-[#e4e4e6] bg-white px-4 py-3 text-left transition-colors hover:bg-[#fafafa] ${isSelected ? 'text-[#059669]' : 'text-[#686868]'
-                        }`}
-                    >
-                      <SubscriberKindRadioIndicator selected={isSelected} />
-                      <span className="text-[14px] font-medium">{SUBSCRIBER_KIND_LABELS[kind]}</span>
-                    </button>
-                  );
-                })}
-              </div>
+                    isAgent
+                      ? fetchAgentMembershipsForSelect(businessCode, page, SUBSCRIBER_PAGE_SIZE, search)
+                      : fetchOrganizationMembershipsForSelect(businessCode, page, SUBSCRIBER_PAGE_SIZE, search)
+                  ).then(toPagedResult);
+                }}
+              />
 
               <div>
-                <label
-                  className="mb-1 block text-[13px] text-[#686868]"
-                  htmlFor="select-subscriber"
-                >
-                  Select Subscriber
-                </label>
-                <div className="space-y-2">
-                  <button
-                    type="button"
-                    onClick={() => setIsSubscriberListOpen((prev) => !prev)}
-                    disabled={subscriberKind == null}
-                    className={`flex w-full items-center justify-between rounded-[10px] border border-[#e4e4e6] bg-white px-3 py-2.5 text-left text-[14px] text-[#1e1e1e] ${subscriberKind == null ? 'cursor-not-allowed opacity-60' : ''}`}
-                  >
-                    <span>{selectedSubscriberUserId ? selectedSubscriberName : 'Select subscriber'}</span>
-                    <span className="text-[12px] text-[#686868]">{isSubscriberListOpen ? '▲' : '▼'}</span>
-                  </button>
+                <SearchableSelect
+                  mode="static"
+                  label="Select Financing Package"
+                  value={selectedPackageId > 0 ? String(selectedPackageId) : null}
+                  onChange={(val) => setSelectedPackageId(val === '' ? 0 : Number(val))}
+                  options={filteredPackages.map((pkg) => ({
+                    value: String(pkg.id),
+                    label: pkg.name,
+                  }))}
+                  disabled={subscriberKind == null || packagesLoading}
+                  placeholder={packagesLoading ? 'Loading packages…' : 'Select'}
+                  emptyText="No compatible active packages found."
+                />
 
-                  {isSubscriberListOpen ? (
-                    <div
-                      className="max-h-60 overflow-y-auto rounded-[10px] border border-[#e4e4e6] bg-white"
-                      onScroll={handleSubscriberListScroll}
-                    >
-                      {subscribersLoading && subscribers.length === 0 ? (
-                        <div className="flex items-center gap-2 px-3 py-3 text-[13px] text-[#686868]">
-                          <Loader2 className="h-4 w-4 animate-spin" />
-                          Loading subscribers...
-                        </div>
-                      ) : null}
-
-                      {!subscribersLoading && subscribers.length === 0 && subscriberKind != null ? (
-                        <div className="px-3 py-3 text-[13px] text-[#9ca3af]">
-                          No {subscriberKind === 'farmer' ? 'farmers' : 'memberships'} found.
-                        </div>
-                      ) : null}
-
-                      {subscriberOptions.map((option) => {
-                        const isSelected = option.value === selectedSubscriberUserId;
-                        return (
-                          <button
-                            key={option.value}
-                            type="button"
-                            onClick={() => {
-                              setSelectedSubscriberUserId(option.value);
-                              setIsSubscriberListOpen(false);
-                            }}
-                            className={`flex w-full items-center justify-between px-3 py-2.5 text-left text-[13px] transition-colors ${isSelected
-                              ? 'bg-[#ecfdf5] text-[#059669]'
-                              : 'text-[#1e1e1e] hover:bg-[#fafafa]'
-                              }`}
-                          >
-                            <span>{option.label}</span>
-                            {isSelected ? <span className="text-[12px]">Selected</span> : null}
-                          </button>
-                        );
-                      })}
-
-                      {subscribersLoadingMore ? (
-                        <div className="flex items-center justify-center gap-2 px-3 py-3 text-[13px] text-[#686868]">
-                          <Loader2 className="h-4 w-4 animate-spin" />
-                          Loading more...
-                        </div>
-                      ) : null}
-
-                      {!subscribersLoading && !subscribersLoadingMore && !subscribersHasMore && subscribers.length > 0 ? (
-                        <div className="px-3 py-2 text-[12px] text-[#9ca3af]">End of list</div>
-                      ) : null}
-                    </div>
-                  ) : null}
-                </div>
-              </div>
-
-              <div>
-                <label className="mb-1 block text-[13px] text-[#686868]" htmlFor="select-package">
-                  Select Financing Package
-                </label>
-                {packagesLoading ? (
-                  <div className="flex items-center gap-2 text-[13px] text-[#686868]">
-                    <Loader2 className="h-4 w-4 animate-spin" />
-                    Loading packages...
-                  </div>
-                ) : (
-                  <select
-                    id="select-package"
-                    value={selectedPackageId > 0 ? String(selectedPackageId) : ''}
-                    onChange={(event) => {
-                      setSelectedPackageId(
-                        event.target.value === '' ? 0 : Number(event.target.value),
-                      );
-                    }}
-                    disabled={subscriberKind == null}
-                    className={`${FIELD_SELECT_CLASS} ${selectedPackageId <= 0 ? 'text-[#9ca3af]' : ''
-                      }`}
-                  >
-                    <option value="">Select</option>
-                    {filteredPackages.map((pkg) => (
-                      <option key={pkg.id} value={pkg.id} className="text-[#1e1e1e]">
-                        {pkg.name}
-                      </option>
-                    ))}
-                  </select>
-                )}
-                {subscriberKind != null &&
-                  !packagesLoading &&
-                  filteredPackages.length === 0 ? (
+                {subscriberKind != null && !packagesLoading && filteredPackages.length === 0 ? (
                   <p className="mt-1 text-[12px] text-[#9ca3af]">
                     No compatible active packages found.
                   </p>
@@ -565,12 +551,19 @@ const AddSubscriberDrawer: React.FC<AddSubscriberDrawerProps> = ({
         <div className="flex gap-3 px-6 pt-6">
           <button
             type="button"
-            onClick={handleClose}
+            onClick={() => {
+              if (step === 'summary') {
+                setStep('form');
+              } else {
+                handleClose();
+              }
+            }}
             disabled={isSubmitting || detailLoading}
             className={OUTLINE_BUTTON_CLASS}
           >
-            Cancel
+            {step === 'summary' ? 'Back' : 'Cancel'}
           </button>
+
           {step === 'form' ? (
             <button
               type="button"

@@ -7,7 +7,7 @@ import {
 } from "../admin/agents/types";
 import { ApiResponse } from "../admin/warehouses/types";
 
-import { CreateWalletPayload, FarmerCredit, FarmerDetailDto, GetInputFinancingCategoriesResponse, InitiateTopUpResponse, NINVerificationResponse, NameEnquiryResponse, NinValidationResult, UserProfileResponse, WalletProviderResponse, WalletTransactionsResponse, WalletsResponse, ProfileVerificationResponse, WalletWithdrawData } from "./type";
+import { CreateWalletPayload, FarmerCredit, FarmerDetailDto, GetInputFinancingCategoriesResponse, InitiateTopUpResponse, NINVerificationResponse, NameEnquiryResponse, NinValidationResult, UserProfileResponse, WalletProviderResponse, WalletTransactionsResponse, WalletsResponse, ProfileVerificationResponse, WalletWithdrawData, ValidatePinPayload, ValidatePinResult, WalletPinResetOtpResult, UpdatePinPayload, VerifyPinResetOtpPayload } from "./type";
 
 import { API } from "@/config";
 const resolveEnv = (env?: string) => env ?? (import.meta.env.VITE_DEMO as string | undefined) ?? '';
@@ -435,6 +435,85 @@ export const sharedApis = {
       )}&env=${encodeURIComponent(env)}&walletProviderCode=${encodeURIComponent(
         params.walletProviderCode
       )}`
+    );
+    return response.data;
+  },
+
+  // 1. Validate Current Wallet PIN
+  validateWalletPin: async ({
+    businessCode,
+    env = resolveEnv(),
+    userId,
+    payload,
+  }: {
+    businessCode: string;
+    env?: string;
+    userId?: string;
+    payload: ValidatePinPayload;
+  }) => {
+    const userQuery = userId ? `&UserId=${encodeURIComponent(userId)}` : '';
+    const response = await API.post<ApiResponse<ValidatePinResult>>(
+      `/api/v2/wallet/validate-pin?businessCode=${encodeURIComponent(businessCode)}&env=${env}${userQuery}`,
+      payload
+    );
+    return response.data;
+  },
+
+  // 2. Send Wallet PIN Reset OTP
+  sendPinResetOtp: async ({
+    businessCode,
+    env = resolveEnv(),
+    userId,
+    channel
+  }: {
+    businessCode: string;
+    env?: string;
+    userId?: string;
+    channel: 'EMAIL' | 'SMS';
+  }) => {
+    const userQuery = userId ? `&UserId=${encodeURIComponent(userId)}` : '';
+    const response = await API.post<ApiResponse<WalletPinResetOtpResult>>(
+      `/api/v2/wallet/send-pin-reset-otp?businessCode=${encodeURIComponent(businessCode)}&env=${env}${userQuery}&channel=${channel}`,
+    );
+    return response.data;
+  },
+
+  // 3. Update Wallet PIN (using validation or reset token)
+  updateWalletPin: async ({
+    businessCode,
+    env = resolveEnv(),
+    userId,
+    payload,
+  }: {
+    businessCode: string;
+    env?: string;
+    userId?: string;
+    payload: UpdatePinPayload;
+  }) => {
+    const userQuery = userId ? `&UserId=${encodeURIComponent(userId)}` : '';
+    const response = await API.post<ApiResponse<boolean>>(
+      `/api/v2/wallet/update-pin?businessCode=${encodeURIComponent(businessCode)}&env=${env}${userQuery}`,
+      payload
+    );
+    return response.data;
+  },
+
+  // 4. Verify Wallet PIN Reset OTP
+  verifyPinResetOtp: async ({
+    businessCode,
+    env = resolveEnv(),
+    userId,
+    payload,
+  }: {
+    businessCode: string;
+    env?: string;
+    userId?: string;
+    payload: VerifyPinResetOtpPayload;
+  }) => {
+    const userQuery = userId ? `&UserId=${encodeURIComponent(userId)}` : '';
+    const response = await API.post<ApiResponse<ValidatePinResult>>(
+      `/api/v2/wallet/verify-pin-reset-otp?businessCode=${encodeURIComponent(businessCode)}&env=${env}${userQuery}`,
+      payload
     );
     return response.data;
   },
