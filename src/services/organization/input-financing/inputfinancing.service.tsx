@@ -100,7 +100,7 @@ export const addSubscriberToInputFinancing = async (params: InputFinancingScoped
     return response.data;
 }
 
-export const getSubscribersForInputFinancing = async (params: InputFinancingScopedParams & { viewType: SubscriberType, pageNumber?: number, pageSize?: number }) => {
+export const getSubscribersForInputFinancing = async (params: InputFinancingScopedParams & { viewType: SubscriberType, pageNumber?: number, pageSize?: number, activeRole?: string }) => {
     const searchParams = new URLSearchParams({
         businessCode: params.businessCode,
         viewType: String(params.viewType),
@@ -111,6 +111,9 @@ export const getSubscribersForInputFinancing = async (params: InputFinancingScop
     }
     if (params.pageSize != null) {
         searchParams.set('pageSize', String(params.pageSize));
+    }
+    if (params.activeRole != null) {
+        searchParams.set('currentLoggedInUserRole', String(params.activeRole));
     }
     const response = await API.get<GetSubscribersForInputFinancingResponse>(`/api/v2/input-financing/get-subscribers?${searchParams.toString()}`);
     return response.data;
