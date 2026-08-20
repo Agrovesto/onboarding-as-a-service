@@ -641,6 +641,37 @@ export const Inventory_By_Category_Icon = () => {
     )
 }
 
+/** Modal header icon for adding product inputs to a financing package. */
+export const Add_Product_Input_Icon = () => {
+    return (
+        <svg width="71" height="71" viewBox="0 0 71 71" fill="none" xmlns="http://www.w3.org/2000/svg">
+            <g filter="url(#filter0_dd_add_product_input)">
+                <rect x="7.53223" y="7.5332" width="55" height="55" rx="16" fill="white" />
+                <rect x="8.03223" y="8.0332" width="54" height="54" rx="15.5" stroke="#008F62" />
+                <path d="M34.0322 45.2582V36.1082L26.0322 31.4832V39.5082C26.0322 39.8749 26.1197 40.2082 26.2947 40.5082C26.4697 40.8082 26.7156 41.0499 27.0322 41.2332L34.0322 45.2582ZM36.0322 45.2582L43.0322 41.2332C43.3489 41.0499 43.5947 40.8082 43.7697 40.5082C43.9447 40.2082 44.0322 39.8749 44.0322 39.5082V31.4832L36.0322 36.1082V45.2582ZM40.0072 31.5082L42.9572 29.7832L36.0322 25.8082C35.7156 25.6249 35.3822 25.5332 35.0322 25.5332C34.6822 25.5332 34.3489 25.6249 34.0322 25.8082L32.0572 26.9332L40.0072 31.5082ZM35.0322 34.3832L38.0072 32.6832L30.0822 28.0832L27.0822 29.8082L35.0322 34.3832Z" fill="#059669" />
+            </g>
+            <defs>
+                <filter id="filter0_dd_add_product_input" x="-0.000108719" y="0.000867844" width="70.0647" height="70.0647" filterUnits="userSpaceOnUse" colorInterpolationFilters="sRGB">
+                    <feFlood floodOpacity="0" result="BackgroundImageFix" />
+                    <feColorMatrix in="SourceAlpha" type="matrix" values="0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 127 0" result="hardAlpha" />
+                    <feMorphology radius="7.53234" operator="dilate" in="SourceAlpha" result="effect1_dropShadow_add_product_input" />
+                    <feOffset />
+                    <feComposite in2="hardAlpha" operator="out" />
+                    <feColorMatrix type="matrix" values="0 0 0 0 0.133333 0 0 0 0 1 0 0 0 0 0.725556 0 0 0 0.05 0" />
+                    <feBlend mode="normal" in2="BackgroundImageFix" result="effect1_dropShadow_add_product_input" />
+                    <feColorMatrix in="SourceAlpha" type="matrix" values="0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 127 0" result="hardAlpha" />
+                    <feOffset />
+                    <feGaussianBlur stdDeviation="2" />
+                    <feComposite in2="hardAlpha" operator="out" />
+                    <feColorMatrix type="matrix" values="0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0.1 0" />
+                    <feBlend mode="normal" in2="effect1_dropShadow_add_product_input" result="effect2_dropShadow_add_product_input" />
+                    <feBlend mode="normal" in="SourceGraphic" in2="effect2_dropShadow_add_product_input" result="shape" />
+                </filter>
+            </defs>
+        </svg>
+    );
+};
+
 export const Add_Warehouse_Icon = () => {
     return (
         <svg width="71" height="71" viewBox="0 0 71 71" fill="none" xmlns="http://www.w3.org/2000/svg">

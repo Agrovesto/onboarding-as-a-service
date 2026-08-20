@@ -1,4 +1,4 @@
-import { Ban, Loader2, SquarePen } from 'lucide-react';
+import { Ban, Loader2 } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import toast from 'react-hot-toast';
 import { Link, useNavigate, useParams } from 'react-router-dom';
@@ -34,9 +34,6 @@ const DETAIL_TABS: { id: PackageDetailTab; label: string }[] = [
 
 const deactivateBtn =
   'inline-flex items-center justify-center gap-2 rounded-[12px] border border-[#E5E5E5] bg-white px-4 py-2 text-[13px] font-medium text-[#FF383C] hover:bg-[#fef2f2]';
-
-const editBtn =
-  'inline-flex items-center justify-center gap-2 rounded-[12px] border border-[#E5E5E5] bg-white px-4 py-2 text-[13px] font-medium text-[#686868] hover:bg-[#f6f6f6]';
 
 /**
  * Package detail page for Input Financing package configuration.
@@ -116,9 +113,22 @@ const InputFinancingPackageDetailPage: React.FC = () => {
     if (detail == null) return null;
     switch (activeTab) {
       case 'financial-structure':
-        return <FinancialStructureTab detail={detail} />;
+        return (
+          <FinancialStructureTab
+            detail={detail}
+            packageId={packageId}
+            onRefresh={() => void loadDetail()}
+            onReconfigure={() => setIsEditOpen(true)}
+          />
+        );
       case 'repayment-breakdown':
-        return <RepaymentBreakdownTab />;
+        return (
+          <RepaymentBreakdownTab
+            packageId={packageId}
+            repaymentBreakdown={detail.repaymentBreakdown}
+            onRefresh={() => void loadDetail()}
+          />
+        );
       case 'package-inputs':
         return (
           <PackageInputsTab
@@ -153,7 +163,7 @@ const InputFinancingPackageDetailPage: React.FC = () => {
 
   return (
     <div className="mb-20 w-full lg:mb-0">
-      <div className="border-b border-[#e4e4e6] pt-4">
+      <div className=" pt-4">
         <div className="mb-3 flex flex-wrap items-center gap-2 border-b border-[#e4e4e6] px-4 pb-4 text-[14px]">
           <Link to="/organization/input-financing" className="text-[#686868] hover:text-[#059669]">
             Package Configuration
@@ -163,7 +173,7 @@ const InputFinancingPackageDetailPage: React.FC = () => {
         </div>
       </div>
 
-      <div className="p-4">
+      <div className="">
         {loading && (
           <div className="flex items-center justify-center gap-2 py-20 text-[14px] text-[#686868]">
             <Loader2 className="h-6 w-6 animate-spin" />
@@ -179,7 +189,7 @@ const InputFinancingPackageDetailPage: React.FC = () => {
 
         {!loading && !error && detail && (
           <div className="flex flex-col gap-4">
-            <section className="rounded-[16px] border border-[#efeff3] bg-white shadow-[0px_1px_2px_0px_rgba(229,229,229,0.38)]">
+            <section className="m-4 rounded-[16px] border border-[#efeff3] bg-white shadow-[0px_1px_2px_0px_rgba(229,229,229,0.38)]">
               <div className="flex flex-wrap items-start justify-between gap-4 px-[24px] py-[20px]">
                 <div className="flex flex-col gap-4 sm:flex-row sm:items-start">
                   <div className="flex items-center lg:justify-center">
@@ -208,14 +218,6 @@ const InputFinancingPackageDetailPage: React.FC = () => {
                       Deactivate
                     </button>
                   )}
-                  <button
-                    type="button"
-                    className={editBtn}
-                    onClick={() => setIsEditOpen(true)}
-                  >
-                    <SquarePen className="h-4 w-4" />
-                    Edit
-                  </button>
                 </div>
               </div>
 
@@ -249,8 +251,8 @@ const InputFinancingPackageDetailPage: React.FC = () => {
               </div>
             </section>
 
-            <section className="rounded-[16px] border border-[#efeff3] bg-white">
-              <div className="px-4 pt-4">
+            <section className=" bg-white">
+              <div className=" pt-4">
                 <InputFinancingTabBar
                   items={DETAIL_TABS}
                   activeTab={activeTab}

@@ -1,28 +1,20 @@
 import {
+  isValidCommitmentType,
+  mapCommitmentValueToApi,
+  resolveCommitmentTypeForApi,
+} from './commitmentTypeHelpers';
+import {
   computeBasePackageValue,
   computeTotalFinancingValue,
   mapStructureToPackageStructure,
   parsePackageNumericValue,
+  resolveInputTargetValue,
   type CreatePackageFormState,
 } from './createPackageTypes';
 
-import type { CreatePackagePayload } from '@/services/organization/input-financing/inputfinancing.service.types';
-import { AdditionalCostType, CommitmentType } from '@/utils/functions/Enums';
 
-/**
- * Converts UI commitment value to API format based on commitment type.
- *
- * @param commitmentType - CommitmentType enum value
- * @param rawValue - User-entered commitment value
- * @returns API-ready commitment value
- */
-function mapCommitmentValue(commitmentType: number, rawValue: string): number {
-  const parsed = parsePackageNumericValue(rawValue);
-  if (commitmentType === Number(CommitmentType.PERCENTAGE_OF_TOTAL_VALUE)) {
-    return parsed / 100;
-  }
-  return parsed;
-}
+import { mapDateOnlyToIsoDateTime } from '@/features/shared/InputFinancing/utils/inputFinancingHelpers';
+import type { CreatePackagePayload } from '@/services/organization/input-financing/inputfinancing.service.types';
 
 /**
  * Builds the create-package API payload from wizard form state.
@@ -47,34 +39,42 @@ export function buildCreatePackagePayload(form: CreatePackageFormState): CreateP
     form.additionalCostsEnabled && form.additionalCosts.length > 0
       ? form.additionalCosts.map((cost) => ({
           name: cost.name.trim(),
-          description: '',
+          description: cost.description.trim(),
           amount: parsePackageNumericValue(cost.amount),
-          type: AdditionalCostType.OTHER,
         }))
       : [];
+
+  const { repaymentRequired } = form;
+  const commitmentType = resolveCommitmentTypeForApi(
+    form.commitmentRequired,
+    form.commitmentType,
+  );
 
   return {
     name: form.name.trim(),
     inputFinancingCategoryId: form.inputFinancingCategoryId,
     subScriptionType: form.subScriptionType,
-    inputTarget: form.inputTarget.trim(),
+    inputTarget: resolveInputTargetValue(form),
     inputSeason: form.inputSeason.trim(),
     packageStructure: mapStructureToPackageStructure(form.structure),
     inputPackageItems,
-    additionalCosts,
     totalPackageValue: basePackageValue,
     commitmentRequired: form.commitmentRequired,
-    commitmentType: form.commitmentRequired ? form.commitmentType : 0,
-    commitmentValue: form.commitmentRequired
-      ? mapCommitmentValue(form.commitmentType, form.commitmentValue)
+    repaymentRequired,
+    commitmentType,
+    commitmentValue: isValidCommitmentType(commitmentType)
+      ? mapCommitmentValueToApi(commitmentType, form.commitmentValue)
       : 0,
-    paybackWalletId: form.paybackWalletId,
-    repaymentRequired: form.repaymentRequired,
-    repaymentValue: parsePackageNumericValue(form.repaymentValue),
-    repaymentModel: form.repaymentModel,
-    repaymentFrequency: form.repaymentFrequency,
+    paybackWalletId: repaymentRequired ? form.paybackWalletId : 0,
+    repaymentFrequency: repaymentRequired ? form.repaymentFrequency : 0,
+    repaymentDuration: repaymentRequired ? form.repaymentDuration : 0,
+    repaymentGracePeriod: repaymentRequired
+      ? mapDateOnlyToIsoDateTime(form.gracePeriod)
+      : '',
+    repaymentModel: repaymentRequired ? form.repaymentModel : 0,
+    repaymentValue: repaymentRequired ? parsePackageNumericValue(form.repaymentValue) : 0,
     riskCategory: form.riskCategory,
-    currency: 'NGN',
+    additionalCosts,
     totalFinancingValue,
   };
 }

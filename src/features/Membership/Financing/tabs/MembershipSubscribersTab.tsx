@@ -257,7 +257,6 @@ const MembershipSubscribersTab: React.FC<MembershipSubscribersTabProps> = ({
 
           return getSubscriberListCellValue(column.id, row, {
             serialNumber,
-            statusLabel,
           });
         },
       }));

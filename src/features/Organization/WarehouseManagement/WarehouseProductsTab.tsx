@@ -1,9 +1,17 @@
 import { Menu, Transition } from '@headlessui/react';
-import { Eye, Loader2, MoreHorizontal } from 'lucide-react';
-import { Fragment, useCallback, useEffect, useMemo, useState } from 'react';
+import { Eye, MoreHorizontal } from 'lucide-react';
+import {
+  Fragment,
+  useCallback,
+  useEffect,
+  useMemo,
+  useState,
+  type ReactElement,
+} from 'react';
 
-import TablePagination from '@/components/ui/TablePagination';
+import AppTable, { type AppTableColumn } from '@/components/ui/AppTable';
 import { getProducts } from '@/services/organization';
+import { getApiErrorMessage } from '@/utils/getApiErrorMessage';
 import {
   mapApiProductToTableRow,
   type ProductCatalogTableRow,
@@ -23,6 +31,80 @@ export interface WarehouseProductsTabProps {
 }
 
 const PAGE_SIZE = 10;
+
+/**
+ * Renders the active/inactive status pill for a product catalog row.
+ *
+ * @param status - Product catalog status value.
+ * @returns Status badge element.
+ */
+const ProductStatusBadge = ({
+  status,
+}: {
+  status: ProductCatalogTableRow['status'];
+}): ReactElement => (
+  <span
+    className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-[12px] font-medium ${status === 'active'
+      ? 'border-[#efeff3] bg-[#fafafa] text-[#059669]'
+      : 'border-[#efeff3] bg-[#fafafa] text-[#6b7280]'
+      }`}
+  >
+    <span
+      className={`h-1.5 w-1.5 rounded-full ${status === 'active' ? 'bg-[#059669]' : 'bg-[#9ca3af]'
+        }`}
+    />
+    {status === 'active' ? 'Active' : 'Inactive'}
+  </span>
+);
+
+/**
+ * Row action menu for viewing product details.
+ *
+ * @param productId - Product id to open.
+ * @param onViewProduct - Callback invoked when View details is clicked.
+ * @returns Action menu element.
+ */
+const ProductRowActions = ({
+  productId,
+  onViewProduct,
+}: {
+  productId: number;
+  onViewProduct: (productId: number) => void;
+}): ReactElement => (
+  <Menu as="div" className="relative inline-block text-left">
+    <Menu.Button
+      type="button"
+      className="flex h-9 w-9 items-center justify-center rounded-[10px] border border-[#e4e4e6] text-[#686868] hover:bg-[#f6f6f6]"
+      aria-label="Row actions"
+    >
+      <MoreHorizontal className="h-4 w-4" />
+    </Menu.Button>
+    <Transition
+      as={Fragment}
+      enter="transition ease-out duration-100"
+      enterFrom="transform opacity-0 scale-95"
+      enterTo="transform opacity-100 scale-100"
+      leave="transition ease-in duration-75"
+      leaveFrom="transform opacity-100 scale-100"
+      leaveTo="transform opacity-0 scale-95"
+    >
+      <Menu.Items className="absolute right-0 z-20 mt-1 w-[120px] origin-top-right rounded-[12px] border border-[#e8e8e8] bg-white py-1 shadow-lg focus:outline-none">
+        <Menu.Item>
+          {({ focus }) => (
+            <button
+              type="button"
+              onClick={() => onViewProduct(productId)}
+              className={`flex w-fit items-center gap-2 px-3 py-2 text-left text-[13px] text-[#686868] ${focus ? 'bg-[#f6f6f6]' : ''
+                }`}
+            >
+              <Eye className="h-4 w-4" /> View details
+            </button>
+          )}
+        </Menu.Item>
+      </Menu.Items>
+    </Transition>
+  </Menu>
+);
 
 const WarehouseProductsTab = ({
   businessCode,
@@ -82,12 +164,12 @@ const WarehouseProductsTab = ({
     } catch (e) {
       console.error('getProducts failed', e);
       setRows([]);
-      setError('Unable to load products.');
+      setError(getApiErrorMessage(e, 'Unable to load products.'));
       setTotalPages(1);
     } finally {
       setLoading(false);
     }
-  }, [businessCode, pageNumber]);
+  }, [businessCode, pageNumber, onAvailableSeasonsDiscovered]);
 
   useEffect(() => {
     void loadProducts();
@@ -112,126 +194,84 @@ const WarehouseProductsTab = ({
     });
   }, [rows, productCategory, productStatus, productSeason]);
 
-  if (loading && rows.length === 0) {
-    return (
-      <div className="flex items-center justify-center gap-2 rounded-[14px] border border-[#e4e4e6] bg-white py-20 text-[14px] text-[#686868]">
-        <Loader2 className="h-6 w-6 animate-spin" />
-        Loading products…
-      </div>
-    );
-  }
-
-  if (error && rows.length === 0) {
-    return (
-      <div className="rounded-[12px] border border-[#fecaca] bg-[#fef2f2] px-4 py-3 text-[13px] text-[#b91c1c]">
-        {error}
-      </div>
-    );
-  }
+  const columns = useMemo((): AppTableColumn<ProductCatalogTableRow>[] => {
+    return [
+      {
+        key: 'productName',
+        header: 'Product Name',
+        cellClassName: 'max-w-[140px] truncate text-[#1e1e1e]',
+        render: (row) => row.productName,
+      },
+      {
+        key: 'sku',
+        header: 'SKU',
+        cellClassName: 'max-w-[120px] truncate',
+        render: (row) => row.sku,
+      },
+      {
+        key: 'category',
+        header: 'Category',
+        render: (row) => row.category,
+      },
+      {
+        key: 'unitType',
+        header: 'Unit Type',
+        render: (row) => row.unitType,
+      },
+      {
+        key: 'seasonTag',
+        header: 'Season Tag',
+        render: (row) => row.seasonTag,
+      },
+      {
+        key: 'dateCreated',
+        header: 'Date Created',
+        render: (row) => row.dateCreated,
+      },
+      {
+        key: 'status',
+        header: 'Status',
+        render: (row) => <ProductStatusBadge status={row.status} />,
+      },
+      {
+        key: 'action',
+        header: 'Action',
+        render: (row) => (
+          <ProductRowActions productId={row.id} onViewProduct={onViewProduct} />
+        ),
+      },
+    ];
+  }, [onViewProduct]);
 
   return (
-    <div className="rounded-[14px] border border-[#e4e4e6] bg-white">
-      <div className="overflow-x-auto">
-        <table className="min-w-full">
-          <thead className="bg-[#fafafa]">
-            <tr>
-              <th className="px-4 py-3 text-left text-[12px] font-medium text-[#686868]">S/n</th>
-              <th className="px-4 py-3 text-left text-[12px] font-medium text-[#686868]">Product Name</th>
-              <th className="px-4 py-3 text-left text-[12px] font-medium text-[#686868]">SKU</th>
-              <th className="px-4 py-3 text-left text-[12px] font-medium text-[#686868]">Category</th>
-              <th className="px-4 py-3 text-left text-[12px] font-medium text-[#686868]">Unit Type</th>
-              <th className="px-4 py-3 text-left text-[12px] font-medium text-[#686868]">Season Tag</th>
-              <th className="px-4 py-3 text-left text-[12px] font-medium text-[#686868]">Date Created</th>
-              <th className="px-4 py-3 text-left text-[12px] font-medium text-[#686868]">Status</th>
-              <th className="px-4 py-3 text-left text-[12px] font-medium text-[#686868]">Action</th>
-            </tr>
-          </thead>
-          <tbody className="divide-y divide-[#efeff3]">
-            {filteredRows.length === 0 && (
-              <tr>
-                <td className="px-4 py-12 text-center text-[13px] text-[#686868]" colSpan={9}>
-                  No products match your filters.
-                </td>
-              </tr>
-            )}
-            {filteredRows.map((row, index) => (
-              <tr key={row.id} className="hover:bg-[#fafafa]">
-                <td className="px-4 py-3 text-[13px] text-[#686868]">
-                  {(pageNumber - 1) * PAGE_SIZE + index + 1}
-                </td>
-                <td className="max-w-[140px] truncate px-4 py-3 text-[13px] text-[#1e1e1e]">{row.productName}</td>
-                <td className="max-w-[120px] truncate px-4 py-3 text-[13px] text-[#686868]">{row.sku}</td>
-                <td className="px-4 py-3 text-[13px] text-[#686868]">{row.category}</td>
-                <td className="px-4 py-3 text-[13px] text-[#686868]">{row.unitType}</td>
-                <td className="px-4 py-3 text-[13px] text-[#686868]">{row.seasonTag}</td>
-                <td className="px-4 py-3 text-[13px] text-[#686868]">{row.dateCreated}</td>
-                <td className="px-4 py-3 text-[13px]">
-                  <span
-                    className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-[12px] font-medium ${row.status === 'active'
-                      ? 'border-[#efeff3] bg-[#fafafa] text-[#059669]'
-                      : 'border-[#efeff3] bg-[#fafafa] text-[#6b7280]'
-                      }`}
-                  >
-                    <span
-                      className={`h-1.5 w-1.5 rounded-full ${row.status === 'active' ? 'bg-[#059669]' : 'bg-[#9ca3af]'
-                        }`}
-                    />
-                    {row.status === 'active' ? 'Active' : 'Inactive'}
-                  </span>
-                </td>
-                <td className="px-4 py-3">
-                  <Menu as="div" className="relative inline-block text-left">
-                    <Menu.Button
-                      type="button"
-                      className="flex h-9 w-9 items-center justify-center rounded-[10px] border border-[#e4e4e6] text-[#686868] hover:bg-[#f6f6f6]"
-                      aria-label="Row actions"
-                    >
-                      <MoreHorizontal className="h-4 w-4" />
-                    </Menu.Button>
-                    <Transition
-                      as={Fragment}
-                      enter="transition ease-out duration-100"
-                      enterFrom="transform opacity-0 scale-95"
-                      enterTo="transform opacity-100 scale-100"
-                      leave="transition ease-in duration-75"
-                      leaveFrom="transform opacity-100 scale-100"
-                      leaveTo="transform opacity-0 scale-95"
-                    >
-                      <Menu.Items className="absolute right-0 z-20 mt-1 w-[120px] origin-top-right rounded-[12px] border border-[#e8e8e8] bg-white py-1 shadow-lg focus:outline-none">
-                        <Menu.Item>
-                          {({ focus }) => (
-                            <button
-                              type="button"
-                              onClick={() => onViewProduct(row.id)}
-                              className={`flex w-fit items-center gap-2 px-3 py-2 text-left text-[13px] text-[#686868] ${focus ? 'bg-[#f6f6f6]' : ''
-                                }`}
-                            >
-                              <Eye className="h-4 w-4" /> View details
-                            </button>
-                          )}
-                        </Menu.Item>
-                      </Menu.Items>
-                    </Transition>
-                  </Menu>
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
 
-      {(filteredRows.length > 0 || pageNumber > 1) && (
-        <TablePagination
-          pageNumber={pageNumber}
-          totalPages={totalPages}
-          onPageChange={setPageNumber}
-          variant="numbered"
-          showEllipsis={false}
-          disabled={loading}
-          hideWhenSinglePage={false}
-          className="border-t border-[#efeff3] px-4 py-4"
-        />
-      )}
+    <div className="overflow-x-auto">
+      <AppTable<ProductCatalogTableRow>
+        columns={columns}
+        data={error ? [] : filteredRows}
+        rowKey={(row) => row.id}
+        isLoading={loading}
+        loadingMessage="Loading products..."
+        emptyMessage={
+          error ? (
+            <span className="text-[#D14343]">{error}</span>
+          ) : (
+            'No products match your filters.'
+          )
+        }
+        showSerialNumber
+        serialNumberOffset={(pageNumber - 1) * PAGE_SIZE}
+        pagination={{
+          pageNumber,
+          totalPages,
+          onPageChange: setPageNumber,
+          variant: 'numbered',
+          showEllipsis: false,
+          disabled: loading,
+          hideWhenSinglePage: false,
+          className: 'border-t border-[#efeff3] px-4 py-4',
+        }}
+      />
     </div>
   );
 };

@@ -24,10 +24,10 @@ export interface StepInputStructureProps {
 }
 
 const FIELD_SELECT_CLASS =
-  'w-full appearance-none rounded-[10px] border border-[#e4e4e6] bg-white px-3 py-2 text-[14px] text-[#1e1e1e] outline-none focus:border-[#059669]';
+  'w-full appearance-none rounded-[12px] border border-[#e4e4e6] bg-white px-4 py-4 text-[13px] text-[#1e1e1e] shadow-[0px_1px_2px_0px_rgba(229,229,229,0.38)] outline-none focus:border-[#059669]';
 
 const FIELD_INPUT_CLASS =
-  'w-full rounded-[10px] border border-[#e4e4e6] bg-white px-3 py-2 text-[14px] text-[#1e1e1e] outline-none focus:border-[#059669]';
+  'w-full rounded-[12px] border border-[#e4e4e6] bg-white px-4 py-4 text-[13px] text-[#1e1e1e] shadow-[0px_1px_2px_0px_rgba(229,229,229,0.38)] outline-none focus:border-[#059669]';
 
 /**
  * Generates a unique id for new input item rows.
@@ -38,6 +38,7 @@ function createInputItemId(): string {
 
 /**
  * Step 2 — define input structure (physical products or monetary amount).
+ * Layout matches Figma node 1574:57917.
  */
 const StepInputStructure: React.FC<StepInputStructureProps> = ({
   structure,
@@ -60,11 +61,16 @@ const StepInputStructure: React.FC<StepInputStructureProps> = ({
     [products, inputItems],
   );
 
-  const handleAddProduct = (): void => {
-    if (!selectedProductId || selectedProductId <= 0) {
+  /**
+   * Adds a product to the package items list and expands it for editing.
+   *
+   * @param productId - Organization product id to add
+   */
+  const handleAddProduct = (productId: number): void => {
+    if (!productId || productId <= 0) {
       return;
     }
-    const product = products.find((row) => row.id === selectedProductId);
+    const product = products.find((row) => row.id === productId);
     if (product == null) {
       return;
     }
@@ -77,7 +83,11 @@ const StepInputStructure: React.FC<StepInputStructureProps> = ({
       unitCost: '',
       isExpanded: true,
     };
-    onInputItemsChange([...inputItems, newItem]);
+    const collapsedExisting = inputItems.map((item) => ({
+      ...item,
+      isExpanded: false,
+    }));
+    onInputItemsChange([...collapsedExisting, newItem]);
     onSelectedProductIdChange(0);
   };
 
@@ -105,19 +115,19 @@ const StepInputStructure: React.FC<StepInputStructureProps> = ({
   return (
     <div className="space-y-4">
       <div>
-        <div className="mb-2 w-fit rounded-[48px] border border-[#E4E4E6] bg-white px-3 py-1 text-[11px] font-medium uppercase tracking-wide text-[#9ca3af]">
+        <div className="mb-2 w-fit rounded-[48px] border border-[#E5E5E5] bg-white px-3 py-1.5 text-[13px] font-medium text-[#686868]">
           Step 2 of 3
         </div>
         <h3 className="text-[16px] font-semibold text-[#1e1e1e]">Input Structure</h3>
       </div>
 
-      <div className="flex rounded-[12px] border border-[#E9E9E9] bg-[#f7f7f7] p-1">
+      <div className="flex gap-2 rounded-[12px] border border-[#E9E9E9] bg-[#f7f7f7] p-1">
         <button
           type="button"
           onClick={() => onStructureChange('physical')}
-          className={`flex-1 rounded-[10px] px-4 py-2 text-[14px] font-medium ${
+          className={`flex-1 rounded-[10px] px-2 py-2 text-[13px] ${
             structure === 'physical'
-              ? 'bg-white text-[#1e1e1e] shadow-sm'
+              ? 'border border-[#ececf0] bg-white text-[#1e1e1e]'
               : 'text-[#686868]'
           }`}
         >
@@ -126,9 +136,9 @@ const StepInputStructure: React.FC<StepInputStructureProps> = ({
         <button
           type="button"
           onClick={() => onStructureChange('monetary')}
-          className={`flex-1 rounded-[10px] px-4 py-2 text-[14px] font-medium ${
+          className={`flex-1 rounded-[10px] px-2 py-2 text-[13px] ${
             structure === 'monetary'
-              ? 'bg-white text-[#1e1e1e] shadow-sm'
+              ? 'border border-[#ececf0] bg-white text-[#1e1e1e]'
               : 'text-[#686868]'
           }`}
         >
@@ -138,7 +148,7 @@ const StepInputStructure: React.FC<StepInputStructureProps> = ({
 
       {structure === 'monetary' ? (
         <div>
-          <label className="mb-1 block text-[13px] text-[#686868]" htmlFor="monetary-amount">
+          <label className="mb-2 block text-[13px] text-[#686868]" htmlFor="monetary-amount">
             Amount
           </label>
           <input
@@ -154,7 +164,7 @@ const StepInputStructure: React.FC<StepInputStructureProps> = ({
       ) : (
         <>
           <div>
-            <label className="mb-1 block text-[13px] text-[#686868]" htmlFor="product-select">
+            <label className="mb-2 block text-[13px] text-[#686868]" htmlFor="product-select">
               Product
             </label>
             {productsLoading ? (
@@ -163,69 +173,50 @@ const StepInputStructure: React.FC<StepInputStructureProps> = ({
                 Loading products...
               </div>
             ) : (
-              <div className="flex gap-2">
-                <select
-                  id="product-select"
-                  value={selectedProductId > 0 ? String(selectedProductId) : ''}
-                  onChange={({ target: { value } }) => {
-                    onSelectedProductIdChange(value === '' ? 0 : Number(value));
-                  }}
-                  className={FIELD_SELECT_CLASS}
-                >
-                  <option value="">Select</option>
-                  {availableProducts.map((product) => (
-                    <option key={product.id} value={product.id}>
-                      {product.productName}
-                    </option>
-                  ))}
-                </select>
-                <button
-                  type="button"
-                  onClick={handleAddProduct}
-                  disabled={!selectedProductId || selectedProductId <= 0}
-                  className="shrink-0 rounded-[10px] border border-[#059669] bg-[#059669] px-4 py-2 text-[13px] font-medium text-white hover:bg-[#047857] disabled:cursor-not-allowed disabled:opacity-50"
-                >
-                  Add
-                </button>
-              </div>
+              <select
+                id="product-select"
+                value={selectedProductId > 0 ? String(selectedProductId) : ''}
+                onChange={({ target: { value } }) => {
+                  const nextId = value === '' ? 0 : Number(value);
+                  onSelectedProductIdChange(nextId);
+                  if (nextId > 0) {
+                    handleAddProduct(nextId);
+                  }
+                }}
+                className={FIELD_SELECT_CLASS}
+              >
+                <option value="">Select</option>
+                {availableProducts.map((product) => (
+                  <option key={product.id} value={product.id}>
+                    {product.productName}
+                  </option>
+                ))}
+              </select>
             )}
           </div>
 
           {inputItems.length > 0 ? (
-            <div className="space-y-3 rounded-[12px] border border-dashed border-[#e4e4e6] p-3">
+            <div className="space-y-4 rounded-[12px] border border-dashed border-[#dbdbdf] bg-[#f8f8f8] p-3">
               {inputItems.map((item) => (
-                <div
-                  key={item.id}
-                  className="rounded-[12px] border border-[#efeff3] bg-white p-3"
-                >
-                  <div className="mb-3 flex items-center justify-between">
+                <div key={item.id} className="flex items-start gap-3">
+                  <div className="min-w-0 flex-1 rounded-[12px] border border-[#e7e7e9] bg-white p-4 shadow-[0px_1px_2px_0px_rgba(229,229,229,0.38)]">
                     <button
                       type="button"
                       onClick={() => handleToggleExpanded(item.id)}
-                      className="flex items-center gap-2 text-[14px] font-medium text-[#1e1e1e]"
+                      className="flex w-full items-center justify-between gap-2 text-left text-[13px] text-[#1e1e1e]"
                     >
-                      {item.productName}
+                      <span className="truncate">{item.productName}</span>
                       {item.isExpanded ? (
-                        <ChevronUp className="h-4 w-4 text-[#686868]" />
+                        <ChevronUp className="h-3.5 w-3.5 shrink-0 text-[#686868]" />
                       ) : (
-                        <ChevronDown className="h-4 w-4 text-[#686868]" />
+                        <ChevronDown className="h-3.5 w-3.5 shrink-0 text-[#686868]" />
                       )}
                     </button>
-                    <button
-                      type="button"
-                      onClick={() => handleRemoveItem(item.id)}
-                      className="text-[#FF383C] hover:text-[#dc2626]"
-                      aria-label={`Remove ${item.productName}`}
-                    >
-                      <Trash2 className="h-4 w-4" />
-                    </button>
-                  </div>
 
-                  {item.isExpanded ? (
-                    <div className="space-y-3">
-                      <div className="grid grid-cols-2 gap-3">
+                    {item.isExpanded ? (
+                      <div className="mt-6 space-y-2">
                         <div>
-                          <label className="mb-1 block text-[13px] text-[#686868]">
+                          <label className="mb-2 block text-[13px] text-[#686868]">
                             Quantity
                           </label>
                           <input
@@ -240,30 +231,32 @@ const StepInputStructure: React.FC<StepInputStructureProps> = ({
                           />
                         </div>
                         <div>
-                          <label className="mb-1 block text-[13px] text-[#686868]">Unit</label>
+                          <label className="mb-2 block text-[13px] text-[#686868]">
+                            Unit Cost
+                          </label>
                           <input
-                            type="text"
-                            value={item.unitType || '—'}
-                            readOnly
-                            className={`${FIELD_INPUT_CLASS} bg-[#f9fafb] text-[#686868]`}
+                            type="number"
+                            min={0}
+                            value={item.unitCost}
+                            onChange={(event) =>
+                              handleUpdateItem(item.id, { unitCost: event.target.value })
+                            }
+                            placeholder="Enter cost"
+                            className={FIELD_INPUT_CLASS}
                           />
                         </div>
                       </div>
-                      <div>
-                        <label className="mb-1 block text-[13px] text-[#686868]">Unit Cost</label>
-                        <input
-                          type="number"
-                          min={0}
-                          value={item.unitCost}
-                          onChange={(event) =>
-                            handleUpdateItem(item.id, { unitCost: event.target.value })
-                          }
-                          placeholder="Enter cost"
-                          className={FIELD_INPUT_CLASS}
-                        />
-                      </div>
-                    </div>
-                  ) : null}
+                    ) : null}
+                  </div>
+
+                  <button
+                    type="button"
+                    onClick={() => handleRemoveItem(item.id)}
+                    className="mt-4 shrink-0 text-[#FF383C] hover:text-[#dc2626]"
+                    aria-label={`Remove ${item.productName}`}
+                  >
+                    <Trash2 className="h-3.5 w-3.5" />
+                  </button>
                 </div>
               ))}
             </div>

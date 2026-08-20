@@ -1,4 +1,4 @@
-import { Box, Loader2 } from 'lucide-react';
+import { Loader2 } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import toast from 'react-hot-toast';
 
@@ -51,9 +51,27 @@ const STEP_HEADERS: Record<number, { title: string; subtitle: string }> = {
   },
   4: {
     title: 'Review & Activate',
-    subtitle: 'Select the configured input types included in this financing package.',
+    subtitle: 'Review the configured package details before saving and activating.',
   },
 };
+
+/**
+ * Returns true when the selected financing category is Crop.
+ *
+ * @param categoryOptions - Loaded financing category options
+ * @param categoryId - Selected category id
+ * @returns Whether the selected category represents Crop financing
+ */
+function isCropFinancingCategory(
+  categoryOptions: FinancingCategoryOption[],
+  categoryId: number,
+): boolean {
+  if (!categoryId || categoryId <= 0) {
+    return false;
+  }
+  const selected = categoryOptions.find((option) => option.id === categoryId);
+  return selected?.label.trim().toLowerCase() === 'crop';
+}
 
 /**
  * Multi-step drawer for creating a new input financing package.
@@ -212,8 +230,13 @@ const CreatePackageDrawer: React.FC<CreatePackageDrawerProps> = ({
     }
   };
 
+  const isCropCategory = useMemo(
+    () => isCropFinancingCategory(categoryOptions, form.inputFinancingCategoryId),
+    [categoryOptions, form.inputFinancingCategoryId],
+  );
+
   const handleContinue = (): void => {
-    if (!validateCreatePackageStep(step, form)) {
+    if (!validateCreatePackageStep(step, form, { isCropCategory })) {
       return;
     }
     if (step < 4) {
@@ -315,15 +338,24 @@ const CreatePackageDrawer: React.FC<CreatePackageDrawerProps> = ({
               name={form.name}
               onNameChange={(value) => patchForm({ name: value })}
               inputFinancingCategoryId={form.inputFinancingCategoryId}
-              onInputFinancingCategoryIdChange={(id) =>
-                patchForm({ inputFinancingCategoryId: id })
-              }
+              onInputFinancingCategoryIdChange={(id) => {
+                const nextIsCrop = isCropFinancingCategory(categoryOptions, id);
+                patchForm({
+                  inputFinancingCategoryId: id,
+                  ...(nextIsCrop
+                    ? {}
+                    : { inputTarget: '', customInputTarget: '' }),
+                });
+              }}
               categoryOptions={categoryOptions}
               categoriesLoading={categoriesLoading}
+              isCropCategory={isCropCategory}
               subScriptionType={form.subScriptionType}
               onSubScriptionTypeChange={(value) => patchForm({ subScriptionType: value })}
               inputTarget={form.inputTarget}
+              customInputTarget={form.customInputTarget}
               onInputTargetChange={(value) => patchForm({ inputTarget: value })}
+              onCustomInputTargetChange={(value) => patchForm({ customInputTarget: value })}
               inputSeason={form.inputSeason}
               onInputSeasonChange={(value) => patchForm({ inputSeason: value })}
             />

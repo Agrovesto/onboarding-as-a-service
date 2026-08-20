@@ -19,6 +19,8 @@ import TableExportMenu from '@/components/ui/TableExportMenu';
 import AddSubscriberDrawer from '@/features/shared/InputFinancing/components/AddSubscriberDrawer';
 import InitiateCommitmentPaymentModal from '@/features/shared/InputFinancing/components/InitiateCommitmentPaymentModal';
 import InputFinancingTabBar from '@/features/shared/InputFinancing/components/InputFinancingTabBar';
+import ReleaseInputPackageModal from '@/features/shared/InputFinancing/components/ReleaseInputPackageModal';
+import RequestInputReleaseModal from '@/features/shared/InputFinancing/components/RequestInputReleaseModal';
 import ReviewSubscriptionModal from '@/features/shared/InputFinancing/components/ReviewSubscriptionModal';
 import TableRowActionMenu from '@/features/shared/InputFinancing/components/TableRowActionMenu';
 import { useInputFinancingContext } from '@/features/shared/InputFinancing/config/InputFinancingContext';
@@ -104,6 +106,8 @@ const AgentSubscribersTab: React.FC<AgentSubscribersTabProps> = ({
   const [reviewSubscriptionId, setReviewSubscriptionId] = useState<number | null>(null);
   const [reviewSubscriberName, setReviewSubscriberName] = useState<string>('');
   const [paymentRow, setPaymentRow] = useState<SubscriberRow | null>(null);
+  const [requestReleaseRow, setRequestReleaseRow] = useState<SubscriberRow | null>(null);
+  const [releaseRow, setReleaseRow] = useState<SubscriberRow | null>(null);
   const pageSize = 10;
   const tableColumns = useMemo(
     () => getAgentSubscriberTableColumns(activeStatusTab),
@@ -276,6 +280,14 @@ const AgentSubscribersTab: React.FC<AgentSubscribersTabProps> = ({
                 initiatePaymentLabel={
                   activeStatusTab === 'pending-commitment' ? 'Collect Commitment' : undefined
                 }
+                onRequestInputRelease={
+                  activeStatusTab === 'commitment-paid'
+                    ? () => setRequestReleaseRow(row)
+                    : undefined
+                }
+                onReleaseInputs={
+                  activeStatusTab === 'commitment-paid' ? () => setReleaseRow(row) : undefined
+                }
               />
             );
           }
@@ -288,7 +300,6 @@ const AgentSubscribersTab: React.FC<AgentSubscribersTabProps> = ({
 
           return getSubscriberListCellValue(column.id, row, {
             serialNumber,
-            statusLabel,
           });
         },
       }));
@@ -383,6 +394,33 @@ const AgentSubscribersTab: React.FC<AgentSubscribersTabProps> = ({
         amountPaidSoFar={paymentRow?.commitmentPaid ?? 0}
         outstandingBalance={paymentRow?.commitmentBalance ?? 0}
         onClose={() => setPaymentRow(null)}
+        onSuccess={() => void fetchSubscribers()}
+      />
+
+      <RequestInputReleaseModal
+        isOpen={requestReleaseRow != null}
+        businessCode={businessCode}
+        organizationCode={organizationCode || null}
+        subscriptionId={requestReleaseRow?.subscriptionId ?? null}
+        subscriberUserId={requestReleaseRow?.subscriberUserId ?? null}
+        subscriberName={requestReleaseRow?.subscriberName}
+        packageName={requestReleaseRow?.packageName}
+        packageValue={requestReleaseRow?.totalFinancingValue ?? 0}
+        commitmentPaid={requestReleaseRow?.commitmentPaid ?? 0}
+        commitmentRequired={requestReleaseRow?.commitmentValue ?? 0}
+        onClose={() => setRequestReleaseRow(null)}
+        onSuccess={() => void fetchSubscribers()}
+      />
+
+      <ReleaseInputPackageModal
+        isOpen={releaseRow != null}
+        businessCode={businessCode}
+        organizationCode={organizationCode || null}
+        subscriptionId={releaseRow?.subscriptionId ?? null}
+        subscriberUserId={releaseRow?.subscriberUserId ?? null}
+        subscriberName={releaseRow?.subscriberName}
+        packageName={releaseRow?.packageName}
+        onClose={() => setReleaseRow(null)}
         onSuccess={() => void fetchSubscribers()}
       />
     </div>
