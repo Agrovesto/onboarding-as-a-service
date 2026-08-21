@@ -8,6 +8,7 @@ import type { InputFinancingPov } from '../config/inputFinancingPov';
 export type SubscriberStatusTab =
   | 'pending-approval'
   | 'pending-commitment'
+  | 'input-release-request'
   | 'commitment-paid'
   | 'input-released'
   | 'active'
@@ -29,14 +30,16 @@ export const SUBSCRIBER_STATUS_DESCRIPTIONS: Record<SubscriberStatusTab, string>
   'pending-approval':
     'These are applications enrolled by Agents but not yet approved by the Organization.',
   'pending-commitment':
-    'These subscribers have been approved but are yet to complete their commitment payment.',
+    'These are approved subscribers awaiting equity payment.',
+  'input-release-request':
+    'These are subscribers awaiting input release approval',
   'commitment-paid':
     'These subscribers have completed their commitment payment and are awaiting input release.',
   'input-released':
     'These subscribers have received their inputs and are now in repayment phase',
-  active: 'Subscribers actively repaying their financed inputs',
-  completed: 'Subscribers who have fully completed repayments and closed their packages.',
-  defaulted: 'These subscribers have defaulted on their repayment obligations.',
+  active: 'Subscribers who have received inputs and are currently repaying.',
+  completed: 'Fully repaid subscribers.',
+  defaulted: 'Subscribers who missed repayment thresholds.',
   rejected: 'These subscribers were rejected during the approval process.',
 };
 
@@ -46,6 +49,25 @@ export const AGENT_SUBSCRIBER_STATUS_DESCRIPTIONS: Record<SubscriberStatusTab, s
     'Subscribers awaiting organization approval before they can start financing.',
   'pending-commitment':
     'Approved subscribers who still need to complete their commitment payment.',
+  'input-release-request':
+    'Subscribers with pending input release requests awaiting organization approval.',
+  'commitment-paid':
+    'Subscribers who have paid their commitment and are awaiting input release.',
+    'input-released':
+    'Subscribers who have received their inputs and are now in repayment phase',
+  active: 'Subscribers actively repaying their financed inputs',
+  completed: 'Subscribers who have fully completed repayments and closed their packages',
+  rejected: 'Subscribers whose applications were rejected by the organization.',
+  defaulted: 'Subscribers who have defaulted on their repayment obligations.',
+};
+/** Agent POV descriptions for subscriber status sub-tabs */
+export const MEMBERSHIP_SUBSCRIBER_STATUS_DESCRIPTIONS: Record<SubscriberStatusTab, string> = {
+  'pending-approval':
+    'Subscribers awaiting organization approval before they can start financing.',
+  'pending-commitment':
+    'Approved subscribers who still need to complete their commitment payment.',
+  'input-release-request':
+    'Subscribers with pending input release requests awaiting organization approval.',
   'commitment-paid':
     'Subscribers who have paid their commitment and are awaiting input release.',
     'input-released':
@@ -60,6 +82,7 @@ export const AGENT_SUBSCRIBER_STATUS_DESCRIPTIONS: Record<SubscriberStatusTab, s
 export const ORGANIZATION_SUBSCRIBER_STATUS_TABS: SubscriberStatusTabItem[] = [
   { id: 'pending-approval', label: 'Pending Approval' },
   { id: 'pending-commitment', label: 'Pending Commitment' },
+  { id: 'input-release-request', label: 'Input Release Requests' },
   { id: 'active', label: 'Active' },
   { id: 'completed', label: 'Completed' },
   { id: 'defaulted', label: 'Defaulted' },
@@ -67,6 +90,17 @@ export const ORGANIZATION_SUBSCRIBER_STATUS_TABS: SubscriberStatusTabItem[] = [
 
 /** Agent POV subscriber status sub-tabs (ordered). */
 export const AGENT_SUBSCRIBER_STATUS_TABS: SubscriberStatusTabItem[] = [
+  { id: 'pending-approval', label: 'Pending Approval' },
+  { id: 'pending-commitment', label: 'Pending Commitment' },
+  { id: 'commitment-paid', label: 'Commitment Paid' },
+  { id: 'input-released', label: 'Input Released' },
+  { id: 'active', label: 'Active' },
+  { id: 'completed', label: 'Completed' },
+  { id: 'rejected', label: 'Rejected' },
+];
+
+/** Membership POV subscriber status sub-tabs (ordered). */
+export const MEMBERSHIP_SUBSCRIBER_STATUS_TABS: SubscriberStatusTabItem[] = [
   { id: 'pending-approval', label: 'Pending Approval' },
   { id: 'pending-commitment', label: 'Pending Commitment' },
   { id: 'commitment-paid', label: 'Commitment Paid' },

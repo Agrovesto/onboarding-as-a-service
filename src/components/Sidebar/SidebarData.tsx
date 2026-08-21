@@ -29,7 +29,7 @@ import {
   Warehouse_Active_Icon,
   Warehouse_Inactive_Icon,
 } from '@/assets/images';
-import { Input_Financing_Icon } from '@/components/iconSvgs';
+import { InputFinancingIcon } from '@/components/iconSvgs';
 
 
 
@@ -462,8 +462,8 @@ export const organizeAgentLinks = (): SidebarSection[] => {
         {
           label: "Input Financing",
           path: "/agent/input-financing",
-          icon: <Input_Financing_Icon color="#059669" />,
-          iconInActive: <Input_Financing_Icon color="#686868" />,
+          icon: <InputFinancingIcon color="#059669" />,
+          iconInActive: <InputFinancingIcon color="#686868" />,
           alt: "Input Financing",
         },
       ],
@@ -548,6 +548,18 @@ export const organizeMembershipLinks = (): SidebarSection[] => {
           icon: <Wallet2Icon className="w-4 h-4" />,
           iconInActive: <Wallet2Icon className="w-4 h-4" />,
           alt: "Wallet",
+        },
+      ],
+    },
+    {
+      title: "OPERATIONS",
+      links: [
+        {
+          label: "Input Financing",
+          path: "/membership/input-financing",
+          icon: <InputFinancingIcon color="#059669" />,
+          iconInActive: <InputFinancingIcon color="#686868" />,
+          alt: "Input Financing",
         },
       ],
     },
@@ -647,8 +659,8 @@ export const organizeFarmerLinks = (): SidebarSection[] => {
         {
           label: "Input Financing",
           path: "/farmer/input-financing",
-          icon: <Input_Financing_Icon color="#059669" />,
-          iconInActive: <Input_Financing_Icon color="#686868" />,
+          icon: <InputFinancingIcon color="#059669" />,
+          iconInActive: <InputFinancingIcon color="#686868" />,
           alt: "Input Financing",
         },
       ],
@@ -743,8 +755,8 @@ export const organizeOrganizationLinks = (): SidebarSection[] => {
         {
           label: 'Input Financing',
           path: '/organization/input-financing',
-          icon: <Input_Financing_Icon color="#059669" />,
-          iconInActive: <Input_Financing_Icon color="#686868" />,
+          icon: <InputFinancingIcon color="#059669" />,
+          iconInActive: <InputFinancingIcon color="#686868" />,
           alt: 'Input Financing',
         },
       ],

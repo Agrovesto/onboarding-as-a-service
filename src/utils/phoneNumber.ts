@@ -1,34 +1,65 @@
-/** Nigerian mobile numbers are captured as exactly 11 digits. */
+/** Nigerian mobile numbers are captured as exactly 11 digits (local) or 13 digits (international with +234). */
 export const PHONE_NUMBER_DIGIT_LENGTH = 11;
 
 export const phoneNumberRegex = /^\d{11}$/;
 
-export const PHONE_NUMBER_INVALID_MESSAGE =
-  'Phone number must be exactly 11 digits';
+const NG_LOCAL_PHONE_REGEX = /^0\d{10}$/; // e.g. 08012345678 (11 digits starting with 0)
+const NG_INTL_PHONE_REGEX = /^(?:\+?234)\d{10}$/; // e.g. +2348012345678 or 2348012345678
 
+export const PHONE_NUMBER_INVALID_MESSAGE = 'Phone number must be exactly 11 digits';
+export const PHONE_NUMBER_STRICT_INVALID_MESSAGE =
+  'Enter a valid Nigerian phone number, e.g. 08012345678 or +2348012345678';
 export const PHONE_NUMBER_REQUIRED_MESSAGE = 'Phone number is required';
 
-/**
- * Digits only, capped length — for controlled phone inputs.
- *
- * @param value - Raw phone input
- * @param maxLength - Maximum digit count (defaults to {@link PHONE_NUMBER_DIGIT_LENGTH})
- * @returns Sanitized phone digits
- */
-export function sanitizePhoneNumber(
-  value: string,
-  maxLength: number = PHONE_NUMBER_DIGIT_LENGTH,
-): string {
-  return value.replace(/\D/g, '').slice(0, maxLength);
+export interface PhoneValidationOptions {
+  mode?: 'required' | 'optional';
+  /**
+   * - `legacy` (default): Validates purely that input has 11 digits (preserves original behavior).
+   * - `nigerian`: Validates local (0XXXXXXXXXX) or international (+234XXXXXXXXXX / 234XXXXXXXXXX) format.
+   */
+  format?: 'legacy' | 'nigerian';
 }
 
 /**
- * Returns whether the value is exactly 11 digits after sanitization.
+ * Digits/plus sign handling for controlled phone inputs.
  *
- * @param value - Phone input (may include non-digits)
- * @returns True when the sanitized value matches {@link phoneNumberRegex}
+ * @param value - Raw phone input
+ * @param maxLength - Maximum digit count (defaults to 11 for standard digits, or 13 if formatted/plus-prefixed)
+ * @returns Sanitized phone value
  */
-export function validatePhoneNumber(value: string): boolean {
+export function sanitizePhoneNumber(
+  value: string,
+  maxLength?: number,
+): string {
+  const trimmed = value.trim();
+  const hasLeadingPlus = trimmed.startsWith('+');
+  const digits = value.replace(/\D/g, '');
+
+  if (hasLeadingPlus) {
+    const max = maxLength ?? 13; // +234 + 10 digits
+    return `+${digits.slice(0, max)}`;
+  }
+
+  const max = maxLength ?? PHONE_NUMBER_DIGIT_LENGTH;
+  return digits.slice(0, max);
+}
+
+/**
+ * Validates phone format.
+ *
+ * @param value - Phone input
+ * @param format - Defaults to 'legacy' (11 numeric digits). Pass 'nigerian' for strict Nigerian prefix checks.
+ */
+export function validatePhoneNumber(
+  value: string,
+  format: 'legacy' | 'nigerian' = 'legacy',
+): boolean {
+  const trimmed = value.trim();
+
+  if (format === 'nigerian') {
+    return NG_LOCAL_PHONE_REGEX.test(trimmed) || NG_INTL_PHONE_REGEX.test(trimmed);
+  }
+
   return phoneNumberRegex.test(sanitizePhoneNumber(value));
 }
 
@@ -36,19 +67,45 @@ export function validatePhoneNumber(value: string): boolean {
  * Validates a phone number for form submit / blur feedback.
  *
  * @param value - Phone input
- * @param mode - `required` rejects empty; `optional` allows empty but requires 11 digits when filled
- * @returns Error message, or null when valid
+ * @param options - Configure mode (`required` | `optional`) and format (`legacy` | `nigerian`). 
+ *                  Or pass standard mode string directly to preserve backwards compatibility.
  */
 export function getPhoneNumberValidationMessage(
   value: string,
-  mode: 'required' | 'optional' = 'required',
+  options: 'required' | 'optional' | PhoneValidationOptions = 'required',
 ): string | null {
-  const normalized = sanitizePhoneNumber(value);
-  if (!normalized) {
+  const opts: PhoneValidationOptions =
+    typeof options === 'string' ? { mode: options, format: 'legacy' } : { mode: 'required', format: 'legacy', ...options };
+
+  const mode = opts.mode ?? 'required';
+  const format = opts.format ?? 'legacy';
+
+  const trimmed = value.trim();
+  const digits = sanitizePhoneNumber(value);
+
+  if (!digits) {
     return mode === 'required' ? PHONE_NUMBER_REQUIRED_MESSAGE : null;
   }
-  if (!phoneNumberRegex.test(normalized)) {
+
+  if (format === 'nigerian') {
+    if (!validatePhoneNumber(trimmed, 'nigerian')) {
+      return PHONE_NUMBER_STRICT_INVALID_MESSAGE;
+    }
+  } else if (!phoneNumberRegex.test(digits)) {
     return PHONE_NUMBER_INVALID_MESSAGE;
   }
+
   return null;
+}
+
+/**
+ * Normalizes to the 11-digit local format (0XXXXXXXXXX) expected by backends.
+ */
+export function normalizePhoneForSubmit(value: string): string {
+  const trimmed = value.trim();
+  if (NG_INTL_PHONE_REGEX.test(trimmed)) {
+    const digits = trimmed.replace(/\D/g, ''); // strip '+' and keep digits
+    return `0${digits.slice(3)}`;
+  }
+  return trimmed;
 }

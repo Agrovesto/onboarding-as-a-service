@@ -1,15 +1,23 @@
+import {
+  isValidCommitmentType,
+  mapCommitmentValueFromApi,
+  resolveCommitmentTypeFromDetail,
+} from './commitmentTypeHelpers';
 import type { CreatePackageFormState, CreatePackageInputItem } from './createPackageTypes';
 import { parsePackageNumericValue } from './createPackageTypes';
 import {
   REPAYMENT_MODEL_OPTIONS,
   RISK_CATEGORY_OPTIONS,
   SUBSCRIPTION_TYPE_OPTIONS,
+  isPredefinedTargetCrop,
   type SelectOption,
 } from './data/packageSelectOptions';
 
 import type { GetPackagesDetailsResponse } from '@/services/organization/input-financing/inputfinancing.service.types';
 import type { GetProductsResponse } from '@/services/organization/type';
 import {
+  AdditionalCostType,
+  CommitmentType,
   InputSubScriptionType,
 } from '@/utils/functions/Enums';
 
@@ -22,6 +30,28 @@ type CategoryOption = {
 };
 
 type InputDetail = GetPackagesDetailsResponse['data'];
+
+/**
+ * Extracts the numeric repayment duration from a display string (e.g. "6 Months" → 6).
+ *
+ * @param repaymentPeriod - Human-readable period from package detail
+ * @returns Numeric duration for the update payload, or 0 when unavailable
+ */
+const parseRepaymentDurationFromPeriod = (repaymentPeriod: string | undefined): number => {
+  const trimmed = repaymentPeriod?.trim() ?? '';
+  if (!trimmed) {
+    return 0;
+  }
+  const match = trimmed.match(/^(\d+(?:\.\d+)?)/);
+  if (match == null) {
+    return 0;
+  }
+  const parsed = Number(match[1]);
+  if (!Number.isFinite(parsed) || parsed <= 0) {
+    return 0;
+  }
+  return Math.round(parsed);
+};
 
 const resolveEnumValueByLabel = (label: string | undefined, options: SelectOption[]): number => {
   const normalized = label?.trim().toLowerCase();
@@ -47,12 +77,38 @@ const resolveCategoryId = (
 };
 
 /**
+ * Maps API commitment fields onto the edit-form display string.
+ *
+ * @param commitmentType - Resolved CommitmentType enum, or 0 when unknown
+ * @param apiCommitmentPercentage - Percentage fraction from the API when present
+ * @param apiCommitmentValue - Absolute commitment value from the API
+ * @returns Form-ready commitment value string
+ */
+const resolveCommitmentValueForEditForm = (
+  commitmentType: CommitmentType | 0,
+  apiCommitmentPercentage: number | undefined,
+  apiCommitmentValue: number,
+): string => {
+  if (!isValidCommitmentType(commitmentType)) {
+    return String(apiCommitmentValue);
+  }
+  if (
+    commitmentType === CommitmentType.PERCENTAGE_OF_TOTAL_VALUE &&
+    apiCommitmentPercentage != null &&
+    Number.isFinite(apiCommitmentPercentage)
+  ) {
+    return String(Math.round(apiCommitmentPercentage * 100));
+  }
+  return mapCommitmentValueFromApi(commitmentType, apiCommitmentValue);
+};
+
+/**
  * Builds a best-effort edit form from the package detail payload.
  *
- * Note: the backend response does not include certain numeric IDs
+ * Note: the backend response does not always include certain numeric IDs
  * required by the create/update payload (e.g. repaymentFrequency,
- * commitmentType). Those fields are intentionally set to 0 so the user
- * must re-pick them before saving.
+ * commitmentType). Those fields fall back to 0 when labels cannot be
+ * resolved so the user must re-pick them before saving.
  */
 export const buildEditPackageForm = (
   detail: InputDetail,
@@ -83,7 +139,9 @@ export const buildEditPackageForm = (
     ? detail.additionalCosts.map((cost) => ({
         id: `additional-cost-edit-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
         name: cost.name,
+        description: '',
         amount: String(cost.amount),
+        type: AdditionalCostType.OTHER,
       }))
     : [];
 
@@ -108,6 +166,10 @@ export const buildEditPackageForm = (
     RISK_CATEGORY_OPTIONS,
   );
 
+  const repaymentDuration = parseRepaymentDurationFromPeriod(
+    detail.financialStructure.repaymentPeriod,
+  );
+
   const additionalCostsSum = additionalCosts.reduce(
     (sum, cost) => sum + parsePackageNumericValue(cost.amount),
     0,
@@ -115,27 +177,64 @@ export const buildEditPackageForm = (
   const totalFinancingValue = detail.financialStructure.totalFinancingValue ?? 0;
   const basePackageValue = Math.max(0, totalFinancingValue - additionalCostsSum);
 
+  const inputTarget = detail.inputTarget ?? '';
+  const isCustomCrop = Boolean(inputTarget) && !isPredefinedTargetCrop(inputTarget);
+
+  const repaymentValue = detail.financialStructure.repaymentValue ?? 0;
+  const repaymentRequired = repaymentValue > 0;
+
+  const commitmentType = resolveCommitmentTypeFromDetail(
+    detail.financialStructure.commitmentType,
+    detail.financialStructure.commitmentTypeLabel,
+  );
+  const apiCommitmentPercentage = detail.financialStructure.commitmentPercentage;
+  const commitmentValue = resolveCommitmentValueForEditForm(
+    commitmentType,
+    apiCommitmentPercentage,
+    detail.financialStructure.commitmentValue,
+  );
+
+  const rawGracePeriod = detail.financialStructure.repaymentGracePeriod ?? '';
+  const gracePeriod = (() => {
+    const trimmed = rawGracePeriod.trim();
+    if (!trimmed) return '';
+    const slice = trimmed.slice(0, 10);
+    if (/^\d{4}-\d{2}-\d{2}$/.test(slice)) {
+      return slice;
+    }
+    const parsed = new Date(trimmed);
+    if (Number.isNaN(parsed.getTime())) {
+      return '';
+    }
+    const y = parsed.getFullYear();
+    const m = String(parsed.getMonth() + 1).padStart(2, '0');
+    const d = String(parsed.getDate()).padStart(2, '0');
+    return `${y}-${m}-${d}`;
+  })();
+
   return {
     name: detail.name ?? '',
     inputFinancingCategoryId: resolveCategoryId(detail.financingCategory, categoryOptions),
     subScriptionType: resolvedSubscriptionFallback,
-    inputTarget: detail.inputTarget ?? '',
+    inputTarget,
+    customInputTarget: isCustomCrop ? inputTarget : '',
     inputSeason: detail.inputSeason ?? '',
     structure,
     inputItems,
     monetaryAmount: structure === 'monetary' ? String(basePackageValue) : '',
     totalPackageValue: structure === 'physical' ? String(basePackageValue) : '',
     commitmentRequired: detail.financialStructure.commitmentRequired,
-    commitmentType: 0,
-    commitmentValue: String(detail.financialStructure.commitmentValue ?? 0),
-    repaymentValue: String(detail.financialStructure.repaymentValue ?? 0),
+    commitmentType,
+    commitmentValue,
+    repaymentValue: String(repaymentValue),
+    repaymentDuration,
     repaymentFrequency: 0,
+    gracePeriod,
     paybackWalletId: detail.walletProviderId ?? 0,
-    repaymentRequired: true,
-    repaymentModel: repaymentModel,
-    riskCategory: riskCategory,
+    repaymentRequired,
+    repaymentModel,
+    riskCategory,
     additionalCostsEnabled,
     additionalCosts,
   };
 };
-

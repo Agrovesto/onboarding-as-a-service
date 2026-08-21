@@ -138,7 +138,7 @@ const AgentWalletPage = () => {
             Manage your balances, pay for inputs, and transfer funds securely
           </p>
         </div>
-        <div className="flex items-center gap-2">
+        <div className="flex items-center flex-wrap gap-2">
           {activeTab === 'wallets' && (
             <button
               type="button"

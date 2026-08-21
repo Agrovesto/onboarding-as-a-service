@@ -30,20 +30,46 @@ export type CreatePackagePayload = {
         name: string;
         description: string;
         amount: number;
-        type: number;
     }[];
     totalPackageValue: number;
     commitmentRequired: boolean;
+    repaymentRequired: boolean;
     commitmentType: number;
     commitmentValue: number;
     paybackWalletId: number;
-    repaymentRequired: boolean;
-    repaymentValue: number;
-    repaymentModel: number;
     repaymentFrequency: number;
+    repaymentDuration: number;
+    repaymentGracePeriod: string;
+    repaymentModel: number;
+    repaymentValue: number;
     riskCategory: number;
-    currency: string;
     totalFinancingValue: number;
+}
+
+/**
+ * Partial financial update payload for PATCH `/update-package`.
+ * Date-only flows send the relevant start/end pair; other fields are reserved for later reconfigure work.
+ */
+/** Payload for updating a single repayment installment due date on a package. */
+export type UpdatePackageInstallmentDueDatePayload = {
+    dueDate: string;
+};
+
+export type UpdatePackageFinancialPayload = {
+    commitmentRequired?: boolean;
+    commitmentType?: number;
+    commitmentValue?: number;
+    commitmentPaymentStartDate?: string;
+    commitmentPaymentEndDate?: string;
+    repaymentRequired?: boolean;
+    repaymentFrequency?: number;
+    repaymentDuration?: number;
+    repaymentStartDate?: string;
+    repaymentEndDate?: string;
+    repaymentGracePeriod?: string;
+    repaymentModel?: number;
+    repaymentValue?: number;
+    riskCategory?: number;
 }
 
 export type CreatePackageResponse = {
@@ -96,7 +122,12 @@ export type GetPackagesDetailsResponse = {
         financialStructure: {
             totalFinancingValue: number;
             commitmentRequired: boolean;
+            /** 1 = StaticFee, 2 = PercentageOfTotalValue, 3 = Custom */
+            commitmentType?: number;
+            commitmentTypeLabel?: string;
             commitmentValue: number;
+            /** Decimal fraction of total value, e.g. 0.09 = 9% */
+            commitmentPercentage?: number;
             repaymentValue: number;
             commitmentPaymentStartDate: string;
             commitmentPaymentEndDate: string;
@@ -107,7 +138,12 @@ export type GetPackagesDetailsResponse = {
             riskCategory: string;
             repaymentPeriod: string;
         },
-        repaymentWallet: null,
+        repaymentWallet: {
+            walletId: number;
+            walletProvider: string;
+            walletName: string;
+            walletNumber: string;
+        },
         packageInputs:
         {
             inputType: string;
@@ -120,9 +156,16 @@ export type GetPackagesDetailsResponse = {
         ,
         additionalCosts:
         {
+            id: number;
             name: string;
             amount: number;
-        }[]
+        }[],
+        repaymentBreakdown: {
+            installmentNumber: number;
+            dueDate: string;
+            amountToPay: number;
+            gracePeriodDeadline: string;
+        }[],
 
 
     },
@@ -142,7 +185,13 @@ export type ChangePackageInputPayload = {
     unitCost: number;
     unitOfMeasure: string;
 }
-
+export type ChangeAdditionalCostPayload = {
+    amount: number;
+    name: string;
+    description?: string;
+    type?: number;
+    id: number;
+}
 export type ActionResponse = {
     succeeded: boolean;
     message: string;
@@ -186,6 +235,20 @@ export type GetSubscribersForInputFinancingResponse = {
         totalRepaymentValue: number;
         repaymentBalance: number;
         commitmentPaid: number;
+        /** Days remaining on the commitment payment window, when provided by the list API. */
+        commitmentDaysLeft?: number;
+        /** Recovery rate percentage (0–100), when provided by the list API. */
+        recoveryRate?: number;
+        /** Next repayment due date, when provided by the list API. */
+        nextDueDate?: string;
+        /** Completion date for completed subscriptions, when provided by the list API. */
+        completedOn?: string;
+        /** Repayment duration label (e.g. "6 Months"), when provided by the list API. */
+        repaymentDuration?: string;
+        /** Enrolling agent name, when provided by the list API. */
+        agent?: string;
+        /** Days overdue on repayment, when provided by the list API. */
+        daysOverdue?: number;
     }[];
     code: string;
     traceId: string;

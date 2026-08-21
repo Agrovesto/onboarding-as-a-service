@@ -16,7 +16,6 @@ type SubscriberRow = GetSubscribersForInputFinancingResponse['data'][number];
  *
  * @param row - Subscriber list row.
  * @param index - Zero-based row index used for the serial number column.
- * @param statusLabel - Human-readable status label for the active sub-tab.
  * @param pov - Organization or agent point of view.
  * @param activeStatusTab - Optional status tab used for column selection.
  * @returns Ordered cell values matching export headers.
@@ -24,7 +23,6 @@ type SubscriberRow = GetSubscribersForInputFinancingResponse['data'][number];
 const buildSubscriberExportRow = (
   row: SubscriberRow,
   index: number,
-  statusLabel: string,
   pov: InputFinancingPov,
   activeStatusTab?: Parameters<typeof getSubscriberTableColumns>[1],
 ): string[] =>
@@ -33,7 +31,6 @@ const buildSubscriberExportRow = (
     .map((column) =>
       getSubscriberListCellValue(column.id, row, {
         serialNumber: index + 1,
-        statusLabel,
       }),
     );
 
@@ -65,7 +62,7 @@ export const exportSubscribersToPdf = (
     title: `${statusLabel} Subscriptions`,
     headers,
     rows: rows.map((row, index) =>
-      buildSubscriberExportRow(row, index, statusLabel, pov, activeStatusTab),
+      buildSubscriberExportRow(row, index, pov, activeStatusTab),
     ),
     fileName,
     columnStyles,

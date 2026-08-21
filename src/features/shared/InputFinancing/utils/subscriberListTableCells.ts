@@ -3,6 +3,8 @@ import type { SubscriberTableColumnId } from '../config/subscriberTableConfig';
 import {
   formatInputFinancingCurrency,
   formatInputFinancingDate,
+  formatInputFinancingShortDate,
+  formatRecoveryRate,
   formatSubscriptionTypeLabel,
 } from './inputFinancingHelpers';
 
@@ -11,6 +13,27 @@ import type { GetSubscribersForInputFinancingResponse } from '@/services/organiz
 /** One row from the subscribers list API. */
 export type InputFinancingSubscriberListRow =
   GetSubscribersForInputFinancingResponse['data'][number];
+
+/**
+ * Formats recovery as a percentage for the Active subscribers table.
+ *
+ * Prefers `recoveryRate` from the list API. When that is missing, derives the
+ * rate from repaid ÷ financed (`totalRepaymentValue` / `totalFinancingValue`).
+ *
+ * @param row - List API subscriber row.
+ * @returns Formatted percentage (e.g. `47%`) or a dash when it cannot be determined.
+ */
+const formatSubscriberRecoveryRate = (row: InputFinancingSubscriberListRow): string => {
+  if (row.recoveryRate != null && Number.isFinite(row.recoveryRate)) {
+    return formatRecoveryRate(row.recoveryRate);
+  }
+  if (row.totalFinancingValue > 0 && Number.isFinite(row.totalRepaymentValue)) {
+    return formatRecoveryRate(
+      Math.round((row.totalRepaymentValue / row.totalFinancingValue) * 100),
+    );
+  }
+  return '—';
+};
 
 /**
  * subscribers-table cell value from the list API row only.
@@ -22,19 +45,28 @@ export type InputFinancingSubscriberListRow =
  * - location → location
  * - package → packageName
  * - commitment / commitmentPaid / equityPaid → commitmentValue / commitmentPaid
+ * - commitmentBalance → commitmentBalance
+ * - days → commitmentDaysLeft
+ * - daysOverdue → daysOverdue
  * - inputValue / financingValue / totalFinancing → totalFinancingValue
  * - totalRepayable / totalRepaid → totalRepaymentValue
  * - outstandingBalance → repaymentBalance
+ * - recovery → recoveryRate, else repaid ÷ financed
+ * - nextDue → nextDueDate
+ * - completedOn → completedOn
+ * - duration → repaymentDuration
+ * - agent → agent (fallback: createdBy)
  * - riskLevel → riskLevel
  * - recoveryMethod → repaymentMethod
  * - roi → roi
  * - submissionDate / dateSubmitted → subscribedOn
  * - rejectionDate → rejectedOn
- * - duration → not in list payload (shows —)
+ * - status → subscriptionStatusName
+ * - duration (agent completed) → not in list payload (shows —)
  *
  * @param columnId - Table column id.
  * @param row - List API subscriber row.
- * @param options - Serial number and status label for derived columns.
+ * @param options - Serial number for the S/n column.
  * @returns Display string or React-ready primitive for the cell.
  */
 export const getSubscriberListCellValue = (
@@ -42,7 +74,6 @@ export const getSubscriberListCellValue = (
   row: InputFinancingSubscriberListRow,
   options: {
     serialNumber?: number;
-    statusLabel?: string;
   } = {},
 ): string => {
   switch (columnId) {
@@ -66,6 +97,16 @@ export const getSubscriberListCellValue = (
     case 'commitmentPaid':
     case 'equityPaid':
       return formatInputFinancingCurrency(row.commitmentPaid);
+    case 'commitmentBalance':
+      return formatInputFinancingCurrency(row.commitmentBalance);
+    case 'days':
+      return row.commitmentDaysLeft != null && Number.isFinite(row.commitmentDaysLeft)
+        ? String(row.commitmentDaysLeft)
+        : '—';
+    case 'daysOverdue':
+      return row.daysOverdue != null && Number.isFinite(row.daysOverdue)
+        ? String(row.daysOverdue)
+        : '—';
     case 'inputValue':
     case 'financingValue':
     case 'totalFinancing':
@@ -75,6 +116,14 @@ export const getSubscriberListCellValue = (
       return formatInputFinancingCurrency(row.totalRepaymentValue);
     case 'outstandingBalance':
       return formatInputFinancingCurrency(row.repaymentBalance);
+    case 'recovery':
+      return formatSubscriberRecoveryRate(row);
+    case 'nextDue':
+      return formatInputFinancingDate(row.nextDueDate);
+    case 'completedOn':
+      return formatInputFinancingShortDate(row.completedOn);
+    case 'agent':
+      return row.agent?.trim() || row.createdBy || '—';
     case 'riskLevel':
       return row.riskLevel || '—';
     case 'recoveryMethod':
@@ -87,10 +136,9 @@ export const getSubscriberListCellValue = (
     case 'rejectionDate':
       return formatInputFinancingDate(row.rejectedOn);
     case 'status':
-      return options.statusLabel ?? (row.subscriptionStatusName || '—');
+      return row.subscriptionStatusName.trim() || '—';
     case 'duration':
-      // Duration is not part of the list payload.
-      return '—';
+      return row.repaymentDuration?.trim() || '—';
     case 'action':
       return '';
     default:

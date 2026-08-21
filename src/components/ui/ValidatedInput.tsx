@@ -1,5 +1,10 @@
 import { useState } from 'react';
 
+/**
+ * Labeled text input with built-in validation display.
+ * Errors (from `validate` or `error`) only appear once the field has been
+ * blurred at least once — nothing looks broken while the user is still typing.
+ */
 export interface ValidatedInputProps {
     label: string;
     value: string;
@@ -9,25 +14,26 @@ export interface ValidatedInputProps {
     pattern?: string;
     placeholder?: string;
     ariaLabel?: string;
-    /** Extra classes on the wrapping <div>. */
     className?: string;
-    /** Extra classes merged onto the <input> itself. */
     inputClassName?: string;
-    /** Shown under the input when there is no error. */
     helperText?: string;
-    /** Returns an error message (or null/undefined if valid) for the current value. */
     validate?: (value: string) => string | null | undefined;
-    /** Externally-controlled error, takes precedence over `validate` when provided. */
     error?: string | null;
     required?: boolean;
     onBlur?: () => void;
+    /** Rendered on the right side of the label row (e.g. a "Verified" badge). */
+    labelRight?: React.ReactNode;
+    /** Rendered after the helper/error caption (e.g. VerificationStatusLine). */
+    afterInput?: React.ReactNode;
+    /**
+     * Force the error to show even before the field has been blurred.
+     * Use for values the user didn't type themselves (e.g. autofilled from
+     * a profile) so a bad value is flagged immediately instead of hiding
+     * until they happen to click into and out of the field.
+     */
+    forceTouched?: boolean;
 }
 
-/**
- * Labeled text input with built-in validation display.
- * Errors (from `validate` or `error`) only appear once the field has been
- * blurred at least once — nothing looks broken while the user is still typing.
- */
 export default function ValidatedInput({
     label,
     value,
@@ -44,14 +50,18 @@ export default function ValidatedInput({
     error: externalError,
     required,
     onBlur,
+    labelRight,
+    afterInput,
+    forceTouched = false,
 }: Readonly<ValidatedInputProps>) {
-    const [touched, setTouched] = useState(false);
+    const [blurred, setBlurred] = useState(false);
+    const touched = blurred || forceTouched;
 
     const computedError = externalError ?? (validate ? (validate(value) ?? null) : null);
     const displayError = touched ? computedError : null;
 
     const handleBlur = () => {
-        setTouched(true);
+        setBlurred(true);
         onBlur?.();
     };
 
@@ -67,10 +77,13 @@ export default function ValidatedInput({
 
     return (
         <div className={className}>
-            <label className="block text-[#686868] text-[13px] font-medium mb-2">
-                {label}
-                {required && <span className="text-red-500"> *</span>}
-            </label>
+            <div className="mb-2 flex items-center justify-between">
+                <label className="block text-[#686868] text-[13px] font-medium">
+                    {label}
+                    {required && <span className="text-red-500"> *</span>}
+                </label>
+                {labelRight}
+            </div>
             <input
                 type={type}
                 inputMode={inputMode}
@@ -88,6 +101,7 @@ export default function ValidatedInput({
                 } ${inputClassName}`}
             />
             {renderCaption()}
+            {afterInput}
         </div>
     );
 }

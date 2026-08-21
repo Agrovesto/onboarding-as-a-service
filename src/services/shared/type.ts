@@ -610,6 +610,41 @@ export interface InitiateTopUpResponse {
   };
 }
 
+export interface ValidatePinPayload {
+  walletId: number;
+  pin: string;
+}
+
+export interface ValidatePinResult {
+  isValid: boolean;
+  token: string | null;
+  expiresAt: string | null;
+}
+
+export interface UpdatePinPayload {
+  walletId: number;
+  newPin: string;
+  confirmNewPin: string;
+  token: string;
+}
+
+export interface WalletPinResetOtpResult {
+  destination: string;
+  expiresAt: string;
+}
+
+export interface WalletApiParams {
+  businessCode: string;
+  env?: string;
+  userId?: string;
+}
+
+export interface VerifyPinResetOtpPayload {
+  otp: string;
+}
+
+export type VerifyPinResetOtpResult = ValidatePinResult;
+
 export interface Role {
   roleId: number | string | null;
   roleName: string;
@@ -667,6 +702,8 @@ export interface UserProfileResponse {
   bvn: string;
   isPhoneVerified: boolean;
   isEmailVerified: boolean;
+  isNinVerified: boolean,
+  isBvnVerified: boolean,
   roles: Role[];
   farmer: FarmerData;
   agent: unknown;
