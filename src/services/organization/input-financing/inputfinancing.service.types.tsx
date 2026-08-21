@@ -238,9 +238,11 @@ export type GetSubscribersForInputFinancingResponse = {
         repaymentDuration?: string;
         dateEnrolled?: string;
         approvedDate?: string;
+        approvedOn?: string;
         amountPaid?: number;
         balanceToPay?: number;
         deadline?: string;
+        commitmentPaymentDeadline?: string;
         paymentDate?: string;
         totalPackageValue?: number;
         inputRelease?: string;

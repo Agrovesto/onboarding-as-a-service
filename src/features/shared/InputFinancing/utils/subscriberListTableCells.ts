@@ -130,7 +130,8 @@ export const getSubscriberListCellValue = (
     case 'dateEnrolled':
       return formatInputFinancingDate(row.dateEnrolled ?? row.subscribedOn);
     case 'approvedDate':
-      return formatInputFinancingDate(row.approvedDate);
+    case 'approvedOn':
+      return formatInputFinancingDate(row.approvedOn ?? row.approvedDate);
     case 'commitment':
       return formatInputFinancingCurrency(row.commitmentValue);
     case 'amountPaid':
@@ -150,7 +151,7 @@ export const getSubscriberListCellValue = (
         ? String(row.daysOverdue)
         : '—';
     case 'deadline':
-      return formatInputFinancingDate(row.deadline);
+      return formatInputFinancingDate(row.deadline ?? row.commitmentPaymentDeadline);
     case 'paymentDate':
       return formatInputFinancingDate(row.paymentDate);
     case 'inputRelease':
