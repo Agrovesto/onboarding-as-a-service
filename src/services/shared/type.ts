@@ -741,13 +741,15 @@ export interface WalletWithdrawData {
 }
 
 export interface InputFinancingDashboardData {
-  totalFinancedValue: number;
-  totalAmountRepaid: number;
-  totalCommitted: number;
-  totalOutstandingBalance: number;
-  recoveryRate: number;
-  totalActivePackages: number;
-  // Optional fields mapped for UI compatibility when backend provides them
-  pendingApproval?: number;
-  nextDueDate?: string | null;
+  activePackages: number;
+  totalOutstanding: number;
+  nextDueDate: string | null;
+  totalRepaid: number;
+  totalSubscriptions: number;
+  pendingApproval: number;
+  pendingCommitment: number;
+  inputsReleased: number;
+  active: number;
 }
+
+export type InputFinancingPOV = 'organization' | 'agent' | 'farmer' | 'membership';

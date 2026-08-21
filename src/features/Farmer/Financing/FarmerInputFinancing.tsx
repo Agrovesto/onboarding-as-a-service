@@ -1,11 +1,6 @@
-import { PlusCircle } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 
 import MembershipSubscribersTab from './tabs/FarmerSubscribersTab';
-import {
-  fetchInputFinancingOverviewCounts,
-  type InputFinancingOverviewCounts,
-} from './utils/inputFinancingOverview';
 
 import OverviewCard from '@/components/dashboard/OverviewCard';
 import {
@@ -22,6 +17,8 @@ import {
   formatInputFinancingDate,
 } from '@/features/shared/InputFinancing/utils/inputFinancingHelpers';
 import { useAppSelector } from '@/hooks';
+import { sharedApis } from '@/services/shared';
+import { InputFinancingDashboardData } from '@/services/shared/type';
 import { selectBusinessCode } from '@/states/slices/businessReducer';
 
 const OVERVIEW_ICONS = [
@@ -44,7 +41,7 @@ const OVERVIEW_ICONS = [
 
 const FarmerInputFinancingContent: React.FC = () => {
   const businessCode = useAppSelector(selectBusinessCode);
-  const [overviewCounts, setOverviewCounts] = useState<InputFinancingOverviewCounts | null>(null);
+  const [overviewData, setOverviewData] = useState<InputFinancingDashboardData | null>(null);
   const [overviewLoading, setOverviewLoading] = useState<boolean>(false);
   const [overviewError, setOverviewError] = useState<string | null>(null);
   const [isAddSubscriberOpen, setIsAddSubscriberOpen] = useState<boolean>(false);
@@ -54,12 +51,21 @@ const FarmerInputFinancingContent: React.FC = () => {
     setOverviewLoading(true);
     setOverviewError(null);
     try {
-      const counts = await fetchInputFinancingOverviewCounts(businessCode);
-      setOverviewCounts(counts);
+      const response = await sharedApis.getInputFinancingDashboard({
+        businessCode,
+        pov: 'farmer',
+      });
+
+      if (response.succeeded && response.data) {
+        setOverviewData(response.data);
+      } else {
+        setOverviewError(response.message || 'Unable to load input financing overview.');
+        setOverviewData(null);
+      }
     } catch (error) {
       console.error('Failed to fetch input financing overview counts', error);
       setOverviewError('Unable to load input financing overview.');
-      setOverviewCounts(null);
+      setOverviewData(null);
     } finally {
       setOverviewLoading(false);
     }
@@ -73,28 +79,29 @@ const FarmerInputFinancingContent: React.FC = () => {
     () => [
       {
         title: 'Active Packages',
-        value: formatInputFinancingNumber(overviewCounts?.activePackages ?? 0),
+        value: formatInputFinancingNumber(overviewData?.activePackages ?? 0),
       },
       {
         title: 'Pending Approval',
-        value: formatInputFinancingNumber(overviewCounts?.pendingApproval ?? 0),
+        value: formatInputFinancingNumber(overviewData?.pendingApproval ?? 0),
       },
       {
         title: 'Total Outstanding',
-        value: formatInputFinancingCurrency(overviewCounts?.totalOutstanding ?? 0),
+        value: formatInputFinancingCurrency(overviewData?.totalOutstanding ?? 0),
       },
       {
         title: 'Next Due Date',
-        value: overviewCounts?.nextDueDate
-          ? formatInputFinancingDate(overviewCounts.nextDueDate)
-          : 'N/A',
+        value:
+          overviewData?.nextDueDate && overviewData.nextDueDate !== 'NA'
+            ? formatInputFinancingDate(overviewData.nextDueDate)
+            : 'N/A',
       },
       {
         title: 'Total Repaid (All Time)',
-        value: formatInputFinancingCurrency(overviewCounts?.totalRepaid ?? 0),
+        value: formatInputFinancingCurrency(overviewData?.totalRepaid ?? 0),
       },
     ],
-    [overviewCounts],
+    [overviewData],
   );
 
   return (

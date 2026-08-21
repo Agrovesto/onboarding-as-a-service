@@ -8,7 +8,7 @@ import {
 } from "../admin/agents/types";
 import { ApiResponse } from "../admin/warehouses/types";
 
-import { CreateWalletPayload, FarmerCredit, FarmerDetailDto, GetInputFinancingCategoriesResponse, InitiateTopUpResponse, NINVerificationResponse, NameEnquiryResponse, NinValidationResult, UserProfileResponse, WalletProviderResponse, WalletTransactionsResponse, WalletsResponse, ProfileVerificationResponse, WalletWithdrawData, ValidatePinPayload, ValidatePinResult, WalletPinResetOtpResult, UpdatePinPayload, VerifyPinResetOtpPayload, InputFinancingDashboardData} from "./type";
+import { CreateWalletPayload, FarmerCredit, FarmerDetailDto, GetInputFinancingCategoriesResponse, InitiateTopUpResponse, NINVerificationResponse, NameEnquiryResponse, NinValidationResult, UserProfileResponse, WalletProviderResponse, WalletTransactionsResponse, WalletsResponse, ProfileVerificationResponse, WalletWithdrawData, ValidatePinPayload, ValidatePinResult, WalletPinResetOtpResult, UpdatePinPayload, VerifyPinResetOtpPayload, InputFinancingDashboardData, InputFinancingPOV} from "./type";
 
 import { API } from "@/config";
 const resolveEnv = (env?: string) => env ?? (import.meta.env.VITE_DEMO as string | undefined) ?? '';
@@ -534,13 +534,15 @@ export const sharedApis = {
   // Add this function to your API service object
   getInputFinancingDashboard: async ({
     businessCode,
+    pov = 'farmer',
     env = resolveEnv(),
   }: {
     businessCode: string;
+    pov?: InputFinancingPOV;
     env?: string;
-  }) => {
+  }): Promise<ApiResponse<InputFinancingDashboardData>> => {
     const response = await API.get<ApiResponse<InputFinancingDashboardData>>(
-      `/api/v2/input-financing/dashboard?businessCode=${encodeURIComponent(businessCode)}&env=${encodeURIComponent(env)}`
+      `/api/v2/input-financing/${pov}-dashboard?businessCode=${encodeURIComponent(businessCode)}&env=${encodeURIComponent(env)}`
     );
     return response.data;
   },
