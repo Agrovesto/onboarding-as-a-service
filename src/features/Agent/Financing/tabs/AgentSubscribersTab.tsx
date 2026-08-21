@@ -14,11 +14,13 @@ import {
 } from '../data/agentSubscriberStatusTabs';
 
 import StatusBadge from '@/components/common/StatusBadge';
-import TablePagination from '@/components/common/TablePagination';
+import AppTable, { type AppTableColumn } from '@/components/ui/AppTable';
 import TableExportMenu from '@/components/ui/TableExportMenu';
 import AddSubscriberDrawer from '@/features/shared/InputFinancing/components/AddSubscriberDrawer';
 import InitiateCommitmentPaymentModal from '@/features/shared/InputFinancing/components/InitiateCommitmentPaymentModal';
 import InputFinancingTabBar from '@/features/shared/InputFinancing/components/InputFinancingTabBar';
+import ReleaseInputPackageModal from '@/features/shared/InputFinancing/components/ReleaseInputPackageModal';
+import RequestInputReleaseModal from '@/features/shared/InputFinancing/components/RequestInputReleaseModal';
 import ReviewSubscriptionModal from '@/features/shared/InputFinancing/components/ReviewSubscriptionModal';
 import TableRowActionMenu from '@/features/shared/InputFinancing/components/TableRowActionMenu';
 import { useInputFinancingContext } from '@/features/shared/InputFinancing/config/InputFinancingContext';
@@ -52,8 +54,33 @@ export interface AgentSubscribersTabProps {
   showRowAddButton?: boolean;
 }
 
-const HEADER_CELL_CLASS = 'px-4 py-3 text-left text-[12px] font-medium text-[#686868]';
-const BODY_CELL_CLASS = 'px-4 py-3 text-[13px] text-[#686868]';
+/**
+ * Resolves CSS classes for a subscribers table body cell.
+ *
+ * @param columnId - Column identifier from the table config.
+ * @returns Tailwind class string for the cell.
+ */
+const getCellClassName = (columnId: SubscriberTableColumnId): string => {
+  if (columnId === 'subscriberName') {
+    return 'max-w-[140px] truncate text-[#1e1e1e]';
+  }
+  if (columnId === 'createdBy' || columnId === 'package') {
+    return 'max-w-[120px] truncate';
+  }
+  if (
+    columnId === 'totalFinancing' ||
+    columnId === 'inputValue' ||
+    columnId === 'totalRepayable' ||
+    columnId === 'totalRepaid' ||
+    columnId === 'outstandingBalance'
+  ) {
+    return 'max-w-[100px] truncate';
+  }
+  if (columnId === 'riskLevel') {
+    return 'text-[#1e1e1e]';
+  }
+  return '';
+};
 
 /**
  * Agent POV subscribers tab with status sub-tabs backed by the input financing subscribers API.
@@ -79,6 +106,8 @@ const AgentSubscribersTab: React.FC<AgentSubscribersTabProps> = ({
   const [reviewSubscriptionId, setReviewSubscriptionId] = useState<number | null>(null);
   const [reviewSubscriberName, setReviewSubscriberName] = useState<string>('');
   const [paymentRow, setPaymentRow] = useState<SubscriberRow | null>(null);
+  const [requestReleaseRow, setRequestReleaseRow] = useState<SubscriberRow | null>(null);
+  const [releaseRow, setReleaseRow] = useState<SubscriberRow | null>(null);
   const pageSize = 10;
   const tableColumns = useMemo(
     () => getAgentSubscriberTableColumns(activeStatusTab),
@@ -134,9 +163,15 @@ const AgentSubscribersTab: React.FC<AgentSubscribersTabProps> = ({
     void fetchSubscribers();
   }, [fetchSubscribers]);
 
-  useEffect(() => {
+  /**
+   * Switches status sub-tab and resets pagination to page 1 in one update cycle.
+   *
+   * @param nextTab - Status tab to activate.
+   */
+  const handleStatusTabChange = (nextTab: SubscriberStatusTab): void => {
+    setActiveStatusTab(nextTab);
     setPageNumber(1);
-  }, [activeStatusTab]);
+  };
 
   const handlePageChange = (nextPage: number): void => {
     if (nextPage < 1 || nextPage > totalPages) return;
@@ -190,90 +225,84 @@ const AgentSubscribersTab: React.FC<AgentSubscribersTabProps> = ({
     }
   };
 
-  const handleViewSubscriber = (row: SubscriberRow): void => {
-    void navigate(
-      getSubscriberDetailPath(row.subscriptionId, SUBSCRIBER_STATUS_TO_VIEW_TYPE[activeStatusTab]),
-      {
-        state: {
-          subscriberName: row.subscriberName,
-          packageName: row.packageName,
-          subscriberUserId: row.subscriberUserId,
-          subscribedOn: row.subscribedOn,
-          rejectedOn: row.rejectedOn,
+  const handleViewSubscriber = useCallback(
+    (row: SubscriberRow): void => {
+      void navigate(
+        getSubscriberDetailPath(row.subscriptionId, SUBSCRIBER_STATUS_TO_VIEW_TYPE[activeStatusTab]),
+        {
+          state: {
+            subscriberName: row.subscriberName,
+            packageName: row.packageName,
+            subscriberUserId: row.subscriberUserId,
+            subscribedOn: row.subscribedOn,
+            rejectedOn: row.rejectedOn,
+          },
         },
-      },
-    );
-  };
+      );
+    },
+    [activeStatusTab, getSubscriberDetailPath, navigate],
+  );
 
   const statusLabel = SUBSCRIBER_STATUS_LABELS[activeStatusTab];
   const statusTone = getSubscriberStatusTone(activeStatusTab);
-  const columnCount = tableColumns.length;
 
-  const renderCell = (
-    columnId: SubscriberTableColumnId,
-    row: SubscriberRow,
-    index: number,
-  ): React.ReactNode => {
-    if (columnId === 'status') {
-      return <StatusBadge label={statusLabel} tone={statusTone} />;
-    }
+  const columns = useMemo((): AppTableColumn<SubscriberRow>[] => {
+    return tableColumns
+      .filter((column) => column.id !== 'sn')
+      .map((column) => ({
+        key: column.id,
+        header: column.label,
+        cellClassName: getCellClassName(column.id),
+        render: (row, _index, serialNumber) => {
+          if (column.id === 'status') {
+            return <StatusBadge label={statusLabel} tone={statusTone} />;
+          }
 
-    if (columnId === 'action') {
-      return (
-        <TableRowActionMenu
-          tabType="subscribers"
-          onView={() => handleViewSubscriber(row)}
-          onReview={
-            activeStatusTab === 'pending-approval'
-              ? () => {
-                  setReviewSubscriptionId(row.subscriptionId);
-                  setReviewSubscriberName(row.subscriberName);
+          if (column.id === 'action') {
+            return (
+              <TableRowActionMenu
+                tabType="subscribers"
+                onView={() => handleViewSubscriber(row)}
+                onReview={
+                  activeStatusTab === 'pending-approval'
+                    ? () => {
+                      setReviewSubscriptionId(row.subscriptionId);
+                      setReviewSubscriberName(row.subscriberName);
+                    }
+                    : undefined
                 }
-              : undefined
+                onInitiatePayment={
+                  activeStatusTab === 'pending-commitment'
+                    ? () => setPaymentRow(row)
+                    : undefined
+                }
+                initiatePaymentLabel={
+                  activeStatusTab === 'pending-commitment' ? 'Collect Commitment' : undefined
+                }
+                onRequestInputRelease={
+                  activeStatusTab === 'commitment-paid'
+                    ? () => setRequestReleaseRow(row)
+                    : undefined
+                }
+                onReleaseInputs={
+                  activeStatusTab === 'commitment-paid' ? () => setReleaseRow(row) : undefined
+                }
+              />
+            );
           }
-          onInitiatePayment={
-            activeStatusTab === 'pending-commitment' ? () => setPaymentRow(row) : undefined
+
+          if (column.id === 'subscriberName') {
+            return (
+              <span className="text-[#1e1e1e]">{getSubscriberListCellValue(column.id, row)}</span>
+            );
           }
-          initiatePaymentLabel={
-            activeStatusTab === 'pending-commitment' ? 'Collect Commitment' : undefined
-          }
-        />
-      );
-    }
 
-    if (columnId === 'subscriberName') {
-      return (
-        <span className="text-[#1e1e1e]">{getSubscriberListCellValue(columnId, row)}</span>
-      );
-    }
-
-    return getSubscriberListCellValue(columnId, row, {
-      serialNumber: (pageNumber - 1) * pageSize + index + 1,
-      statusLabel,
-    });
-  };
-
-  const getCellClassName = (columnId: SubscriberTableColumnId): string => {
-    if (columnId === 'subscriberName') {
-      return `${BODY_CELL_CLASS} max-w-[140px] truncate text-[#1e1e1e]`;
-    }
-    if (columnId === 'createdBy' || columnId === 'package') {
-      return `${BODY_CELL_CLASS} max-w-[120px] truncate`;
-    }
-    if (
-      columnId === 'totalFinancing' ||
-      columnId === 'inputValue' ||
-      columnId === 'totalRepayable' ||
-      columnId === 'totalRepaid' ||
-      columnId === 'outstandingBalance'
-    ) {
-      return `${BODY_CELL_CLASS} max-w-[100px] truncate`;
-    }
-    if (columnId === 'riskLevel') {
-      return `${BODY_CELL_CLASS} text-[#1e1e1e]`;
-    }
-    return BODY_CELL_CLASS;
-  };
+          return getSubscriberListCellValue(column.id, row, {
+            serialNumber,
+          });
+        },
+      }));
+  }, [tableColumns, statusLabel, statusTone, handleViewSubscriber, activeStatusTab]);
 
   return (
     <div className="bg-white">
@@ -281,7 +310,7 @@ const AgentSubscribersTab: React.FC<AgentSubscribersTabProps> = ({
         <InputFinancingTabBar
           items={AGENT_SUBSCRIBER_STATUS_TABS}
           activeTab={activeStatusTab}
-          onTabChange={setActiveStatusTab}
+          onTabChange={handleStatusTabChange}
           variant="secondary"
         />
       </div>
@@ -310,62 +339,26 @@ const AgentSubscribersTab: React.FC<AgentSubscribersTabProps> = ({
       </div>
 
       <div className="p-4 pt-0">
-        <div className="overflow-x-auto rounded-[12px] border border-[#efeff3]">
-          <table className="min-w-full">
-            <thead className="bg-[#fafafa]">
-              <tr>
-                {tableColumns.map((column) => (
-                  <th key={column.id} className={HEADER_CELL_CLASS}>
-                    {column.label}
-                  </th>
-                ))}
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-[#efeff3]">
-              {loading && (
-                <tr>
-                  <td className="p-6 text-center text-[13px] text-[#686868]" colSpan={columnCount}>
-                    Loading subscribers...
-                  </td>
-                </tr>
-              )}
-              {!loading && error && (
-                <tr>
-                  <td className="p-6 text-center text-[13px] text-[#D14343]" colSpan={columnCount}>
-                    {error}
-                  </td>
-                </tr>
-              )}
-              {!loading && !error && subscribers.length === 0 && (
-                <tr>
-                  <td className="p-6 text-center text-[13px] text-[#686868]" colSpan={columnCount}>
-                    No subscribers found.
-                  </td>
-                </tr>
-              )}
-              {!loading &&
-                !error &&
-                subscribers.map((row, index) => (
-                  <tr
-                    key={`${row.subscriptionId}-${row.subscriberUserId}`}
-                    className="hover:bg-[#fafafa]"
-                  >
-                    {tableColumns.map((column) => (
-                      <td key={column.id} className={getCellClassName(column.id)}>
-                        {renderCell(column.id, row, index)}
-                      </td>
-                    ))}
-                  </tr>
-                ))}
-            </tbody>
-          </table>
+        <div className="overflow-x-auto">
+          <AppTable<SubscriberRow>
+            columns={columns}
+            data={error ? [] : subscribers}
+            rowKey={(row) => `${row.subscriptionId}-${row.subscriberUserId}`}
+            isLoading={loading}
+            loadingMessage="Loading subscribers..."
+            emptyMessage={
+              error ? <span className="text-[#D14343]">{error}</span> : 'No subscribers found.'
+            }
+            showSerialNumber
+            serialNumberOffset={(pageNumber - 1) * pageSize}
+            pagination={{
+              pageNumber,
+              totalPages,
+              onPageChange: handlePageChange,
+              disabled: loading,
+            }}
+          />
         </div>
-
-        <TablePagination
-          pageNumber={pageNumber}
-          totalPages={totalPages}
-          onPageChange={handlePageChange}
-        />
       </div>
 
       <AddSubscriberDrawer
@@ -400,6 +393,33 @@ const AgentSubscribersTab: React.FC<AgentSubscribersTabProps> = ({
         amountPaidSoFar={paymentRow?.commitmentPaid ?? 0}
         outstandingBalance={paymentRow?.commitmentBalance ?? 0}
         onClose={() => setPaymentRow(null)}
+        onSuccess={() => void fetchSubscribers()}
+      />
+
+      <RequestInputReleaseModal
+        isOpen={requestReleaseRow != null}
+        businessCode={businessCode}
+        organizationCode={organizationCode || null}
+        subscriptionId={requestReleaseRow?.subscriptionId ?? null}
+        subscriberUserId={requestReleaseRow?.subscriberUserId ?? null}
+        subscriberName={requestReleaseRow?.subscriberName}
+        packageName={requestReleaseRow?.packageName}
+        packageValue={requestReleaseRow?.totalFinancingValue ?? 0}
+        commitmentPaid={requestReleaseRow?.commitmentPaid ?? 0}
+        commitmentRequired={requestReleaseRow?.commitmentValue ?? 0}
+        onClose={() => setRequestReleaseRow(null)}
+        onSuccess={() => void fetchSubscribers()}
+      />
+
+      <ReleaseInputPackageModal
+        isOpen={releaseRow != null}
+        businessCode={businessCode}
+        organizationCode={organizationCode || null}
+        subscriptionId={releaseRow?.subscriptionId ?? null}
+        subscriberUserId={releaseRow?.subscriberUserId ?? null}
+        subscriberName={releaseRow?.subscriberName}
+        packageName={releaseRow?.packageName}
+        onClose={() => setReleaseRow(null)}
         onSuccess={() => void fetchSubscribers()}
       />
     </div>

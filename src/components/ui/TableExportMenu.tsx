@@ -1,8 +1,7 @@
 import { Menu, Transition } from '@headlessui/react';
-import { ChevronDown } from 'lucide-react';
 import { Fragment } from 'react';
 
-import { Export_Icon } from '@/components/iconSvgs';
+import { ExportIcon } from '@/components/iconSvgs';
 
 export interface TableExportMenuOption<TFormat = string | number> {
   label: string;
@@ -33,7 +32,7 @@ const TableExportMenu = <TFormat = string | number>({
 }: TableExportMenuProps<TFormat>) => (
   <Menu as="div" className="relative inline-block text-left">
     <Menu.Button disabled={disabled || exporting} className={className}>
-      <Export_Icon />
+      <ExportIcon />
       {exporting ? exportingLabel : buttonLabel}
     </Menu.Button>
     <Transition

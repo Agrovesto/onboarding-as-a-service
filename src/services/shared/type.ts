@@ -580,3 +580,162 @@ export interface WalletTransactionsResponse {
   pageNumber: number;
   count: number;
 }
+
+export interface NameEnquiryResponse {
+  status: string | null;
+    message: string;
+    statusCode: number;
+  data: {
+    destinationBankCode: string | null;
+    destinationInstitutionCode: string | null;
+    accountNumber: string;
+    accountName: string;
+    phoneNumber: string | null;
+    emailAddress: string | null;
+    enquiryReference: string | null;
+  }
+}
+
+export interface InitiateTopUpResponse {
+  isSuccess: boolean;
+  message: string;
+  providerReference: string;
+  data: {
+    transactionReference: string;
+    providerData: {
+      reference: string;
+      providerReference: string;
+      status: string;
+    };
+  };
+}
+
+export interface ValidatePinPayload {
+  walletId: number;
+  pin: string;
+}
+
+export interface ValidatePinResult {
+  isValid: boolean;
+  token: string | null;
+  expiresAt: string | null;
+}
+
+export interface UpdatePinPayload {
+  walletId: number;
+  newPin: string;
+  confirmNewPin: string;
+  token: string;
+}
+
+export interface WalletPinResetOtpResult {
+  destination: string;
+  expiresAt: string;
+}
+
+export interface WalletApiParams {
+  businessCode: string;
+  env?: string;
+  userId?: string;
+}
+
+export interface VerifyPinResetOtpPayload {
+  otp: string;
+}
+
+export type VerifyPinResetOtpResult = ValidatePinResult;
+
+export interface Role {
+  roleId: number | string | null;
+  roleName: string;
+}
+
+export interface FarmerLocation {
+  state: string;
+  lga: string;
+  ward: string;
+  location: string;
+}
+
+export interface FarmerPersonalInformation {
+  id: number;
+  userId: string;
+  name: string;
+  gender: string;
+  dateOfBirth: string;
+  phoneNumber: string;
+  email: string | null;
+  bvn: string;
+  nin: string;
+  farmerImage: string;
+  farmerLevel: string;
+  isActive: boolean;
+  dateRegistered: string;
+}
+
+export interface CooperativeInformation {
+  fullName: string;
+  dateAdded: string;
+  cooperativeId: number;
+  cooperativeName: string;
+  onboardedBy: string;
+}
+
+export interface FarmerData {
+  location: FarmerLocation;
+  personalInformation: FarmerPersonalInformation;
+  farms: unknown;
+  wallet: unknown;
+  activityLogs: unknown;
+  agents: unknown[];
+  memberships: unknown[];
+  cooperativeInformation: CooperativeInformation[];
+}
+
+export interface UserProfileResponse {
+  userId: string;
+  userType: string;
+  name: string;
+  email: string | null;
+  phone: string;
+  nin: string;
+  bvn: string;
+  isPhoneVerified: boolean;
+  isEmailVerified: boolean;
+  isNinVerified: boolean,
+  isBvnVerified: boolean,
+  roles: Role[];
+  farmer: FarmerData;
+  agent: unknown;
+  membership: unknown;
+  organization: unknown;
+}
+
+  
+/** Loose envelope shape shared by the /profile/* verification endpoints. */
+export interface ProfileVerificationResponse {
+  succeeded?: boolean;
+  message?: string;
+  data?: {
+    isValid?: boolean;
+    valid?: boolean;
+    [key: string]: unknown;
+  };
+}
+
+export interface WalletWithdrawData {
+  isSuccess: boolean;
+  message: string;
+  providerReference: string | null;
+  data: {
+    transactionReference?: string;
+    reference?: string;
+    transactionId?: string;
+    updatedBalance?: number;
+    providerData?: {
+      reference: string;
+      providerReference: string;
+      status: string;
+    };
+  } //TODO: Replace 'any'with proovider specific metadata on success
+}

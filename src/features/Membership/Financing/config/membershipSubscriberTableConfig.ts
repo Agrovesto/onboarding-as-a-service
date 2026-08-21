@@ -1,0 +1,29 @@
+import {
+  getSubscriberExportHeaders,
+  getSubscriberTableColumns,
+  type SubscriberTableColumn,
+  type SubscriberTableColumnId,
+} from '@/features/shared/InputFinancing/config/subscriberTableConfig';
+import type { SubscriberStatusTab } from '@/features/shared/InputFinancing/data/inputFinancingMockData';
+
+export type { SubscriberTableColumn, SubscriberTableColumnId };
+
+/**
+ * Returns Membership POV subscriber table columns for the active status tab.
+ *
+ * @param activeStatusTab - Active subscriber status sub-tab.
+ * @returns Ordered column configuration for the Membership subscribers table.
+ */
+export const getMembershipSubscriberTableColumns = (
+  activeStatusTab?: SubscriberStatusTab,
+): SubscriberTableColumn[] => getSubscriberTableColumns('membership', activeStatusTab);
+
+/**
+ * Returns Membership POV PDF/export header labels for the subscribers table.
+ *
+ * @param activeStatusTab - Active subscriber status sub-tab.
+ * @returns Ordered export column headers (excludes Action).
+ */
+export const getMembershipSubscriberExportHeaders = (
+  activeStatusTab?: SubscriberStatusTab,
+): string[] => getSubscriberExportHeaders('membership', activeStatusTab);

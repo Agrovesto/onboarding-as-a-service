@@ -11,6 +11,7 @@ export interface UserPayload {
   twoFactorEnabled: boolean;
   expiresIn: number;
   roles: string[];
+  activeRole: string;
   organizations: OrganizationDto[] | null;
   businesses: [
     {
@@ -170,6 +171,9 @@ export interface OrganizationSignupResponsePayload {
         pin: string | null;
         password: string;
         email: string;
+        /** When true, onboarding should redirect to login instead of continuing profile. */
+        shouldLogin?: boolean;
+        /** @deprecated Prefer `shouldLogin` for flow branching. */
         isExisting?: boolean;
         /** @deprecated Backend previously emitted PascalCase; keep until rollout complete. */
         IsExisting?: boolean;

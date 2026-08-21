@@ -3,8 +3,8 @@
 import type { CreateAccountResponse } from '@/services/auth/types';
 
 export interface CreateAccountFlowOutcome {
-  /** True when the account already exists; caller should redirect to /login. */
-  isExisting: boolean;
+  /** True when the caller should redirect to /login instead of continuing onboarding. */
+  shouldLogin: boolean;
   /** Server message (or sensible fallback) for the toast on either branch. */
   message: string;
   /** Server-issued user id (when present); used by the next onboarding step. */
@@ -22,14 +22,14 @@ export function interpretCreateAccountResponse(
   response: CreateAccountResponse,
 ): CreateAccountFlowOutcome {
   const data = response.data || ({} as CreateAccountResponse['data']);
-  const isExisting = Boolean(data.isExisting );
+  const shouldLogin = Boolean(data.shouldLogin);
   const messageTrimmed = response.message.trim() || '';
   return {
-    isExisting,
+    shouldLogin,
     message:
       messageTrimmed !== ''
         ? messageTrimmed
-        : isExisting
+        : shouldLogin
           ? 'Account already exists. Please log in.'
           : 'Account created successfully.',
     userId: data.id || '',

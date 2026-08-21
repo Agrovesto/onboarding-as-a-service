@@ -1,6 +1,8 @@
 import toast from 'react-hot-toast';
 
-import { InputStructureType } from '@/utils/functions/Enums';
+import { CUSTOM_CROP_OPTION } from './data/packageSelectOptions';
+
+import { AdditionalCostType, InputStructureType } from '@/utils/functions/Enums';
 
 export type CreatePackageStep = 1 | 2 | 3 | 4;
 
@@ -19,7 +21,9 @@ export type CreatePackageInputItem = {
 export type CreatePackageAdditionalCost = {
   id: string;
   name: string;
+  description: string;
   amount: string;
+  type: number;
 };
 
 export type CreatePackageFormState = {
@@ -27,6 +31,7 @@ export type CreatePackageFormState = {
   inputFinancingCategoryId: number;
   subScriptionType: number;
   inputTarget: string;
+  customInputTarget: string;
   inputSeason: string;
   structure: PackageStructureMode;
   inputItems: CreatePackageInputItem[];
@@ -36,7 +41,9 @@ export type CreatePackageFormState = {
   commitmentType: number;
   commitmentValue: string;
   repaymentValue: string;
+  repaymentDuration: number;
   repaymentFrequency: number;
+  gracePeriod: string;
   paybackWalletId: number;
   repaymentRequired: boolean;
   repaymentModel: number;
@@ -54,6 +61,7 @@ export function createInitialCreatePackageForm(): CreatePackageFormState {
     inputFinancingCategoryId: 0,
     subScriptionType: 0,
     inputTarget: '',
+    customInputTarget: '',
     inputSeason: '',
     structure: 'physical',
     inputItems: [],
@@ -63,9 +71,11 @@ export function createInitialCreatePackageForm(): CreatePackageFormState {
     commitmentType: 0,
     commitmentValue: '',
     repaymentValue: '',
+    repaymentDuration: 0,
     repaymentFrequency: 0,
+    gracePeriod: '',
     paybackWalletId: 0,
-    repaymentRequired: true,
+    repaymentRequired: false,
     repaymentModel: 0,
     riskCategory: 0,
     additionalCostsEnabled: false,
@@ -167,15 +177,50 @@ export function mapStructureToPackageStructure(structure: PackageStructureMode):
 }
 
 /**
+ * Resolves the API-facing target crop value from form state.
+ *
+ * @param form - Current wizard form state
+ * @returns Trimmed target crop string, or empty when custom crop is incomplete
+ */
+export function resolveInputTargetValue(form: CreatePackageFormState): string {
+  if (form.inputTarget === CUSTOM_CROP_OPTION) {
+    return form.customInputTarget.trim();
+  }
+  return form.inputTarget.trim();
+}
+
+/**
+ * Creates an empty additional-cost row for the wizard.
+ *
+ * @returns New additional cost row with defaults
+ */
+export function createEmptyAdditionalCost(): CreatePackageAdditionalCost {
+  return {
+    id: `additional-cost-${Date.now()}-${Math.random().toString(36).slice(2, 9)}`,
+    name: '',
+    description: '',
+    amount: '',
+    type: AdditionalCostType.OTHER,
+  };
+}
+
+export type ValidateCreatePackageStepOptions = {
+  /** When true, target crop is required on step 1. */
+  isCropCategory?: boolean;
+};
+
+/**
  * Validates the current create-package wizard step; shows toast on first failure.
  *
  * @param step - Current step (1–4)
  * @param form - Form snapshot
+ * @param options - Optional validation context (e.g. crop category)
  * @returns True when the step can advance or submit
  */
 export function validateCreatePackageStep(
   step: CreatePackageStep,
   form: CreatePackageFormState,
+  options: ValidateCreatePackageStepOptions = {},
 ): boolean {
   if (step === 1) {
     if (!form.name.trim()) {
@@ -190,9 +235,11 @@ export function validateCreatePackageStep(
       toast.error('Please select a subscription type.');
       return false;
     }
-    if (!form.inputTarget.trim()) {
-      toast.error('Please select a target crop.');
-      return false;
+    if (options.isCropCategory) {
+      if (!resolveInputTargetValue(form)) {
+        toast.error('Please select a target crop.');
+        return false;
+      }
     }
     if (!form.inputSeason.trim()) {
       toast.error('Please select a production season.');
@@ -256,23 +303,34 @@ export function validateCreatePackageStep(
       }
     }
 
-    const repaymentValue = parsePackageNumericValue(form.repaymentValue);
-    if (repaymentValue <= 0) {
-      toast.error('Please enter a valid repayment value.');
-      return false;
+    if (form.repaymentRequired) {
+      const repaymentValue = parsePackageNumericValue(form.repaymentValue);
+      if (repaymentValue <= 0) {
+        toast.error('Please enter a valid repayment value.');
+        return false;
+      }
+      if (!form.repaymentDuration || form.repaymentDuration <= 0) {
+        toast.error('Please enter a valid repayment duration.');
+        return false;
+      }
+      if (!form.repaymentFrequency || form.repaymentFrequency <= 0) {
+        toast.error('Please select a repayment frequency.');
+        return false;
+      }
+      if (!form.gracePeriod.trim()) {
+        toast.error('Please select a grace period date.');
+        return false;
+      }
+      if (!form.paybackWalletId || form.paybackWalletId <= 0) {
+        toast.error('Please select a payback wallet.');
+        return false;
+      }
+      if (!form.repaymentModel || form.repaymentModel <= 0) {
+        toast.error('Please select a repayment model.');
+        return false;
+      }
     }
-    if (!form.repaymentFrequency || form.repaymentFrequency <= 0) {
-      toast.error('Please select a repayment duration.');
-      return false;
-    }
-    if (!form.paybackWalletId || form.paybackWalletId <= 0) {
-      toast.error('Please select a payback wallet.');
-      return false;
-    }
-    if (!form.repaymentModel || form.repaymentModel <= 0) {
-      toast.error('Please select a repayment model.');
-      return false;
-    }
+
     if (!form.riskCategory || form.riskCategory <= 0) {
       toast.error('Please select a risk category.');
       return false;

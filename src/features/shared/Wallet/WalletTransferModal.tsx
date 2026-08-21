@@ -1,11 +1,11 @@
 /* eslint-disable @typescript-eslint/no-unnecessary-condition */
 /* eslint-disable jsx-a11y/click-events-have-key-events */
-import { ChevronDown, Lock, Repeat } from 'lucide-react';
+import { ChevronDown, Lock } from 'lucide-react';
 import { useCallback, useLayoutEffect, useState } from 'react';
 import toast from 'react-hot-toast';
 import { useNavigate } from 'react-router-dom';
 
-import { Arrow_Data_Transfer_Horizontal_Icon, Check_Circle_Icon } from '@/components/iconSvgs';
+import { ArrowDataTransferHorizontalIcon, Check_Circle_Icon } from '@/components/iconSvgs';
 import Modal from '@/components/ui/modal';
 import { AgentWalletListItem } from '@/services/agent/type';
 
@@ -247,7 +247,7 @@ const WalletTransferModal = ({
                             <div className="flex flex-col items-center py-6 gap-1">
                                 <div className="p-1 bg-[#22FFB90D] rounded-2xl mb-2">
                                     <div className="p-3 bg-white border-[1.3px] border-[#008F62] rounded-2xl drop-shadow-[0px_1px_4px_2px_rgba(0,0,0,0.02)]">
-                                        <Arrow_Data_Transfer_Horizontal_Icon color="#059669" className="w-6 h-6" />
+                                        <ArrowDataTransferHorizontalIcon color="#059669" className="w-6 h-6" />
                                     </div>
                                 </div>
                                 <h2 className="text-[#1e1e1e] text-[18px] font-semibold">Transfer Between Wallets</h2>
@@ -269,7 +269,7 @@ const WalletTransferModal = ({
                                             aria-haspopup="listbox"
                                             aria-expanded={sourceDropdownOpen}
                                         >
-                                            <span>{sourceWallet ? sourceWallet.providerName : 'Select'}</span>
+                                            <span className={sourceWallet ? 'text-[#1E1E1E]' : 'text-[#B9B9B9]'}>{sourceWallet ? sourceWallet.providerName : 'Select'}</span>
                                             {!isSourceLocked && <ChevronDown className="w-4 h-4 text-[#686868]" />}
                                         </button>
                                         {sourceDropdownOpen && !isSourceLocked && (
@@ -306,7 +306,7 @@ const WalletTransferModal = ({
                                             aria-haspopup="listbox"
                                             aria-expanded={destinationDropdownOpen}
                                         >
-                                            <span>{destinationWallet ? destinationWallet.providerName : 'Select'}</span>
+                                            <span className={destinationWallet ? 'text-[#1E1E1E]' : 'text-[#B9B9B9]'}>{destinationWallet ? destinationWallet.providerName : 'Select'}</span>
                                             <ChevronDown className="w-4 h-4 text-[#686868]" />
                                         </button>
                                         {destinationDropdownOpen && (
@@ -373,7 +373,7 @@ const WalletTransferModal = ({
                             <div className="flex flex-col items-center py-6 gap-1">
                                 <div className="p-1 bg-[#22FFB90D] rounded-2xl mb-2">
                                     <div className="p-3 bg-white border-[1.3px] border-[#008F62] rounded-2xl drop-shadow-[0px_1px_4px_2px_rgba(0,0,0,0.02)]">
-                                        <Arrow_Data_Transfer_Horizontal_Icon color="#059669" className="w-6 h-6" />
+                                        <ArrowDataTransferHorizontalIcon color="#059669" className="w-6 h-6" />
                                     </div>
                                 </div>
                                 <h2 className="text-[#1e1e1e] text-[18px] font-semibold">Confirm Transfer</h2>

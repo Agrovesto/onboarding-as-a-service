@@ -1,4 +1,5 @@
 import { farmersByAgent, getMemberships } from '@/services/agent';
+import { getMembershipFarmers } from '@/services/membership';
 import {
   getOrganizationFarmers,
   getOrganizationMemberships,
@@ -21,8 +22,15 @@ export type OrganizationFarmerOption = GetOrganizationFarmersResponse['data'][nu
 export type OrganizationMembershipOption = GetOrganizationMembershipsResponse['data'][number];
 export type InputPackageOption = GetPackagesResponse['data'][number];
 
+export type SubscriberPageResult = {
+  rows: SubscriberSelectOption[];
+  pageNumber: number;
+  pageSize: number;
+  totalPages: number;
+  hasMore: boolean;
+};
+
 const LIST_PAGE_SIZE = 10;
-const MAX_LIST_PAGES = 100;
 
 /**
  * Aggregates paginated organization farmers for subscriber selection dropdowns.
@@ -32,33 +40,74 @@ const MAX_LIST_PAGES = 100;
  */
 export const fetchOrganizationFarmersForSelect = async (
   businessCode: string,
-): Promise<SubscriberSelectOption[]> => {
-  let pageNumber = 1;
-  let totalPages = 1;
-  const aggregated: OrganizationFarmerOption[] = [];
+  pageNumber = 1,
+  pageSize = LIST_PAGE_SIZE,
+  search = '',
+): Promise<SubscriberPageResult> => {
+  const response = await getOrganizationFarmers({
+    businessCode,
+    pageNumber,
+    pageSize,
+    // TODO: verify getOrganizationFarmers actually supports a search/name
+  });
+  if (!response.succeeded) {
+    throw new Error(response.message || 'Unable to load farmers.');
+  }
+  const chunk = Array.isArray(response.data) ? response.data : [];
+  const totalPages =
+    typeof response.totalPages === 'number' && response.totalPages > 0
+      ? response.totalPages
+      : 1;
 
-  do {
-    const response = await getOrganizationFarmers({
-      businessCode,
-      pageNumber,
-      pageSize: LIST_PAGE_SIZE,
-    });
-    if (!response.succeeded) {
-      throw new Error(response.message || 'Unable to load farmers.');
-    }
-    const chunk = Array.isArray(response.data) ? response.data : [];
-    aggregated.push(...chunk);
-    totalPages =
-      typeof response.totalPages === 'number' && response.totalPages > 0
-        ? response.totalPages
-        : 1;
-    pageNumber += 1;
-  } while (pageNumber <= totalPages && pageNumber <= MAX_LIST_PAGES);
+  return {
+    rows: chunk.map((farmer) => ({
+      userId: farmer.userId,
+      name: farmer.name,
+    })),
+    pageNumber,
+    pageSize,
+    totalPages,
+    hasMore: pageNumber < totalPages,
+  };
+};
 
-  return aggregated.map((farmer) => ({
-    userId: farmer.userId,
-    name: farmer.name,
-  }));
+/**
+ * Aggregates paginated organization farmers for subscriber selection dropdowns.
+ *
+ * @param businessCode - Organization business code.
+ * @returns Farmer rows from the API.
+ */
+export const fetchMembershipFarmersForSelect = async (
+  businessCode: string,
+  pageNumber = 1,
+  pageSize = LIST_PAGE_SIZE,
+  search = '',
+): Promise<SubscriberPageResult> => {
+  const response = await getMembershipFarmers({
+    businessCode,
+    pageNumber,
+    pageSize,
+    // TODO: verify getMembershipFarmers actually supports a search/name
+  });
+  if (!response.succeeded) {
+    throw new Error(response.message || 'Unable to load farmers.');
+  }
+  const chunk = Array.isArray(response.data) ? response.data : [];
+  const totalPages =
+    typeof response.totalPages === 'number' && response.totalPages > 0
+      ? response.totalPages
+      : 1;
+
+  return {
+    rows: chunk.map((farmer) => ({
+      userId: farmer.farmerUserId,
+      name: farmer.fullName,
+    })),
+    pageNumber,
+    pageSize,
+    totalPages,
+    hasMore: pageNumber < totalPages,
+  };
 };
 
 /**
@@ -69,30 +118,32 @@ export const fetchOrganizationFarmersForSelect = async (
  */
 export const fetchOrganizationMembershipsForSelect = async (
   businessCode: string,
-): Promise<SubscriberSelectOption[]> => {
-  let pageNumber = 1;
-  let totalPages = 1;
-  const aggregated: OrganizationMembershipOption[] = [];
+  pageNumber = 1,
+  pageSize = LIST_PAGE_SIZE,
+  search = '',
+): Promise<SubscriberPageResult> => {
+  const response = await getOrganizationMemberships({
+    businessCode,
+    pageNumber,
+    pageSize,
+    ...(search ? { search } : {}),
+  });
+  if (!response.succeeded) {
+    throw new Error(response.message || 'Unable to load memberships.');
+  }
+  const chunk = Array.isArray(response.data) ? response.data : [];
+  const totalPages = response.totalPages > 0 ? response.totalPages : 1;
 
-  do {
-    const response = await getOrganizationMemberships({
-      businessCode,
-      pageNumber,
-      pageSize: LIST_PAGE_SIZE,
-    });
-    if (!response.succeeded) {
-      throw new Error(response.message || 'Unable to load memberships.');
-    }
-    const chunk = Array.isArray(response.data) ? response.data : [];
-    aggregated.push(...chunk);
-    totalPages = response.totalPages > 0 ? response.totalPages : 1;
-    pageNumber += 1;
-  } while (pageNumber <= totalPages && pageNumber <= MAX_LIST_PAGES);
-
-  return aggregated.map((membership) => ({
-    userId: membership.userId,
-    name: membership.name,
-  }));
+  return {
+    rows: chunk.map((membership) => ({
+      userId: membership.userId,
+      name: membership.name,
+    })),
+    pageNumber,
+    pageSize,
+    totalPages,
+    hasMore: pageNumber < totalPages,
+  };
 };
 
 /**
@@ -105,39 +156,51 @@ export const fetchOrganizationMembershipsForSelect = async (
 export const fetchAgentFarmersForSelect = async (
   businessCode: string,
   agentUserId: string,
-): Promise<SubscriberSelectOption[]> => {
-  let pageNumber = 1;
-  let totalPages = 1;
-  const aggregated: Array<{ farmerUserId: string; fullName: string }> = [];
+  pageNumber = 1,
+  pageSize = LIST_PAGE_SIZE,
+  search = '',
+): Promise<SubscriberPageResult> => {
+  const response = await farmersByAgent({
+    pageSize,
+    pageNumber,
+    userId: agentUserId,
+    businessCode,
+    startDate: '',
+    endDate: '',
+    state: '',
+    mappingStatus: '',
+    cooperativeStatus: '',
+  });
+  if (!response.succeeded) {
+    throw new Error(response.message || 'Unable to load farmers.');
+  }
+  let chunk = Array.isArray(response.data) ? response.data : [];
 
-  do {
-    const response = await farmersByAgent({
-      pageSize: LIST_PAGE_SIZE,
-      pageNumber,
-      userId: agentUserId,
-      businessCode,
-      startDate: '',
-      endDate: '',
-      state: '',
-      mappingStatus: '',
-      cooperativeStatus: '',
-    });
-    if (!response.succeeded) {
-      throw new Error(response.message || 'Unable to load farmers.');
-    }
-    const chunk = Array.isArray(response.data) ? response.data : [];
-    aggregated.push(...chunk);
-    totalPages =
-      typeof response.totalPages === 'number' && response.totalPages > 0
-        ? response.totalPages
-        : 1;
-    pageNumber += 1;
-  } while (pageNumber <= totalPages && pageNumber <= MAX_LIST_PAGES);
+  // farmersByAgent has no confirmed search param in its filter object,
+  // so filter client-side within the fetched page as a stopgap. This only
+  // filters within the current page, not the full server-side result set —
+  // if true server-side search matters here, farmersByAgent needs a real
+  // search param added and passed through instead.
+  if (search) {
+    const term = search.trim().toLowerCase();
+    chunk = chunk.filter((farmer) => farmer.fullName.toLowerCase().includes(term));
+  }
 
-  return aggregated.map((farmer) => ({
-    userId: farmer.farmerUserId,
-    name: farmer.fullName,
-  }));
+  const totalPages =
+    typeof response.totalPages === 'number' && response.totalPages > 0
+      ? response.totalPages
+      : 1;
+
+  return {
+    rows: chunk.map((farmer) => ({
+      userId: farmer.farmerUserId,
+      name: farmer.fullName,
+    })),
+    pageNumber,
+    pageSize,
+    totalPages,
+    hasMore: pageNumber < totalPages,
+  };
 };
 
 /**
@@ -148,16 +211,37 @@ export const fetchAgentFarmersForSelect = async (
  */
 export const fetchAgentMembershipsForSelect = async (
   businessCode: string,
-): Promise<SubscriberSelectOption[]> => {
+  pageNumber = 1,
+  pageSize = LIST_PAGE_SIZE,
+  search = '',
+): Promise<SubscriberPageResult> => {
   const response = await getMemberships({ businessCode });
   if (!response.succeeded) {
     throw new Error(response.message || 'Unable to load memberships.');
   }
-  const rows = Array.isArray(response.data) ? response.data : [];
-  return rows.map((membership) => ({
-    userId: membership.userId,
-    name: membership.name,
-  }));
+  let rows = Array.isArray(response.data) ? response.data : [];
+
+  // This endpoint returns the full list and we paginate client-side already,
+  // so search can filter the full set before slicing — this one is safe
+  // and does search the entire list, unlike the agent-farmers case above.
+  if (search) {
+    const term = search.trim().toLowerCase();
+    rows = rows.filter((membership) => membership.name.toLowerCase().includes(term));
+  }
+
+  const pageRows = rows.slice((pageNumber - 1) * pageSize, pageNumber * pageSize);
+  const totalPages = Math.max(1, Math.ceil(rows.length / pageSize));
+
+  return {
+    rows: pageRows.map((membership) => ({
+      userId: membership.userId,
+      name: membership.name,
+    })),
+    pageNumber,
+    pageSize,
+    totalPages,
+    hasMore: pageNumber < totalPages,
+  };
 };
 
 /**

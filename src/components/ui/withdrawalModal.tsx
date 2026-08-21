@@ -51,17 +51,17 @@ export default function WithdrawModal({ availableBalance }: WithdrawModalProps) 
         if (destinationAccountNumber.length === 10 && destinationBank && businessCode) {
             setIsVerifying(true);
             void sharedApis.nameEnquiry({
-                env: import.meta.env.VITE_ENV,
+                env: import.meta.env.VITE_ENV as string,
                 accountNumber: destinationAccountNumber,
                 bankCode: destinationBank,
                 businessCode,
             })
                 .then((data) => {
                     console.log('data', data.data);
-                    if (data?.data.data.accountName) {
+                    if (data?.data?.data?.accountName) {
                         setFormData((prev) => ({
                             ...prev,
-                            destinationAccountName: data?.data.data.accountName,
+                            destinationAccountName: data?.data?.data?.accountName,
                         }));
                     } else {
                         setFormData((prev) => ({

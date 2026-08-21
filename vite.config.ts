@@ -28,6 +28,12 @@ export default defineConfig({
     environment: 'jsdom',
     setupFiles: ['./src/setupTests.ts'],
     css: true,
+    // JUnit XML output so CI can publish test results on the PR
+    // (consumed by dorny/test-reporter in .github/workflows/dev.yml)
+    reporters: ['default', 'junit'],
+    outputFile: {
+      junit: './test-results/junit.xml',
+    },
     coverage: {
       provider: 'v8',
       reporter: ['text', 'lcov', 'html'],

@@ -62,6 +62,13 @@ export function walletDisplayName(w: WalletListItem): string {
     const name = w.providerName.trim();
     
     if (name) {
+        switch (name.toLowerCase()) {
+            case 'mtn momo':
+            case 'momo':
+                return 'MTN MoMo';
+            case 'etransact':
+                return 'eTranzact';
+        }
         if (name.toLowerCase() === 'momo') return 'MTN MoMo';
         return name;
     }

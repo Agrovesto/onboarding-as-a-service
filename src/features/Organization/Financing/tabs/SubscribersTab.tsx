@@ -21,7 +21,8 @@ import TableRowActionMenu from '@/features/shared/InputFinancing/components/Tabl
 import { useInputFinancingContext } from '@/features/shared/InputFinancing/config/InputFinancingContext';
 import {
   EXPORT_FORMAT_OPTIONS,
-  getSubscriberStatusTone,
+  getRiskLevelTextClass,
+  getSubscriptionStatusNameTone,
   SUBSCRIBER_STATUS_LABELS,
   SUBSCRIBER_STATUS_TO_VIEW_TYPE,
 } from '@/features/shared/InputFinancing/utils/inputFinancingHelpers';
@@ -59,7 +60,7 @@ const getCellClassName = (columnId: SubscriberTableColumnId): string => {
   if (columnId === 'subscriberName') {
     return 'max-w-[140px] truncate text-[#1e1e1e]';
   }
-  if (columnId === 'createdBy' || columnId === 'package') {
+  if (columnId === 'type' || columnId === 'createdBy' || columnId === 'location' || columnId === 'package' || columnId === 'agent') {
     return 'max-w-[120px] truncate';
   }
   if (
@@ -67,7 +68,14 @@ const getCellClassName = (columnId: SubscriberTableColumnId): string => {
     columnId === 'inputValue' ||
     columnId === 'totalRepayable' ||
     columnId === 'totalRepaid' ||
-    columnId === 'outstandingBalance'
+    columnId === 'outstandingBalance' ||
+    columnId === 'commitment' ||
+    columnId === 'commitmentPaid' ||
+    columnId === 'commitmentBalance' ||
+    columnId === 'recovery' ||
+    columnId === 'nextDue' ||
+    columnId === 'completedOn' ||
+    columnId === 'daysOverdue'
   ) {
     return 'max-w-[100px] truncate';
   }
@@ -117,6 +125,7 @@ const SubscribersTab: React.FC<SubscribersTabProps> = ({
     [onAddSubscriberOpenChange],
   );
 
+  // fetch subscribers for input financing
   const fetchSubscribers = useCallback(async (): Promise<void> => {
     if (!businessCode || !organizationCode) return;
     setLoading(true);
@@ -218,6 +227,7 @@ const SubscribersTab: React.FC<SubscribersTabProps> = ({
     }
   };
 
+  // navigate to subscriber detail page
   const handleViewSubscriber = useCallback(
     (row: SubscriberRow): void => {
       void navigate(
@@ -236,9 +246,6 @@ const SubscribersTab: React.FC<SubscribersTabProps> = ({
     [activeStatusTab, getSubscriberDetailPath, navigate],
   );
 
-  const statusLabel = SUBSCRIBER_STATUS_LABELS[activeStatusTab];
-  const statusTone = getSubscriberStatusTone(activeStatusTab);
-
   const columns = useMemo((): AppTableColumn<SubscriberRow>[] => {
     return tableColumns
       .filter((column) => column.id !== 'sn')
@@ -248,7 +255,13 @@ const SubscribersTab: React.FC<SubscribersTabProps> = ({
         cellClassName: getCellClassName(column.id),
         render: (row, _index, serialNumber) => {
           if (column.id === 'status') {
-            return <StatusBadge label={statusLabel} tone={statusTone} />;
+            const subscriptionStatusName = row.subscriptionStatusName.trim() || '—';
+            return (
+              <StatusBadge
+                label={subscriptionStatusName}
+                tone={getSubscriptionStatusNameTone(subscriptionStatusName)}
+              />
+            );
           }
 
           if (column.id === 'action') {
@@ -257,6 +270,14 @@ const SubscribersTab: React.FC<SubscribersTabProps> = ({
                 tabType="subscribers"
                 onView={() => handleViewSubscriber(row)}
               />
+            );
+          }
+
+          if (column.id === 'riskLevel') {
+            return (
+              <span className={getRiskLevelTextClass(row.riskLevel)}>
+                {getSubscriberListCellValue(column.id, row)}
+              </span>
             );
           }
 
@@ -270,11 +291,10 @@ const SubscribersTab: React.FC<SubscribersTabProps> = ({
 
           return getSubscriberListCellValue(column.id, row, {
             serialNumber,
-            statusLabel,
           });
         },
       }));
-  }, [tableColumns, statusLabel, statusTone, handleViewSubscriber]);
+  }, [tableColumns, handleViewSubscriber]);
 
   return (
     <div className="bg-white">
