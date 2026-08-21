@@ -548,7 +548,7 @@ export function AppTable<T, F extends Record<string, any> = Record<string, any>>
             )}
 
             {/* ---------------- Desktop / tablet: real table, sm and up ---------------- */}
-            <div className="hidden overflow-x-auto sm:block">
+            <div className="hidden overflow-x-auto sm:block min-h-[280px]">
                 <table className="w-full text-left text-[13px] border-separate border-spacing-0">
                     <thead className="text-[#686868] bg-[#FAFAFA]">
                         <tr>
