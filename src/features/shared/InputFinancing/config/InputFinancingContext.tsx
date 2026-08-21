@@ -20,6 +20,9 @@ export interface InputFinancingContextValue {
   isOrganization: boolean;
   /** Whether the current POV is membership. */
   isMembership: boolean;
+  /** Whether the current POV is farmer. */
+  isFarmer: boolean;
+
   /**
    * Builds a subscriber detail path for the active POV.
    *
@@ -57,6 +60,7 @@ export const InputFinancingProvider: React.FC<InputFinancingProviderProps> = ({
       isAgent: pov === 'agent',
       isOrganization: pov === 'organization',
       isMembership: pov === 'membership',
+      isFarmer: pov === 'farmer',
       getSubscriberDetailPath: (subscriptionId: number, viewType: SubscriberType) =>
         buildSubscriberDetailPath(pov, subscriptionId, viewType),
       getListPath: () => buildListPath(pov),
@@ -99,6 +103,7 @@ export const useInputFinancingContextOptional = (): InputFinancingContextValue =
     isAgent: false,
     isOrganization: true,
     isMembership: false,
+    isFarmer: false,
     getSubscriberDetailPath: (subscriptionId: number, viewType: SubscriberType) =>
       buildSubscriberDetailPath(pov, subscriptionId, viewType),
     getListPath: () => buildListPath(pov),

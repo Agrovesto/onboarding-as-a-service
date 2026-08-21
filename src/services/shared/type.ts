@@ -739,3 +739,15 @@ export interface WalletWithdrawData {
     };
   } //TODO: Replace 'any'with proovider specific metadata on success
 }
+
+export interface InputFinancingDashboardData {
+  totalFinancedValue: number;
+  totalAmountRepaid: number;
+  totalCommitted: number;
+  totalOutstandingBalance: number;
+  recoveryRate: number;
+  totalActivePackages: number;
+  // Optional fields mapped for UI compatibility when backend provides them
+  pendingApproval?: number;
+  nextDueDate?: string | null;
+}

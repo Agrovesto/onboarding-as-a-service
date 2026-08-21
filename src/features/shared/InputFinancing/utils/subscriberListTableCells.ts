@@ -20,17 +20,38 @@ export type InputFinancingSubscriberListRow =
  * - type → subscriptionTypeName (fallback: subscriptionType)
  * - createdBy → createdBy
  * - location → location
- * - package → packageName
- * - commitment / commitmentPaid / equityPaid → commitmentValue / commitmentPaid
+ * - package / packageName → packageName
+ * - packageId → packageId
+ * - crop → crop
+ * - season → season
+ * - enrolledBy → enrolledBy
+ * - packageValue / totalPackageValue / totalValue → packageValue
+ * - equityRequired → equityRequired
+ * - repaymentDuration → repaymentDuration
+ * - dateEnrolled → dateEnrolled
+ * - approvedDate → approvedDate
+ * - commitment → commitmentValue
+ * - amountPaid / commitmentPaid / equityPaid → commitmentPaid
+ * - balanceToPay → balanceToPay
+ * - deadline → deadline
+ * - paymentDate → paymentDate
+ * - inputRelease → inputRelease
+ * - collectionLocation → collectionLocation
  * - inputValue / financingValue / totalFinancing → totalFinancingValue
- * - totalRepayable / totalRepaid → totalRepaymentValue
- * - outstandingBalance → repaymentBalance
+ * - totalRepayable / totalRepaid / amountRepaid → totalRepaymentValue
+ * - releaseDate → releaseDate
+ * - repaymentStart → repaymentStart
+ * - dueDate → dueDate
+ * - outstanding / outstandingBalance → repaymentBalance
+ * - nextPayment → nextPayment
+ * - completionDate → completionDate
+ * - rejectionDate → rejectedOn
+ * - rejectionReason → rejectionReason
  * - riskLevel → riskLevel
  * - recoveryMethod → repaymentMethod
  * - roi → roi
  * - submissionDate / dateSubmitted → subscribedOn
- * - rejectionDate → rejectedOn
- * - duration → not in list payload (shows —)
+ * - duration → duration
  *
  * @param columnId - Table column id.
  * @param row - List API subscriber row.
@@ -60,21 +81,65 @@ export const getSubscriberListCellValue = (
     case 'location':
       return row.location || '—';
     case 'package':
+    case 'packageName':
       return row.packageName || '—';
+    case 'packageId':
+      return row.packageId ? String(row.packageId) : '—';
+    case 'crop':
+      return row.crop ?? '—';
+    case 'season':
+      return row.season ?? '—';
+    case 'enrolledBy':
+      return row.enrolledBy || row.createdBy || '—';
+    case 'packageValue':
+    case 'totalPackageValue':
+    case 'totalValue':
+      return formatInputFinancingCurrency(row.packageValue ?? row.totalFinancingValue);
+    case 'equityRequired':
+      return formatInputFinancingCurrency(row.equityRequired ?? row.commitmentValue);
+    case 'repaymentDuration':
+      return row.repaymentDuration ?? '—';
+    case 'dateEnrolled':
+      return formatInputFinancingDate(row.dateEnrolled ?? row.subscribedOn);
+    case 'approvedDate':
+      return formatInputFinancingDate(row.approvedDate);
     case 'commitment':
       return formatInputFinancingCurrency(row.commitmentValue);
+    case 'amountPaid':
     case 'commitmentPaid':
     case 'equityPaid':
-      return formatInputFinancingCurrency(row.commitmentPaid);
+      return formatInputFinancingCurrency(row.amountPaid ?? row.commitmentPaid);
+    case 'balanceToPay':
+      return formatInputFinancingCurrency(row.balanceToPay ?? row.repaymentBalance);
+    case 'deadline':
+      return formatInputFinancingDate(row.deadline);
+    case 'paymentDate':
+      return formatInputFinancingDate(row.paymentDate);
+    case 'inputRelease':
+      return row.inputRelease ?? '—';
+    case 'collectionLocation':
+      return row.collectionLocation ?? '—';
     case 'inputValue':
     case 'financingValue':
     case 'totalFinancing':
-      return formatInputFinancingCurrency(row.totalFinancingValue);
+      return formatInputFinancingCurrency(row.inputValue ?? row.totalFinancingValue);
     case 'totalRepayable':
     case 'totalRepaid':
-      return formatInputFinancingCurrency(row.totalRepaymentValue);
+    case 'amountRepaid':
+      return formatInputFinancingCurrency(row.amountRepaid ?? row.totalRepaymentValue);
+    case 'releaseDate':
+      return formatInputFinancingDate(row.releaseDate);
+    case 'repaymentStart':
+      return formatInputFinancingDate(row.repaymentStart);
+    case 'dueDate':
+      return formatInputFinancingDate(row.dueDate);
+    case 'outstanding':
     case 'outstandingBalance':
-      return formatInputFinancingCurrency(row.repaymentBalance);
+      return formatInputFinancingCurrency(row.outstanding ?? row.repaymentBalance);
+    case 'nextPayment':
+      return row.nextPayment ? formatInputFinancingCurrency(row.nextPayment) : '—';
+    case 'completionDate':
+      return formatInputFinancingDate(row.completionDate);
     case 'riskLevel':
       return row.riskLevel || '—';
     case 'recoveryMethod':
@@ -85,12 +150,13 @@ export const getSubscriberListCellValue = (
     case 'dateSubmitted':
       return formatInputFinancingDate(row.subscribedOn);
     case 'rejectionDate':
-      return formatInputFinancingDate(row.rejectedOn);
+      return formatInputFinancingDate(row.rejectionDate ?? row.rejectedOn);
+    case 'rejectionReason':
+      return row.rejectionReason ?? '—';
     case 'status':
       return options.statusLabel ?? (row.subscriptionStatusName || '—');
     case 'duration':
-      // Duration is not part of the list payload.
-      return '—';
+      return row.repaymentDuration ?? '—';
     case 'action':
       return '';
     default:

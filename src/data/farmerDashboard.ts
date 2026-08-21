@@ -3,6 +3,7 @@ import type { ComponentType } from 'react';
 import FarmerFarmLandMeasurementView from '@/features/Farmer/Farms/FarmerFarmLandMeasurementView';
 import FarmerFarmsList from '@/features/Farmer/Farms/FarmerFarmsList';
 import ViewFarmerFarmDetails from '@/features/Farmer/Farms/ViewFarmerFarmDetails';
+import FarmerInputFinancing from '@/features/Farmer/Financing/FarmerInputFinancing';
 import FarmerMembershipDetailsPage from '@/features/Farmer/Membership/FarmerMembershipDetailsPage';
 import FarmerMembershipListPage from '@/features/Farmer/Membership/FarmerMembershipListPage';
 import FarmerDashboard from '@/features/Farmer/overview';
@@ -64,5 +65,11 @@ export const farmerDashboardRoutes: FarmerRoute[] = [
     name: 'Membership Details',
     path: 'farmer/memberships/:membershipId',
     element: FarmerMembershipDetailsPage,
+  },
+  {
+    id: 9,
+    name: 'Input Financing',
+    path: 'farmer/input-financing',
+    element: FarmerInputFinancing,
   },
 ];

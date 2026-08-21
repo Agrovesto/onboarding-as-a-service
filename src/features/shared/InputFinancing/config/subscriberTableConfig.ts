@@ -10,12 +10,38 @@ export type SubscriberTableColumnId =
   | 'createdBy'
   | 'location'
   | 'package'
+  | 'packageName'
+  | 'packageId'
+  | 'crop'
+  | 'season'
+  | 'enrolledBy'
+  | 'packageValue'
+  | 'equityRequired'
+  | 'repaymentDuration'
+  | 'dateEnrolled'
+  | 'approvedDate'
   | 'commitment'
+  | 'amountPaid'
+  | 'balanceToPay'
+  | 'deadline'
+  | 'paymentDate'
+  | 'totalPackageValue'
+  | 'inputRelease'
+  | 'collectionLocation'
   | 'inputValue'
   | 'equityPaid'
   | 'totalRepayable'
   | 'totalRepaid'
+  | 'releaseDate'
+  | 'repaymentStart'
+  | 'dueDate'
+  | 'outstanding'
+  | 'nextPayment'
   | 'outstandingBalance'
+  | 'totalValue'
+  | 'amountRepaid'
+  | 'completionDate'
+  | 'rejectionReason'
   | 'riskLevel'
   | 'recoveryMethod'
   | 'duration'
@@ -35,6 +61,98 @@ export interface SubscriberTableColumn {
   /** Table header label. */
   label: string;
 }
+
+/* -------------------------------------------------------------------------- */
+/*                       FARMER POV COLUMN DEFINITIONS                        */
+/* -------------------------------------------------------------------------- */
+
+const FARMER_PENDING_APPROVAL_COLUMNS: SubscriberTableColumn[] = [
+  { id: 'sn', label: 'S/n' },
+  { id: 'packageName', label: 'Package Name' },
+  { id: 'enrolledBy', label: 'Enrolled By' },
+  { id: 'packageValue', label: 'Package Value' },
+  { id: 'equityRequired', label: 'Equity Required' },
+  { id: 'repaymentDuration', label: 'Repayment Duration' },
+  { id: 'dateEnrolled', label: 'Date Enrolled' },
+  { id: 'action', label: 'Action' },
+];
+
+const FARMER_PENDING_COMMITMENT_COLUMNS: SubscriberTableColumn[] = [
+  { id: 'sn', label: 'S/n' },
+  { id: 'packageName', label: 'Package Name' },
+  { id: 'approvedDate', label: 'Approved Date' },
+  { id: 'packageValue', label: 'Package Value' },
+  { id: 'commitment', label: 'Commitment' },
+  { id: 'amountPaid', label: 'Amount Paid' },
+  { id: 'balanceToPay', label: 'Balance to Pay' },
+  { id: 'deadline', label: 'Deadline' },
+  { id: 'action', label: 'Action' },
+];
+
+const FARMER_COMMITMENT_PAID_COLUMNS: SubscriberTableColumn[] = [
+  { id: 'sn', label: 'S/n' },
+  { id: 'packageName', label: 'Package Name' },
+  { id: 'commitmentPaid', label: 'Commitment Paid' },
+  { id: 'paymentDate', label: 'Payment Date' },
+  { id: 'totalPackageValue', label: 'Total Package Value' },
+  { id: 'inputRelease', label: 'Input Release' },
+  { id: 'collectionLocation', label: 'Collection Location' },
+  { id: 'action', label: 'Action' },
+];
+
+const FARMER_INPUT_RELEASED_COLUMNS: SubscriberTableColumn[] = [
+  { id: 'sn', label: 'S/n' },
+  { id: 'packageName', label: 'Package Name' },
+  { id: 'inputValue', label: 'Input Value' },
+  { id: 'totalRepayable', label: 'Total Repayable' },
+  { id: 'releaseDate', label: 'Release Date' },
+  { id: 'repaymentStart', label: 'Repayment Start' },
+  { id: 'dueDate', label: 'Due Date' },
+  { id: 'outstanding', label: 'Outstanding' },
+  { id: 'nextPayment', label: 'Next payment' },
+  { id: 'action', label: 'Action' },
+];
+
+const FARMER_ACTIVE_COLUMNS: SubscriberTableColumn[] = [
+  { id: 'sn', label: 'S/n' },
+  { id: 'packageId', label: 'Package ID' },
+  { id: 'crop', label: 'Crop' },
+  { id: 'season', label: 'Season' },
+  { id: 'releaseDate', label: 'Release Date' },
+  { id: 'totalValue', label: 'Total Value' },
+  { id: 'commitmentPaid', label: 'Commitment Paid' },
+  { id: 'amountRepaid', label: 'Amount Repaid' },
+  { id: 'outstanding', label: 'Outstanding' },
+  { id: 'nextPayment', label: 'Next payment' },
+  { id: 'action', label: 'Action' },
+];
+
+const FARMER_COMPLETED_COLUMNS: SubscriberTableColumn[] = [
+  { id: 'sn', label: 'S/n' },
+  { id: 'packageId', label: 'Package ID' },
+  { id: 'crop', label: 'Crop' },
+  { id: 'season', label: 'Season' },
+  { id: 'totalValue', label: 'Total Value' },
+  { id: 'totalRepaid', label: 'Total Repaid' },
+  { id: 'completionDate', label: 'Completion Date' },
+  { id: 'action', label: 'Action' },
+];
+
+const FARMER_REJECTED_COLUMNS: SubscriberTableColumn[] = [
+  { id: 'sn', label: 'S/n' },
+  { id: 'packageId', label: 'Package ID' },
+  { id: 'crop', label: 'Crop' },
+  { id: 'season', label: 'Season' },
+  { id: 'packageValue', label: 'Package Value' },
+  { id: 'equityRequired', label: 'Commitment Required' },
+  { id: 'rejectionDate', label: 'Rejection Date' },
+  { id: 'rejectionReason', label: 'Rejection Reason' },
+  { id: 'action', label: 'Action' },
+];
+
+/* -------------------------------------------------------------------------- */
+/*                   ORGANIZATION / OTHER POV COLUMNS                         */
+/* -------------------------------------------------------------------------- */
 
 const ORGANIZATION_SUBSCRIBER_COLUMNS: SubscriberTableColumn[] = [
   { id: 'sn', label: 'S/n' },
@@ -130,13 +248,35 @@ const REJECTED_COLUMNS: SubscriberTableColumn[] = [
 /**
  * Returns subscriber table column definitions for the given POV.
  *
- * @param pov - Organization or agent point of view.
+ * @param pov - Organization, agent, or farmer point of view.
+ * @param activeStatusTab - Active tab identifier.
  * @returns Ordered column configuration for the subscribers table.
  */
 export const getSubscriberTableColumns = (
   pov: InputFinancingPov,
   activeStatusTab?: SubscriberStatusTab,
 ): SubscriberTableColumn[] => {
+  if (pov === 'farmer') {
+    switch (activeStatusTab) {
+      case 'pending-approval':
+        return FARMER_PENDING_APPROVAL_COLUMNS;
+      case 'pending-commitment':
+        return FARMER_PENDING_COMMITMENT_COLUMNS;
+      case 'commitment-paid':
+        return FARMER_COMMITMENT_PAID_COLUMNS;
+      case 'input-released':
+        return FARMER_INPUT_RELEASED_COLUMNS;
+      case 'active':
+        return FARMER_ACTIVE_COLUMNS;
+      case 'completed':
+        return FARMER_COMPLETED_COLUMNS;
+      case 'rejected':
+        return FARMER_REJECTED_COLUMNS;
+      default:
+        return FARMER_PENDING_APPROVAL_COLUMNS;
+    }
+  }
+
   if (activeStatusTab === 'pending-approval') {
     return PENDING_APPROVAL_COLUMNS;
   }
@@ -164,7 +304,8 @@ export const getSubscriberTableColumns = (
 /**
  * Returns PDF/export header labels for the subscribers table.
  *
- * @param pov - Organization or agent point of view.
+ * @param pov - Organization, agent, or farmer point of view.
+ * @param activeStatusTab - Active tab identifier.
  * @returns Ordered export column headers (excludes Action).
  */
 export const getSubscriberExportHeaders = (

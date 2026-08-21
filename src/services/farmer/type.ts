@@ -252,3 +252,15 @@ export interface InputObligationItem {
     date: string;
     repaymentProgress: number;
 } 
+
+export interface InputFinancingDashboardData {
+    totalFinancedValue: number;
+    totalAmountRepaid: number;
+    totalCommitted: number;
+    totalOutstandingBalance: number;
+    recoveryRate: number;
+    totalActivePackages: number;
+    // Optional fields mapped for UI compatibility when backend provides them
+    pendingApproval?: number;
+    nextDueDate?: string | null;
+}
