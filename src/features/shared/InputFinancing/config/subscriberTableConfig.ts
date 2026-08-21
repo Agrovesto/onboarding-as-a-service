@@ -50,6 +50,13 @@ export type SubscriberTableColumnId =
   | 'dateSubmitted'
   | 'status'
   | 'commitmentPaid'
+  | 'commitmentBalance'
+  | 'days'
+  | 'daysOverdue'
+  | 'recovery'
+  | 'nextDue'
+  | 'completedOn'
+  | 'agent'
   | 'financingValue'
   | 'submissionDate'
   | 'rejectionDate'
@@ -187,6 +194,19 @@ const PENDING_COMMITMENT_COLUMNS: SubscriberTableColumn[] = [
   { id: 'action', label: 'Action' },
 ];
 
+const ORGANIZATION_PENDING_COMMITMENT_COLUMNS: SubscriberTableColumn[] = [
+  { id: 'sn', label: 'S/n' },
+  { id: 'subscriberName', label: 'Subscriber Name' },
+  { id: 'type', label: 'Type' },
+  { id: 'package', label: 'Package' },
+  { id: 'commitment', label: 'Required' },
+  { id: 'commitmentPaid', label: 'Paid' },
+  { id: 'commitmentBalance', label: 'Balance' },
+  { id: 'status', label: 'Status' },
+  { id: 'days', label: 'Days' },
+  { id: 'action', label: 'Action' },
+];
+
 const COMMITMENT_PAID_COLUMNS: SubscriberTableColumn[] = [
   { id: 'sn', label: 'S/n' },
   { id: 'subscriberName', label: 'Subscriber Name' },
@@ -221,6 +241,19 @@ const ACTIVE_COLUMNS: SubscriberTableColumn[] = [
   { id: 'action', label: 'Action' },
 ];
 
+const ORGANIZATION_ACTIVE_COLUMNS: SubscriberTableColumn[] = [
+  { id: 'sn', label: 'S/n' },
+  { id: 'subscriberName', label: 'Subscriber Name' },
+  { id: 'package', label: 'Package' },
+  { id: 'totalFinancing', label: 'Financed' },
+  { id: 'totalRepaid', label: 'Repaid' },
+  { id: 'outstandingBalance', label: 'Outstanding' },
+  { id: 'recovery', label: 'Recovery' },
+  { id: 'nextDue', label: 'Next Due' },
+  { id: 'riskLevel', label: 'Risk' },
+  { id: 'action', label: 'Action' },
+];
+
 const COMPLETED_COLUMNS: SubscriberTableColumn[] = [
   { id: 'sn', label: 'S/n' },
   { id: 'subscriberName', label: 'Subscriber Name' },
@@ -231,6 +264,31 @@ const COMPLETED_COLUMNS: SubscriberTableColumn[] = [
   { id: 'recoveryMethod', label: 'Recovery Meth' },
   { id: 'duration', label: 'Duration' },
   { id: 'roi', label: 'ROI' },
+  { id: 'action', label: 'Action' },
+];
+
+const ORGANIZATION_COMPLETED_COLUMNS: SubscriberTableColumn[] = [
+  { id: 'sn', label: 'S/n' },
+  { id: 'subscriberName', label: 'Subscriber Name' },
+  { id: 'package', label: 'Package' },
+  { id: 'totalFinancing', label: 'Financed' },
+  { id: 'totalRepaid', label: 'Repaid' },
+  { id: 'completedOn', label: 'Completed On' },
+  { id: 'duration', label: 'Duration' },
+  { id: 'agent', label: 'Agent' },
+  { id: 'action', label: 'Action' },
+];
+
+const ORGANIZATION_DEFAULTED_COLUMNS: SubscriberTableColumn[] = [
+  { id: 'sn', label: 'S/n' },
+  { id: 'subscriberName', label: 'Subscriber Name' },
+  { id: 'package', label: 'Package' },
+  { id: 'totalFinancing', label: 'Financed' },
+  { id: 'outstandingBalance', label: 'Outstanding' },
+  { id: 'daysOverdue', label: 'Days Overdue' },
+  { id: 'recovery', label: 'Recovery' },
+  { id: 'riskLevel', label: 'Risk' },
+  { id: 'agent', label: 'Agent' },
   { id: 'action', label: 'Action' },
 ];
 
@@ -246,10 +304,17 @@ const REJECTED_COLUMNS: SubscriberTableColumn[] = [
 ];
 
 /**
- * Returns subscriber table column definitions for the given POV.
+ * Returns subscriber table column definitions for the given POV and status tab.
  *
- * @param pov - Organization, agent, or farmer point of view.
- * @param activeStatusTab - Active tab identifier.
+ * Organization pending-approval uses Created By, Location, Commitment, EOP,
+ * Date submitted, and Status. Organization pending-commitment uses Required, Paid,
+ * Balance, payment Status, and Days. Organization active uses Financed, Repaid,
+ * Outstanding, Recovery, Next Due, and Risk. Organization completed uses Financed,
+ * Repaid, Completed On, Duration, and Agent. Organization defaulted uses Financed,
+ * Outstanding, Days Overdue, Recovery, Risk, and Agent. Agent tabs keep the shorter enrollment sets.
+ *
+ * @param pov - Organization or agent point of view.
+ * @param activeStatusTab - Optional status sub-tab used to select the column set.
  * @returns Ordered column configuration for the subscribers table.
  */
 export const getSubscriberTableColumns = (
@@ -278,10 +343,15 @@ export const getSubscriberTableColumns = (
   }
 
   if (activeStatusTab === 'pending-approval') {
-    return PENDING_APPROVAL_COLUMNS;
+    return pov === 'organization' ? ORGANIZATION_SUBSCRIBER_COLUMNS : PENDING_APPROVAL_COLUMNS;
   }
   if (activeStatusTab === 'pending-commitment') {
-    return PENDING_COMMITMENT_COLUMNS;
+    return pov === 'organization'
+      ? ORGANIZATION_PENDING_COMMITMENT_COLUMNS
+      : PENDING_COMMITMENT_COLUMNS;
+  }
+  if (activeStatusTab === 'input-release-request') {
+    return ORGANIZATION_SUBSCRIBER_COLUMNS;
   }
   if (activeStatusTab === 'commitment-paid') {
     return COMMITMENT_PAID_COLUMNS;
@@ -290,10 +360,13 @@ export const getSubscriberTableColumns = (
     return INPUT_RELEASED_COLUMNS;
   }
   if (activeStatusTab === 'active') {
-    return ACTIVE_COLUMNS;
+    return pov === 'organization' ? ORGANIZATION_ACTIVE_COLUMNS : ACTIVE_COLUMNS;
   }
   if (activeStatusTab === 'completed') {
-    return COMPLETED_COLUMNS;
+    return pov === 'organization' ? ORGANIZATION_COMPLETED_COLUMNS : COMPLETED_COLUMNS;
+  }
+  if (activeStatusTab === 'defaulted') {
+    return ORGANIZATION_DEFAULTED_COLUMNS;
   }
   if (activeStatusTab === 'rejected') {
     return REJECTED_COLUMNS;

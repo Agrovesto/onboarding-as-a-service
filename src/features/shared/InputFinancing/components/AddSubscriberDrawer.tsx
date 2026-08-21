@@ -51,6 +51,23 @@ const PRIMARY_BUTTON_CLASS =
 
 const SUBSCRIBER_PAGE_SIZE = 10;
 
+const SUBSCRIBER_KIND_LABELS: Record<SubscriberKind, string> = {
+  farmer: 'Farmer',
+  membership: 'Membership',
+};
+
+const SubscriberKindRadioIndicator: React.FC<{ selected: boolean }> = ({ selected }) => {
+  if (selected) {
+    return (
+      <span className="flex h-4 w-4 shrink-0 items-center justify-center rounded-full border-4 border-[#059669]">
+        <span className="h-2 w-2 rounded-full bg-white" />
+      </span>
+    );
+  }
+
+  return <span className="h-4 w-4 shrink-0 rounded-full border-2 border-[#d1d5db]" aria-hidden />;
+};
+
 /**
  * Two-step drawer for adding a farmer or membership subscriber to a financing package.
  */
@@ -84,9 +101,9 @@ const AddSubscriberDrawer: React.FC<AddSubscriberDrawerProps> = ({
 
   const resetDrawerState = useCallback((): void => {
     setStep('form');
-    if(isMembership){
+    if (isMembership) {
       setSubscriberKind('farmer');
-    }else{
+    } else {
       setSubscriberKind(null);
     }
     setSubscribers([]);
@@ -102,7 +119,7 @@ const AddSubscriberDrawer: React.FC<AddSubscriberDrawerProps> = ({
     setPackagesLoading(false);
     setDetailLoading(false);
     setIsSubmitting(false);
-  }, []);
+  }, [isMembership]);
 
   const handleClose = useCallback((): void => {
     if (isSubmitting) return;
@@ -278,7 +295,7 @@ const AddSubscriberDrawer: React.FC<AddSubscriberDrawerProps> = ({
     !packagesLoading &&
     !detailLoading;
 
-  const handleSubscriberKindChange = (kind: SubscriberKind): void => {
+  const handleSubscriberKindChange = useCallback((kind: SubscriberKind): void => {
     setSubscriberKind(kind);
     setSelectedSubscriberUserId('');
     setSelectedPackageId(0);
@@ -288,18 +305,18 @@ const AddSubscriberDrawer: React.FC<AddSubscriberDrawerProps> = ({
     setSubscribersHasMore(false);
     setIsSubscriberListOpen(false);
     setStep('form');
-  };
+  }, []);
 
-  const handleSubscriberListScroll = (event: UIEvent<HTMLDivElement>): void => {
-    const { scrollTop, scrollHeight, clientHeight } = event.currentTarget;
-    const isNearBottom = scrollHeight - scrollTop - clientHeight < 32;
+  // const handleSubscriberListScroll = (event: UIEvent<HTMLDivElement>): void => {
+  //   const { scrollTop, scrollHeight, clientHeight } = event.currentTarget;
+  //   const isNearBottom = scrollHeight - scrollTop - clientHeight < 32;
 
-    if (!isNearBottom || !subscribersHasMore || subscribersLoading || subscribersLoadingMore) {
-      return;
-    }
+  //   if (!isNearBottom || !subscribersHasMore || subscribersLoading || subscribersLoadingMore) {
+  //     return;
+  //   }
 
-    void loadSubscribers(subscribersPage + 1, true);
-  };
+  //   void loadSubscribers(subscribersPage + 1, true);
+  // };
 
   const handleContinue = async (): Promise<void> => {
     if (!businessCode || !subscriberKind || !canContinue) return;
@@ -401,10 +418,10 @@ const AddSubscriberDrawer: React.FC<AddSubscriberDrawerProps> = ({
 
   // set default subscriber kind to farmer for membership POV
   useEffect(() => {
-    if(isMembership){
+    if (isMembership) {
       handleSubscriberKindChange('farmer');
     }
-  }, [isMembership]);
+  }, [isMembership, handleSubscriberKindChange]);
 
 
   return (
@@ -421,7 +438,7 @@ const AddSubscriberDrawer: React.FC<AddSubscriberDrawerProps> = ({
           {step === 'form' ? (
             <div className="space-y-4">
               <div className="grid grid-cols-2 gap-3">
-                {!isMembership && 
+                {!isMembership &&
                   (['farmer', 'membership'] as const).map((kind) => {
                     const isSelected = subscriberKind === kind;
                     return (
@@ -429,16 +446,14 @@ const AddSubscriberDrawer: React.FC<AddSubscriberDrawerProps> = ({
                         key={kind}
                         type="button"
                         onClick={() => handleSubscriberKindChange(kind)}
-                        className={`rounded-[12px] border px-4 py-3 text-left transition-colors ${isSelected
-                          ? 'border-[#059669] bg-[#ecfdf5] text-[#059669]'
-                          : 'border-[#e4e4e6] bg-white text-[#686868] hover:bg-[#fafafa]'
+                        className={`flex items-center gap-2 rounded-[12px] border border-[#e4e4e6] bg-white px-4 py-3 text-left transition-colors hover:bg-[#fafafa] ${isSelected ? 'text-[#059669]' : 'text-[#686868]'
                           }`}
                       >
-                        <span className="text-[14px] font-medium capitalize">{kind}</span>
+                        <SubscriberKindRadioIndicator selected={isSelected} />
+                        <span className="text-[14px] font-medium">{SUBSCRIBER_KIND_LABELS[kind]}</span>
                       </button>
                     );
-                  })
-                }
+                  })}
               </div>
 
               <SearchableSelect

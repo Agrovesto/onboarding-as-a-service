@@ -32,7 +32,7 @@ function InputFinancingTabBar<T extends string>({
 
   return (
     <div
-      className={`flex bg-white items-center gap-3 border-y border-[#e4e4e6] `}
+      className={`flex bg-white items-center px-4 gap-3 border-y border-[#e4e4e6] `}
     >
       {items.map((item) => {
         const isActive = activeTab === item.id;

@@ -1,6 +1,6 @@
 import React from 'react';
 
-export type StatusBadgeTone = 'active' | 'inactive';
+export type StatusBadgeTone = 'active' | 'inactive' | 'paid' | 'partial';
 
 export interface StatusBadgeProps {
   /** Display label next to the status dot */
@@ -12,6 +12,8 @@ export interface StatusBadgeProps {
 const toneDotClass: Record<StatusBadgeTone, string> = {
   active: 'bg-[#16A34A]',
   inactive: 'bg-[#9ca3af]',
+  paid: 'bg-[#2563EB]',
+  partial: 'bg-[#F59E0B]',
 };
 
 /**

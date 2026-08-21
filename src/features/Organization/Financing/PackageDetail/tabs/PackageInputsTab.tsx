@@ -4,7 +4,7 @@ import toast from 'react-hot-toast';
 
 import DefineInputStructureModal from '../components/DefineInputStructureModal';
 
-import TablePagination from '@/components/common/TablePagination';
+import AppTable, { type AppTableColumn } from '@/components/ui/AppTable';
 import ConfirmDeleteModal from '@/components/ui/ConfirmDeleteModal';
 import { formatInputFinancingCurrency } from '@/features/shared/InputFinancing/utils/inputFinancingHelpers';
 import { useAppSelector } from '@/hooks';
@@ -13,6 +13,7 @@ import { removeInputFromPackage } from '@/services/organization/input-financing/
 import type { GetPackagesDetailsResponse } from '@/services/organization/input-financing/inputfinancing.service.types';
 import type { GetProductsResponse } from '@/services/organization/type';
 import { selectBusinessCode } from '@/states/slices/businessReducer';
+import { getApiErrorMessage } from '@/utils/getApiErrorMessage';
 
 type PackageInputRow = GetPackagesDetailsResponse['data']['packageInputs'][number];
 type ProductRow = GetProductsResponse['data'][number];
@@ -24,6 +25,8 @@ export interface PackageInputsTabProps {
   /** Called after edit/remove to refresh detail */
   onRefresh: () => void;
 }
+
+const PAGE_SIZE = 10;
 
 /**
  * Package Inputs tab listing inputs with edit and remove actions.
@@ -40,7 +43,6 @@ const PackageInputsTab: React.FC<PackageInputsTabProps> = ({
   const [editTarget, setEditTarget] = useState<PackageInputRow | null>(null);
   const [removeTarget, setRemoveTarget] = useState<PackageInputRow | null>(null);
   const [isRemoving, setIsRemoving] = useState<boolean>(false);
-  const pageSize = 10;
 
   const loadProducts = useCallback(async (): Promise<void> => {
     if (!businessCode) return;
@@ -66,12 +68,12 @@ const PackageInputsTab: React.FC<PackageInputsTabProps> = ({
   }, [products]);
 
   const totalPages = useMemo(
-    () => Math.max(1, Math.ceil(packageInputs.length / pageSize)),
+    () => Math.max(1, Math.ceil(packageInputs.length / PAGE_SIZE)),
     [packageInputs.length],
   );
 
   const paginatedInputs = useMemo(
-    () => packageInputs.slice((pageNumber - 1) * pageSize, pageNumber * pageSize),
+    () => packageInputs.slice((pageNumber - 1) * PAGE_SIZE, pageNumber * PAGE_SIZE),
     [packageInputs, pageNumber],
   );
 
@@ -98,11 +100,63 @@ const PackageInputsTab: React.FC<PackageInputsTabProps> = ({
       onRefresh();
     } catch (error) {
       console.error('Failed to remove package input', error);
-      toast.error('Failed to remove package input.');
+      toast.error(getApiErrorMessage(error, 'Failed to remove package input.'));
     } finally {
       setIsRemoving(false);
     }
   };
+
+  const columns = useMemo((): AppTableColumn<PackageInputRow>[] => {
+    return [
+      {
+        key: 'inputType',
+        header: 'Input Type',
+        render: (row) => row.inputType,
+      },
+
+      {
+        key: 'quantity',
+        header: 'Quantity',
+        render: (row) => row.quantity,
+      },
+      {
+        key: 'unitCost',
+        header: 'Unit Cost',
+        render: (row) => formatInputFinancingCurrency(row.unitCost),
+      },
+      {
+        key: 'totalCost',
+        header: 'Total Cost',
+        render: (row) => formatInputFinancingCurrency(row.totalCost),
+      },
+      {
+        key: 'actions',
+        header: 'Actions',
+        headerClassName: 'text-center',
+        cellClassName: 'text-center',
+        render: (row) => (
+          <div className="flex items-center justify-center gap-2">
+            <button
+              type="button"
+              onClick={() => setRemoveTarget(row)}
+              className="inline-flex items-center gap-1.5 rounded-[10px] border border-[#e8e8e8] bg-white px-3 py-1.5 text-[13px] font-medium text-[#FF383C] hover:bg-[#fef2f2]"
+            >
+              <Trash2 className="h-4 w-4" />
+              Remove
+            </button>
+            <button
+              type="button"
+              onClick={() => setEditTarget(row)}
+              className="inline-flex items-center gap-1.5 rounded-[10px] border border-[#e8e8e8] bg-white px-3 py-1.5 text-[13px] font-medium text-[#686868] hover:bg-[#f6f6f6]"
+            >
+              <RefreshCw className="h-4 w-4" />
+              Change
+            </button>
+          </div>
+        ),
+      },
+    ];
+  }, [productNameById]);
 
   return (
     <div className="p-4">
@@ -110,91 +164,28 @@ const PackageInputsTab: React.FC<PackageInputsTabProps> = ({
         <button
           type="button"
           onClick={() => setIsAddOpen(true)}
-          className="inline-flex items-center gap-1.5 rounded-[12px] border border-[#059669] bg-[#059669] px-4 py-2.5 text-[13px] font-medium text-white hover:bg-[#047857]"
+          className="inline-flex items-center gap-1.5 rounded-[12px] border border-[#e8e8e8] bg-white px-4 py-2.5 text-[13px] font-medium text-[#686868] hover:bg-[#f6f6f6]"
         >
-          <Plus className="h-4 w-4" />
-          Add Input
+
+          Add Product Input
         </button>
       </div>
 
-      <div className="overflow-x-auto rounded-[12px] border border-[#efeff3]">
-        <table className="min-w-full">
-          <thead className="bg-[#fafafa]">
-            <tr>
-              <th className="px-4 py-3 text-left text-[12px] font-medium text-[#686868]">S/n</th>
-              <th className="px-4 py-3 text-left text-[12px] font-medium text-[#686868]">
-                Input Type
-              </th>
-              <th className="px-4 py-3 text-left text-[12px] font-medium text-[#686868]">Input</th>
-              <th className="px-4 py-3 text-left text-[12px] font-medium text-[#686868]">
-                Quantity
-              </th>
-              <th className="px-4 py-3 text-left text-[12px] font-medium text-[#686868]">
-                Unit Cost
-              </th>
-              <th className="px-4 py-3 text-left text-[12px] font-medium text-[#686868]">
-                Total Cost
-              </th>
-              <th className="px-4 py-3 text-center text-[12px] font-medium text-[#686868]">
-                Actions
-              </th>
-            </tr>
-          </thead>
-          <tbody className="divide-y divide-[#efeff3]">
-            {paginatedInputs.length === 0 && (
-              <tr>
-                <td className="p-6 text-center text-[13px] text-[#686868]" colSpan={7}>
-                  No package inputs found.
-                </td>
-              </tr>
-            )}
-            {paginatedInputs.map((row, index) => (
-              <tr key={row.inputId} className="hover:bg-[#fafafa]">
-                <td className="px-4 py-3 text-[13px] text-[#686868]">
-                  {(pageNumber - 1) * pageSize + index + 1}
-                </td>
-                <td className="px-4 py-3 text-[13px] text-[#686868]">{row.inputType}</td>
-                <td className="max-w-[160px] truncate px-4 py-3 text-[13px] text-[#1e1e1e]">
-                  {productNameById[row.organizationProductId] ?? `Product #${row.organizationProductId}`}
-                </td>
-                <td className="px-4 py-3 text-[13px] text-[#686868]">{row.quantity}</td>
-                <td className="px-4 py-3 text-[13px] text-[#686868]">
-                  {formatInputFinancingCurrency(row.unitCost)}
-                </td>
-                <td className="px-4 py-3 text-[13px] text-[#686868]">
-                  {formatInputFinancingCurrency(row.totalCost)}
-                </td>
-                <td className="px-4 py-3 text-[13px]">
-                  <div className="flex items-center justify-center gap-2">
-                    <button
-                      type="button"
-                      onClick={() => setRemoveTarget(row)}
-                      className="inline-flex items-center gap-1.5 rounded-[10px] border border-[#e8e8e8] bg-white px-3 py-1.5 text-[13px] font-medium text-[#FF383C] hover:bg-[#fef2f2]"
-                    >
-                      <Trash2 className="h-4 w-4" />
-                      Remove
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => setEditTarget(row)}
-                      className="inline-flex items-center gap-1.5 rounded-[10px] border border-[#e8e8e8] bg-white px-3 py-1.5 text-[13px] font-medium text-[#686868] hover:bg-[#f6f6f6]"
-                    >
-                      <RefreshCw className="h-4 w-4" />
-                      Change
-                    </button>
-                  </div>
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
+      <div className="overflow-x-auto">
+        <AppTable<PackageInputRow>
+          columns={columns}
+          data={paginatedInputs}
+          rowKey={(row) => row.inputId}
+          emptyMessage="No package inputs found."
+          showSerialNumber
+          serialNumberOffset={(pageNumber - 1) * PAGE_SIZE}
+          pagination={{
+            pageNumber,
+            totalPages,
+            onPageChange: handlePageChange,
+          }}
+        />
       </div>
-
-      <TablePagination
-        pageNumber={pageNumber}
-        totalPages={totalPages}
-        onPageChange={handlePageChange}
-      />
 
       <DefineInputStructureModal
         isOpen={isAddOpen || editTarget != null}

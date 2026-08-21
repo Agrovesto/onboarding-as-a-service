@@ -30,20 +30,46 @@ export type CreatePackagePayload = {
         name: string;
         description: string;
         amount: number;
-        type: number;
     }[];
     totalPackageValue: number;
     commitmentRequired: boolean;
+    repaymentRequired: boolean;
     commitmentType: number;
     commitmentValue: number;
     paybackWalletId: number;
-    repaymentRequired: boolean;
-    repaymentValue: number;
-    repaymentModel: number;
     repaymentFrequency: number;
+    repaymentDuration: number;
+    repaymentGracePeriod: string;
+    repaymentModel: number;
+    repaymentValue: number;
     riskCategory: number;
-    currency: string;
     totalFinancingValue: number;
+}
+
+/**
+ * Partial financial update payload for PATCH `/update-package`.
+ * Date-only flows send the relevant start/end pair; other fields are reserved for later reconfigure work.
+ */
+/** Payload for updating a single repayment installment due date on a package. */
+export type UpdatePackageInstallmentDueDatePayload = {
+    dueDate: string;
+};
+
+export type UpdatePackageFinancialPayload = {
+    commitmentRequired?: boolean;
+    commitmentType?: number;
+    commitmentValue?: number;
+    commitmentPaymentStartDate?: string;
+    commitmentPaymentEndDate?: string;
+    repaymentRequired?: boolean;
+    repaymentFrequency?: number;
+    repaymentDuration?: number;
+    repaymentStartDate?: string;
+    repaymentEndDate?: string;
+    repaymentGracePeriod?: string;
+    repaymentModel?: number;
+    repaymentValue?: number;
+    riskCategory?: number;
 }
 
 export type CreatePackageResponse = {
@@ -80,7 +106,6 @@ export type GetPackagesResponse = {
 }
 
 export type GetPackagesDetailsResponse = {
-
     succeeded: boolean;
     message: string;
     data: {
@@ -96,7 +121,12 @@ export type GetPackagesDetailsResponse = {
         financialStructure: {
             totalFinancingValue: number;
             commitmentRequired: boolean;
+            /** 1 = StaticFee, 2 = PercentageOfTotalValue, 3 = Custom */
+            commitmentType?: number;
+            commitmentTypeLabel?: string;
             commitmentValue: number;
+            /** Decimal fraction of total value, e.g. 0.09 = 9% */
+            commitmentPercentage?: number;
             repaymentValue: number;
             commitmentPaymentStartDate: string;
             commitmentPaymentEndDate: string;
@@ -106,27 +136,33 @@ export type GetPackagesDetailsResponse = {
             repaymentModel: string;
             riskCategory: string;
             repaymentPeriod: string;
-        },
-        repaymentWallet: null,
-        packageInputs:
-        {
+        };
+        repaymentWallet: {
+            walletId: number;
+            walletProvider: string;
+            walletName: string;
+            walletNumber: string;
+        };
+        packageInputs: {
             inputType: string;
             inputId: number;
             organizationProductId: number;
             quantity: number;
             unitCost: number;
             totalCost: number;
-        }[]
-        ,
-        additionalCosts:
-        {
+        }[];
+        additionalCosts: {
             id: number;
             name: string;
             amount: number;
-        }[]
-
-
-    },
+        }[];
+        repaymentBreakdown: {
+            installmentNumber: number;
+            dueDate: string;
+            amountToPay: number;
+            gracePeriodDeadline: string;
+        }[];
+    };
     code: string;
     traceId: string;
     count: number;
@@ -137,12 +173,12 @@ export type GetPackagesDetailsResponse = {
 }
 
 export type ChangePackageInputPayload = {
-
     organizationProductId: number;
     quantity: number;
     unitCost: number;
     unitOfMeasure: string;
 }
+
 export type ChangeAdditionalCostPayload = {
     amount: number;
     name: string;
@@ -150,6 +186,7 @@ export type ChangeAdditionalCostPayload = {
     type?: number;
     id: number;
 }
+
 export type ActionResponse = {
     succeeded: boolean;
     message: string;
@@ -219,6 +256,18 @@ export type GetSubscribersForInputFinancingResponse = {
         completionDate?: string;
         rejectionDate?: string;
         rejectionReason?: string;
+        /** Days remaining on the commitment payment window, when provided by the list API. */
+        commitmentDaysLeft?: number;
+        /** Recovery rate percentage (0–100), when provided by the list API. */
+        recoveryRate?: number;
+        /** Next repayment due date, when provided by the list API. */
+        nextDueDate?: string;
+        /** Completion date for completed subscriptions, when provided by the list API. */
+        completedOn?: string;
+        /** Enrolling agent name, when provided by the list API. */
+        agent?: string;
+        /** Days overdue on repayment, when provided by the list API. */
+        daysOverdue?: number;
     }[];
     code: string;
     traceId: string;
@@ -230,7 +279,6 @@ export type GetSubscribersForInputFinancingResponse = {
 }
 
 export type GetSubscriptionDetailForInputFinancingResponse = {
-
     succeeded: boolean;
     message: string;
     data: {
@@ -239,11 +287,11 @@ export type GetSubscriptionDetailForInputFinancingResponse = {
             quantity: number;
             unitCost: number;
             totalCost: number;
-        }[] | null,
+        }[] | null;
         additionalCosts: {
             name: string;
             amount: number;
-        }[] | null,
+        }[] | null;
         subscriber: {
             name: string;
             type: string;
@@ -256,9 +304,8 @@ export type GetSubscriptionDetailForInputFinancingResponse = {
             releaseDate?: string;
             completionDate?: string;
             totalDuration?: string;
-        },
+        };
         package: {
-
             packageName?: string;
             totalValue: number;
             commitmentRequired: boolean;
@@ -267,7 +314,7 @@ export type GetSubscriptionDetailForInputFinancingResponse = {
             repaymentDuration: string;
             repaymentModel: string;
             riskCategory: string;
-        } | null,
+        } | null;
         financingSnapshot: {
             totalFinancedValue: number;
             commitmentPaid: number;
@@ -283,26 +330,26 @@ export type GetSubscriptionDetailForInputFinancingResponse = {
             repaymentDuration: string;
             repaymentModel: string;
             riskCategory: string;
-        },
+        };
         repaymentHistory: {
             paymentDate: string;
             amountPaid: number;
             paymentMethod: string;
             recordedBy: string;
-        }[],
+        }[];
         commitmentPaymentHistory: {
             paymentDate: string;
             amountPaid: number;
             paymentMethod: string;
             recordedBy: string;
-        }[],
+        }[];
         /** Completed-status installment schedule when provided by the API. */
         repaymentBreakdown?: {
             installment: number;
             dueDate: string;
             amount: number;
             gracePeriod: string;
-        }[] | null,
+        }[] | null;
         /** Completed-status ledger entries when provided by the API. */
         ledgerHistory?: {
             date: string;
@@ -311,8 +358,8 @@ export type GetSubscriptionDetailForInputFinancingResponse = {
             amount: number;
             balanceAfter: number;
             receiptUrl?: string | null;
-        }[] | null,
-    },
+        }[] | null;
+    };
     code: string;
     traceId: string;
     count: number;
@@ -320,7 +367,6 @@ export type GetSubscriptionDetailForInputFinancingResponse = {
     pageSize: number;
     totalPages: number;
     errors: string | null;
-
 }
 
 /* 
@@ -353,11 +399,7 @@ export type GetInputFinancingDashboardResponse = {
     errors: string | null;
 }
 
-
-
-
 export type ReviewSubscriptionForInputFinancingResponse = {
-
     succeeded: boolean;
     message: string;
     data: {
@@ -368,7 +410,7 @@ export type ReviewSubscriptionForInputFinancingResponse = {
             location: string | null;
             verificationStatus: string;
             enrollmentDate: string;
-        },
+        };
         package: {
             packageName: string;
             totalValue: number;
@@ -377,8 +419,8 @@ export type ReviewSubscriptionForInputFinancingResponse = {
             repaymentDuration: string | null;
             repaymentModel: string | null;
             riskCategory: string | null;
-        }
-    } | null,
+        };
+    } | null;
     code: string;
     traceId: string;
     count: number | null;
@@ -386,9 +428,6 @@ export type ReviewSubscriptionForInputFinancingResponse = {
     pageSize: number | null;
     totalPages: number | null;
     errors: string | null;
-
-
-
 }
 
 export type InitiateCommitmentPaymentPayload = {

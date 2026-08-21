@@ -1,4 +1,4 @@
-import { ActionResponse, AddSubscriberToInputPackagePayload, ApproveSubscriberForInputFinancingPayload, ChangeAdditionalCostPayload, ChangePackageInputPayload, CreatePackagePayload, CreatePackageResponse, DisburseInputForInputFinancingPayload, GetInputFinancingDashboardResponse, GetPackagesDetailsResponse, GetPackagesResponse, GetRepaymentLedgerResponse, GetRepaymentScheduleResponse, GetSubscribersForInputFinancingResponse, GetSubscriptionDetailForInputFinancingResponse, GetSubscriptionDocumentsResponse, InitiateCommitmentPaymentPayload, RecordRepaymentPayload, ReviewSubscriptionForInputFinancingResponse } from './inputfinancing.service.types';
+import { ActionResponse, AddSubscriberToInputPackagePayload, ApproveSubscriberForInputFinancingPayload, ChangeAdditionalCostPayload, ChangePackageInputPayload, CreatePackagePayload, CreatePackageResponse, DisburseInputForInputFinancingPayload, GetInputFinancingDashboardResponse, GetPackagesDetailsResponse, GetPackagesResponse, GetRepaymentLedgerResponse, GetRepaymentScheduleResponse, GetSubscribersForInputFinancingResponse, GetSubscriptionDetailForInputFinancingResponse, GetSubscriptionDocumentsResponse, InitiateCommitmentPaymentPayload, RecordRepaymentPayload, ReviewSubscriptionForInputFinancingResponse, UpdatePackageFinancialPayload, UpdatePackageInstallmentDueDatePayload } from './inputfinancing.service.types';
 
 import { API } from '@/config';
 import { ExportFormat, SubscriberType } from '@/utils/functions/Enums';
@@ -26,7 +26,7 @@ const appendOrganizationCode = (
 
 // Endpoints for CONFIGURATION 
 export const createInputPackage = async (params: { businessCode: string }, payload: CreatePackagePayload) => {
-    const response = await API.post<CreatePackageResponse>(`/api/v2/input-financing/create-package?businessCode=${params.businessCode}  `, {
+    const response = await API.post<CreatePackageResponse>(`/api/v2/input-financing/create-package?businessCode=${params.businessCode}`, {
         ...payload,
     });
     return response.data;
@@ -55,8 +55,35 @@ export const getInputPackageById = async (params: { businessCode: string }, id: 
     return response.data;
 }
 
-export const updateInputPackage = async (params: { businessCode: string }, id: number, payload: CreatePackagePayload) => {
-    const response = await API.patch<ActionResponse>(`/api/v2/input-financing/update-package?businessCode=${params.businessCode}&id=${id}`, payload);
+export const updateInputPackage = async (
+    params: { businessCode: string },
+    packageId: number,
+    payload: CreatePackagePayload,
+) => {
+    const response = await API.patch<ActionResponse>(
+        `/api/v2/input-financing/update-package?businessCode=${params.businessCode}&packageId=${packageId}`,
+        payload,
+    );
+    return response.data;
+}
+
+/**
+ * Patches package financial fields (e.g. commitment or repayment date ranges).
+ *
+ * @param params - Business scope
+ * @param packageId - Package to update
+ * @param payload - Partial financial fields
+ * @returns API action response
+ */
+export const updateInputPackageFinancial = async (
+    params: { businessCode: string },
+    packageId: number,
+    payload: UpdatePackageFinancialPayload,
+) => {
+    const response = await API.patch<ActionResponse>(
+        `/api/v2/input-financing/update-package?businessCode=${params.businessCode}&packageId=${packageId}`,
+        payload,
+    );
     return response.data;
 }
 
@@ -84,6 +111,28 @@ export const updatePackageAdditionalCost = async (params: { businessCode: string
     const response = await API.patch<ActionResponse>(`/api/v2/input-financing/package/update-additional-cost?businessCode=${params.businessCode}&packageId=${packageId}&additionalCostId=${additionalCostId}`, payload);
     return response.data;
 }
+
+/**
+ * Updates the due date for a single repayment installment on a package.
+ *
+ * @param params - Business scope
+ * @param packageId - Package id
+ * @param installmentNumber - Installment index to update
+ * @param payload - New due date (ISO datetime)
+ * @returns API action response
+ */
+export const updatePackageInstallmentDueDate = async (
+    params: { businessCode: string },
+    packageId: number,
+    installmentNumber: number,
+    payload: UpdatePackageInstallmentDueDatePayload,
+) => {
+    const response = await API.patch<ActionResponse>(
+        `/api/v2/input-financing/package/update-repayment-installment?businessCode=${params.businessCode}&packageId=${packageId}&installmentNumber=${installmentNumber}`,
+        payload,
+    );
+    return response.data;
+};
 export const removeInputFromPackage = async (params: { businessCode: string }, packageId: number, inputId: number) => {
     const response = await API.delete<ActionResponse>(`/api/v2/input-financing/remove-package-input?businessCode=${params.businessCode}&packageId=${packageId}&inputId=${inputId}`);
     return response.data;
@@ -297,6 +346,110 @@ export const initiateCommitmentPaymentForInputFinancing = async (params: InputFi
     const response = await API.post<ActionResponse>(`/api/v2/input-financing/subscription/commitment/initiate-payment?${searchParams.toString()}`, payload);
     return response.data;
 }
+
+/**
+ * Confirms input release for a pending-commitment subscription (organization POV).
+ * Allocates inputs to the subscriber and activates repayment tracking.
+ *
+ * @param params - Request params including businessCode and organizationCode.
+ * @param subscriptionId - Target subscription id.
+ * @param subscriberUserId - Subscriber user identifier.
+ * @returns Action response from the release-input endpoint.
+ */
+export const releaseInputForInputFinancing = async (
+    params: InputFinancingScopedParams,
+    subscriptionId: number,
+    subscriberUserId: string,
+): Promise<ActionResponse> => {
+    const searchParams = new URLSearchParams({
+        businessCode: params.businessCode,
+        subscriptionId: String(subscriptionId),
+        subscriberUserId,
+    });
+    appendOrganizationCode(searchParams, params.organizationCode);
+    const response = await API.post<ActionResponse>(
+        `/api/v2/input-financing/release-input?${searchParams.toString()}`,
+    );
+    return response.data;
+};
+
+/**
+ * Submits an agent request for the organization to release inputs
+ * after commitment is fully paid.
+ *
+ * @param params - Request params including businessCode and organizationCode.
+ * @param subscriptionId - Target subscription id.
+ * @param subscriberUserId - Subscriber user identifier.
+ * @returns Action response from the request-release-input endpoint.
+ */
+export const requestReleaseInputForInputFinancing = async (
+    params: InputFinancingScopedParams,
+    subscriptionId: number,
+    subscriberUserId: string,
+): Promise<ActionResponse> => {
+    const searchParams = new URLSearchParams({
+        businessCode: params.businessCode,
+        subscriptionId: String(subscriptionId),
+        subscriberUserId,
+    });
+    appendOrganizationCode(searchParams, params.organizationCode);
+    const response = await API.put<ActionResponse>(
+        `/api/v2/input-financing/request-release-input?${searchParams.toString()}`,
+    );
+    return response.data;
+};
+
+/**
+ * Approves a pending input release request (organization POV).
+ * Temporary stub — update path when backend finalizes the endpoint.
+ *
+ * @param params - Request params including businessCode and organizationCode.
+ * @param subscriptionId - Target subscription id.
+ * @param subscriberUserId - Subscriber user identifier.
+ * @returns Action response from the approve-release-input endpoint.
+ */
+export const approveInputReleaseRequestForInputFinancing = async (
+    params: InputFinancingScopedParams,
+    subscriptionId: number,
+    subscriberUserId: string,
+): Promise<ActionResponse> => {
+    const searchParams = new URLSearchParams({
+        businessCode: params.businessCode,
+        subscriptionId: String(subscriptionId),
+        subscriberUserId,
+    });
+    appendOrganizationCode(searchParams, params.organizationCode);
+    const response = await API.post<ActionResponse>(
+        `/api/v2/input-financing/approve-release-input?${searchParams.toString()}`,
+    );
+    return response.data;
+};
+
+/**
+ * Declines a pending input release request (organization POV).
+ * Temporary stub — update path when backend finalizes the endpoint.
+ *
+ * @param params - Request params including businessCode and organizationCode.
+ * @param subscriptionId - Target subscription id.
+ * @param subscriberUserId - Subscriber user identifier.
+ * @returns Action response from the decline-release-input endpoint.
+ */
+export const declineInputReleaseRequestForInputFinancing = async (
+    params: InputFinancingScopedParams,
+    subscriptionId: number,
+    subscriberUserId: string,
+): Promise<ActionResponse> => {
+    const searchParams = new URLSearchParams({
+        businessCode: params.businessCode,
+        subscriptionId: String(subscriptionId),
+        subscriberUserId,
+    });
+    appendOrganizationCode(searchParams, params.organizationCode);
+    const response = await API.post<ActionResponse>(
+        `/api/v2/input-financing/decline-release-input?${searchParams.toString()}`,
+    );
+    return response.data;
+};
 
 /**
  * Releases input package to a subscriber after commitment is confirmed.
