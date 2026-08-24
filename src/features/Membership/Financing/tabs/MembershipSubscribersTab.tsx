@@ -137,6 +137,7 @@ const MembershipSubscribersTab: React.FC<MembershipSubscribersTabProps> = ({
         viewType: SUBSCRIBER_STATUS_TO_VIEW_TYPE[activeStatusTab],
         pageNumber,
         pageSize,
+        activeRole: 'Membership',
       });
       if (!response.succeeded) {
         setError(response.message.trim() || 'Unable to load subscribers.');
@@ -251,12 +252,6 @@ const MembershipSubscribersTab: React.FC<MembershipSubscribersTabProps> = ({
                   activeStatusTab === 'pending-commitment' ? 'Collect Commitment' : undefined
                 }
               />
-            );
-          }
-
-          if (column.id === 'subscriberName') {
-            return (
-              <span className="text-[#1e1e1e]">{getSubscriberListCellValue(column.id, row)}</span>
             );
           }
 

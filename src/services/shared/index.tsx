@@ -4,13 +4,29 @@ import {
   CitiesResponse,
   StatesResponse,
   WardResponse,
+  
 } from "../admin/agents/types";
 import { ApiResponse } from "../admin/warehouses/types";
 
-import { CreateWalletPayload, FarmerCredit, FarmerDetailDto, GetInputFinancingCategoriesResponse, InitiateTopUpResponse, NINVerificationResponse, NameEnquiryResponse, NinValidationResult, UserProfileResponse, WalletProviderResponse, WalletTransactionsResponse, WalletsResponse, ProfileVerificationResponse, WalletWithdrawData, ValidatePinPayload, ValidatePinResult, WalletPinResetOtpResult, UpdatePinPayload, VerifyPinResetOtpPayload } from "./type";
+import { CreateWalletPayload, FarmerCredit, FarmerDetailDto, GetInputFinancingCategoriesResponse, InitiateTopUpResponse, NINVerificationResponse, NameEnquiryResponse, NinValidationResult, UserProfileResponse, WalletProviderResponse, WalletTransactionsResponse, WalletsResponse, ProfileVerificationResponse, WalletWithdrawData, ValidatePinPayload, ValidatePinResult, WalletPinResetOtpResult, UpdatePinPayload, VerifyPinResetOtpPayload, InputFinancingDashboardData, InputFinancingPOV, InputFinancingScopedParams, SubscriberType, GetSubscriptionDetailForInputFinancingResponse, ActionResponse} from "./type";
 
 import { API } from "@/config";
 const resolveEnv = (env?: string) => env ?? (import.meta.env.VITE_DEMO as string | undefined) ?? '';
+
+/**
+ * Appends organizationCode to a query string builder when present.
+ *
+ * @param searchParams - URLSearchParams being built for the request
+ * @param organizationCode - Active organization code
+ */
+const appendOrganizationCode = (
+    searchParams: URLSearchParams,
+    organizationCode: string,
+): void => {
+    if (organizationCode) {
+        searchParams.set('organizationCode', organizationCode);
+    }
+};
 
 export const sharedApis = {
   // get banks
@@ -526,6 +542,45 @@ export const sharedApis = {
   getInputFinancingCategories: async (params: { businessCode: string }) => {
     const response = await API.get<GetInputFinancingCategoriesResponse>(`/api/lov/inputfinancing-categories?businessCode=${params.businessCode}`);
     return response.data;
-  }
+  },
   //FarmerCredit
+
+  
+  // Add this function to your API service object
+  getInputFinancingDashboard: async ({
+    businessCode,
+    pov = 'farmer',
+    env = resolveEnv(),
+  }: {
+    businessCode: string;
+    pov?: InputFinancingPOV;
+    env?: string;
+  }): Promise<ApiResponse<InputFinancingDashboardData>> => {
+    const response = await API.get<ApiResponse<InputFinancingDashboardData>>(
+      `/api/v2/input-financing/${pov}-dashboard?businessCode=${encodeURIComponent(businessCode)}&env=${encodeURIComponent(env)}`
+    );
+    return response.data;
+  },
+
+  getSubscriptionDetailForInputFinancing: async (params: InputFinancingScopedParams, subscriptionId: number, viewType: SubscriberType) => {
+      const searchParams = new URLSearchParams({
+          businessCode: params.businessCode,
+          subscriptionId: String(subscriptionId),
+          viewType: String(viewType),
+          currentLoggedInUserRole: params.activeRole ?? '',
+      });
+      appendOrganizationCode(searchParams, params.organizationCode);
+      const response = await API.get<GetSubscriptionDetailForInputFinancingResponse>(`/api/v2/input-financing/subscription-detail?${searchParams.toString()}`);
+      return response.data;
+  },
+
+  sendCommitmentReminderForInputFinancing: async (params: InputFinancingScopedParams, subscriptionId: number) => {
+    const searchParams = new URLSearchParams({
+        businessCode: params.businessCode,
+        subscriptionId: String(subscriptionId),
+    });
+    appendOrganizationCode(searchParams, params.organizationCode);
+    const response = await API.post<ActionResponse>(`/api/v2/input-financing/subscription/commitment-reminder?${searchParams.toString()}`);
+    return response.data;
+  }
 };

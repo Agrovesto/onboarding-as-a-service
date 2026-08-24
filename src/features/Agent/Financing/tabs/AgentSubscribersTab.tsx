@@ -138,6 +138,7 @@ const AgentSubscribersTab: React.FC<AgentSubscribersTabProps> = ({
         viewType: SUBSCRIBER_STATUS_TO_VIEW_TYPE[activeStatusTab],
         pageNumber,
         pageSize,
+        activeRole: 'Agent',
       });
       if (!response.succeeded) {
         setError(response.message.trim() || 'Unable to load subscribers.');

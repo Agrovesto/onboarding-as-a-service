@@ -2,10 +2,6 @@ import { PlusCircle } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 
 import MembershipSubscribersTab from './tabs/MembershipSubscribersTab';
-import {
-  fetchInputFinancingOverviewCounts,
-  type InputFinancingOverviewCounts,
-} from './utils/inputFinancingOverview';
 
 import OverviewCard from '@/components/dashboard/OverviewCard';
 import {
@@ -18,7 +14,8 @@ import {
 import { InputFinancingProvider } from '@/features/shared/InputFinancing/config/InputFinancingContext';
 import { formatInputFinancingNumber } from '@/features/shared/InputFinancing/utils/inputFinancingHelpers';
 import { useAppSelector } from '@/hooks';
-import { selectActiveOrganizationCode } from '@/states/slices/authReducer';
+import { sharedApis } from '@/services/shared';
+import { InputFinancingDashboardData } from '@/services/shared/type';
 import { selectBusinessCode } from '@/states/slices/businessReducer';
 
 const OVERVIEW_ICONS = [
@@ -41,19 +38,27 @@ const OVERVIEW_ICONS = [
 
 const MembershipInputFinancingContent: React.FC = () => {
   const businessCode = useAppSelector(selectBusinessCode);
-  const organizationCode = useAppSelector(selectActiveOrganizationCode);
-  const [overviewCounts, setOverviewCounts] = useState<InputFinancingOverviewCounts | null>(null);
+  const [overviewCounts, setOverviewCounts] = useState<InputFinancingDashboardData | null>(null);
   const [overviewLoading, setOverviewLoading] = useState<boolean>(false);
   const [overviewError, setOverviewError] = useState<string | null>(null);
   const [isAddSubscriberOpen, setIsAddSubscriberOpen] = useState<boolean>(false);
 
   const fetchOverviewCounts = useCallback(async (): Promise<void> => {
-    if (!businessCode || !organizationCode) return;
+    if (!businessCode) return;
     setOverviewLoading(true);
     setOverviewError(null);
     try {
-      const counts = await fetchInputFinancingOverviewCounts(businessCode, organizationCode);
-      setOverviewCounts(counts);
+      const response = await sharedApis.getInputFinancingDashboard({
+        businessCode,
+        pov: 'membership',
+      });
+
+      if (response.succeeded && response.data) {
+        setOverviewCounts(response.data);
+      } else {
+        setOverviewError(response.message || 'Unable to load input financing overview.');
+        setOverviewCounts(null);
+      }
     } catch (error) {
       console.error('Failed to fetch input financing overview counts', error);
       setOverviewError('Unable to load input financing overview.');
@@ -61,7 +66,7 @@ const MembershipInputFinancingContent: React.FC = () => {
     } finally {
       setOverviewLoading(false);
     }
-  }, [businessCode, organizationCode]);
+  }, [businessCode]);
 
   useEffect(() => {
     void fetchOverviewCounts();
@@ -71,7 +76,7 @@ const MembershipInputFinancingContent: React.FC = () => {
     () => [
       {
         title: 'Total Subscribers',
-        value: formatInputFinancingNumber(overviewCounts?.totalSubscribers ?? 0),
+        value: formatInputFinancingNumber(overviewCounts?.totalSubscriptions ?? 0),
       },
       {
         title: 'Pending Approval',
@@ -87,7 +92,7 @@ const MembershipInputFinancingContent: React.FC = () => {
       },
       {
         title: 'Active Subscribers',
-        value: formatInputFinancingNumber(overviewCounts?.activeSubscribers ?? 0),
+        value: formatInputFinancingNumber(overviewCounts?.active ?? 0),
       },
     ],
     [overviewCounts],
@@ -95,7 +100,7 @@ const MembershipInputFinancingContent: React.FC = () => {
 
   return (
     <div className="w-full">
-      <div className="mb-0 flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between p-4 lg:p-6 pb-0 lg:pb-0">
+      <div className="mb-0 flex flex-col gap-4 p-4 pb-0 lg:flex-row lg:items-start lg:justify-between lg:p-6 lg:pb-0">
         <div>
           <h1 className="text-[20px] font-semibold text-[#1e1e1e]">Input Financing</h1>
           <p className="mt-2 max-w-[640px] text-[14px] text-[#686868]">
@@ -113,7 +118,7 @@ const MembershipInputFinancingContent: React.FC = () => {
         </button>
       </div>
 
-      <div className="mb-0 grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-5 p-4 lg:p-6">
+      <div className="mb-0 grid grid-cols-1 gap-4 p-4 md:grid-cols-2 lg:p-6 xl:grid-cols-5">
         {overviewCards.map((stat, index) => (
           <OverviewCard
             key={stat.title}

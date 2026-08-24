@@ -1,13 +1,14 @@
 import type { SubscriberType } from '@/utils/functions/Enums';
 
 /** Point-of-view for the Input Financing module. */
-export type InputFinancingPov = 'organization' | 'agent' | 'membership';
+export type InputFinancingPov = 'organization' | 'agent' | 'membership' | 'farmer';
 
 /** Base route prefix per POV. */
 export const INPUT_FINANCING_BASE_PATH: Record<InputFinancingPov, string> = {
   organization: '/organization/input-financing',
   agent: '/agent/input-financing',
   membership: '/membership/input-financing',
+  farmer: '/farmer/input-financing',
 };
 
 /**
