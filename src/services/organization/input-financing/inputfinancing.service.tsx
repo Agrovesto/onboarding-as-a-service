@@ -7,6 +7,7 @@ import { ExportFormat, SubscriberType } from '@/utils/functions/Enums';
 export type InputFinancingScopedParams = {
     businessCode: string;
     organizationCode: string;
+    activeRole?: string;
 };
 
 /**
@@ -172,6 +173,7 @@ export const getSubscriptionDetailForInputFinancing = async (params: InputFinanc
         businessCode: params.businessCode,
         subscriptionId: String(subscriptionId),
         viewType: String(viewType),
+        currentLoggedInUserRole: params.activeRole ?? '',
     });
     appendOrganizationCode(searchParams, params.organizationCode);
     const response = await API.get<GetSubscriptionDetailForInputFinancingResponse>(`/api/v2/input-financing/subscription-detail?${searchParams.toString()}`);

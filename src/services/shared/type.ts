@@ -753,3 +753,124 @@ export interface InputFinancingDashboardData {
 }
 
 export type InputFinancingPOV = 'organization' | 'agent' | 'farmer' | 'membership';
+
+/** Shared query params for input-financing APIs that are scoped to an organization. */
+export type InputFinancingScopedParams = {
+    businessCode: string;
+    organizationCode: string;
+    activeRole?: string;
+};
+
+export enum SubscriberType {
+  ALL = 0,
+  PENDING_APPROVAL = 1,
+  APPROVED = 2,
+  PENDING_COMMITMENT = 3,
+  PENDING_DISBURSEMENT = 4,
+  ACTIVE = 5,
+  COMPLETED = 6,
+  DEFAULTED = 7,
+  REJECTED = 8,
+  COMMITMENT_PAID = 9,
+  INPUT_RELEASED = 10,
+  INPUT_RELEASE_REQUEST = 11,
+}
+
+export type GetSubscriptionDetailForInputFinancingResponse = {
+  succeeded: boolean;
+  message: string;
+  data: {
+      inputBreakdown: {
+          inputName: string;
+          quantity: number;
+          unitCost: number;
+          totalCost: number;
+      }[] | null;
+      additionalCosts: {
+          name: string;
+          amount: number;
+      }[] | null;
+      subscriber: {
+          name: string;
+          type: string;
+          agent: string;
+          location: string;
+          verificationStatus: string;
+          enrollmentDate: string;
+          package: string;
+          warehouseAssigned: string;
+          releaseDate?: string;
+          completionDate?: string;
+          totalDuration?: string;
+      };
+      package: {
+          packageName?: string;
+          totalValue: number;
+          commitmentRequired: boolean;
+          commitmentValue: number;
+          repaymentValue: number;
+          repaymentDuration: string;
+          repaymentModel: string;
+          riskCategory: string;
+      } | null;
+      financingSnapshot: {
+          totalFinancedValue: number;
+          commitmentPaid: number;
+          commitmentAmountRequired: number;
+          commitmentOutstandingBalance: number;
+          repaymentRequired: boolean;
+          commitmentRequired: boolean;
+          commitmentDaysLeft: number;
+          totalRepaidAmount: number;
+          totalRepaymentRequired: number;
+          totalRepaymentBalance: number;
+          repaymentDaysLeft: number;
+          repaymentDuration: string;
+          repaymentModel: string;
+          riskCategory: string;
+      };
+      repaymentHistory: {
+          paymentDate: string;
+          amountPaid: number;
+          paymentMethod: string;
+          recordedBy: string;
+      }[];
+      commitmentPaymentHistory: {
+          paymentDate: string;
+          amountPaid: number;
+          paymentMethod: string;
+          recordedBy: string;
+      }[];
+      /** Completed-status installment schedule when provided by the API. */
+      repaymentBreakdown?: {
+          installment: number;
+          dueDate: string;
+          amount: number;
+          gracePeriod: string;
+      }[] | null;
+      /** Completed-status ledger entries when provided by the API. */
+      ledgerHistory?: {
+          date: string;
+          type: string;
+          channel: string;
+          amount: number;
+          balanceAfter: number;
+          receiptUrl?: string | null;
+      }[] | null;
+  };
+  code: string;
+  traceId: string;
+  count: number;
+  pageNumber: number;
+  pageSize: number;
+  totalPages: number;
+  errors: string | null;
+}
+
+export type ActionResponse = {
+  succeeded: boolean;
+  message: string;
+  data: boolean;
+  code: string;
+  traceId: string;
+}

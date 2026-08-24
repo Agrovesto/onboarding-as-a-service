@@ -1,1 +1,1 @@
-export { default } from './SubscriberDetail/AgentInputFinancingSubscriberDetailPage';
+export { default } from './SubscriberDetail/MembershipInputFinancingSubscriberDetailPage';

@@ -3,7 +3,6 @@ import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import toast from 'react-hot-toast';
 import { Link, useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 
-import AgentPendingCommitmentMoreMenu from '../components/AgentPendingCommitmentMoreMenu';
 import UploadCommissionLetterModal from '../components/UploadCommissionLetterModal';
 
 import AgentCompletedFinancingSummary from './tabs/AgentCompletedFinancingSummary';
@@ -14,9 +13,12 @@ import AgentSubscriptionDocumentsTab from './tabs/AgentSubscriptionDocumentsTab'
 import PackageFinancingSummaryTab from './tabs/PackageFinancingSummaryTab';
 import PackageInputsBreakdownTab from './tabs/PackageInputsBreakdownTab';
 
+import { BoxIcon } from '@/components/iconSvgs';
 import InitiateCommitmentPaymentModal from '@/features/shared/InputFinancing/components/InitiateCommitmentPaymentModal';
 import InputFinancingTabBar from '@/features/shared/InputFinancing/components/InputFinancingTabBar';
+import PendingCommitmentMoreMenu from '@/features/shared/InputFinancing/components/PendingCommitmentMoreMenu';
 import ReleaseInputPackageModal from '@/features/shared/InputFinancing/components/ReleaseInputPackageModal';
+import RequestInputReleaseModal from '@/features/shared/InputFinancing/components/RequestInputReleaseModal';
 import {
   InputFinancingProvider,
   useInputFinancingContext,
@@ -31,11 +33,8 @@ import {
   SUBSCRIBER_STATUS_TO_VIEW_TYPE,
 } from '@/features/shared/InputFinancing/utils/inputFinancingHelpers';
 import { useAppSelector } from '@/hooks';
-import {
-  sendCommitmentReminderForInputFinancing,
-  getSubscriptionDetailForInputFinancing,
-} from '@/services/organization/input-financing/inputfinancing.service';
-import type { GetSubscriptionDetailForInputFinancingResponse } from '@/services/organization/input-financing/inputfinancing.service.types';
+import {sharedApis} from '@/services/shared';
+import type {GetSubscriptionDetailForInputFinancingResponse} from '@/services/shared/type';
 import { selectActiveOrganizationCode } from '@/states/slices/authReducer';
 import { selectBusinessCode } from '@/states/slices/businessReducer';
 import { SubscriberType } from '@/utils/functions/Enums';
@@ -101,7 +100,7 @@ const PRIMARY_ACTION_CLASS =
 /**
  * Agent POV subscriber detail content. Expects an ancestor InputFinancingProvider with pov="agent".
  */
-const AgentInputFinancingSubscriberDetailContent: React.FC = () => {
+const FarmerInputFinancingSubscriberDetailContent: React.FC = () => {
   const { subscriptionId: subscriptionIdParam } = useParams<{ subscriptionId: string }>();
   const businessCode = useAppSelector(selectBusinessCode);
   const organizationCode = useAppSelector(selectActiveOrganizationCode);
@@ -130,6 +129,7 @@ const AgentInputFinancingSubscriberDetailContent: React.FC = () => {
   const [documentsRefreshKey, setDocumentsRefreshKey] = useState<number>(0);
   const [isPaymentModalOpen, setIsPaymentModalOpen] = useState<boolean>(false);
   const [isReleaseModalOpen, setIsReleaseModalOpen] = useState<boolean>(false);
+  const [isRequestReleaseModalOpen, setIsRequestReleaseModalOpen] = useState<boolean>(false);
 
 
   // this is the status tab that is used to determine the actions that are available to the agent
@@ -260,8 +260,8 @@ const AgentInputFinancingSubscriberDetailContent: React.FC = () => {
     setLoading(true);
     setError(null);
     try {
-      const response = await getSubscriptionDetailForInputFinancing(
-        { businessCode, organizationCode },
+      const response = await sharedApis.getSubscriptionDetailForInputFinancing(
+        { businessCode, organizationCode, 'activeRole': 'farmer' },
         subscriptionId,
         viewType,
       );
@@ -301,7 +301,7 @@ const AgentInputFinancingSubscriberDetailContent: React.FC = () => {
 
     setIsSendingReminder(true);
     try {
-      const response = await sendCommitmentReminderForInputFinancing(
+      const response = await sharedApis.sendCommitmentReminderForInputFinancing(
         { businessCode, organizationCode },
         subscriptionId,
       );
@@ -397,6 +397,14 @@ const AgentInputFinancingSubscriberDetailContent: React.FC = () => {
       return;
     }
     setIsReleaseModalOpen(true);
+  }, [subscriberUserId]);
+
+  const handleRequestInputRelease = useCallback((): void => {
+    if (!subscriberUserId) {
+      toast.error('Missing subscriber identifier. Please return to the subscribers list and try again.');
+      return;
+    }
+    setIsRequestReleaseModalOpen(true);
   }, [subscriberUserId]);
 
   const showActiveLetterAction =
@@ -504,7 +512,7 @@ const AgentInputFinancingSubscriberDetailContent: React.FC = () => {
 
     return (
       <section className=" bg-white">
-        <div className="pt-4">
+        <div className="">
           <InputFinancingTabBar
             items={detailTabs}
             activeTab={activeTab}
@@ -535,10 +543,24 @@ const AgentInputFinancingSubscriberDetailContent: React.FC = () => {
     );
   }
 
+  const SubscriberNameIcon = function(){
+    return (
+      <div className="flex flex-col gap-4 sm:flex-row sm:items-center">
+        <div className="flex items-center justify-center">
+          <BoxIcon className="bg-[#EFEFF3] p-5 rounded-full w-16 h-16" />
+        </div>
+        <div>
+          <p className="text-[13px] text-[#9ca3af]">Subscriber</p>
+          <h1 className="text-[16px] font-medium text-[#1e1e1e]">{subscriberName}</h1>
+        </div>
+      </div>
+    )
+  }
+
   return (
     <div className="mb-20 w-full lg:mb-0">
       <div className="border-b border-[#e4e4e6] pt-4">
-        <div className="mb-3 flex flex-wrap items-center gap-2 border-b border-[#e4e4e6] px-4 pb-4 text-[14px]">
+        <div className="flex flex-wrap items-center gap-2 px-4 pb-4 text-[14px]">
           {isAgentStatusDetail ? (
             <>
               <Link to={listPath} className="text-[13px] font-medium text-[#989898] hover:text-[#059669]">
@@ -576,33 +598,11 @@ const AgentInputFinancingSubscriberDetailContent: React.FC = () => {
         ) : null}
 
         {!loading && !error && detail ? (
-          <div className="flex flex-col gap-4" >
+          <div className="flex flex-col gap-4 bg-[#FCFCFC]" >
             <section className="m-4 rounded-[16px] border border-[#efeff3] bg-white shadow-[0px_1px_2px_0px_rgba(229,229,229,0.38)]">
               {isAgentRejected && (
                 <div className="flex flex-col gap-6 px-6 py-5">
-                  <div className="flex flex-col gap-4 sm:flex-row sm:items-center">
-                    <div className="flex items-center justify-center">
-                      <svg
-                        width="67"
-                        height="67"
-                        viewBox="0 0 67 67"
-                        fill="none"
-                        xmlns="http://www.w3.org/2000/svg"
-                        aria-hidden="true"
-                      >
-                        <circle cx="33.5" cy="33.5" r="33.5" fill="#EFEFF3" />
-                        <path
-                          d="M29.8956 31.9975C28.8959 30.9978 28.396 29.796 28.396 28.3921C28.396 26.9882 28.8959 25.7864 29.8956 24.7867C30.8953 23.787 32.0971 23.2871 33.501 23.2871C34.9049 23.2871 36.1067 23.787 37.1064 24.7867C38.1062 25.7864 38.606 26.9882 38.606 28.3921C38.606 29.796 38.1062 30.9978 37.1064 31.9975C36.1067 32.9972 34.9049 33.4971 33.501 33.4971C32.0971 33.4971 30.8953 32.9972 29.8956 31.9975ZM23.291 43.7071V40.1336C23.291 39.4104 23.4771 38.7457 23.8494 38.1395C24.2216 37.5333 24.7162 37.0706 25.333 36.7515C26.6518 36.0922 27.9919 35.5976 29.3532 35.2679C30.7145 34.9382 32.0971 34.7734 33.501 34.7734C34.9049 34.7734 36.2875 34.9382 37.6488 35.2679C39.0102 35.5976 40.3502 36.0922 41.669 36.7515C42.2859 37.0706 42.7804 37.5333 43.1527 38.1395C43.5249 38.7457 43.711 39.4104 43.711 40.1336V43.7071H23.291Z"
-                          fill="#686868"
-                        />
-                      </svg>
-                    </div>
-                    <div>
-                      <p className="text-[13px] text-[#b9b9b9]">Subscriber</p>
-                      <h1 className="text-[16px] font-medium text-[#1e1e1e]">{subscriberName}</h1>
-                    </div>
-                  </div>
-
+                  <SubscriberNameIcon />
                   <div className="grid gap-4 sm:grid-cols-3">
                     <div className="flex flex-col gap-1">
                       <p className="text-[12px] text-[#b9b9b9]">Submission Date</p>
@@ -622,29 +622,7 @@ const AgentInputFinancingSubscriberDetailContent: React.FC = () => {
 
               {isAgentCompleted && (
                 <div className="flex flex-col gap-6 px-6 py-5">
-                  <div className="flex flex-col gap-4 sm:flex-row sm:items-center">
-                    <div className="flex items-center justify-center">
-                      <svg
-                        width="67"
-                        height="67"
-                        viewBox="0 0 67 67"
-                        fill="none"
-                        xmlns="http://www.w3.org/2000/svg"
-                        aria-hidden="true"
-                      >
-                        <circle cx="33.5" cy="33.5" r="33.5" fill="#EFEFF3" />
-                        <path
-                          d="M29.8956 31.9975C28.8959 30.9978 28.396 29.796 28.396 28.3921C28.396 26.9882 28.8959 25.7864 29.8956 24.7867C30.8953 23.787 32.0971 23.2871 33.501 23.2871C34.9049 23.2871 36.1067 23.787 37.1064 24.7867C38.1062 25.7864 38.606 26.9882 38.606 28.3921C38.606 29.796 38.1062 30.9978 37.1064 31.9975C36.1067 32.9972 34.9049 33.4971 33.501 33.4971C32.0971 33.4971 30.8953 32.9972 29.8956 31.9975ZM23.291 43.7071V40.1336C23.291 39.4104 23.4771 38.7457 23.8494 38.1395C24.2216 37.5333 24.7162 37.0706 25.333 36.7515C26.6518 36.0922 27.9919 35.5976 29.3532 35.2679C30.7145 34.9382 32.0971 34.7734 33.501 34.7734C34.9049 34.7734 36.2875 34.9382 37.6488 35.2679C39.0102 35.5976 40.3502 36.0922 41.669 36.7515C42.2859 37.0706 42.7804 37.5333 43.1527 38.1395C43.5249 38.7457 43.711 39.4104 43.711 40.1336V43.7071H23.291Z"
-                          fill="#686868"
-                        />
-                      </svg>
-                    </div>
-                    <div>
-                      <p className="text-[13px] text-[#b9b9b9]">Subscriber</p>
-                      <h1 className="text-[16px] font-medium text-[#1e1e1e]">{subscriberName}</h1>
-                    </div>
-                  </div>
-
+                  <SubscriberNameIcon />
                   <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
                     <div className="flex flex-col gap-1">
                       <p className="text-[12px] text-[#b9b9b9]">Type</p>
@@ -681,44 +659,32 @@ const AgentInputFinancingSubscriberDetailContent: React.FC = () => {
               {!isAgentRejected && !isAgentCompleted && (
                 <>
                   <div className="flex flex-wrap items-start justify-between gap-4 px-[24px] py-[20px]">
-                    <div className="flex flex-col gap-4 sm:flex-row sm:items-center">
-                      <div className="flex items-center justify-center">
-                        <svg
-                          width="67"
-                          height="67"
-                          viewBox="0 0 67 67"
-                          fill="none"
-                          xmlns="http://www.w3.org/2000/svg"
-                        >
-                          <circle cx="33.5" cy="33.5" r="33.5" fill="#EFEFF3" />
-                          <path
-                            d="M29.8956 31.9975C28.8959 30.9978 28.396 29.796 28.396 28.3921C28.396 26.9882 28.8959 25.7864 29.8956 24.7867C30.8953 23.787 32.0971 23.2871 33.501 23.2871C34.9049 23.2871 36.1067 23.787 37.1064 24.7867C38.1062 25.7864 38.606 26.9882 38.606 28.3921C38.606 29.796 38.1062 30.9978 37.1064 31.9975C36.1067 32.9972 34.9049 33.4971 33.501 33.4971C32.0971 33.4971 30.8953 32.9972 29.8956 31.9975ZM23.291 43.7071V40.1336C23.291 39.4104 23.4771 38.7457 23.8494 38.1395C24.2216 37.5333 24.7162 37.0706 25.333 36.7515C26.6518 36.0922 27.9919 35.5976 29.3532 35.2679C30.7145 34.9382 32.0971 34.7734 33.501 34.7734C34.9049 34.7734 36.2875 34.9382 37.6488 35.2679C39.0102 35.5976 40.3502 36.0922 41.669 36.7515C42.2859 37.0706 42.7804 37.5333 43.1527 38.1395C43.5249 38.7457 43.711 39.4104 43.711 40.1336V43.7071H23.291Z"
-                            fill="#686868"
-                          />
-                        </svg>
-                      </div>
-                      <div>
-                        <p className="text-[13px] text-[#9ca3af]">Subscriber</p>
-                        <h1 className="text-[16px] font-medium text-[#1e1e1e]">{subscriberName}</h1>
-                      </div>
-                    </div>
-
+                    <SubscriberNameIcon />
                     <div className="flex flex-wrap items-center gap-3">
                       {isAgentCommitmentPaid ? (
-                        <button
-                          type="button"
-                          onClick={handleReleaseInputs}
-                          className={PRIMARY_ACTION_CLASS}
-                        >
-                          <svg width="16" height="16" viewBox="0 0 16 16" fill="none" xmlns="http://www.w3.org/2000/svg">
-                            <path d="M1.33594 3H5.84084C6.37128 3 6.88 3.21071 7.25507 3.58579L9.33594 5.66667" stroke="white" strokeWidth="0.866667" strokeLinecap="round" strokeLinejoin="round" />
-                            <path d="M3.33594 9H1.33594" stroke="white" strokeWidth="0.866667" strokeLinecap="round" strokeLinejoin="round" />
-                            <path d="M5.66927 5L7.0026 6.33333C7.3708 6.70153 7.3708 7.29847 7.0026 7.66667C6.63442 8.03487 6.03746 8.03487 5.66927 7.66667L4.66927 6.66667C4.09548 7.24047 3.18708 7.305 2.5379 6.81813L2.33594 6.66667" stroke="white" strokeWidth="0.866667" strokeLinecap="round" strokeLinejoin="round" />
-                            <path d="M3.33594 7.33464V10.3346C3.33594 11.5917 3.33594 12.2202 3.72646 12.6108C4.11698 13.0013 4.74552 13.0013 6.0026 13.0013H12.0026C13.2597 13.0013 13.8882 13.0013 14.2787 12.6108C14.6693 12.2202 14.6693 11.5917 14.6693 10.3346V8.33464C14.6693 7.07757 14.6693 6.44902 14.2787 6.0585C13.8882 5.66797 13.2597 5.66797 12.0026 5.66797H6.33594" stroke="white" strokeWidth="0.866667" strokeLinecap="round" strokeLinejoin="round" />
-                            <path d="M10.1693 9.33464C10.1693 9.97897 9.64694 10.5013 9.0026 10.5013C8.35827 10.5013 7.83594 9.97897 7.83594 9.33464C7.83594 8.6903 8.35827 8.16797 9.0026 8.16797C9.64694 8.16797 10.1693 8.6903 10.1693 9.33464Z" stroke="white" strokeWidth="0.866667" strokeLinecap="round" strokeLinejoin="round" />
-                          </svg>
-                          Release Inputs
-                        </button>
+                        <>
+                          <button
+                            type="button"
+                            onClick={handleRequestInputRelease}
+                            className={OUTLINE_ACTION_CLASS}
+                          >
+                            Request for Input Release
+                          </button>
+                          <button
+                            type="button"
+                            onClick={handleReleaseInputs}
+                            className={PRIMARY_ACTION_CLASS}
+                          >
+                            <svg width="16" height="16" viewBox="0 0 16 16" fill="none" xmlns="http://www.w3.org/2000/svg">
+                              <path d="M1.33594 3H5.84084C6.37128 3 6.88 3.21071 7.25507 3.58579L9.33594 5.66667" stroke="white" strokeWidth="0.866667" strokeLinecap="round" strokeLinejoin="round" />
+                              <path d="M3.33594 9H1.33594" stroke="white" strokeWidth="0.866667" strokeLinecap="round" strokeLinejoin="round" />
+                              <path d="M5.66927 5L7.0026 6.33333C7.3708 6.70153 7.3708 7.29847 7.0026 7.66667C6.63442 8.03487 6.03746 8.03487 5.66927 7.66667L4.66927 6.66667C4.09548 7.24047 3.18708 7.305 2.5379 6.81813L2.33594 6.66667" stroke="white" strokeWidth="0.866667" strokeLinecap="round" strokeLinejoin="round" />
+                              <path d="M3.33594 7.33464V10.3346C3.33594 11.5917 3.33594 12.2202 3.72646 12.6108C4.11698 13.0013 4.74552 13.0013 6.0026 13.0013H12.0026C13.2597 13.0013 13.8882 13.0013 14.2787 12.6108C14.6693 12.2202 14.6693 11.5917 14.6693 10.3346V8.33464C14.6693 7.07757 14.6693 6.44902 14.2787 6.0585C13.8882 5.66797 13.2597 5.66797 12.0026 5.66797H6.33594" stroke="white" strokeWidth="0.866667" strokeLinecap="round" strokeLinejoin="round" />
+                              <path d="M10.1693 9.33464C10.1693 9.97897 9.64694 10.5013 9.0026 10.5013C8.35827 10.5013 7.83594 9.97897 7.83594 9.33464C7.83594 8.6903 8.35827 8.16797 9.0026 8.16797C9.64694 8.16797 10.1693 8.6903 10.1693 9.33464Z" stroke="white" strokeWidth="0.866667" strokeLinecap="round" strokeLinejoin="round" />
+                            </svg>
+                            Release Inputs
+                          </button>
+                        </>
                       ) : null}
 
                       {isAgentPendingCommitment ? (
@@ -738,7 +704,7 @@ const AgentInputFinancingSubscriberDetailContent: React.FC = () => {
                             Collect Commitment
                           </button>
 
-                          <AgentPendingCommitmentMoreMenu
+                          <PendingCommitmentMoreMenu
                             isDownloadingLetter={isDownloadingLetter}
                             isDownloadingInvoice={isDownloadingInvoice}
                             onUploadCommissionLetter={handleUploadCommissionLetter}
@@ -860,6 +826,21 @@ const AgentInputFinancingSubscriberDetailContent: React.FC = () => {
         onSuccess={() => void loadDetail()}
       />
 
+      <RequestInputReleaseModal
+        isOpen={isRequestReleaseModalOpen}
+        businessCode={businessCode}
+        organizationCode={organizationCode === '' ? null : organizationCode}
+        subscriptionId={subscriptionId}
+        subscriberUserId={subscriberUserId || null}
+        subscriberName={subscriberName}
+        packageName={packageName}
+        packageValue={detail?.package?.totalValue ?? detail?.financingSnapshot.totalFinancedValue ?? 0}
+        commitmentPaid={detail?.financingSnapshot.commitmentPaid ?? 0}
+        commitmentRequired={detail?.financingSnapshot.commitmentAmountRequired ?? 0}
+        onClose={() => setIsRequestReleaseModalOpen(false)}
+        onSuccess={() => void loadDetail()}
+      />
+
       <ReleaseInputPackageModal
         isOpen={isReleaseModalOpen}
         businessCode={businessCode}
@@ -891,10 +872,10 @@ const AgentInputFinancingSubscriberDetailContent: React.FC = () => {
  * Agent route entry for input financing subscriber detail.
  * Wraps content with InputFinancingProvider (pov="agent").
  */
-const AgentInputFinancingSubscriberDetailPage: React.FC = () => (
-  <InputFinancingProvider pov="agent">
-    <AgentInputFinancingSubscriberDetailContent />
+const FarmerInputFinancingSubscriberDetailPage: React.FC = () => (
+  <InputFinancingProvider pov="farmer">
+    <FarmerInputFinancingSubscriberDetailContent />
   </InputFinancingProvider>
 );
 
-export default AgentInputFinancingSubscriberDetailPage;
+export default FarmerInputFinancingSubscriberDetailPage;
