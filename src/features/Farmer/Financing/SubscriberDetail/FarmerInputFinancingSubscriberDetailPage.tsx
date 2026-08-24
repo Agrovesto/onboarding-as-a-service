@@ -649,6 +649,7 @@ const FarmerInputFinancingSubscriberDetailContent: React.FC = () => {
                           onClick={() => setIsPaymentModalOpen(true)}
                           className={PRIMARY_ACTION_CLASS}
                         >
+                          <Payment02Icon color='#fff'/>
                           Pay Now
                         </button>
                       )}
