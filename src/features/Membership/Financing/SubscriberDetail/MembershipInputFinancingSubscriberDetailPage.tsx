@@ -13,7 +13,6 @@ import AgentSubscriptionDocumentsTab from './tabs/AgentSubscriptionDocumentsTab'
 import PackageFinancingSummaryTab from './tabs/PackageFinancingSummaryTab';
 import PackageInputsBreakdownTab from './tabs/PackageInputsBreakdownTab';
 
-import { BoxIcon } from '@/components/iconSvgs';
 import InitiateCommitmentPaymentModal from '@/features/shared/InputFinancing/components/InitiateCommitmentPaymentModal';
 import InputFinancingTabBar from '@/features/shared/InputFinancing/components/InputFinancingTabBar';
 import PendingCommitmentMoreMenu from '@/features/shared/InputFinancing/components/PendingCommitmentMoreMenu';
@@ -56,28 +55,28 @@ const DEFAULT_DETAIL_TABS: { id: SubscriberDetailTabId; label: string }[] = [
 ];
 
 // this is the detail tabs that are used to display the pending approval details
-const AGENT_PENDING_APPROVAL_DETAIL_TABS: { id: SubscriberDetailTabId; label: string }[] = [
+const MEMBERSHIP_PENDING_APPROVAL_DETAIL_TABS: { id: SubscriberDetailTabId; label: string }[] = [
   { id: 'financing-summary', label: 'Financing Summary' },
   { id: 'package-inputs', label: 'Package Inputs (Breakdown)' },
 ];
 
 // this is the detail tabs that are used to display the pending commitment details
-const AGENT_PENDING_COMMITMENT_DETAIL_TABS: { id: SubscriberDetailTabId; label: string }[] = [
+const MEMBERSHIP_PENDING_COMMITMENT_DETAIL_TABS: { id: SubscriberDetailTabId; label: string }[] = [
   { id: 'financing-summary', label: 'Financing Summary' },
-  { id: 'package-inputs', label: 'Package Inputs (Breakdown)' },
+  { id: 'package-inputs', label: 'Package Inputs' },
   { id: 'documents', label: 'Documents' },
 ];
 
 // this is the detail tabs that are used to display the commitment paid details
-const AGENT_COMMITMENT_PAID_DETAIL_TABS: { id: SubscriberDetailTabId; label: string }[] = [
+const MEMBERSHIP_COMMITMENT_PAID_DETAIL_TABS: { id: SubscriberDetailTabId; label: string }[] = [
   { id: 'financing-summary', label: 'Financing Summary' },
-  { id: 'package-inputs', label: 'Package Inputs (Breakdown)' },
+  { id: 'package-inputs', label: 'Package Inputs' },
   { id: 'payment-history', label: 'Payment History' },
   { id: 'documents', label: 'Documents' },
 ];
 
 // this is the detail tabs that are used to display the completed details
-const AGENT_COMPLETED_DETAIL_TABS: { id: SubscriberDetailTabId; label: string }[] = [
+const MEMBERSHIP_COMPLETED_DETAIL_TABS: { id: SubscriberDetailTabId; label: string }[] = [
   { id: 'financing-summary', label: 'Financing Summary' },
   { id: 'repayment-breakdown', label: 'Repayment Breakdown' },
   { id: 'full-ledger-history', label: 'Full Ledger History' },
@@ -146,54 +145,54 @@ const MembershipInputFinancingSubscriberDetailContent: React.FC = () => {
     return SUBSCRIBER_STATUS_LABELS[statusTab];
   }, [statusTab]);
 
-  const isAgentPendingApproval = useMemo(
+  const isSubPendingApproval = useMemo(
     (): boolean =>
       viewType === SubscriberType.PENDING_APPROVAL || statusTab === 'pending-approval',
     [viewType, statusTab],
   );
 
-  const isAgentPendingCommitment = useMemo(
+  const isSubPendingCommitment = useMemo(
     (): boolean =>
       viewType === SubscriberType.PENDING_COMMITMENT || statusTab === 'pending-commitment',
     [viewType, statusTab],
   );
 
-  const isAgentCommitmentPaid = useMemo(
+  const isSubCommitmentPaid = useMemo(
     (): boolean =>
       viewType === SubscriberType.COMMITMENT_PAID || statusTab === 'commitment-paid',
     [viewType, statusTab],
   );
 
-  const isAgentRejected = useMemo(
+  const isSubRejected = useMemo(
     (): boolean =>
       viewType === SubscriberType.REJECTED || statusTab === 'rejected',
     [viewType, statusTab],
   );
 
-  const isAgentCompleted = useMemo(
+  const isSubCompleted = useMemo(
     (): boolean =>
       viewType === SubscriberType.COMPLETED || statusTab === 'completed',
     [viewType, statusTab],
   );
 
-  const isAgentStatusDetail =
-    isAgentPendingApproval ||
-    isAgentPendingCommitment ||
-    isAgentCommitmentPaid ||
-    isAgentRejected ||
-    isAgentCompleted;
+  const isSubStatusDetail =
+    isSubPendingApproval ||
+    isSubPendingCommitment ||
+    isSubCommitmentPaid ||
+    isSubRejected ||
+    isSubCompleted;
 
   const detailTabs = useMemo(() => {
-    if (isAgentPendingApproval) return AGENT_PENDING_APPROVAL_DETAIL_TABS;
-    if (isAgentPendingCommitment) return AGENT_PENDING_COMMITMENT_DETAIL_TABS;
-    if (isAgentCommitmentPaid) return AGENT_COMMITMENT_PAID_DETAIL_TABS;
-    if (isAgentCompleted) return AGENT_COMPLETED_DETAIL_TABS;
+    if (isSubPendingApproval) return MEMBERSHIP_PENDING_APPROVAL_DETAIL_TABS;
+    if (isSubPendingCommitment) return MEMBERSHIP_PENDING_COMMITMENT_DETAIL_TABS;
+    if (isSubCommitmentPaid) return MEMBERSHIP_COMMITMENT_PAID_DETAIL_TABS;
+    if (isSubCompleted) return MEMBERSHIP_COMPLETED_DETAIL_TABS;
     return DEFAULT_DETAIL_TABS;
   }, [
-    isAgentPendingApproval,
-    isAgentPendingCommitment,
-    isAgentCommitmentPaid,
-    isAgentCompleted,
+    isSubPendingApproval,
+    isSubPendingCommitment,
+    isSubCommitmentPaid,
+    isSubCompleted,
   ]);
 
   const subscriberName = detail?.subscriber?.name ?? locationState.subscriberName ?? '—';
@@ -408,16 +407,16 @@ const MembershipInputFinancingSubscriberDetailContent: React.FC = () => {
   }, [subscriberUserId]);
 
   const showActiveLetterAction =
-    !isAgentPendingApproval &&
-    !isAgentPendingCommitment &&
-    !isAgentCommitmentPaid &&
+    !isSubPendingApproval &&
+    !isSubPendingCommitment &&
+    !isSubCommitmentPaid &&
     (viewType === SubscriberType.ACTIVE || statusTab === 'active');
   const showDefaultActions =
-    !isAgentRejected &&
-    !isAgentCompleted &&
-    !isAgentPendingApproval &&
-    !isAgentPendingCommitment &&
-    !isAgentCommitmentPaid &&
+    !isSubRejected &&
+    !isSubCompleted &&
+    !isSubPendingApproval &&
+    !isSubPendingCommitment &&
+    !isSubCommitmentPaid &&
     !showActiveLetterAction;
 
   // this is the tab content that is used to display the detail tabs
@@ -425,7 +424,7 @@ const MembershipInputFinancingSubscriberDetailContent: React.FC = () => {
     if (detail == null) return null;
     switch (activeTab) {
       case 'financing-summary':
-        if (isAgentCompleted) {
+        if (isSubCompleted) {
           return (
             <AgentCompletedFinancingSummary
               snapshot={detail.financingSnapshot}
@@ -437,7 +436,7 @@ const MembershipInputFinancingSubscriberDetailContent: React.FC = () => {
           <PackageFinancingSummaryTab
             package={detail.package}
             commitmentDetails={
-              isAgentCommitmentPaid
+              isSubCommitmentPaid
                 ? {
                   amountPaid: detail.financingSnapshot.commitmentPaid,
                   outstandingBalance: detail.financingSnapshot.commitmentOutstandingBalance,
@@ -491,8 +490,8 @@ const MembershipInputFinancingSubscriberDetailContent: React.FC = () => {
     documentsRefreshKey,
     organizationCode,
     detail,
-    isAgentCommitmentPaid,
-    isAgentCompleted,
+    isSubCommitmentPaid,
+    isSubCompleted,
     subscriptionId,
   ]);
 
@@ -500,7 +499,7 @@ const MembershipInputFinancingSubscriberDetailContent: React.FC = () => {
   const detailSectionContent = useMemo((): React.ReactNode => {
     if (detail == null) return null;
 
-    if (isAgentRejected) {
+    if (isSubRejected) {
       return (
         <AgentRejectedApplicationSummary
           packageData={detail.package}
@@ -527,7 +526,7 @@ const MembershipInputFinancingSubscriberDetailContent: React.FC = () => {
     activeTab,
     detail,
     detailTabs,
-    isAgentRejected,
+    isSubRejected,
     packageName,
     tabContent,
   ]);
@@ -574,7 +573,7 @@ const MembershipInputFinancingSubscriberDetailContent: React.FC = () => {
     <div className="mb-20 w-full lg:mb-0">
       <div className="border-b border-[#e4e4e6] pt-4">
         <div className="flex flex-wrap items-center gap-2 px-4 pb-4 text-[14px]">
-          {isAgentStatusDetail ? (
+          {isSubStatusDetail ? (
             <>
               <Link to={listPath} className="text-[13px] font-medium text-[#989898] hover:text-[#059669]">
                 {statusLabel}
@@ -613,7 +612,7 @@ const MembershipInputFinancingSubscriberDetailContent: React.FC = () => {
         {!loading && !error && detail ? (
           <div className="flex flex-col gap-4 bg-[#FCFCFC]" >
             <section className="m-4 rounded-[16px] border border-[#efeff3] bg-white shadow-[0px_1px_2px_0px_rgba(229,229,229,0.38)]">
-              {isAgentRejected && (
+              {isSubRejected && (
                 <div className="flex flex-col gap-6 px-6 py-5">
                   <SubscriberNameIcon />
                   <div className="grid gap-4 sm:grid-cols-3">
@@ -633,7 +632,7 @@ const MembershipInputFinancingSubscriberDetailContent: React.FC = () => {
                 </div>
               )}
 
-              {isAgentCompleted && (
+              {isSubCompleted && (
                 <div className="flex flex-col gap-6 px-6 py-5">
                   <SubscriberNameIcon />
                   <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
@@ -669,152 +668,143 @@ const MembershipInputFinancingSubscriberDetailContent: React.FC = () => {
                 </div>
               )}
 
-              {!isAgentRejected && !isAgentCompleted && (
-                <>
-                  <div className="flex flex-wrap items-start justify-between gap-4 px-[24px] py-[20px]">
+              {!isSubRejected && !isSubCompleted && (
+                <div className="flex flex-col lg:flex-row justify-between items-center p-[24px] gap-[24px]">
+                  <div className="flex flex-col flex-wrap items-start justify-between gap-4">
                     <SubscriberNameIcon />
-                    <div className="flex flex-wrap items-center gap-3">
-                      {isAgentCommitmentPaid ? (
-                        <>
-                          <button
-                            type="button"
-                            onClick={handleRequestInputRelease}
-                            className={OUTLINE_ACTION_CLASS}
-                          >
-                            Request for Input Release
-                          </button>
-                          <button
-                            type="button"
-                            onClick={handleReleaseInputs}
-                            className={PRIMARY_ACTION_CLASS}
-                          >
-                            <svg width="16" height="16" viewBox="0 0 16 16" fill="none" xmlns="http://www.w3.org/2000/svg">
-                              <path d="M1.33594 3H5.84084C6.37128 3 6.88 3.21071 7.25507 3.58579L9.33594 5.66667" stroke="white" strokeWidth="0.866667" strokeLinecap="round" strokeLinejoin="round" />
-                              <path d="M3.33594 9H1.33594" stroke="white" strokeWidth="0.866667" strokeLinecap="round" strokeLinejoin="round" />
-                              <path d="M5.66927 5L7.0026 6.33333C7.3708 6.70153 7.3708 7.29847 7.0026 7.66667C6.63442 8.03487 6.03746 8.03487 5.66927 7.66667L4.66927 6.66667C4.09548 7.24047 3.18708 7.305 2.5379 6.81813L2.33594 6.66667" stroke="white" strokeWidth="0.866667" strokeLinecap="round" strokeLinejoin="round" />
-                              <path d="M3.33594 7.33464V10.3346C3.33594 11.5917 3.33594 12.2202 3.72646 12.6108C4.11698 13.0013 4.74552 13.0013 6.0026 13.0013H12.0026C13.2597 13.0013 13.8882 13.0013 14.2787 12.6108C14.6693 12.2202 14.6693 11.5917 14.6693 10.3346V8.33464C14.6693 7.07757 14.6693 6.44902 14.2787 6.0585C13.8882 5.66797 13.2597 5.66797 12.0026 5.66797H6.33594" stroke="white" strokeWidth="0.866667" strokeLinecap="round" strokeLinejoin="round" />
-                              <path d="M10.1693 9.33464C10.1693 9.97897 9.64694 10.5013 9.0026 10.5013C8.35827 10.5013 7.83594 9.97897 7.83594 9.33464C7.83594 8.6903 8.35827 8.16797 9.0026 8.16797C9.64694 8.16797 10.1693 8.6903 10.1693 9.33464Z" stroke="white" strokeWidth="0.866667" strokeLinecap="round" strokeLinejoin="round" />
-                            </svg>
-                            Release Inputs
-                          </button>
-                        </>
-                      ) : null}
-
-                      {isAgentPendingCommitment ? (
-                        <>
-                          <button
-                            type="button"
-                            onClick={() => setIsPaymentModalOpen(true)}
-                            className={PRIMARY_ACTION_CLASS}
-                          >
-                            <svg width="16" height="16" viewBox="0 0 16 16" fill="none" xmlns="http://www.w3.org/2000/svg">
-                              <path d="M1.33594 3H5.84084C6.37128 3 6.88 3.21071 7.25507 3.58579L9.33594 5.66667" stroke="white" strokeWidth="0.866667" strokeLinecap="round" strokeLinejoin="round" />
-                              <path d="M3.33594 9H1.33594" stroke="white" strokeWidth="0.866667" strokeLinecap="round" strokeLinejoin="round" />
-                              <path d="M5.66927 5L7.0026 6.33333C7.3708 6.70153 7.3708 7.29847 7.0026 7.66667C6.63442 8.03487 6.03746 8.03487 5.66927 7.66667L4.66927 6.66667C4.09548 7.24047 3.18708 7.305 2.5379 6.81813L2.33594 6.66667" stroke="white" strokeWidth="0.866667" strokeLinecap="round" strokeLinejoin="round" />
-                              <path d="M3.33594 7.33464V10.3346C3.33594 11.5917 3.33594 12.2202 3.72646 12.6108C4.11698 13.0013 4.74552 13.0013 6.0026 13.0013H12.0026C13.2597 13.0013 13.8882 13.0013 14.2787 12.6108C14.6693 12.2202 14.6693 11.5917 14.6693 10.3346V8.33464C14.6693 7.07757 14.6693 6.44902 14.2787 6.0585C13.8882 5.66797 13.2597 5.66797 12.0026 5.66797H6.33594" stroke="white" strokeWidth="0.866667" strokeLinecap="round" strokeLinejoin="round" />
-                              <path d="M10.1693 9.33464C10.1693 9.97897 9.64694 10.5013 9.0026 10.5013C8.35827 10.5013 7.83594 9.97897 7.83594 9.33464C7.83594 8.6903 8.35827 8.16797 9.0026 8.16797C9.64694 8.16797 10.1693 8.6903 10.1693 9.33464Z" stroke="white" strokeWidth="0.866667" strokeLinecap="round" strokeLinejoin="round" />
-                            </svg>
-                            Collect Commitment
-                          </button>
-
-                          <PendingCommitmentMoreMenu
-                            isDownloadingLetter={isDownloadingLetter}
-                            isDownloadingInvoice={isDownloadingInvoice}
-                            onUploadCommissionLetter={handleUploadCommissionLetter}
-                            onDownloadCommissionLetter={() => void handleDownloadLetter('commission')}
-                            onPaymentInvoice={() => void handlePaymentInvoice()}
-                          />
-                        </>
-                      ) : null}
-
-                      {showActiveLetterAction ? (
-                        <button
-                          type="button"
-                          onClick={() => void handleDownloadLetter('commission')}
-                          disabled={isDownloadingLetter}
-                          className={OUTLINE_ACTION_CLASS}
-                        >
-                          <Download className="h-4 w-4" />
-                          Commission Letter
-                        </button>
-                      ) : null}
-
-                      {showDefaultActions ? (
-                        <>
-                          <button
-                            type="button"
-                            onClick={() => void handleSendReminder()}
-                            disabled={isSendingReminder}
-                            className={OUTLINE_ACTION_CLASS}
-                          >
-                            <Bell className="h-4 w-4" />
-                            {isSendingReminder ? 'Sending…' : 'Send Reminder'}
-                          </button>
-                          <button
-                            type="button"
-                            onClick={handleEscalateCase}
-                            className={OUTLINE_ACTION_CLASS}
-                          >
-                            <svg
-                              width="16"
-                              height="16"
-                              viewBox="0 0 16 16"
-                              fill="none"
-                              xmlns="http://www.w3.org/2000/svg"
-                            >
-                              <path
-                                d="M3.34961 14C3.36224 12.8429 3.36212 11.7027 3.35741 10.6139M3.35741 10.6139C3.34168 6.97427 3.27485 3.9079 3.46284 2.69514C3.70707 1.11959 6.26168 2.55329 9.31321 3.73228L10.6882 4.32486C11.7002 4.761 13.1455 5.53568 12.5105 6.44056C12.2489 6.81333 11.7063 7.23973 10.7047 7.71133L3.35741 10.6139Z"
-                                stroke="#686868"
-                                strokeWidth="0.866667"
-                                strokeLinecap="round"
-                                strokeLinejoin="round"
-                              />
-                            </svg>
-                            Escalate Case
-                          </button>
-                        </>
-                      ) : null}
-                    </div>
-                  </div>
-
-                  <div className="border-t border-[#efeff3] px-[24px] py-[20px]">
-                    <div
-                      className={`grid gap-4 sm:grid-cols-2 ${isAgentStatusDetail ? 'lg:grid-cols-5' : 'lg:grid-cols-4'
-                        }`}
-                    >
-                      <div>
-                        <p className="text-[12px] text-[#9ca3af]">Type</p>
-                        <p className="text-[14px] font-medium text-[#1e1e1e]">
-                          {detail.subscriber.type || '—'}
-                        </p>
-                      </div>
-                      <div>
-                        <p className="text-[12px] text-[#9ca3af]">Agent</p>
-                        <p className="text-[14px] font-medium text-[#1e1e1e]">
-                          {detail.subscriber.agent || '—'}
-                        </p>
-                      </div>
-                      <div>
-                        <p className="text-[12px] text-[#9ca3af]">Location</p>
-                        <p className="text-[14px] font-medium text-[#1e1e1e]">
-                          {detail.subscriber.location || '—'}
-                        </p>
-                      </div>
-                      <div>
-                        <p className="text-[12px] text-[#9ca3af]">Package</p>
-                        <p className="text-[14px] font-medium text-[#1e1e1e]">{packageName}</p>
-                      </div>
-                      {isAgentStatusDetail ? (
+                    <div className="py-[20px]">
+                      <div
+                        className={`grid gap-4 sm:grid-cols-2 ${isSubStatusDetail ? 'lg:grid-cols-5' : 'lg:grid-cols-4'
+                          }`}
+                      >
                         <div>
-                          <p className="text-[12px] text-[#9ca3af]">Warehouse Assigned</p>
+                          <p className="text-[12px] text-[#9ca3af]">Type</p>
                           <p className="text-[14px] font-medium text-[#1e1e1e]">
-                            {detail.subscriber.warehouseAssigned || '—'}
+                            {detail.subscriber.type || '—'}
                           </p>
                         </div>
-                      ) : null}
+                        <div>
+                          <p className="text-[12px] text-[#9ca3af]">Agent</p>
+                          <p className="text-[14px] font-medium text-[#1e1e1e]">
+                            {detail.subscriber.agent || '—'}
+                          </p>
+                        </div>
+                        <div>
+                          <p className="text-[12px] text-[#9ca3af]">Location</p>
+                          <p className="text-[14px] font-medium text-[#1e1e1e]">
+                            {detail.subscriber.location || '—'}
+                          </p>
+                        </div>
+                        <div>
+                          <p className="text-[12px] text-[#9ca3af]">Package</p>
+                          <p className="text-[14px] font-medium text-[#1e1e1e]">{packageName}</p>
+                        </div>
+                        {isSubStatusDetail ? (
+                          <div>
+                            <p className="text-[12px] text-[#9ca3af]">Warehouse Assigned</p>
+                            <p className="text-[14px] font-medium text-[#1e1e1e]">
+                              {detail.subscriber.warehouseAssigned || '—'}
+                            </p>
+                          </div>
+                        ) : null}
+                      </div>
                     </div>
                   </div>
-                </>
+                  <div className="flex flex-wrap items-center gap-3">
+                    {isSubCommitmentPaid ? (
+                      <button
+                        type="button"
+                        onClick={handleReleaseInputs}
+                        className={PRIMARY_ACTION_CLASS}
+                      >
+                        <svg width="16" height="16" viewBox="0 0 16 16" fill="none" xmlns="http://www.w3.org/2000/svg">
+                          <path d="M1.33594 3H5.84084C6.37128 3 6.88 3.21071 7.25507 3.58579L9.33594 5.66667" stroke="white" strokeWidth="0.866667" strokeLinecap="round" strokeLinejoin="round" />
+                          <path d="M3.33594 9H1.33594" stroke="white" strokeWidth="0.866667" strokeLinecap="round" strokeLinejoin="round" />
+                          <path d="M5.66927 5L7.0026 6.33333C7.3708 6.70153 7.3708 7.29847 7.0026 7.66667C6.63442 8.03487 6.03746 8.03487 5.66927 7.66667L4.66927 6.66667C4.09548 7.24047 3.18708 7.305 2.5379 6.81813L2.33594 6.66667" stroke="white" strokeWidth="0.866667" strokeLinecap="round" strokeLinejoin="round" />
+                          <path d="M3.33594 7.33464V10.3346C3.33594 11.5917 3.33594 12.2202 3.72646 12.6108C4.11698 13.0013 4.74552 13.0013 6.0026 13.0013H12.0026C13.2597 13.0013 13.8882 13.0013 14.2787 12.6108C14.6693 12.2202 14.6693 11.5917 14.6693 10.3346V8.33464C14.6693 7.07757 14.6693 6.44902 14.2787 6.0585C13.8882 5.66797 13.2597 5.66797 12.0026 5.66797H6.33594" stroke="white" strokeWidth="0.866667" strokeLinecap="round" strokeLinejoin="round" />
+                          <path d="M10.1693 9.33464C10.1693 9.97897 9.64694 10.5013 9.0026 10.5013C8.35827 10.5013 7.83594 9.97897 7.83594 9.33464C7.83594 8.6903 8.35827 8.16797 9.0026 8.16797C9.64694 8.16797 10.1693 8.6903 10.1693 9.33464Z" stroke="white" strokeWidth="0.866667" strokeLinecap="round" strokeLinejoin="round" />
+                        </svg>
+                        Release Inputs
+                      </button>
+                    ) : null}
+
+                    {isSubPendingCommitment ? (
+                      <>
+                        <button
+                          type="button"
+                          onClick={() => setIsPaymentModalOpen(true)}
+                          className={PRIMARY_ACTION_CLASS}
+                        >
+                          <svg width="16" height="16" viewBox="0 0 16 16" fill="none" xmlns="http://www.w3.org/2000/svg">
+                            <path d="M1.33594 3H5.84084C6.37128 3 6.88 3.21071 7.25507 3.58579L9.33594 5.66667" stroke="white" strokeWidth="0.866667" strokeLinecap="round" strokeLinejoin="round" />
+                            <path d="M3.33594 9H1.33594" stroke="white" strokeWidth="0.866667" strokeLinecap="round" strokeLinejoin="round" />
+                            <path d="M5.66927 5L7.0026 6.33333C7.3708 6.70153 7.3708 7.29847 7.0026 7.66667C6.63442 8.03487 6.03746 8.03487 5.66927 7.66667L4.66927 6.66667C4.09548 7.24047 3.18708 7.305 2.5379 6.81813L2.33594 6.66667" stroke="white" strokeWidth="0.866667" strokeLinecap="round" strokeLinejoin="round" />
+                            <path d="M3.33594 7.33464V10.3346C3.33594 11.5917 3.33594 12.2202 3.72646 12.6108C4.11698 13.0013 4.74552 13.0013 6.0026 13.0013H12.0026C13.2597 13.0013 13.8882 13.0013 14.2787 12.6108C14.6693 12.2202 14.6693 11.5917 14.6693 10.3346V8.33464C14.6693 7.07757 14.6693 6.44902 14.2787 6.0585C13.8882 5.66797 13.2597 5.66797 12.0026 5.66797H6.33594" stroke="white" strokeWidth="0.866667" strokeLinecap="round" strokeLinejoin="round" />
+                            <path d="M10.1693 9.33464C10.1693 9.97897 9.64694 10.5013 9.0026 10.5013C8.35827 10.5013 7.83594 9.97897 7.83594 9.33464C7.83594 8.6903 8.35827 8.16797 9.0026 8.16797C9.64694 8.16797 10.1693 8.6903 10.1693 9.33464Z" stroke="white" strokeWidth="0.866667" strokeLinecap="round" strokeLinejoin="round" />
+                          </svg>
+                          Collect Commitment
+                        </button>
+
+                        <PendingCommitmentMoreMenu
+                          isDownloadingLetter={isDownloadingLetter}
+                          isDownloadingInvoice={isDownloadingInvoice}
+                          onUploadCommissionLetter={handleUploadCommissionLetter}
+                          onDownloadCommissionLetter={() => void handleDownloadLetter('commission')}
+                          onPaymentInvoice={() => void handlePaymentInvoice()}
+                        />
+                      </>
+                    ) : null}
+
+                    {showActiveLetterAction ? (
+                      <button
+                        type="button"
+                        onClick={() => void handleDownloadLetter('commission')}
+                        disabled={isDownloadingLetter}
+                        className={OUTLINE_ACTION_CLASS}
+                      >
+                        <Download className="h-4 w-4" />
+                        Commission Letter
+                      </button>
+                    ) : null}
+
+                    {showDefaultActions ? (
+                      <>
+                        <button
+                          type="button"
+                          onClick={() => void handleSendReminder()}
+                          disabled={isSendingReminder}
+                          className={OUTLINE_ACTION_CLASS}
+                        >
+                          <Bell className="h-4 w-4" />
+                          {isSendingReminder ? 'Sending…' : 'Send Reminder'}
+                        </button>
+                        <button
+                          type="button"
+                          onClick={handleEscalateCase}
+                          className={OUTLINE_ACTION_CLASS}
+                        >
+                          <svg
+                            width="16"
+                            height="16"
+                            viewBox="0 0 16 16"
+                            fill="none"
+                            xmlns="http://www.w3.org/2000/svg"
+                          >
+                            <path
+                              d="M3.34961 14C3.36224 12.8429 3.36212 11.7027 3.35741 10.6139M3.35741 10.6139C3.34168 6.97427 3.27485 3.9079 3.46284 2.69514C3.70707 1.11959 6.26168 2.55329 9.31321 3.73228L10.6882 4.32486C11.7002 4.761 13.1455 5.53568 12.5105 6.44056C12.2489 6.81333 11.7063 7.23973 10.7047 7.71133L3.35741 10.6139Z"
+                              stroke="#686868"
+                              strokeWidth="0.866667"
+                              strokeLinecap="round"
+                              strokeLinejoin="round"
+                            />
+                          </svg>
+                          Escalate Case
+                        </button>
+                      </>
+                    ) : null}
+                  </div>
+
+                </div>
               )}
             </section>
 
@@ -886,7 +876,7 @@ const MembershipInputFinancingSubscriberDetailContent: React.FC = () => {
  * Wraps content with InputFinancingProvider (pov="agent").
  */
 const MembershipInputFinancingSubscriberDetailPage: React.FC = () => (
-  <InputFinancingProvider pov="farmer">
+  <InputFinancingProvider pov="membership">
     <MembershipInputFinancingSubscriberDetailContent />
   </InputFinancingProvider>
 );

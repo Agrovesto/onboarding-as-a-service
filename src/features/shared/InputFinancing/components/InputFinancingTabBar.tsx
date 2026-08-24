@@ -42,7 +42,7 @@ function InputFinancingTabBar<T extends string>({
             key={item.id}
             type="button"
             onClick={() => onTabChange(item.id)}
-            className={`px-4 py-3 font-medium ${isPrimary ? 'text-[16px]' : 'text-[14px]'
+            className={`px-4 py-5 font-medium ${isPrimary ? 'text-[16px]' : 'text-[14px]'
               } ${isActive
                 ? 'border-b-2 border-[#059669] text-[#059669]'
                 : 'text-[#989898]'

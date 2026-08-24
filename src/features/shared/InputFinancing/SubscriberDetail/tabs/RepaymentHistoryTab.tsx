@@ -47,7 +47,7 @@ const RepaymentHistoryTab: React.FC<RepaymentHistoryTabProps> = ({
               <tr>
                 <th className="px-4 py-3 text-left text-[12px] font-medium text-[#686868]">S/n</th>
                 <th className="px-4 py-3 text-left text-[12px] font-medium text-[#686868]">Date</th>
-                <th className="px-4 py-3 text-left text-[12px] font-medium text-[#686868]">Amount</th>
+                <th className="px-4 py-3 text-left text-[12px] font-medium text-[#686868]">Amount(₦)</th>
                 <th className="px-4 py-3 text-left text-[12px] font-medium text-[#686868]">Method</th>
                 <th className="px-4 py-3 text-left text-[12px] font-medium text-[#686868]">
                   Recorded By
@@ -75,8 +75,8 @@ const RepaymentHistoryTab: React.FC<RepaymentHistoryTabProps> = ({
             <tr>
               <th className="px-4 py-3 text-left text-[12px] font-medium text-[#686868]">S/n</th>
               <th className="px-4 py-3 text-left text-[12px] font-medium text-[#686868]">Date</th>
-              <th className="px-4 py-3 text-left text-[12px] font-medium text-[#686868]">Amount</th>
-              <th className="px-4 py-3 text-left text-[12px] font-medium text-[#686868]">Method</th>
+              <th className="px-4 py-3 text-left text-[12px] font-medium text-[#686868]">Amount(₦)</th>
+              <th className="px-4 py-3 text-left text-[12px] font-medium text-[#686868]">Channel</th>
               <th className="px-4 py-3 text-left text-[12px] font-medium text-[#686868]">
                 Recorded By
               </th>
