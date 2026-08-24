@@ -1,7 +1,7 @@
-import { Bell, Download, Loader2 } from 'lucide-react';
+import { Download, Loader2 } from 'lucide-react';
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import toast from 'react-hot-toast';
-import { Link, useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom';
+import { Link, useLocation, useParams, useSearchParams } from 'react-router-dom';
 
 import UploadCommissionLetterModal from '../components/UploadCommissionLetterModal';
 
@@ -13,11 +13,9 @@ import AgentSubscriptionDocumentsTab from './tabs/AgentSubscriptionDocumentsTab'
 import PackageFinancingSummaryTab from './tabs/PackageFinancingSummaryTab';
 import PackageInputsBreakdownTab from './tabs/PackageInputsBreakdownTab';
 
-import { BoxIcon } from '@/components/iconSvgs';
+import { BoxIcon, Payment02Icon } from '@/components/iconSvgs';
 import InitiateCommitmentPaymentModal from '@/features/shared/InputFinancing/components/InitiateCommitmentPaymentModal';
 import InputFinancingTabBar from '@/features/shared/InputFinancing/components/InputFinancingTabBar';
-import PendingCommitmentMoreMenu from '@/features/shared/InputFinancing/components/PendingCommitmentMoreMenu';
-import ReleaseInputPackageModal from '@/features/shared/InputFinancing/components/ReleaseInputPackageModal';
 import RequestInputReleaseModal from '@/features/shared/InputFinancing/components/RequestInputReleaseModal';
 import {
   InputFinancingProvider,
@@ -38,7 +36,6 @@ import type {GetSubscriptionDetailForInputFinancingResponse} from '@/services/sh
 import { selectActiveOrganizationCode } from '@/states/slices/authReducer';
 import { selectBusinessCode } from '@/states/slices/businessReducer';
 import { SubscriberType } from '@/utils/functions/Enums';
-import { getApiErrorMessage } from '@/utils/getApiErrorMessage';
 
 type SubscriberDetailTabId =
   | 'financing-snapshot'
@@ -56,28 +53,28 @@ const DEFAULT_DETAIL_TABS: { id: SubscriberDetailTabId; label: string }[] = [
 ];
 
 // this is the detail tabs that are used to display the pending approval details
-const AGENT_PENDING_APPROVAL_DETAIL_TABS: { id: SubscriberDetailTabId; label: string }[] = [
+const FARMER_PENDING_APPROVAL_DETAIL_TABS: { id: SubscriberDetailTabId; label: string }[] = [
   { id: 'financing-summary', label: 'Financing Summary' },
   { id: 'package-inputs', label: 'Package Inputs (Breakdown)' },
 ];
 
 // this is the detail tabs that are used to display the pending commitment details
-const AGENT_PENDING_COMMITMENT_DETAIL_TABS: { id: SubscriberDetailTabId; label: string }[] = [
+const FARMER_PENDING_COMMITMENT_DETAIL_TABS: { id: SubscriberDetailTabId; label: string }[] = [
   { id: 'financing-summary', label: 'Financing Summary' },
-  { id: 'package-inputs', label: 'Package Inputs (Breakdown)' },
+  { id: 'package-inputs', label: 'Package Inputs' },
   { id: 'documents', label: 'Documents' },
 ];
 
 // this is the detail tabs that are used to display the commitment paid details
-const AGENT_COMMITMENT_PAID_DETAIL_TABS: { id: SubscriberDetailTabId; label: string }[] = [
+const FARMER_COMMITMENT_PAID_DETAIL_TABS: { id: SubscriberDetailTabId; label: string }[] = [
   { id: 'financing-summary', label: 'Financing Summary' },
-  { id: 'package-inputs', label: 'Package Inputs (Breakdown)' },
+  { id: 'package-inputs', label: 'Package Inputs' },
   { id: 'payment-history', label: 'Payment History' },
   { id: 'documents', label: 'Documents' },
 ];
 
 // this is the detail tabs that are used to display the completed details
-const AGENT_COMPLETED_DETAIL_TABS: { id: SubscriberDetailTabId; label: string }[] = [
+const FARMER_COMPLETED_DETAIL_TABS: { id: SubscriberDetailTabId; label: string }[] = [
   { id: 'financing-summary', label: 'Financing Summary' },
   { id: 'repayment-breakdown', label: 'Repayment Breakdown' },
   { id: 'full-ledger-history', label: 'Full Ledger History' },
@@ -97,6 +94,21 @@ const OUTLINE_ACTION_CLASS =
 const PRIMARY_ACTION_CLASS =
   'inline-flex items-center justify-center gap-2 rounded-[12px] border border-[#059669] bg-[#059669] px-4 py-2 text-[13px] font-medium text-white hover:bg-[#047857] disabled:opacity-50';
 
+interface SubscriberNameIconProps {
+  packageName: string;
+}
+
+const SubscriberNameIcon: React.FC<SubscriberNameIconProps> = ({ packageName }) => {
+  return (
+    <div className="flex flex-col gap-4 sm:flex-row sm:items-center">
+      <BoxIcon className="h-16 w-16 rounded-full bg-[#EFEFF3] p-5" />
+      <div>
+        <p className="text-[13px] text-[#9ca3af]">Package ID</p>
+        <h1 className="text-[16px] font-medium text-[#1e1e1e]">{packageName}</h1>
+      </div>
+    </div>
+  );
+};
 /**
  * Agent POV subscriber detail content. Expects an ancestor InputFinancingProvider with pov="agent".
  */
@@ -105,7 +117,6 @@ const FarmerInputFinancingSubscriberDetailContent: React.FC = () => {
   const businessCode = useAppSelector(selectBusinessCode);
   const organizationCode = useAppSelector(selectActiveOrganizationCode);
   const { getListPath } = useInputFinancingContext();
-  const navigate = useNavigate();
 
   const [searchParams] = useSearchParams();
   const location = useLocation();
@@ -122,13 +133,11 @@ const FarmerInputFinancingSubscriberDetailContent: React.FC = () => {
   );
   const [loading, setLoading] = useState<boolean>(true);
   const [error, setError] = useState<string | null>(null);
-  const [isSendingReminder, setIsSendingReminder] = useState<boolean>(false);
   const [isDownloadingLetter, setIsDownloadingLetter] = useState<boolean>(false);
   const [isDownloadingInvoice, setIsDownloadingInvoice] = useState<boolean>(false);
   const [isUploadLetterModalOpen, setIsUploadLetterModalOpen] = useState<boolean>(false);
   const [documentsRefreshKey, setDocumentsRefreshKey] = useState<number>(0);
   const [isPaymentModalOpen, setIsPaymentModalOpen] = useState<boolean>(false);
-  const [isReleaseModalOpen, setIsReleaseModalOpen] = useState<boolean>(false);
   const [isRequestReleaseModalOpen, setIsRequestReleaseModalOpen] = useState<boolean>(false);
 
 
@@ -146,57 +155,57 @@ const FarmerInputFinancingSubscriberDetailContent: React.FC = () => {
     return SUBSCRIBER_STATUS_LABELS[statusTab];
   }, [statusTab]);
 
-  const isAgentPendingApproval = useMemo(
+  const isSubPendingApproval = useMemo(
     (): boolean =>
       viewType === SubscriberType.PENDING_APPROVAL || statusTab === 'pending-approval',
     [viewType, statusTab],
   );
 
-  const isAgentPendingCommitment = useMemo(
+  const isSubPendingCommitment = useMemo(
     (): boolean =>
       viewType === SubscriberType.PENDING_COMMITMENT || statusTab === 'pending-commitment',
     [viewType, statusTab],
   );
 
-  const isAgentCommitmentPaid = useMemo(
+  const isSubCommitmentPaid = useMemo(
     (): boolean =>
       viewType === SubscriberType.COMMITMENT_PAID || statusTab === 'commitment-paid',
     [viewType, statusTab],
   );
 
-  const isAgentRejected = useMemo(
+  const isSubRejected = useMemo(
     (): boolean =>
       viewType === SubscriberType.REJECTED || statusTab === 'rejected',
     [viewType, statusTab],
   );
 
-  const isAgentCompleted = useMemo(
+  const isSubCompleted = useMemo(
     (): boolean =>
       viewType === SubscriberType.COMPLETED || statusTab === 'completed',
     [viewType, statusTab],
   );
 
-  const isAgentStatusDetail =
-    isAgentPendingApproval ||
-    isAgentPendingCommitment ||
-    isAgentCommitmentPaid ||
-    isAgentRejected ||
-    isAgentCompleted;
+  const isSubStatusDetail =
+    isSubPendingApproval ||
+    isSubPendingCommitment ||
+    isSubCommitmentPaid ||
+    isSubRejected ||
+    isSubCompleted;
 
   const detailTabs = useMemo(() => {
-    if (isAgentPendingApproval) return AGENT_PENDING_APPROVAL_DETAIL_TABS;
-    if (isAgentPendingCommitment) return AGENT_PENDING_COMMITMENT_DETAIL_TABS;
-    if (isAgentCommitmentPaid) return AGENT_COMMITMENT_PAID_DETAIL_TABS;
-    if (isAgentCompleted) return AGENT_COMPLETED_DETAIL_TABS;
+    if (isSubPendingApproval) return FARMER_PENDING_APPROVAL_DETAIL_TABS;
+    if (isSubPendingCommitment) return FARMER_PENDING_COMMITMENT_DETAIL_TABS;
+    if (isSubCommitmentPaid) return FARMER_COMMITMENT_PAID_DETAIL_TABS;
+    if (isSubCompleted) return FARMER_COMPLETED_DETAIL_TABS;
     return DEFAULT_DETAIL_TABS;
   }, [
-    isAgentPendingApproval,
-    isAgentPendingCommitment,
-    isAgentCommitmentPaid,
-    isAgentCompleted,
+    isSubPendingApproval,
+    isSubPendingCommitment,
+    isSubCommitmentPaid,
+    isSubCompleted,
   ]);
 
-  const subscriberName = detail?.subscriber?.name ?? locationState.subscriberName ?? '—';
+  const subscriberName = detail?.subscriber.name ?? locationState.subscriberName ?? '—';
   const subscriberUserId = locationState.subscriberUserId ?? '';
 
   const packageName = useMemo((): string => {
@@ -228,19 +237,6 @@ const FarmerInputFinancingSubscriberDetailContent: React.FC = () => {
     return formatInputFinancingDate(rawDate);
   }, [detail?.subscriber.completionDate]);
 
-  const totalDuration = useMemo((): string => {
-    const fromSubscriber = detail?.subscriber.totalDuration?.trim();
-    if (fromSubscriber) return fromSubscriber;
-    const fromSnapshot = detail?.financingSnapshot.repaymentDuration?.trim();
-    if (fromSnapshot) return fromSnapshot;
-    const fromPackage = detail?.package?.repaymentDuration?.trim();
-    if (fromPackage) return fromPackage;
-    return '—';
-  }, [
-    detail?.financingSnapshot.repaymentDuration,
-    detail?.package?.repaymentDuration,
-    detail?.subscriber.totalDuration,
-  ]);
 
   const listPath = getListPath();
 
@@ -288,36 +284,6 @@ const FarmerInputFinancingSubscriberDetailContent: React.FC = () => {
     setActiveTab(detailTabs[0]?.id ?? 'financing-snapshot');
   }, [detailTabs]);
 
-  const handleSendReminder = useCallback(async (): Promise<void> => {
-    if (
-      !businessCode ||
-      !organizationCode ||
-      !Number.isFinite(subscriptionId) ||
-      subscriptionId <= 0
-    ) {
-      return;
-    }
-    if (isSendingReminder) return;
-
-    setIsSendingReminder(true);
-    try {
-      const response = await sharedApis.sendCommitmentReminderForInputFinancing(
-        { businessCode, organizationCode },
-        subscriptionId,
-      );
-      if (!response.succeeded) {
-        toast.error(response.message || 'Failed to send reminder.');
-        return;
-      }
-      toast.success(response.message || 'Reminder sent.');
-    } catch (sendError) {
-      console.error('Failed to send reminder', sendError);
-      toast.error(getApiErrorMessage(sendError, 'Failed to send reminder.'));
-    } finally {
-      setIsSendingReminder(false);
-    }
-  }, [businessCode, organizationCode, isSendingReminder, subscriptionId]);
-
   // this is the function that is used to download the commission letter
   const handleDownloadLetter = useCallback(
     async (letterType: 'commitment' | 'commission'): Promise<void> => {
@@ -352,10 +318,6 @@ const FarmerInputFinancingSubscriberDetailContent: React.FC = () => {
     [businessCode, organizationCode, isDownloadingLetter, subscriptionId],
   );
 
-  const handleEscalateCase = useCallback((): void => {
-    toast('Escalate case is not available yet.');
-  }, []);
-
   const handlePaymentInvoice = useCallback(async (): Promise<void> => {
     if (
       !businessCode ||
@@ -387,45 +349,12 @@ const FarmerInputFinancingSubscriberDetailContent: React.FC = () => {
     }
   }, [businessCode, organizationCode, isDownloadingInvoice, subscriptionId]);
 
-  const handleUploadCommissionLetter = useCallback((): void => {
-    setIsUploadLetterModalOpen(true);
-  }, []);
-
-  const handleReleaseInputs = useCallback((): void => {
-    if (!subscriberUserId) {
-      toast.error('Missing subscriber identifier. Please return to the subscribers list and try again.');
-      return;
-    }
-    setIsReleaseModalOpen(true);
-  }, [subscriberUserId]);
-
-  const handleRequestInputRelease = useCallback((): void => {
-    if (!subscriberUserId) {
-      toast.error('Missing subscriber identifier. Please return to the subscribers list and try again.');
-      return;
-    }
-    setIsRequestReleaseModalOpen(true);
-  }, [subscriberUserId]);
-
-  const showActiveLetterAction =
-    !isAgentPendingApproval &&
-    !isAgentPendingCommitment &&
-    !isAgentCommitmentPaid &&
-    (viewType === SubscriberType.ACTIVE || statusTab === 'active');
-  const showDefaultActions =
-    !isAgentRejected &&
-    !isAgentCompleted &&
-    !isAgentPendingApproval &&
-    !isAgentPendingCommitment &&
-    !isAgentCommitmentPaid &&
-    !showActiveLetterAction;
-
   // this is the tab content that is used to display the detail tabs
   const tabContent = useMemo(() => {
     if (detail == null) return null;
     switch (activeTab) {
       case 'financing-summary':
-        if (isAgentCompleted) {
+        if (isSubCompleted) {
           return (
             <AgentCompletedFinancingSummary
               snapshot={detail.financingSnapshot}
@@ -437,7 +366,7 @@ const FarmerInputFinancingSubscriberDetailContent: React.FC = () => {
           <PackageFinancingSummaryTab
             package={detail.package}
             commitmentDetails={
-              isAgentCommitmentPaid
+              isSubCommitmentPaid
                 ? {
                   amountPaid: detail.financingSnapshot.commitmentPaid,
                   outstandingBalance: detail.financingSnapshot.commitmentOutstandingBalance,
@@ -491,8 +420,8 @@ const FarmerInputFinancingSubscriberDetailContent: React.FC = () => {
     documentsRefreshKey,
     organizationCode,
     detail,
-    isAgentCommitmentPaid,
-    isAgentCompleted,
+    isSubCommitmentPaid,
+    isSubCompleted,
     subscriptionId,
   ]);
 
@@ -500,7 +429,7 @@ const FarmerInputFinancingSubscriberDetailContent: React.FC = () => {
   const detailSectionContent = useMemo((): React.ReactNode => {
     if (detail == null) return null;
 
-    if (isAgentRejected) {
+    if (isSubRejected) {
       return (
         <AgentRejectedApplicationSummary
           packageData={detail.package}
@@ -527,7 +456,7 @@ const FarmerInputFinancingSubscriberDetailContent: React.FC = () => {
     activeTab,
     detail,
     detailTabs,
-    isAgentRejected,
+    isSubRejected,
     packageName,
     tabContent,
   ]);
@@ -543,25 +472,13 @@ const FarmerInputFinancingSubscriberDetailContent: React.FC = () => {
     );
   }
 
-  const SubscriberNameIcon = function(){
-    return (
-      <div className="flex flex-col gap-4 sm:flex-row sm:items-center">
-        <div className="flex items-center justify-center">
-          <BoxIcon className="bg-[#EFEFF3] p-5 rounded-full w-16 h-16" />
-        </div>
-        <div>
-          <p className="text-[13px] text-[#9ca3af]">Subscriber</p>
-          <h1 className="text-[16px] font-medium text-[#1e1e1e]">{subscriberName}</h1>
-        </div>
-      </div>
-    )
-  }
+
 
   return (
     <div className="mb-20 w-full lg:mb-0">
       <div className="border-b border-[#e4e4e6] pt-4">
         <div className="flex flex-wrap items-center gap-2 px-4 pb-4 text-[14px]">
-          {isAgentStatusDetail ? (
+          {isSubStatusDetail ? (
             <>
               <Link to={listPath} className="text-[13px] font-medium text-[#989898] hover:text-[#059669]">
                 {statusLabel}
@@ -599,209 +516,212 @@ const FarmerInputFinancingSubscriberDetailContent: React.FC = () => {
 
         {!loading && !error && detail ? (
           <div className="flex flex-col gap-4 bg-[#FCFCFC]" >
+            {/* top card section */}
             <section className="m-4 rounded-[16px] border border-[#efeff3] bg-white shadow-[0px_1px_2px_0px_rgba(229,229,229,0.38)]">
-              {isAgentRejected && (
+              {/* REJECTED STATE */}
+              {isSubRejected && (
                 <div className="flex flex-col gap-6 px-6 py-5">
-                  <SubscriberNameIcon />
+                  <SubscriberNameIcon packageName={packageName} />
                   <div className="grid gap-4 sm:grid-cols-3">
                     <div className="flex flex-col gap-1">
-                      <p className="text-[12px] text-[#b9b9b9]">Submission Date</p>
+                      <p className="text-[12px] text-[#989898]">Submission Date</p>
                       <p className="text-[14px] font-medium text-[#1e1e1e]">{submissionDate}</p>
                     </div>
                     <div className="flex flex-col gap-1">
-                      <p className="text-[12px] text-[#b9b9b9]">Rejection Date</p>
+                      <p className="text-[12px] text-[#989898]">Rejection Date</p>
                       <p className="text-[14px] font-medium text-[#1e1e1e]">{rejectionDate}</p>
                     </div>
                     <div className="flex flex-col gap-1">
-                      <p className="text-[12px] text-[#b9b9b9]">Rejected By</p>
+                      <p className="text-[12px] text-[#989898]">Rejected By</p>
                       <p className="text-[14px] font-medium text-[#1e1e1e]">Organization</p>
                     </div>
                   </div>
                 </div>
               )}
 
-              {isAgentCompleted && (
+              {/* COMPLETED STATE */}
+              {isSubCompleted && (
                 <div className="flex flex-col gap-6 px-6 py-5">
-                  <SubscriberNameIcon />
-                  <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+                  <SubscriberNameIcon packageName={packageName} />
+                  <div className="grid gap-4 sm:grid-cols-3 lg:grid-cols-6">
                     <div className="flex flex-col gap-1">
-                      <p className="text-[12px] text-[#b9b9b9]">Type</p>
+                      <p className="text-[12px] text-[#989898]">Crop</p>
                       <p className="text-[14px] font-medium text-[#1e1e1e]">
-                        {detail.subscriber.type || '—'}
+                        {detail.package?.packageTarget ?? '—'}
                       </p>
                     </div>
                     <div className="flex flex-col gap-1">
-                      <p className="text-[12px] text-[#b9b9b9]">Agent</p>
+                      <p className="text-[12px] text-[#989898]">Season</p>
                       <p className="text-[14px] font-medium text-[#1e1e1e]">
-                        {detail.subscriber.agent || '—'}
+                        {detail.package?.season ?? '—'}
                       </p>
                     </div>
                     <div className="flex flex-col gap-1">
-                      <p className="text-[12px] text-[#b9b9b9]">Package</p>
-                      <p className="text-[14px] font-medium text-[#1e1e1e]">{packageName}</p>
+                      <p className="text-[12px] text-[#989898]">Farm Size</p>
+                      <p className="text-[14px] font-medium text-[#1e1e1e]">
+                        {detail.subscriber.location ? `${detail.subscriber.location}` : '—'}
+                      </p>
                     </div>
                     <div className="flex flex-col gap-1">
-                      <p className="text-[12px] text-[#b9b9b9]">Release Date</p>
-                      <p className="text-[14px] font-medium text-[#1e1e1e]">{releaseDate}</p>
+                      <p className="text-[12px] text-[#989898]">Total Package Value</p>
+                      <p className="text-[14px] font-medium text-[#1e1e1e]">
+                        ₦{detail.package?.totalValue?.toLocaleString() ?? '—'}
+                      </p>
                     </div>
                     <div className="flex flex-col gap-1">
-                      <p className="text-[12px] text-[#b9b9b9]">Completion Date</p>
+                      <p className="text-[12px] text-[#989898]">Commitment Paid</p>
+                      <p className="text-[14px] font-medium text-[#1e1e1e]">
+                        ₦{detail.financingSnapshot.commitmentPaid?.toLocaleString() || '—'}
+                      </p>
+                    </div>
+                    <div className="flex flex-col gap-1">
+                      <p className="text-[12px] text-[#989898]">Completion Date</p>
                       <p className="text-[14px] font-medium text-[#1e1e1e]">{completionDate}</p>
-                    </div>
-                    <div className="flex flex-col gap-1">
-                      <p className="text-[12px] text-[#b9b9b9]">Total Duration</p>
-                      <p className="text-[14px] font-medium text-[#1e1e1e]">{totalDuration}</p>
                     </div>
                   </div>
                 </div>
               )}
 
-              {!isAgentRejected && !isAgentCompleted && (
-                <>
-                  <div className="flex flex-wrap items-start justify-between gap-4 px-[24px] py-[20px]">
-                    <SubscriberNameIcon />
+              {/* PENDING APPROVAL STATE */}
+              {isSubPendingApproval && (
+                <div className="flex flex-col gap-6 px-6 py-5">
+                  <SubscriberNameIcon packageName={packageName} />
+                  <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+                    <div className="flex flex-col gap-1">
+                      <p className="text-[12px] text-[#989898]">Status</p>
+                      <p className="text-[14px] font-medium text-[#1e1e1e]">
+                        {detail.subscriber.type || 'Individual'}
+                      </p>
+                    </div>
+                    <div className="flex flex-col gap-1">
+                      <p className="text-[12px] text-[#989898]">Date Enrolled</p>
+                      <p className="text-[14px] font-medium text-[#1e1e1e]">{submissionDate}</p>
+                    </div>
+                    <div className="flex flex-col gap-1">
+                      <p className="text-[12px] text-[#989898]">Enrolled By</p>
+                      <p className="text-[14px] font-medium text-[#1e1e1e]">
+                        {detail.subscriber.agent || '—'}
+                      </p>
+                    </div>
+                    <div className="flex flex-col gap-1">
+                      <p className="text-[12px] text-[#989898]">Organization</p>
+                      <p className="text-[14px] font-medium text-[#1e1e1e]">
+                        {detail.subscriber.location || '—'}
+                      </p>
+                    </div>
+                  </div>
+                </div>
+              )}
+
+              {/* ALL OTHER STATES (Pending Commitment, Commitment Paid, Active / Input Released) */}
+              {!isSubRejected && !isSubCompleted && !isSubPendingApproval && (
+                <div className="flex flex-col gap-6 p-[24px]">
+                  <div className="flex flex-col lg:flex-row justify-between items-start lg:items-center gap-4">
+                    <SubscriberNameIcon packageName={packageName} />
+                    {/* Farmer Actions */}
                     <div className="flex flex-wrap items-center gap-3">
-                      {isAgentCommitmentPaid ? (
-                        <>
-                          <button
-                            type="button"
-                            onClick={handleRequestInputRelease}
-                            className={OUTLINE_ACTION_CLASS}
-                          >
-                            Request for Input Release
-                          </button>
-                          <button
-                            type="button"
-                            onClick={handleReleaseInputs}
-                            className={PRIMARY_ACTION_CLASS}
-                          >
-                            <svg width="16" height="16" viewBox="0 0 16 16" fill="none" xmlns="http://www.w3.org/2000/svg">
-                              <path d="M1.33594 3H5.84084C6.37128 3 6.88 3.21071 7.25507 3.58579L9.33594 5.66667" stroke="white" strokeWidth="0.866667" strokeLinecap="round" strokeLinejoin="round" />
-                              <path d="M3.33594 9H1.33594" stroke="white" strokeWidth="0.866667" strokeLinecap="round" strokeLinejoin="round" />
-                              <path d="M5.66927 5L7.0026 6.33333C7.3708 6.70153 7.3708 7.29847 7.0026 7.66667C6.63442 8.03487 6.03746 8.03487 5.66927 7.66667L4.66927 6.66667C4.09548 7.24047 3.18708 7.305 2.5379 6.81813L2.33594 6.66667" stroke="white" strokeWidth="0.866667" strokeLinecap="round" strokeLinejoin="round" />
-                              <path d="M3.33594 7.33464V10.3346C3.33594 11.5917 3.33594 12.2202 3.72646 12.6108C4.11698 13.0013 4.74552 13.0013 6.0026 13.0013H12.0026C13.2597 13.0013 13.8882 13.0013 14.2787 12.6108C14.6693 12.2202 14.6693 11.5917 14.6693 10.3346V8.33464C14.6693 7.07757 14.6693 6.44902 14.2787 6.0585C13.8882 5.66797 13.2597 5.66797 12.0026 5.66797H6.33594" stroke="white" strokeWidth="0.866667" strokeLinecap="round" strokeLinejoin="round" />
-                              <path d="M10.1693 9.33464C10.1693 9.97897 9.64694 10.5013 9.0026 10.5013C8.35827 10.5013 7.83594 9.97897 7.83594 9.33464C7.83594 8.6903 8.35827 8.16797 9.0026 8.16797C9.64694 8.16797 10.1693 8.6903 10.1693 9.33464Z" stroke="white" strokeWidth="0.866667" strokeLinecap="round" strokeLinejoin="round" />
-                            </svg>
-                            Release Inputs
-                          </button>
-                        </>
-                      ) : null}
-
-                      {isAgentPendingCommitment ? (
-                        <>
-                          <button
-                            type="button"
-                            onClick={() => setIsPaymentModalOpen(true)}
-                            className={PRIMARY_ACTION_CLASS}
-                          >
-                            <svg width="16" height="16" viewBox="0 0 16 16" fill="none" xmlns="http://www.w3.org/2000/svg">
-                              <path d="M1.33594 3H5.84084C6.37128 3 6.88 3.21071 7.25507 3.58579L9.33594 5.66667" stroke="white" strokeWidth="0.866667" strokeLinecap="round" strokeLinejoin="round" />
-                              <path d="M3.33594 9H1.33594" stroke="white" strokeWidth="0.866667" strokeLinecap="round" strokeLinejoin="round" />
-                              <path d="M5.66927 5L7.0026 6.33333C7.3708 6.70153 7.3708 7.29847 7.0026 7.66667C6.63442 8.03487 6.03746 8.03487 5.66927 7.66667L4.66927 6.66667C4.09548 7.24047 3.18708 7.305 2.5379 6.81813L2.33594 6.66667" stroke="white" strokeWidth="0.866667" strokeLinecap="round" strokeLinejoin="round" />
-                              <path d="M3.33594 7.33464V10.3346C3.33594 11.5917 3.33594 12.2202 3.72646 12.6108C4.11698 13.0013 4.74552 13.0013 6.0026 13.0013H12.0026C13.2597 13.0013 13.8882 13.0013 14.2787 12.6108C14.6693 12.2202 14.6693 11.5917 14.6693 10.3346V8.33464C14.6693 7.07757 14.6693 6.44902 14.2787 6.0585C13.8882 5.66797 13.2597 5.66797 12.0026 5.66797H6.33594" stroke="white" strokeWidth="0.866667" strokeLinecap="round" strokeLinejoin="round" />
-                              <path d="M10.1693 9.33464C10.1693 9.97897 9.64694 10.5013 9.0026 10.5013C8.35827 10.5013 7.83594 9.97897 7.83594 9.33464C7.83594 8.6903 8.35827 8.16797 9.0026 8.16797C9.64694 8.16797 10.1693 8.6903 10.1693 9.33464Z" stroke="white" strokeWidth="0.866667" strokeLinecap="round" strokeLinejoin="round" />
-                            </svg>
-                            Collect Commitment
-                          </button>
-
-                          <PendingCommitmentMoreMenu
-                            isDownloadingLetter={isDownloadingLetter}
-                            isDownloadingInvoice={isDownloadingInvoice}
-                            onUploadCommissionLetter={handleUploadCommissionLetter}
-                            onDownloadCommissionLetter={() => void handleDownloadLetter('commission')}
-                            onPaymentInvoice={() => void handlePaymentInvoice()}
-                          />
-                        </>
-                      ) : null}
-
-                      {showActiveLetterAction ? (
+                      {isSubPendingCommitment && (
                         <button
                           type="button"
-                          onClick={() => void handleDownloadLetter('commission')}
-                          disabled={isDownloadingLetter}
+                          onClick={() => setIsPaymentModalOpen(true)}
+                          className={PRIMARY_ACTION_CLASS}
+                        >
+                          <Payment02Icon color='#fff'/>
+                          Pay Now
+                        </button>
+                      )}
+
+                      {isSubCommitmentPaid && (
+                        <button
+                          type="button"
+                          onClick={() => void handlePaymentInvoice()}
+                          disabled={isDownloadingInvoice}
                           className={OUTLINE_ACTION_CLASS}
                         >
                           <Download className="h-4 w-4" />
-                          Commission Letter
+                          {isDownloadingInvoice ? 'Downloading…' : 'Download Receipt'}
                         </button>
-                      ) : null}
+                      )}
 
-                      {showDefaultActions ? (
-                        <>
-                          <button
-                            type="button"
-                            onClick={() => void handleSendReminder()}
-                            disabled={isSendingReminder}
-                            className={OUTLINE_ACTION_CLASS}
-                          >
-                            <Bell className="h-4 w-4" />
-                            {isSendingReminder ? 'Sending…' : 'Send Reminder'}
-                          </button>
-                          <button
-                            type="button"
-                            onClick={handleEscalateCase}
-                            className={OUTLINE_ACTION_CLASS}
-                          >
-                            <svg
-                              width="16"
-                              height="16"
-                              viewBox="0 0 16 16"
-                              fill="none"
-                              xmlns="http://www.w3.org/2000/svg"
-                            >
-                              <path
-                                d="M3.34961 14C3.36224 12.8429 3.36212 11.7027 3.35741 10.6139M3.35741 10.6139C3.34168 6.97427 3.27485 3.9079 3.46284 2.69514C3.70707 1.11959 6.26168 2.55329 9.31321 3.73228L10.6882 4.32486C11.7002 4.761 13.1455 5.53568 12.5105 6.44056C12.2489 6.81333 11.7063 7.23973 10.7047 7.71133L3.35741 10.6139Z"
-                                stroke="#686868"
-                                strokeWidth="0.866667"
-                                strokeLinecap="round"
-                                strokeLinejoin="round"
-                              />
-                            </svg>
-                            Escalate Case
-                          </button>
-                        </>
-                      ) : null}
+                      {!isSubPendingCommitment && !isSubCommitmentPaid && (
+                        <button
+                          type="button"
+                          onClick={() => setIsPaymentModalOpen(true)}
+                          className={PRIMARY_ACTION_CLASS}
+                        >
+                          Pay Now
+                        </button>
+                      )}
                     </div>
                   </div>
 
-                  <div className="border-t border-[#efeff3] px-[24px] py-[20px]">
-                    <div
-                      className={`grid gap-4 sm:grid-cols-2 ${isAgentStatusDetail ? 'lg:grid-cols-5' : 'lg:grid-cols-4'
-                        }`}
-                    >
-                      <div>
-                        <p className="text-[12px] text-[#9ca3af]">Type</p>
-                        <p className="text-[14px] font-medium text-[#1e1e1e]">
-                          {detail.subscriber.type || '—'}
-                        </p>
-                      </div>
-                      <div>
-                        <p className="text-[12px] text-[#9ca3af]">Agent</p>
-                        <p className="text-[14px] font-medium text-[#1e1e1e]">
-                          {detail.subscriber.agent || '—'}
-                        </p>
-                      </div>
-                      <div>
-                        <p className="text-[12px] text-[#9ca3af]">Location</p>
-                        <p className="text-[14px] font-medium text-[#1e1e1e]">
-                          {detail.subscriber.location || '—'}
-                        </p>
-                      </div>
-                      <div>
-                        <p className="text-[12px] text-[#9ca3af]">Package</p>
-                        <p className="text-[14px] font-medium text-[#1e1e1e]">{packageName}</p>
-                      </div>
-                      {isAgentStatusDetail ? (
+                  {/* State-specific breakdown grid */}
+                  <div className="pt-2">
+                    {isSubPendingCommitment && (
+                      <div className="grid gap-4 sm:grid-cols-4">
                         <div>
-                          <p className="text-[12px] text-[#9ca3af]">Warehouse Assigned</p>
+                          <p className="text-[12px] text-[#9ca3af]">Approval Date</p>
+                          <p className="text-[14px] font-medium text-[#1e1e1e]">{submissionDate}</p>
+                        </div>
+                        <div>
+                          <p className="text-[12px] text-[#9ca3af]">Payment Deadline</p>
                           <p className="text-[14px] font-medium text-[#1e1e1e]">
-                            {detail.subscriber.warehouseAssigned || '—'}
+                            {detail.package?.repaymentEndDate ? formatInputFinancingDate(detail.package.repaymentEndDate) : '—'}
                           </p>
                         </div>
-                      ) : null}
-                    </div>
+                      </div>
+                    )}
+
+                    {isSubCommitmentPaid && (
+                      <div className="grid gap-4 sm:grid-cols-2">
+                        <div>
+                          <p className="text-[12px] text-[#9ca3af]">Commitment Payment Date</p>
+                          <p className="text-[14px] font-medium text-[#1e1e1e]">{submissionDate}</p>
+                        </div>
+                      </div>
+                    )}
+
+                    {/* Active / Input Released Grid */}
+                    {!isSubPendingCommitment && !isSubCommitmentPaid && (
+                      <div className="grid gap-4 sm:grid-cols-3 lg:grid-cols-6">
+                        <div>
+                          <p className="text-[12px] text-[#9ca3af]">Crop</p>
+                          <p className="text-[14px] font-medium text-[#1e1e1e]">
+                            {detail.package?.packageTarget ?? '—'}
+                          </p>
+                        </div>
+                        <div>
+                          <p className="text-[12px] text-[#9ca3af]">Season</p>
+                          <p className="text-[14px] font-medium text-[#1e1e1e]">
+                            {detail.package?.season ?? '—'}
+                          </p>
+                        </div>
+                        <div>
+                          <p className="text-[12px] text-[#9ca3af]">Farm Size</p>
+                          <p className="text-[14px] font-medium text-[#1e1e1e]">
+                            {detail.subscriber.location ? `${detail.subscriber.location}` : '—'}
+                          </p>
+                        </div>
+                        <div>
+                          <p className="text-[12px] text-[#9ca3af]">Package Value</p>
+                          <p className="text-[14px] font-medium text-[#1e1e1e]">
+                            ₦{detail.package?.totalValue?.toLocaleString() ?? '—'}
+                          </p>
+                        </div>
+                        <div>
+                          <p className="text-[12px] text-[#9ca3af]">Commitment Paid</p>
+                          <p className="text-[14px] font-medium text-[#1e1e1e]">
+                            ₦{detail.financingSnapshot.commitmentPaid?.toLocaleString() ?? '—'}
+                          </p>
+                        </div>
+                        <div>
+                          <p className="text-[12px] text-[#9ca3af]">Input Release Date</p>
+                          <p className="text-[14px] font-medium text-[#1e1e1e]">{releaseDate}</p>
+                        </div>
+                      </div>
+                    )}
                   </div>
-                </>
+                </div>
               )}
             </section>
 
@@ -841,21 +761,6 @@ const FarmerInputFinancingSubscriberDetailContent: React.FC = () => {
         onSuccess={() => void loadDetail()}
       />
 
-      <ReleaseInputPackageModal
-        isOpen={isReleaseModalOpen}
-        businessCode={businessCode}
-        organizationCode={organizationCode === '' ? null : organizationCode}
-        subscriptionId={subscriptionId}
-        subscriberUserId={subscriberUserId || null}
-        subscriberName={subscriberName}
-        packageName={packageName}
-        subscriber={detail?.subscriber}
-        packageData={detail?.package ?? undefined}
-        financingSnapshot={detail?.financingSnapshot}
-        onClose={() => setIsReleaseModalOpen(false)}
-        onSuccess={() => void navigate(getListPath())}
-      />
-
       <UploadCommissionLetterModal
         isOpen={isUploadLetterModalOpen}
         businessCode={businessCode ?? ''}
@@ -869,8 +774,8 @@ const FarmerInputFinancingSubscriberDetailContent: React.FC = () => {
 };
 
 /**
- * Agent route entry for input financing subscriber detail.
- * Wraps content with InputFinancingProvider (pov="agent").
+ * Farmer route entry for input financing subscriber detail.
+ * Wraps content with InputFinancingProvider (pov="farmer").
  */
 const FarmerInputFinancingSubscriberDetailPage: React.FC = () => (
   <InputFinancingProvider pov="farmer">

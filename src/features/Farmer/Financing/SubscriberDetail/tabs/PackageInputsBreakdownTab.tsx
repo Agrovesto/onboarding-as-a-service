@@ -32,7 +32,7 @@ const COLUMNS: AppTableColumn<InputBreakdownItem>[] = [
   {
     key: 'unitCost',
     header: 'Unit',
-    render: (row) => formatInputFinancingCurrency(row.unitCost),
+    render: (row) => row.unitCost? formatInputFinancingCurrency(row.unitCost): formatInputFinancingCurrency(row.unitPrice ?? 0),
   },
   {
     key: 'totalCost',

@@ -32,7 +32,7 @@ function InputFinancingTabBar<T extends string>({
 
   return (
     <div
-      className={`flex bg-white items-center px-4 gap-3 border-y border-[#e4e4e6] `}
+      className="flex w-full overflow-x-auto whitespace-nowrap bg-white items-center px-2 sm:px-4 gap-1 sm:gap-3 border-y border-[#e4e4e6] scrollbar-none [ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
     >
       {items.map((item) => {
         const isActive = activeTab === item.id;
@@ -42,11 +42,13 @@ function InputFinancingTabBar<T extends string>({
             key={item.id}
             type="button"
             onClick={() => onTabChange(item.id)}
-            className={`px-4 py-5 font-medium ${isPrimary ? 'text-[16px]' : 'text-[14px]'
-              } ${isActive
+            className={`shrink-0 px-3 sm:px-4 py-3 sm:py-5 font-medium transition-colors ${
+              isPrimary ? 'text-sm sm:text-[16px]' : 'text-xs sm:text-[14px]'
+            } ${
+              isActive
                 ? 'border-b-2 border-[#059669] text-[#059669]'
-                : 'text-[#989898]'
-              }`}
+                : 'text-[#989898] hover:text-[#505050]'
+            }`}
           >
             {item.label}
           </button>

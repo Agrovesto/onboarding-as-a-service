@@ -780,21 +780,35 @@ export type GetSubscriptionDetailForInputFinancingResponse = {
   succeeded: boolean;
   message: string;
   data: {
+      subscriptionId?: number;
       inputBreakdown: {
           inputName: string;
           quantity: number;
           unitCost: number;
+          unitPrice?: number;
           totalCost: number;
       }[] | null;
-      additionalCosts: {
+      additionalCosts?: {
+          id?: number;
+          name: string;
+          amount: number;
+      }[] | null;
+      /** Legacy alias support for additionalCosts */
+      // TODO: remove this once all subscribers have been migrated to the new schema
+      additionalCost?: {
+          id?: number;
           name: string;
           amount: number;
       }[] | null;
       subscriber: {
+          userId?: string;
           name: string;
+          phoneNumber?: string;
           type: string;
           agent: string;
           location: string;
+          state?: string;
+          lga?: string;
           verificationStatus: string;
           enrollmentDate: string;
           package: string;
@@ -812,6 +826,11 @@ export type GetSubscriptionDetailForInputFinancingResponse = {
           repaymentDuration: string;
           repaymentModel: string;
           riskCategory: string;
+          packageTarget?: string;
+          season?: string;
+          commitmentPlan?: string;
+          repaymentStartDate?: string;
+          repaymentEndDate?: string;
       } | null;
       financingSnapshot: {
           totalFinancedValue: number;
@@ -859,13 +878,13 @@ export type GetSubscriptionDetailForInputFinancingResponse = {
       }[] | null;
   };
   code: string;
-  traceId: string;
-  count: number;
-  pageNumber: number;
-  pageSize: number;
-  totalPages: number;
+  traceId: string | null;
+  count: number | null;
+  pageNumber: number | null;
+  pageSize: number | null;
+  totalPages: number | null;
   errors: string | null;
-}
+};
 
 export type ActionResponse = {
   succeeded: boolean;

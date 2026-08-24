@@ -288,6 +288,7 @@ export type GetSubscriptionDetailForInputFinancingResponse = {
             inputName: string;
             quantity: number;
             unitCost: number;
+            unitPrice?: number;
             totalCost: number;
         }[] | null;
         additionalCosts: {
