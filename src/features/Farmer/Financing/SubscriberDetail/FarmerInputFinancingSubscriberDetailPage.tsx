@@ -33,7 +33,7 @@ import {
 import { useAppSelector } from '@/hooks';
 import {sharedApis} from '@/services/shared';
 import type {GetSubscriptionDetailForInputFinancingResponse} from '@/services/shared/type';
-import { selectActiveOrganizationCode } from '@/states/slices/authReducer';
+import { selectActiveOrganizationCode, selectCurrentLoggedInUserRole } from '@/states/slices/authReducer';
 import { selectBusinessCode } from '@/states/slices/businessReducer';
 import { SubscriberType } from '@/utils/functions/Enums';
 
@@ -116,6 +116,7 @@ const FarmerInputFinancingSubscriberDetailContent: React.FC = () => {
   const { subscriptionId: subscriptionIdParam } = useParams<{ subscriptionId: string }>();
   const businessCode = useAppSelector(selectBusinessCode);
   const organizationCode = useAppSelector(selectActiveOrganizationCode);
+  const currentLoggedInUserRole: string = useAppSelector(selectCurrentLoggedInUserRole);
   const { getListPath } = useInputFinancingContext();
 
   const [searchParams] = useSearchParams();
@@ -302,9 +303,9 @@ const FarmerInputFinancingSubscriberDetailContent: React.FC = () => {
         await downloadInputFinancingLetter({
           businessCode,
           organizationCode,
+          currentLoggedInUserRole,
           subscriptionId,
           letterType,
-          currentLoggedInUserRole: 'Farmer',
         });
         toast.success('Letter downloaded.');
       } catch (downloadError) {
@@ -316,7 +317,7 @@ const FarmerInputFinancingSubscriberDetailContent: React.FC = () => {
         setIsDownloadingLetter(false);
       }
     },
-    [businessCode, organizationCode, isDownloadingLetter, subscriptionId],
+    [businessCode, organizationCode, currentLoggedInUserRole, isDownloadingLetter, subscriptionId],
   );
 
   const handlePaymentInvoice = useCallback(async (): Promise<void> => {
@@ -335,9 +336,9 @@ const FarmerInputFinancingSubscriberDetailContent: React.FC = () => {
       await downloadInputFinancingLetter({
         businessCode,
         organizationCode,
+        currentLoggedInUserRole,
         subscriptionId,
         letterType: 'payment-receipt',
-        currentLoggedInUserRole: 'Farmer',
       });
       toast.success('Payment invoice downloaded.');
     } catch (downloadError) {
@@ -349,7 +350,7 @@ const FarmerInputFinancingSubscriberDetailContent: React.FC = () => {
     } finally {
       setIsDownloadingInvoice(false);
     }
-  }, [businessCode, organizationCode, isDownloadingInvoice, subscriptionId]);
+  }, [businessCode, organizationCode, currentLoggedInUserRole, isDownloadingInvoice, subscriptionId]);
 
   // this is the tab content that is used to display the detail tabs
   const tabContent = useMemo(() => {

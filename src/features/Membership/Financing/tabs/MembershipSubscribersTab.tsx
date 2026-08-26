@@ -109,7 +109,7 @@ const MembershipSubscribersTab: React.FC<MembershipSubscribersTabProps> = ({
 
   const isAddSubscriberOpen = addSubscriberOpen ?? internalAddSubscriberOpen;
 
-  
+
   const statusLabel = SUBSCRIBER_STATUS_LABELS[activeStatusTab];
   const statusTone = getSubscriberStatusTone(activeStatusTab);
 
@@ -135,7 +135,6 @@ const MembershipSubscribersTab: React.FC<MembershipSubscribersTabProps> = ({
         viewType: SUBSCRIBER_STATUS_TO_VIEW_TYPE[activeStatusTab],
         pageNumber,
         pageSize,
-        currentLoggedInUserRole: 'Membership',
       });
       if (!response.succeeded) {
         setError(response.message.trim() || 'Unable to load subscribers.');
@@ -226,15 +225,15 @@ const MembershipSubscribersTab: React.FC<MembershipSubscribersTabProps> = ({
             return <StatusBadge label={statusLabel} tone={statusTone} />;
           }
 
-          const handleReview = activeStatusTab === 'pending-approval' 
+          const handleReview = activeStatusTab === 'pending-approval'
             ? () => {
-                setReviewSubscriptionId(row.subscriptionId);
-                setReviewSubscriberName(row.subscriberName);
-              }
+              setReviewSubscriptionId(row.subscriptionId);
+              setReviewSubscriberName(row.subscriberName);
+            }
             : undefined;
 
-          const handleInitiatePayment = activeStatusTab === 'pending-commitment' 
-            ? () => setPaymentRow(row) 
+          const handleInitiatePayment = activeStatusTab === 'pending-commitment'
+            ? () => setPaymentRow(row)
             : undefined;
 
           const handleView = () => handleViewSubscriber(row);

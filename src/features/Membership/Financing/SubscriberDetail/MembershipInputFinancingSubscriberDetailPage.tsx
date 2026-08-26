@@ -34,7 +34,7 @@ import {
 import { useAppSelector } from '@/hooks';
 import {sharedApis} from '@/services/shared';
 import type {GetSubscriptionDetailForInputFinancingResponse} from '@/services/shared/type';
-import { selectActiveOrganizationCode } from '@/states/slices/authReducer';
+import { selectActiveOrganizationCode, selectCurrentLoggedInUserRole } from '@/states/slices/authReducer';
 import { selectBusinessCode } from '@/states/slices/businessReducer';
 import { SubscriberType } from '@/utils/functions/Enums';
 import { getApiErrorMessage } from '@/utils/getApiErrorMessage';
@@ -133,6 +133,7 @@ const MembershipInputFinancingSubscriberDetailContent: React.FC = () => {
   const { subscriptionId: subscriptionIdParam } = useParams<{ subscriptionId: string }>();
   const businessCode = useAppSelector(selectBusinessCode);
   const organizationCode = useAppSelector(selectActiveOrganizationCode);
+  const currentLoggedInUserRole: string = useAppSelector(selectCurrentLoggedInUserRole);
   const { getListPath } = useInputFinancingContext();
   const navigate = useNavigate();
 
@@ -365,9 +366,9 @@ const MembershipInputFinancingSubscriberDetailContent: React.FC = () => {
         await downloadInputFinancingLetter({
           businessCode,
           organizationCode,
+          currentLoggedInUserRole,
           subscriptionId,
           letterType,
-          currentLoggedInUserRole: 'Membership',
         });
         toast.success('Letter downloaded.');
       } catch (downloadError) {
@@ -379,7 +380,7 @@ const MembershipInputFinancingSubscriberDetailContent: React.FC = () => {
         setIsDownloadingLetter(false);
       }
     },
-    [businessCode, organizationCode, isDownloadingLetter, subscriptionId],
+    [businessCode, organizationCode, currentLoggedInUserRole, isDownloadingLetter, subscriptionId],
   );
 
   const handleEscalateCase = useCallback((): void => {
@@ -402,9 +403,9 @@ const MembershipInputFinancingSubscriberDetailContent: React.FC = () => {
       await downloadInputFinancingLetter({
         businessCode,
         organizationCode,
+        currentLoggedInUserRole,
         subscriptionId,
         letterType: 'payment-receipt',
-        currentLoggedInUserRole: 'Membership',
       });
       toast.success('Payment invoice downloaded.');
     } catch (downloadError) {
@@ -416,7 +417,7 @@ const MembershipInputFinancingSubscriberDetailContent: React.FC = () => {
     } finally {
       setIsDownloadingInvoice(false);
     }
-  }, [businessCode, organizationCode, isDownloadingInvoice, subscriptionId]);
+  }, [businessCode, organizationCode, currentLoggedInUserRole, isDownloadingInvoice, subscriptionId]);
 
   const handleUploadCommissionLetter = useCallback((): void => {
     setIsUploadLetterModalOpen(true);
