@@ -325,7 +325,7 @@ const AddOrganizationFarmerDrawer = ({
 
   const handleSubmit = async (): Promise<void> => {
     if (!validate()) return;
-    if (!(await validateNinRemotely())) return;
+    // if (!(await validateNinRemotely())) return;
     if (!businessCode) {
       toast.error('Business code is missing');
       return;
@@ -523,9 +523,6 @@ const AddOrganizationFarmerDrawer = ({
                 onChange={(e) => {
                   setNin(sanitizeNinBvnDigits(e.target.value));
                   setVerifiedNinValue(null);
-                }}
-                onBlur={() => {
-                  void validateNinRemotely();
                 }}
                 className="w-full rounded-[12px] border border-[#E4E4E6] px-3 py-2.5 text-[14px] outline-none focus:border-transparent focus:ring-2 focus:ring-[#059669]"
                 placeholder={`Up to ${NIN_BVN_DIGIT_LENGTH} digits`}

@@ -4,11 +4,11 @@ import { Fragment, useCallback, useEffect, useState } from 'react';
 
 import { formatInputFinancingCurrency } from '../utils/inputFinancingHelpers';
 
+import { useAppSelector } from '@/hooks';
 import { reviewSubscriptionForInputFinancing } from '@/services/organization/input-financing/inputfinancing.service';
 import type { ReviewSubscriptionForInputFinancingResponse } from '@/services/organization/input-financing/inputfinancing.service.types';
-import { getApiErrorMessage } from '@/utils/getApiErrorMessage';
-import { useAppSelector } from '@/hooks';
 import { selectCurrentLoggedInUserRole } from '@/states/slices/authReducer';
+import { getApiErrorMessage } from '@/utils/getApiErrorMessage';
 
 export interface ReviewSubscriptionModalProps {
   isOpen: boolean;

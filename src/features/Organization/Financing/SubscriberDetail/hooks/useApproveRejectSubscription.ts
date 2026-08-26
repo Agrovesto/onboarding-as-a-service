@@ -7,10 +7,10 @@ import type { OrganizationSubscriberDetailContext } from '../types/subscriberDet
 import { useInputFinancingContext } from '@/features/shared/InputFinancing/config/InputFinancingContext';
 import { downloadInputFinancingLetter } from '@/features/shared/InputFinancing/utils/downloadInputFinancingLetter';
 import { SUBSCRIPTION_APPROVAL_STATE } from '@/features/shared/InputFinancing/utils/inputFinancingHelpers';
-import { approveSubscriberForInputFinancing } from '@/services/organization/input-financing/inputfinancing.service';
-import { getApiErrorMessage } from '@/utils/getApiErrorMessage';
 import { useAppSelector } from '@/hooks';
+import { approveSubscriberForInputFinancing } from '@/services/organization/input-financing/inputfinancing.service';
 import { selectCurrentLoggedInUserRole } from '@/states/slices/authReducer';
+import { getApiErrorMessage } from '@/utils/getApiErrorMessage';
 
 type UseApproveRejectSubscriptionParams = Pick<
   OrganizationSubscriberDetailContext,

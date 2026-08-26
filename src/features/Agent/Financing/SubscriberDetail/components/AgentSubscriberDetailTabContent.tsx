@@ -11,9 +11,7 @@ import RepaymentHistoryTab from '@/features/shared/InputFinancing/SubscriberDeta
 import RepaymentLedgerTab from '@/features/shared/InputFinancing/SubscriberDetail/tabs/RepaymentLedgerTab';
 import RepaymentScheduleTab from '@/features/shared/InputFinancing/SubscriberDetail/tabs/RepaymentScheduleTab';
 import SubscriptionDocumentsTab from '@/features/shared/InputFinancing/SubscriberDetail/tabs/SubscriptionDocumentsTab';
-import type { RepaymentLedgerItem } from '@/services/organization/input-financing/inputfinancing.service.types';
-import type { RepaymentScheduleItem } from '@/services/organization/input-financing/inputfinancing.service.types';
-import type { GetSubscriptionDetailForInputFinancingResponse } from '@/services/organization/input-financing/inputfinancing.service.types';
+import type { RepaymentLedgerItem , RepaymentScheduleItem , GetSubscriptionDetailForInputFinancingResponse } from '@/services/organization/input-financing/inputfinancing.service.types';
 
 export type AgentSubscriberDetailTabId =
   | 'financing-snapshot'

@@ -58,7 +58,7 @@ export type SubscriberTableColumnId =
   | 'recovery'
   | 'nextDue'
   | 'completedOn'
-  | 'approvedOn'
+   
   | 'agent'
   | 'financingValue'
   | 'submissionDate'
