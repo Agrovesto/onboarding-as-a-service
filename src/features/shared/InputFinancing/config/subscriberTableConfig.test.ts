@@ -51,6 +51,7 @@ describe('getSubscriberTableColumns', () => {
       'commitmentBalance',
       'status',
       'days',
+      'approvedOn',
       'action',
     ]);
     expect(columns.map((column) => column.label)).toEqual([
@@ -63,6 +64,7 @@ describe('getSubscriberTableColumns', () => {
       'Balance',
       'Status',
       'Days',
+      'Approved on',
       'Action',
     ]);
   });
@@ -79,6 +81,7 @@ describe('getSubscriberTableColumns', () => {
       'package',
       'commitment',
       'commitmentPaid',
+      'approvedOn',
       'action',
     ]);
   });
@@ -198,6 +201,24 @@ describe('getSubscriberTableColumns', () => {
       'Risk',
       'Agent',
       'Action',
+    ]);
+  });
+
+  it('uses the agent pending-disbursement column set', () => {
+    const columnIds = getSubscriberTableColumns('agent', 'pending-disbursement').map(
+      (column) => column.id,
+    );
+
+    expect(columnIds).toEqual([
+      'sn',
+      'subscriberName',
+      'type',
+      'package',
+      'inputValue',
+      'totalRepayable',
+      'outstandingBalance',
+      'riskLevel',
+      'action',
     ]);
   });
 

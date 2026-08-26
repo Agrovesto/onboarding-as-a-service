@@ -4,6 +4,7 @@ import {
   downloadCommitmentLetterForInputFinancing,
   downloadCommitmentPaymentReceiptForInputFinancing,
   downloadCommissionLetterForInputFinancing,
+  type InputFinancingScopedParams,
 } from '@/services/organization/input-financing/inputfinancing.service';
 import { downloadFileFromResponse } from '@/utils/downloadFileFromResponse';
 import { getApiErrorMessage } from '@/utils/getApiErrorMessage';
@@ -65,19 +66,19 @@ const getFallbackFilename = (
  * @param params - Download parameters.
  * @param params.businessCode - Organization business code.
  * @param params.organizationCode - Active organization code for scoped APIs.
+ * @param params.currentLoggedInUserRole - Effective logged-in role for scoped APIs.
  * @param params.subscriptionId - Subscription identifier.
  * @param params.letterType - Letter type to download.
  * @returns Resolves when the download is triggered.
  * @throws When the API request fails.
  */
-export const downloadInputFinancingLetter = async (params: {
-  businessCode: string;
-  organizationCode: string;
-  subscriptionId: number;
-  letterType: InputFinancingLetterType;
-}): Promise<void> => {
-  const { businessCode, organizationCode, subscriptionId, letterType } = params;
-  const scopedParams = { businessCode, organizationCode };
+export const downloadInputFinancingLetter = async (
+  params: InputFinancingScopedParams & {
+    subscriptionId: number;
+    letterType: InputFinancingLetterType;
+  },
+): Promise<void> => {
+  const { subscriptionId, letterType, ...scopedParams } = params;
   const fallbackFilename = getFallbackFilename(letterType, subscriptionId);
   const fallbackErrorMessage =
     letterType === 'payment-receipt'

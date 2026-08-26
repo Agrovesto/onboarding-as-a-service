@@ -30,6 +30,7 @@ export type SubscriberTableColumnId =
   | 'recovery'
   | 'nextDue'
   | 'completedOn'
+  | 'approvedOn'
   | 'agent'
   | 'financingValue'
   | 'submissionDate'
@@ -73,6 +74,7 @@ const PENDING_COMMITMENT_COLUMNS: SubscriberTableColumn[] = [
   { id: 'package', label: 'Package' },
   { id: 'commitment', label: 'Commitment (₦)' },
   { id: 'commitmentPaid', label: 'Amount Paid (₦)' },
+  { id: 'approvedOn', label: 'Approved on' },
   { id: 'action', label: 'Action' },
 ];
 
@@ -86,6 +88,7 @@ const ORGANIZATION_PENDING_COMMITMENT_COLUMNS: SubscriberTableColumn[] = [
   { id: 'commitmentBalance', label: 'Balance' },
   { id: 'status', label: 'Status' },
   { id: 'days', label: 'Days' },
+  { id: 'approvedOn', label: 'Approved on' },
   { id: 'action', label: 'Action' },
 ];
 
@@ -122,6 +125,8 @@ const ACTIVE_COLUMNS: SubscriberTableColumn[] = [
   { id: 'riskLevel', label: 'Risk Level' },
   { id: 'action', label: 'Action' },
 ];
+
+const PENDING_DISBURSEMENT_COLUMNS: SubscriberTableColumn[] = [...ACTIVE_COLUMNS];
 
 const ORGANIZATION_ACTIVE_COLUMNS: SubscriberTableColumn[] = [
   { id: 'sn', label: 'S/n' },
@@ -190,7 +195,7 @@ const REJECTED_COLUMNS: SubscriberTableColumn[] = [
  *
  * Organization pending-approval uses Created By, Location, Commitment, EOP,
  * Date submitted, and Status. Organization pending-commitment uses Required, Paid,
- * Balance, payment Status, and Days. Organization active uses Financed, Repaid,
+ * Balance, payment Status, Days, and Approved on. Organization active uses Financed, Repaid,
  * Outstanding, Recovery, Next Due, and Risk. Organization completed uses Financed,
  * Repaid, Completed On, Duration, and Agent. Organization defaulted uses Financed,
  * Outstanding, Days Overdue, Recovery, Risk, and Agent. Agent tabs keep the shorter enrollment sets.
@@ -216,6 +221,9 @@ export const getSubscriberTableColumns = (
   }
   if (activeStatusTab === 'commitment-paid') {
     return COMMITMENT_PAID_COLUMNS;
+  }
+  if (activeStatusTab === 'pending-disbursement') {
+    return PENDING_DISBURSEMENT_COLUMNS;
   }
   if (activeStatusTab === 'input-released') {
     return INPUT_RELEASED_COLUMNS;

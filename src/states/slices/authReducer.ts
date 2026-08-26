@@ -3,7 +3,8 @@ import { createSlice, PayloadAction } from "@reduxjs/toolkit";
 
 import { RootState } from "../store";
 
-import { UserPayload } from "@/services/auth/types";
+import { UserPayload } from '@/services/auth/types';
+import { getEffectiveRole } from '@/utils/functions/Enums';
 
 export interface OrganizationDto{
   organizationCode: string;
@@ -87,7 +88,11 @@ export const selectToken = (state: RootState) => state.auths.token;
 export const globalLoading = (state: RootState) => state.auths.globalLoading;
 export const selectRefreshToken = (state: RootState) =>
   state.auths.refreshToken;
-export const selectRoles = (state: RootState) => state.auths.roles ?? [];
+
+const EMPTY_ROLES: string[] = [];
+
+export const selectRoles = (state: RootState): string[] =>
+  state.auths.roles ?? EMPTY_ROLES;
 export const selectActiveRole = (state: RootState) => state.auths.activeRole;
 export const isAuthenticated = (state: RootState) =>
   !!state.auths.token && !!state.auths.user;
@@ -103,4 +108,14 @@ export const selectActiveOrganization = (state: RootState) =>
  */
 export const selectActiveOrganizationCode = (state: RootState): string =>
   state.auths.activeOrganization?.organizationCode ?? "";
+
+/**
+ * Returns the effective logged-in user role for the input-financing get-subscribers API.
+ *
+ * @param state - Redux root state
+ * @returns Role string (e.g. Agent, Organization, MemberShip)
+ */
+export const selectCurrentLoggedInUserRole = (state: RootState): string =>
+  getEffectiveRole(state.auths.roles ?? EMPTY_ROLES, state.auths.activeRole);
+
 export const authReducer = AuthSlice.reducer;

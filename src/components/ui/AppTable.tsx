@@ -105,7 +105,7 @@ export interface AppTableExportConfig<F extends Record<string, any> = Record<str
     /**
      * Point this straight at an axios-style service function, e.g.:
      *   (filters, format, formatCode) => exportSubscribersForInputFinancing(
-     *       { businessCode, organizationCode }, viewType, formatCode
+     *       { businessCode, organizationCode, currentLoggedInUserRole }, viewType, formatCode
      *   )
      * AppTable calls it with the selected format's `formatCode` and handles
      * the download itself, deriving a filename from `Content-Disposition`

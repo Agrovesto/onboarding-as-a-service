@@ -80,8 +80,8 @@ const resolveCategoryId = (
  * Maps API commitment fields onto the edit-form display string.
  *
  * @param commitmentType - Resolved CommitmentType enum, or 0 when unknown
- * @param apiCommitmentPercentage - Percentage fraction from the API when present
- * @param apiCommitmentValue - Absolute commitment value from the API
+ * @param apiCommitmentPercentage - Percent from the API when present (e.g. 5 = 5%)
+ * @param apiCommitmentValue - Absolute commitment value in Naira from the API
  * @returns Form-ready commitment value string
  */
 const resolveCommitmentValueForEditForm = (
@@ -97,7 +97,7 @@ const resolveCommitmentValueForEditForm = (
     apiCommitmentPercentage != null &&
     Number.isFinite(apiCommitmentPercentage)
   ) {
-    return String(Math.round(apiCommitmentPercentage * 100));
+    return String(Math.round(apiCommitmentPercentage));
   }
   return mapCommitmentValueFromApi(commitmentType, apiCommitmentValue);
 };

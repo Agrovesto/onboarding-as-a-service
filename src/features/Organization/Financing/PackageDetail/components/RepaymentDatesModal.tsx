@@ -25,6 +25,7 @@ export interface RepaymentDatesModalProps {
 
 /**
  * Modal to set repayment (payment) start and end dates for an input financing package.
+ * Long backend validation messages are shown inside the modal rather than only in a toast.
  */
 const RepaymentDatesModal: React.FC<RepaymentDatesModalProps> = ({
   isOpen,
@@ -38,6 +39,7 @@ const RepaymentDatesModal: React.FC<RepaymentDatesModalProps> = ({
   const [startDate, setStartDate] = useState<string>('');
   const [endDate, setEndDate] = useState<string>('');
   const [isSubmitting, setIsSubmitting] = useState<boolean>(false);
+  const [submitError, setSubmitError] = useState<string | null>(null);
 
   useEffect(() => {
     if (!isOpen) {
@@ -45,9 +47,12 @@ const RepaymentDatesModal: React.FC<RepaymentDatesModalProps> = ({
     }
     setStartDate(mapIsoDateTimeToDateOnly(initialStartDate));
     setEndDate(mapIsoDateTimeToDateOnly(initialEndDate));
+    setSubmitError(null);
   }, [isOpen, initialStartDate, initialEndDate]);
 
   const handleSave = async (): Promise<void> => {
+    setSubmitError(null);
+
     if (!businessCode) {
       toast.error('Business code is missing.');
       return;
@@ -76,7 +81,8 @@ const RepaymentDatesModal: React.FC<RepaymentDatesModalProps> = ({
         { repaymentStartDate, repaymentEndDate },
       );
       if (!response.succeeded) {
-        toast.error(response.message || 'Failed to update repayment dates.');
+        const message = response.message?.trim() || 'Failed to update repayment dates.';
+        setSubmitError(message);
         return;
       }
       toast.success(response.message || 'Repayment dates updated.');
@@ -84,7 +90,7 @@ const RepaymentDatesModal: React.FC<RepaymentDatesModalProps> = ({
       onClose();
     } catch (error) {
       console.error('Failed to update repayment dates', error);
-      toast.error(getApiErrorMessage(error, 'Failed to update repayment dates.'));
+      setSubmitError(getApiErrorMessage(error, 'Failed to update repayment dates.'));
     } finally {
       setIsSubmitting(false);
     }
@@ -99,6 +105,7 @@ const RepaymentDatesModal: React.FC<RepaymentDatesModalProps> = ({
       isSubmitting={isSubmitting}
       onSave={() => void handleSave()}
       saveLabel={isSubmitting ? 'Saving…' : 'Save Dates'}
+      errorMessage={submitError}
     >
       <div>
         <label className="mb-1 block text-[13px] text-[#686868]" htmlFor="repayment-start">
@@ -108,7 +115,10 @@ const RepaymentDatesModal: React.FC<RepaymentDatesModalProps> = ({
           id="repayment-start"
           type="date"
           value={startDate}
-          onChange={(event) => setStartDate(event.target.value)}
+          onChange={(event) => {
+            setSubmitError(null);
+            setStartDate(event.target.value);
+          }}
           className={FIELD_INPUT_CLASS}
         />
       </div>
@@ -120,7 +130,10 @@ const RepaymentDatesModal: React.FC<RepaymentDatesModalProps> = ({
           id="repayment-end"
           type="date"
           value={endDate}
-          onChange={(event) => setEndDate(event.target.value)}
+          onChange={(event) => {
+            setSubmitError(null);
+            setEndDate(event.target.value);
+          }}
           className={FIELD_INPUT_CLASS}
         />
       </div>

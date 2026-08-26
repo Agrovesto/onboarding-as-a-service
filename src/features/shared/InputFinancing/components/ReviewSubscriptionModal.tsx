@@ -7,6 +7,8 @@ import { formatInputFinancingCurrency } from '../utils/inputFinancingHelpers';
 import { reviewSubscriptionForInputFinancing } from '@/services/organization/input-financing/inputfinancing.service';
 import type { ReviewSubscriptionForInputFinancingResponse } from '@/services/organization/input-financing/inputfinancing.service.types';
 import { getApiErrorMessage } from '@/utils/getApiErrorMessage';
+import { useAppSelector } from '@/hooks';
+import { selectCurrentLoggedInUserRole } from '@/states/slices/authReducer';
 
 export interface ReviewSubscriptionModalProps {
   isOpen: boolean;
@@ -32,6 +34,7 @@ const ReviewSubscriptionModal: React.FC<ReviewSubscriptionModalProps> = ({
   subscriberName,
   onClose,
 }) => {
+  const currentLoggedInUserRole: string = useAppSelector(selectCurrentLoggedInUserRole);
   const [loading, setLoading] = useState<boolean>(false);
   const [error, setError] = useState<string | null>(null);
   const [reviewData, setReviewData] = useState<ReviewData | null>(null);
@@ -52,7 +55,7 @@ const ReviewSubscriptionModal: React.FC<ReviewSubscriptionModalProps> = ({
     setError(null);
     try {
       const response = await reviewSubscriptionForInputFinancing(
-        { businessCode, organizationCode },
+        { businessCode, organizationCode, currentLoggedInUserRole },
         subscriptionId,
       );
       if (!response.succeeded || response.data == null) {
@@ -68,7 +71,7 @@ const ReviewSubscriptionModal: React.FC<ReviewSubscriptionModalProps> = ({
     } finally {
       setLoading(false);
     }
-  }, [businessCode, organizationCode, subscriptionId]);
+  }, [businessCode, organizationCode, currentLoggedInUserRole, subscriptionId]);
 
   useEffect(() => {
     if (!isOpen) {

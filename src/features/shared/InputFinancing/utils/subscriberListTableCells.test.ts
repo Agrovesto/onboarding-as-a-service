@@ -38,13 +38,21 @@ const buildRow = (overrides: Partial<SubscriberRow> = {}): SubscriberRow => ({
 
 describe('getSubscriberListCellValue', () => {
   it('maps organization pending-commitment columns from the list row', () => {
-    const row = buildRow();
+    const row = buildRow({
+      approvedOn: '2026-08-25T14:38:15.2321953+00:00',
+    });
 
     expect(getSubscriberListCellValue('commitment', row)).toBe('₦90,000');
     expect(getSubscriberListCellValue('commitmentPaid', row)).toBe('₦84,000');
     expect(getSubscriberListCellValue('commitmentBalance', row)).toBe('₦6,000');
     expect(getSubscriberListCellValue('days', row)).toBe('14');
     expect(getSubscriberListCellValue('status', row)).toBe('Partial');
+    expect(getSubscriberListCellValue('approvedOn', row)).toBe('25 Aug, 2026');
+  });
+
+  it('shows a dash when approved on is missing', () => {
+    const row = buildRow({ approvedOn: undefined });
+    expect(getSubscriberListCellValue('approvedOn', row)).toBe('—');
   });
 
   it('shows a dash when commitment days remaining are missing', () => {

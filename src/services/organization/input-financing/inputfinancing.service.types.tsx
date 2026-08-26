@@ -1,3 +1,5 @@
+import { ApprovalState } from '@/utils/functions/Enums';
+
 export type CreateEOPPayload = {
     name: string;
     crop: string;
@@ -125,8 +127,9 @@ export type GetPackagesDetailsResponse = {
             /** 1 = StaticFee, 2 = PercentageOfTotalValue, 3 = Custom */
             commitmentType?: number;
             commitmentTypeLabel?: string;
+            /** Absolute commitment amount in Naira */
             commitmentValue: number;
-            /** Decimal fraction of total value, e.g. 0.09 = 9% */
+            /** Commitment as percent of total value, e.g. 5.00 = 5% */
             commitmentPercentage?: number;
             repaymentValue: number;
             commitmentPaymentStartDate: string;
@@ -243,6 +246,8 @@ export type GetSubscribersForInputFinancingResponse = {
         nextDueDate?: string;
         /** Completion date for completed subscriptions, when provided by the list API. */
         completedOn?: string;
+        /** Approval timestamp for pending-commitment rows, when provided by the list API. */
+        approvedOn?: string;
         /** Repayment duration label (e.g. "6 Months"), when provided by the list API. */
         repaymentDuration?: string;
         /** Enrolling agent name, when provided by the list API. */
@@ -353,15 +358,14 @@ export type GetSubscriptionDetailForInputFinancingResponse = {
 
 }
 
-/* 
-ApprovalState:
-1 = Approved
-2 = Rejected
-*/
+/**
+ * Body for subscription review approve/reject.
+ * Maps to backend ApprovalState: Approved = 1, Rejected = 2.
+ */
 export type ApproveSubscriberForInputFinancingPayload = {
-    approvalState: number;
+    approvalState: ApprovalState;
     rejectionReason: string;
-}
+};
 
 export type GetInputFinancingDashboardResponse = {
     succeeded: boolean;
@@ -423,8 +427,9 @@ export type ReviewSubscriptionForInputFinancingResponse = {
 
 export type InitiateCommitmentPaymentPayload = {
     amount: number;
-    paymentChannel: number;
     walletProviderId: number;
+    /** Backend `PaidFromAccount`: Subscriber = 1, CurrentUser = 2. */
+    paidFromAccount: 1 | 2;
 }
 
 /** Single row from the subscription repayment ledger endpoint. */
@@ -453,10 +458,19 @@ export type GetRepaymentLedgerResponse = {
 
 /** Single installment row from the subscription repayment schedule endpoint. */
 export type RepaymentScheduleItem = {
-    installment: number;
+    scheduleId: number;
+    installmentNumber: number;
     dueDate: string;
-    amount: number;
-    gracePeriod: string;
+    expectedAmount: number;
+    amountPaid: number;
+    outstandingAmount: number;
+    penaltyAccrued: number;
+    penaltyPaid: number;
+    penaltyOutstanding: number;
+    isWithinGracePeriod: boolean;
+    /** Installment payment status — API may return a label string or numeric code. */
+    status: string | number;
+    requiresReminder: boolean;
 };
 
 /** Paginated response for GET subscription/repayment-schedule. */
@@ -473,11 +487,29 @@ export type GetRepaymentScheduleResponse = {
     errors: string | null;
 };
 
-/** Body for POST subscription/record-repayment. */
+/** Produce-repayment details for POST subscription/record-repayment. */
+export type RecordRepaymentProduceDetails = {
+    organizationProductId: number;
+    locationId: number;
+    quantityBrought: number;
+    grade: string;
+    latitude: number;
+    longitude: number;
+    /** Market price per unit (e.g. per KG); used with quantity to value the repayment. */
+    marketPricePerUnit: number;
+};
+
+/**
+ * Body for POST subscription/record-repayment.
+ * Wallet uses walletProviderId + date; Produce uses produceDetails (+ optional produceImage multipart).
+ */
 export type RecordRepaymentPayload = {
     amount: number;
     paymentChannel: number;
-    walletProviderId: number;
+    walletProviderId?: number;
+    produceDetails?: RecordRepaymentProduceDetails;
+    reference?: string;
+    date?: string;
 };
 
 /** Single document row from GET subscription/documents. */

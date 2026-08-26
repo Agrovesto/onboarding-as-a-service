@@ -54,6 +54,7 @@ const formatSubscriberRecoveryRate = (row: InputFinancingSubscriberListRow): str
  * - recovery → recoveryRate, else repaid ÷ financed
  * - nextDue → nextDueDate
  * - completedOn → completedOn
+ * - approvedOn → approvedOn
  * - duration → repaymentDuration
  * - agent → agent (fallback: createdBy)
  * - riskLevel → riskLevel
@@ -122,6 +123,8 @@ export const getSubscriberListCellValue = (
       return formatInputFinancingDate(row.nextDueDate);
     case 'completedOn':
       return formatInputFinancingShortDate(row.completedOn);
+    case 'approvedOn':
+      return formatInputFinancingDate(row.approvedOn);
     case 'agent':
       return row.agent?.trim() || row.createdBy || '—';
     case 'riskLevel':

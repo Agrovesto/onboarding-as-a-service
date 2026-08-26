@@ -5,16 +5,15 @@ import type { SubscriberDetailLocationState } from '../types/subscriberDetailTyp
 
 import { useInputFinancingContext } from '@/features/shared/InputFinancing/config/InputFinancingContext';
 import type { SubscriberStatusTab } from '@/features/shared/InputFinancing/data/inputFinancingMockData';
+import { useGetSubscribersScopedParams } from '@/features/shared/InputFinancing/hooks/useInputFinancingScopedParams';
 import {
   SUBSCRIBER_STATUS_LABELS,
   SUBSCRIBER_STATUS_TO_VIEW_TYPE,
 } from '@/features/shared/InputFinancing/utils/inputFinancingHelpers';
-import { useAppSelector } from '@/hooks';
 import { getSubscriptionDetailForInputFinancing } from '@/services/organization/input-financing/inputfinancing.service';
 import type { GetSubscriptionDetailForInputFinancingResponse } from '@/services/organization/input-financing/inputfinancing.service.types';
-import { selectActiveOrganizationCode } from '@/states/slices/authReducer';
-import { selectBusinessCode } from '@/states/slices/businessReducer';
 import { SubscriberType } from '@/utils/functions/Enums';
+import { getApiErrorMessage, getSucceededFalseApiMessage } from '@/utils/getApiErrorMessage';
 
 /**
  * Loads and exposes organization POV subscriber detail state.
@@ -24,8 +23,9 @@ import { SubscriberType } from '@/utils/functions/Enums';
  */
 export const useOrganizationSubscriberDetail = () => {
   const { subscriptionId: subscriptionIdParam } = useParams<{ subscriptionId: string }>();
-  const businessCode = useAppSelector(selectBusinessCode);
-  const organizationCode = useAppSelector(selectActiveOrganizationCode);
+  const scopedParams = useGetSubscribersScopedParams();
+  const businessCode = scopedParams?.businessCode ?? '';
+  const organizationCode = scopedParams?.organizationCode ?? '';
   const { getListPath } = useInputFinancingContext();
 
   const [searchParams] = useSearchParams();
@@ -67,7 +67,7 @@ export const useOrganizationSubscriberDetail = () => {
   const isValidSubscriptionId = Number.isFinite(subscriptionId) && subscriptionId > 0;
 
   const loadDetail = useCallback(async (): Promise<void> => {
-    if (!businessCode || !organizationCode || !isValidSubscriptionId) {
+    if (!scopedParams || !isValidSubscriptionId) {
       setDetail(null);
       setLoading(false);
       setError('Invalid subscription.');
@@ -78,24 +78,33 @@ export const useOrganizationSubscriberDetail = () => {
     setError(null);
     try {
       const response = await getSubscriptionDetailForInputFinancing(
-        { businessCode, organizationCode },
+        scopedParams,
         subscriptionId,
         viewType,
       );
       if (!response.succeeded) {
         setDetail(null);
-        setError(response.message || 'Unable to load subscription detail.');
+        setError(
+          getSucceededFalseApiMessage(response, 'Unable to load subscription detail.'),
+        );
+        return;
+      }
+      if (response.data == null || Array.isArray(response.data)) {
+        setDetail(null);
+        setError(
+          getSucceededFalseApiMessage(response, 'Unable to load subscription detail.'),
+        );
         return;
       }
       setDetail(response.data);
     } catch (fetchError) {
       console.error('Failed to fetch subscription detail', fetchError);
       setDetail(null);
-      setError('Unable to load subscription detail.');
+      setError(getApiErrorMessage(fetchError, 'Unable to load subscription detail.'));
     } finally {
       setLoading(false);
     }
-  }, [businessCode, organizationCode, isValidSubscriptionId, subscriptionId, viewType]);
+  }, [scopedParams, isValidSubscriptionId, subscriptionId, viewType]);
 
   useEffect(() => {
     void loadDetail();

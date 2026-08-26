@@ -20,13 +20,14 @@ describe('commitmentTypeHelpers', () => {
     expect(resolveCommitmentTypeForApi(true, CommitmentType.CUSTOM)).toBe(3);
   });
 
-  it('maps percentage UI values to API decimals', () => {
-    expect(mapCommitmentValueToApi(CommitmentType.PERCENTAGE_OF_TOTAL_VALUE, '10')).toBe(0.1);
+  it('sends commitment values as entered for percentage and static', () => {
+    expect(mapCommitmentValueToApi(CommitmentType.PERCENTAGE_OF_TOTAL_VALUE, '5')).toBe(5);
+    expect(mapCommitmentValueToApi(CommitmentType.PERCENTAGE_OF_TOTAL_VALUE, '10')).toBe(10);
     expect(mapCommitmentValueToApi(CommitmentType.STATIC_FEE, '50000')).toBe(50000);
   });
 
-  it('maps API percentage values back to UI percent strings', () => {
-    expect(mapCommitmentValueFromApi(CommitmentType.PERCENTAGE_OF_TOTAL_VALUE, 0.1)).toBe('10');
+  it('maps API commitment values back without scaling', () => {
+    expect(mapCommitmentValueFromApi(CommitmentType.PERCENTAGE_OF_TOTAL_VALUE, 5)).toBe('5');
     expect(mapCommitmentValueFromApi(CommitmentType.STATIC_FEE, 50000)).toBe('50000');
   });
 

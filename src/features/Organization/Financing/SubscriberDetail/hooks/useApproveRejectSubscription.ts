@@ -9,6 +9,8 @@ import { downloadInputFinancingLetter } from '@/features/shared/InputFinancing/u
 import { SUBSCRIPTION_APPROVAL_STATE } from '@/features/shared/InputFinancing/utils/inputFinancingHelpers';
 import { approveSubscriberForInputFinancing } from '@/services/organization/input-financing/inputfinancing.service';
 import { getApiErrorMessage } from '@/utils/getApiErrorMessage';
+import { useAppSelector } from '@/hooks';
+import { selectCurrentLoggedInUserRole } from '@/states/slices/authReducer';
 
 type UseApproveRejectSubscriptionParams = Pick<
   OrganizationSubscriberDetailContext,
@@ -35,6 +37,7 @@ export const useApproveRejectSubscription = (
   params: UseApproveRejectSubscriptionParams,
 ): UseApproveRejectSubscriptionResult => {
   const { businessCode, organizationCode, subscriptionId, subscriberUserId } = params;
+  const currentLoggedInUserRole: string = useAppSelector(selectCurrentLoggedInUserRole);
   const { getListPath } = useInputFinancingContext();
   const navigate = useNavigate();
 
@@ -58,6 +61,7 @@ export const useApproveRejectSubscription = (
       await downloadInputFinancingLetter({
         businessCode,
         organizationCode,
+        currentLoggedInUserRole,
         subscriptionId,
         letterType: 'commission',
       });
@@ -70,7 +74,7 @@ export const useApproveRejectSubscription = (
     } finally {
       setIsDownloadingLetter(false);
     }
-  }, [businessCode, organizationCode, isDownloadingLetter, subscriptionId]);
+  }, [businessCode, organizationCode, currentLoggedInUserRole, isDownloadingLetter, subscriptionId]);
 
   const handleApproveOrReject = useCallback(
     async (approvalState: number, rejectionReason: string): Promise<void> => {
@@ -93,7 +97,7 @@ export const useApproveRejectSubscription = (
       setIsApprovingOrRejecting(true);
       try {
         const response = await approveSubscriberForInputFinancing(
-          { businessCode, organizationCode },
+          { businessCode, organizationCode, currentLoggedInUserRole },
           subscriptionId,
           subscriberUserId,
           { approvalState, rejectionReason },
@@ -115,6 +119,7 @@ export const useApproveRejectSubscription = (
     [
       businessCode,
       organizationCode,
+      currentLoggedInUserRole,
       subscriptionId,
       subscriberUserId,
       isApprovingOrRejecting,

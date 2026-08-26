@@ -47,7 +47,7 @@ const PendingApprovalFinancingOverview: React.FC<PendingApprovalFinancingOvervie
         <div className='flex flex-col gap-1'>
           <p className={DETAIL_LABEL_CLASS}>Commitment Required</p>
           <p className={DETAIL_VALUE_CLASS}>
-            {formatEquityPercent(packageData.commitmentValue, packageData.totalValue)}
+            {formatEquityPercent(packageData.commitmentValue)}
           </p>
         </div>
         <div className='flex flex-col gap-1'>

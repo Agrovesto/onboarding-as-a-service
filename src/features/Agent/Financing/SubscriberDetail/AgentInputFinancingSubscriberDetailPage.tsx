@@ -1,56 +1,49 @@
-import { Bell, Download, Loader2 } from 'lucide-react';
+import { Bell, Loader2 } from 'lucide-react';
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import toast from 'react-hot-toast';
 import { Link, useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 
 import UploadCommissionLetterModal from '../components/UploadCommissionLetterModal';
 
-import AgentCompletedFinancingSummary from './tabs/AgentCompletedFinancingSummary';
-import AgentCompletedLedgerHistoryTab from './tabs/AgentCompletedLedgerHistoryTab';
-import AgentCompletedRepaymentBreakdownTab from './tabs/AgentCompletedRepaymentBreakdownTab';
+import AgentActiveHeaderActions from './components/AgentActiveHeaderActions';
+import AgentPendingDisbursementHeader from './components/AgentPendingDisbursementHeader';
+import AgentSubscriberDetailTabContent, {
+  type AgentSubscriberDetailTabId,
+} from './components/AgentSubscriberDetailTabContent';
+import { useAgentInputReleasedActions } from './hooks/useAgentInputReleasedActions';
 import AgentRejectedApplicationSummary from './tabs/AgentRejectedApplicationSummary';
-import AgentSubscriptionDocumentsTab from './tabs/AgentSubscriptionDocumentsTab';
-import PackageFinancingSummaryTab from './tabs/PackageFinancingSummaryTab';
-import PackageInputsBreakdownTab from './tabs/PackageInputsBreakdownTab';
 
+import EscalateCaseModal from '@/features/shared/InputFinancing/components/EscalateCaseModal';
 import InitiateCommitmentPaymentModal from '@/features/shared/InputFinancing/components/InitiateCommitmentPaymentModal';
 import InputFinancingTabBar from '@/features/shared/InputFinancing/components/InputFinancingTabBar';
 import PendingCommitmentMoreMenu from '@/features/shared/InputFinancing/components/PendingCommitmentMoreMenu';
+import RecordRepaymentModal from '@/features/shared/InputFinancing/components/RecordRepaymentModal';
 import ReleaseInputPackageModal from '@/features/shared/InputFinancing/components/ReleaseInputPackageModal';
 import RequestInputReleaseModal from '@/features/shared/InputFinancing/components/RequestInputReleaseModal';
+import SendRepaymentReminderModal from '@/features/shared/InputFinancing/components/SendRepaymentReminderModal';
 import {
   InputFinancingProvider,
   useInputFinancingContext,
 } from '@/features/shared/InputFinancing/config/InputFinancingContext';
 import type { SubscriberStatusTab } from '@/features/shared/InputFinancing/data/inputFinancingMockData';
-import FinancingSnapshotTab from '@/features/shared/InputFinancing/SubscriberDetail/tabs/FinancingSnapshotTab';
-import RepaymentHistoryTab from '@/features/shared/InputFinancing/SubscriberDetail/tabs/RepaymentHistoryTab';
+import { useGetSubscribersScopedParams } from '@/features/shared/InputFinancing/hooks/useInputFinancingScopedParams';
+import { useRepaymentLedger } from '@/features/shared/InputFinancing/hooks/useRepaymentLedger';
+import { useRepaymentSchedule } from '@/features/shared/InputFinancing/hooks/useRepaymentSchedule';
 import { downloadInputFinancingLetter } from '@/features/shared/InputFinancing/utils/downloadInputFinancingLetter';
 import {
   formatInputFinancingDate,
   SUBSCRIBER_STATUS_LABELS,
   SUBSCRIBER_STATUS_TO_VIEW_TYPE,
 } from '@/features/shared/InputFinancing/utils/inputFinancingHelpers';
-import { useAppSelector } from '@/hooks';
 import {
   sendCommitmentReminderForInputFinancing,
   getSubscriptionDetailForInputFinancing,
 } from '@/services/organization/input-financing/inputfinancing.service';
 import type { GetSubscriptionDetailForInputFinancingResponse } from '@/services/organization/input-financing/inputfinancing.service.types';
-import { selectActiveOrganizationCode } from '@/states/slices/authReducer';
-import { selectBusinessCode } from '@/states/slices/businessReducer';
 import { SubscriberType } from '@/utils/functions/Enums';
-import { getApiErrorMessage } from '@/utils/getApiErrorMessage';
+import { getApiErrorMessage, getSucceededFalseApiMessage } from '@/utils/getApiErrorMessage';
 
-type SubscriberDetailTabId =
-  | 'financing-snapshot'
-  | 'repayment-history'
-  | 'payment-history'
-  | 'financing-summary'
-  | 'package-inputs'
-  | 'repayment-breakdown'
-  | 'full-ledger-history'
-  | 'documents';
+type SubscriberDetailTabId = AgentSubscriberDetailTabId;
 
 const DEFAULT_DETAIL_TABS: { id: SubscriberDetailTabId; label: string }[] = [
   { id: 'financing-snapshot', label: 'Financing Snapshot' },
@@ -76,6 +69,12 @@ const AGENT_COMMITMENT_PAID_DETAIL_TABS: { id: SubscriberDetailTabId; label: str
   { id: 'package-inputs', label: 'Package Inputs (Breakdown)' },
   { id: 'payment-history', label: 'Payment History' },
   { id: 'documents', label: 'Documents' },
+];
+
+const AGENT_PENDING_DISBURSEMENT_DETAIL_TABS: { id: SubscriberDetailTabId; label: string }[] = [
+  { id: 'financing-summary', label: 'Financing Summary' },
+  { id: 'repayment-schedule', label: 'Repayment Schedule' },
+  { id: 'repayment-ledger', label: 'Repayment Ledger' },
 ];
 
 // this is the detail tabs that are used to display the completed details
@@ -104,8 +103,9 @@ const PRIMARY_ACTION_CLASS =
  */
 const AgentInputFinancingSubscriberDetailContent: React.FC = () => {
   const { subscriptionId: subscriptionIdParam } = useParams<{ subscriptionId: string }>();
-  const businessCode = useAppSelector(selectBusinessCode);
-  const organizationCode = useAppSelector(selectActiveOrganizationCode);
+  const scopedParams = useGetSubscribersScopedParams();
+  const businessCode = scopedParams?.businessCode ?? '';
+  const organizationCode = scopedParams?.organizationCode ?? '';
   const { getListPath } = useInputFinancingContext();
   const navigate = useNavigate();
 
@@ -132,7 +132,6 @@ const AgentInputFinancingSubscriberDetailContent: React.FC = () => {
   const [isPaymentModalOpen, setIsPaymentModalOpen] = useState<boolean>(false);
   const [isReleaseModalOpen, setIsReleaseModalOpen] = useState<boolean>(false);
   const [isRequestReleaseModalOpen, setIsRequestReleaseModalOpen] = useState<boolean>(false);
-
 
   // this is the status tab that is used to determine the actions that are available to the agent
   const statusTab = useMemo((): SubscriberStatusTab | null => {
@@ -166,6 +165,13 @@ const AgentInputFinancingSubscriberDetailContent: React.FC = () => {
     [viewType, statusTab],
   );
 
+  const isAgentPendingDisbursement = useMemo(
+    (): boolean =>
+      viewType === SubscriberType.PENDING_DISBURSEMENT ||
+      statusTab === 'pending-disbursement',
+    [viewType, statusTab],
+  );
+
   const isAgentRejected = useMemo(
     (): boolean =>
       viewType === SubscriberType.REJECTED || statusTab === 'rejected',
@@ -178,23 +184,62 @@ const AgentInputFinancingSubscriberDetailContent: React.FC = () => {
     [viewType, statusTab],
   );
 
+  const isAgentInputReleased = useMemo(
+    (): boolean =>
+      viewType === SubscriberType.INPUT_RELEASED || statusTab === 'input-released',
+    [viewType, statusTab],
+  );
+
+  const {
+    isReminderModalOpen,
+    openReminderModal,
+    closeReminderModal,
+    isRecordRepaymentModalOpen,
+    openRecordRepaymentModal,
+    closeRecordRepaymentModal,
+    isEscalateModalOpen,
+    openEscalateModal,
+    closeEscalateModal,
+  } = useAgentInputReleasedActions();
+
   const isAgentStatusDetail =
     isAgentPendingApproval ||
     isAgentPendingCommitment ||
     isAgentCommitmentPaid ||
+    isAgentPendingDisbursement ||
     isAgentRejected ||
     isAgentCompleted;
+
+  const {
+    schedule: repaymentSchedule,
+    loading: repaymentScheduleLoading,
+    error: repaymentScheduleError,
+  } = useRepaymentSchedule(subscriptionId, isAgentPendingDisbursement);
+
+  const {
+    ledger: repaymentLedger,
+    loading: repaymentLedgerLoading,
+    error: repaymentLedgerError,
+    pageNumber: repaymentLedgerPage,
+    totalPages: repaymentLedgerTotalPages,
+    setPageNumber: setRepaymentLedgerPage,
+  } = useRepaymentLedger(
+    subscriptionId,
+    isAgentPendingDisbursement && activeTab === 'repayment-ledger',
+  );
 
   const detailTabs = useMemo(() => {
     if (isAgentPendingApproval) return AGENT_PENDING_APPROVAL_DETAIL_TABS;
     if (isAgentPendingCommitment) return AGENT_PENDING_COMMITMENT_DETAIL_TABS;
     if (isAgentCommitmentPaid) return AGENT_COMMITMENT_PAID_DETAIL_TABS;
+    if (isAgentPendingDisbursement) return AGENT_PENDING_DISBURSEMENT_DETAIL_TABS;
     if (isAgentCompleted) return AGENT_COMPLETED_DETAIL_TABS;
     return DEFAULT_DETAIL_TABS;
   }, [
     isAgentPendingApproval,
     isAgentPendingCommitment,
     isAgentCommitmentPaid,
+    isAgentPendingDisbursement,
     isAgentCompleted,
   ]);
 
@@ -224,6 +269,16 @@ const AgentInputFinancingSubscriberDetailContent: React.FC = () => {
     return formatInputFinancingDate(rawDate);
   }, [detail?.subscriber.releaseDate]);
 
+  const repaymentDueDate = useMemo((): string => {
+    const pendingInstallment = repaymentSchedule.find((item) => item.outstandingAmount > 0);
+    const targetInstallment =
+      pendingInstallment ?? repaymentSchedule[repaymentSchedule.length - 1];
+    if (targetInstallment?.dueDate == null || targetInstallment.dueDate.trim() === '') {
+      return '—';
+    }
+    return formatInputFinancingDate(targetInstallment.dueDate);
+  }, [repaymentSchedule]);
+
   const completionDate = useMemo((): string => {
     const rawDate = detail?.subscriber.completionDate;
     if (rawDate == null || rawDate.trim() === '') return '—';
@@ -248,8 +303,7 @@ const AgentInputFinancingSubscriberDetailContent: React.FC = () => {
 
   const loadDetail = useCallback(async (): Promise<void> => {
     if (
-      !businessCode ||
-      !organizationCode ||
+      !scopedParams ||
       !Number.isFinite(subscriptionId) ||
       subscriptionId <= 0
     ) {
@@ -263,24 +317,35 @@ const AgentInputFinancingSubscriberDetailContent: React.FC = () => {
     setError(null);
     try {
       const response = await getSubscriptionDetailForInputFinancing(
-        { businessCode, organizationCode },
+        scopedParams,
         subscriptionId,
         viewType,
       );
-      if (!response.succeeded || response.data == null) {
+      if (!response.succeeded) {
         setDetail(null);
-        setError(response.message || 'Unable to load subscription detail.');
+        setError(
+          getSucceededFalseApiMessage(response, 'Unable to load subscription detail.'),
+        );
+        return;
+      }
+      // Agrovesto-003 (and similar) may return a role string[] in `data` with succeeded:false,
+      // but also guard if an unexpected array slips through on a succeeded response.
+      if (response.data == null || Array.isArray(response.data)) {
+        setDetail(null);
+        setError(
+          getSucceededFalseApiMessage(response, 'Unable to load subscription detail.'),
+        );
         return;
       }
       setDetail(response.data);
     } catch (fetchError) {
       console.error('Failed to fetch subscription detail', fetchError);
       setDetail(null);
-      setError('Unable to load subscription detail.');
+      setError(getApiErrorMessage(fetchError, 'Unable to load subscription detail.'));
     } finally {
       setLoading(false);
     }
-  }, [businessCode, organizationCode, subscriptionId, viewType]);
+  }, [scopedParams, subscriptionId, viewType]);
 
   useEffect(() => {
     void loadDetail();
@@ -291,12 +356,7 @@ const AgentInputFinancingSubscriberDetailContent: React.FC = () => {
   }, [detailTabs]);
 
   const handleSendReminder = useCallback(async (): Promise<void> => {
-    if (
-      !businessCode ||
-      !organizationCode ||
-      !Number.isFinite(subscriptionId) ||
-      subscriptionId <= 0
-    ) {
+    if (!scopedParams || !Number.isFinite(subscriptionId) || subscriptionId <= 0) {
       return;
     }
     if (isSendingReminder) return;
@@ -304,7 +364,7 @@ const AgentInputFinancingSubscriberDetailContent: React.FC = () => {
     setIsSendingReminder(true);
     try {
       const response = await sendCommitmentReminderForInputFinancing(
-        { businessCode, organizationCode },
+        scopedParams,
         subscriptionId,
       );
       if (!response.succeeded) {
@@ -318,17 +378,12 @@ const AgentInputFinancingSubscriberDetailContent: React.FC = () => {
     } finally {
       setIsSendingReminder(false);
     }
-  }, [businessCode, organizationCode, isSendingReminder, subscriptionId]);
+  }, [scopedParams, isSendingReminder, subscriptionId]);
 
   // this is the function that is used to download the commission letter
   const handleDownloadLetter = useCallback(
     async (letterType: 'commitment' | 'commission'): Promise<void> => {
-      if (
-        !businessCode ||
-        !organizationCode ||
-        !Number.isFinite(subscriptionId) ||
-        subscriptionId <= 0
-      ) {
+      if (!scopedParams || !Number.isFinite(subscriptionId) || subscriptionId <= 0) {
         return;
       }
       if (isDownloadingLetter) return;
@@ -336,8 +391,7 @@ const AgentInputFinancingSubscriberDetailContent: React.FC = () => {
       setIsDownloadingLetter(true);
       try {
         await downloadInputFinancingLetter({
-          businessCode,
-          organizationCode,
+          ...scopedParams,
           subscriptionId,
           letterType,
         });
@@ -351,7 +405,7 @@ const AgentInputFinancingSubscriberDetailContent: React.FC = () => {
         setIsDownloadingLetter(false);
       }
     },
-    [businessCode, organizationCode, isDownloadingLetter, subscriptionId],
+    [scopedParams, isDownloadingLetter, subscriptionId],
   );
 
   const handleEscalateCase = useCallback((): void => {
@@ -359,12 +413,7 @@ const AgentInputFinancingSubscriberDetailContent: React.FC = () => {
   }, []);
 
   const handlePaymentInvoice = useCallback(async (): Promise<void> => {
-    if (
-      !businessCode ||
-      !organizationCode ||
-      !Number.isFinite(subscriptionId) ||
-      subscriptionId <= 0
-    ) {
+    if (!scopedParams || !Number.isFinite(subscriptionId) || subscriptionId <= 0) {
       return;
     }
     if (isDownloadingInvoice) return;
@@ -372,8 +421,7 @@ const AgentInputFinancingSubscriberDetailContent: React.FC = () => {
     setIsDownloadingInvoice(true);
     try {
       await downloadInputFinancingLetter({
-        businessCode,
-        organizationCode,
+        ...scopedParams,
         subscriptionId,
         letterType: 'payment-receipt',
       });
@@ -387,7 +435,7 @@ const AgentInputFinancingSubscriberDetailContent: React.FC = () => {
     } finally {
       setIsDownloadingInvoice(false);
     }
-  }, [businessCode, organizationCode, isDownloadingInvoice, subscriptionId]);
+  }, [scopedParams, isDownloadingInvoice, subscriptionId]);
 
   const handleUploadCommissionLetter = useCallback((): void => {
     setIsUploadLetterModalOpen(true);
@@ -413,6 +461,7 @@ const AgentInputFinancingSubscriberDetailContent: React.FC = () => {
     !isAgentPendingApproval &&
     !isAgentPendingCommitment &&
     !isAgentCommitmentPaid &&
+    !isAgentPendingDisbursement &&
     (viewType === SubscriberType.ACTIVE || statusTab === 'active');
   const showDefaultActions =
     !isAgentRejected &&
@@ -420,83 +469,9 @@ const AgentInputFinancingSubscriberDetailContent: React.FC = () => {
     !isAgentPendingApproval &&
     !isAgentPendingCommitment &&
     !isAgentCommitmentPaid &&
+    !isAgentPendingDisbursement &&
+    !isAgentInputReleased &&
     !showActiveLetterAction;
-
-  // this is the tab content that is used to display the detail tabs
-  const tabContent = useMemo(() => {
-    if (detail == null) return null;
-    switch (activeTab) {
-      case 'financing-summary':
-        if (isAgentCompleted) {
-          return (
-            <AgentCompletedFinancingSummary
-              snapshot={detail.financingSnapshot}
-              packageData={detail.package}
-            />
-          );
-        }
-        return (
-          <PackageFinancingSummaryTab
-            package={detail.package}
-            commitmentDetails={
-              isAgentCommitmentPaid
-                ? {
-                  amountPaid: detail.financingSnapshot.commitmentPaid,
-                  outstandingBalance: detail.financingSnapshot.commitmentOutstandingBalance,
-                  subscriptionType: detail.subscriber.type,
-                }
-                : undefined
-            }
-          />
-        );
-      case 'package-inputs':
-        return <PackageInputsBreakdownTab inputBreakdown={detail.inputBreakdown} />;
-      case 'repayment-breakdown':
-        return (
-          <AgentCompletedRepaymentBreakdownTab
-            repaymentBreakdown={detail.repaymentBreakdown}
-          />
-        );
-      case 'full-ledger-history':
-        return (
-          <AgentCompletedLedgerHistoryTab
-            ledgerHistory={detail.ledgerHistory}
-            repaymentHistory={detail.repaymentHistory}
-          />
-        );
-      case 'financing-snapshot':
-        return <FinancingSnapshotTab snapshot={detail.financingSnapshot} />;
-      case 'repayment-history':
-        return <RepaymentHistoryTab repaymentHistory={detail.repaymentHistory} />;
-      case 'payment-history':
-        return (
-          <RepaymentHistoryTab
-            repaymentHistory={detail.commitmentPaymentHistory}
-            emptyMessage="No payment history found."
-          />
-        );
-      case 'documents':
-        return (
-          <AgentSubscriptionDocumentsTab
-            key={documentsRefreshKey}
-            businessCode={businessCode ?? ''}
-            organizationCode={organizationCode}
-            subscriptionId={subscriptionId}
-          />
-        );
-      default:
-        return null;
-    }
-  }, [
-    activeTab,
-    businessCode,
-    documentsRefreshKey,
-    organizationCode,
-    detail,
-    isAgentCommitmentPaid,
-    isAgentCompleted,
-    subscriptionId,
-  ]);
 
   // this is the detail section content that is used to display the detail tabs
   const detailSectionContent = useMemo((): React.ReactNode => {
@@ -522,16 +497,50 @@ const AgentInputFinancingSubscriberDetailContent: React.FC = () => {
             variant="secondary"
           />
         </div>
-        {tabContent}
+        <AgentSubscriberDetailTabContent
+          activeTab={activeTab}
+          detail={detail}
+          businessCode={businessCode ?? ''}
+          organizationCode={organizationCode}
+          subscriptionId={subscriptionId}
+          documentsRefreshKey={documentsRefreshKey}
+          isAgentCommitmentPaid={isAgentCommitmentPaid}
+          isAgentCompleted={isAgentCompleted}
+          isAgentPendingDisbursement={isAgentPendingDisbursement}
+          repaymentSchedule={repaymentSchedule}
+          repaymentScheduleLoading={repaymentScheduleLoading}
+          repaymentScheduleError={repaymentScheduleError}
+          repaymentLedger={repaymentLedger}
+          repaymentLedgerLoading={repaymentLedgerLoading}
+          repaymentLedgerError={repaymentLedgerError}
+          repaymentLedgerPage={repaymentLedgerPage}
+          repaymentLedgerTotalPages={repaymentLedgerTotalPages}
+          onRepaymentLedgerPageChange={setRepaymentLedgerPage}
+        />
       </section>
     );
   }, [
     activeTab,
+    businessCode,
     detail,
     detailTabs,
+    documentsRefreshKey,
+    isAgentCommitmentPaid,
+    isAgentCompleted,
+    isAgentPendingDisbursement,
     isAgentRejected,
+    organizationCode,
     packageName,
-    tabContent,
+    repaymentLedger,
+    repaymentLedgerError,
+    repaymentLedgerLoading,
+    repaymentLedgerPage,
+    repaymentLedgerTotalPages,
+    repaymentSchedule,
+    repaymentScheduleError,
+    repaymentScheduleLoading,
+    setRepaymentLedgerPage,
+    subscriptionId,
   ]);
 
   if (!Number.isFinite(subscriptionId) || subscriptionId <= 0) {
@@ -688,7 +697,7 @@ const AgentInputFinancingSubscriberDetailContent: React.FC = () => {
                 </div>
               )}
 
-              {!isAgentRejected && !isAgentCompleted && (
+              {!isAgentRejected && !isAgentCompleted && !isAgentPendingDisbursement && (
                 <>
                   <div className="flex flex-wrap items-start justify-between gap-4 px-[24px] py-[20px]">
                     <div className="flex flex-col gap-4 sm:flex-row sm:items-center">
@@ -768,15 +777,33 @@ const AgentInputFinancingSubscriberDetailContent: React.FC = () => {
                       ) : null}
 
                       {showActiveLetterAction ? (
-                        <button
-                          type="button"
-                          onClick={() => void handleDownloadLetter('commission')}
-                          disabled={isDownloadingLetter}
-                          className={OUTLINE_ACTION_CLASS}
-                        >
-                          <Download className="h-4 w-4" />
-                          Commission Letter
-                        </button>
+                        <AgentActiveHeaderActions
+                          isDownloadingLetter={isDownloadingLetter}
+                          onDownloadCommissionLetter={() => void handleDownloadLetter('commission')}
+                          onSendReminder={openReminderModal}
+                          onEscalateCase={openEscalateModal}
+                          outlineActionClassName={OUTLINE_ACTION_CLASS}
+                        />
+                      ) : null}
+
+                      {isAgentInputReleased ? (
+                        <>
+                          <button
+                            type="button"
+                            onClick={openReminderModal}
+                            className={OUTLINE_ACTION_CLASS}
+                          >
+                            <Bell className="h-4 w-4" />
+                            Send Reminder
+                          </button>
+                          <button
+                            type="button"
+                            onClick={openRecordRepaymentModal}
+                            className={PRIMARY_ACTION_CLASS}
+                          >
+                            Record Repayment
+                          </button>
+                        </>
                       ) : null}
 
                       {showDefaultActions ? (
@@ -856,6 +883,18 @@ const AgentInputFinancingSubscriberDetailContent: React.FC = () => {
                   </div>
                 </>
               )}
+
+              {isAgentPendingDisbursement && detail ? (
+                <AgentPendingDisbursementHeader
+                  subscriberName={subscriberName}
+                  type={detail.subscriber.type || '—'}
+                  agent={detail.subscriber.agent || '—'}
+                  packageName={packageName}
+                  releaseDate={releaseDate}
+                  dueDate={repaymentDueDate}
+                  onReleaseInput={handleReleaseInputs}
+                />
+              ) : null}
             </section>
 
             {/* this is the detail section content that is used to display the detail tabs */}
@@ -916,6 +955,29 @@ const AgentInputFinancingSubscriberDetailContent: React.FC = () => {
         subscriptionId={subscriptionId}
         onClose={() => setIsUploadLetterModalOpen(false)}
         onSuccess={() => setDocumentsRefreshKey((previous) => previous + 1)}
+      />
+
+      <SendRepaymentReminderModal
+        isOpen={isReminderModalOpen}
+        businessCode={businessCode}
+        organizationCode={organizationCode === '' ? null : organizationCode}
+        subscriptionId={subscriptionId}
+        onClose={closeReminderModal}
+      />
+
+      <EscalateCaseModal isOpen={isEscalateModalOpen} onClose={closeEscalateModal} />
+
+      <RecordRepaymentModal
+        isOpen={isRecordRepaymentModalOpen}
+        businessCode={businessCode}
+        organizationCode={organizationCode === '' ? null : organizationCode}
+        subscriptionId={subscriptionId}
+        subscriberUserId={subscriberUserId || null}
+        subscriberName={subscriberName}
+        packageName={packageName}
+        outstandingBalance={detail?.financingSnapshot.totalRepaymentBalance ?? 0}
+        onClose={closeRecordRepaymentModal}
+        onSuccess={() => void loadDetail()}
       />
     </div>
   );
