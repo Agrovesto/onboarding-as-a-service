@@ -141,7 +141,10 @@ export const MEMBERSHIP_SUBSCRIBER_STATUS_TABS: SubscriberStatusTabItem[] = [
   { id: 'rejected', label: 'Rejected' },
 ];
 /** Membership POV subscriber status sub-tabs (ordered). */
-export const FARMER_SUBSCRIBER_STATUS_TABS: SubscriberStatusTabItem[] = [
+export const FARMER_SUBSCRIBER_STATUS_TABS: {
+  id: FarmerSubscriberStatusTab;
+  label: string;
+}[] = [
   { id: 'pending-approval', label: 'Pending Approval' },
   { id: 'pending-commitment', label: 'Pending Commitment' },
   { id: 'commitment-paid', label: 'Commitment Paid' },

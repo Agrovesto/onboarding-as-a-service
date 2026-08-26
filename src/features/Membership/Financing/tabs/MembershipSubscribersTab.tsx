@@ -135,7 +135,6 @@ const MembershipSubscribersTab: React.FC<MembershipSubscribersTabProps> = ({
         viewType: SUBSCRIBER_STATUS_TO_VIEW_TYPE[activeStatusTab],
         pageNumber,
         pageSize,
-        activeRole: 'Membership',
       });
       if (!response.succeeded) {
         setError(response.message.trim() || 'Unable to load subscribers.');

@@ -2,8 +2,10 @@ import { Loader2 } from 'lucide-react';
 import React, { useCallback, useEffect, useState } from 'react';
 
 import { File_Icon } from '@/assets/images';
+import { useAppSelector } from '@/hooks';
 import { getSubscriptionDocumentsForInputFinancing } from '@/services/organization/input-financing/inputfinancing.service';
 import type { SubscriptionDocumentItem } from '@/services/organization/input-financing/inputfinancing.service.types';
+import { selectCurrentLoggedInUserRole } from '@/states/slices/authReducer';
 import { getApiErrorMessage } from '@/utils/getApiErrorMessage';
 
 export interface AgentSubscriptionDocumentsTabProps {
@@ -42,6 +44,7 @@ const AgentSubscriptionDocumentsTab: React.FC<AgentSubscriptionDocumentsTabProps
   organizationCode,
   subscriptionId,
 }) => {
+  const currentLoggedInUserRole: string = useAppSelector(selectCurrentLoggedInUserRole);
   const [documents, setDocuments] = useState<SubscriptionDocumentItem[]>([]);
   const [loading, setLoading] = useState<boolean>(true);
   const [error, setError] = useState<string | null>(null);
@@ -63,7 +66,7 @@ const AgentSubscriptionDocumentsTab: React.FC<AgentSubscriptionDocumentsTabProps
     setError(null);
     try {
       const response = await getSubscriptionDocumentsForInputFinancing(
-        { businessCode, organizationCode },
+        { businessCode, organizationCode, currentLoggedInUserRole },
         subscriptionId,
       );
       if (!response.succeeded) {
@@ -78,7 +81,7 @@ const AgentSubscriptionDocumentsTab: React.FC<AgentSubscriptionDocumentsTabProps
     } finally {
       setLoading(false);
     }
-  }, [businessCode, organizationCode, subscriptionId]);
+  }, [businessCode, organizationCode, currentLoggedInUserRole, subscriptionId]);
 
   useEffect(() => {
     void loadDocuments();
