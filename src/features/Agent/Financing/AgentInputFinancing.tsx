@@ -16,10 +16,8 @@ import {
   TotalMembershipInputDisbursedIcon,
 } from '@/components/iconSvgs';
 import { InputFinancingProvider } from '@/features/shared/InputFinancing/config/InputFinancingContext';
+import { useGetSubscribersScopedParams } from '@/features/shared/InputFinancing/hooks/useInputFinancingScopedParams';
 import { formatInputFinancingNumber } from '@/features/shared/InputFinancing/utils/inputFinancingHelpers';
-import { useAppSelector } from '@/hooks';
-import { selectActiveOrganizationCode } from '@/states/slices/authReducer';
-import { selectBusinessCode } from '@/states/slices/businessReducer';
 
 const AGENT_OVERVIEW_ICONS = [
   <Total_Agent_Subscribers_Icon key="total-subscribers" />,
@@ -30,19 +28,18 @@ const AGENT_OVERVIEW_ICONS = [
 ];
 
 const AgentInputFinancingContent: React.FC = () => {
-  const businessCode = useAppSelector(selectBusinessCode);
-  const organizationCode = useAppSelector(selectActiveOrganizationCode);
+  const getSubscribersParams = useGetSubscribersScopedParams();
   const [overviewCounts, setOverviewCounts] = useState<InputFinancingOverviewCounts | null>(null);
   const [overviewLoading, setOverviewLoading] = useState<boolean>(false);
   const [overviewError, setOverviewError] = useState<string | null>(null);
   const [isAddSubscriberOpen, setIsAddSubscriberOpen] = useState<boolean>(false);
 
   const fetchOverviewCounts = useCallback(async (): Promise<void> => {
-    if (!businessCode || !organizationCode) return;
+    if (!getSubscribersParams) return;
     setOverviewLoading(true);
     setOverviewError(null);
     try {
-      const counts = await fetchInputFinancingOverviewCounts(businessCode, organizationCode);
+      const counts = await fetchInputFinancingOverviewCounts(getSubscribersParams);
       setOverviewCounts(counts);
     } catch (error) {
       console.error('Failed to fetch input financing overview counts', error);
@@ -51,7 +48,7 @@ const AgentInputFinancingContent: React.FC = () => {
     } finally {
       setOverviewLoading(false);
     }
-  }, [businessCode, organizationCode]);
+  }, [getSubscribersParams]);
 
   useEffect(() => {
     void fetchOverviewCounts();

@@ -16,16 +16,14 @@ import {
 import InputFinancingTabBar from '@/features/shared/InputFinancing/components/InputFinancingTabBar';
 import { InputFinancingProvider } from '@/features/shared/InputFinancing/config/InputFinancingContext';
 import { type InputFinancingMainTab } from '@/features/shared/InputFinancing/data/inputFinancingMockData';
+import { useInputFinancingScopedParams } from '@/features/shared/InputFinancing/hooks/useInputFinancingScopedParams';
 import {
   formatInputFinancingCurrency,
   formatInputFinancingNumber,
   formatRecoveryRate,
 } from '@/features/shared/InputFinancing/utils/inputFinancingHelpers';
-import { useAppSelector } from '@/hooks';
 import { getInputFinancingDashboard } from '@/services/organization/input-financing/inputfinancing.service';
 import type { GetInputFinancingDashboardResponse } from '@/services/organization/input-financing/inputfinancing.service.types';
-import { selectActiveOrganizationCode } from '@/states/slices/authReducer';
-import { selectBusinessCode } from '@/states/slices/businessReducer';
 
 const MAIN_TABS: { id: InputFinancingMainTab; label: string }[] = [
   { id: 'package-configuration', label: 'Package Configuration' },
@@ -46,8 +44,7 @@ const OVERVIEW_ICONS = [
  * Input Financing Control Center — overview cards and tabbed module views.
  */
 const OrganizationInputFinancingContent: React.FC = () => {
-  const businessCode = useAppSelector(selectBusinessCode);
-  const organizationCode = useAppSelector(selectActiveOrganizationCode);
+  const scopedParams = useInputFinancingScopedParams();
   const [activeTab, setActiveTab] = useState<InputFinancingMainTab>('package-configuration');
   const [dashboard, setDashboard] = useState<
     GetInputFinancingDashboardResponse['data'] | null
@@ -56,11 +53,11 @@ const OrganizationInputFinancingContent: React.FC = () => {
   const [dashboardError, setDashboardError] = useState<string | null>(null);
 
   const fetchDashboard = useCallback(async (): Promise<void> => {
-    if (!businessCode || !organizationCode) return;
+    if (!scopedParams) return;
     setDashboardLoading(true);
     setDashboardError(null);
     try {
-      const response = await getInputFinancingDashboard({ businessCode, organizationCode });
+      const response = await getInputFinancingDashboard(scopedParams);
       if (!response.succeeded) {
         setDashboardError(response.message || 'Unable to load input financing overview.');
         setDashboard(null);
@@ -74,7 +71,7 @@ const OrganizationInputFinancingContent: React.FC = () => {
     } finally {
       setDashboardLoading(false);
     }
-  }, [businessCode, organizationCode]);
+  }, [scopedParams]);
 
   useEffect(() => {
     void fetchDashboard();

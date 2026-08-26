@@ -12,6 +12,7 @@ import {
   UserMultiple02Icon,
 } from '@/components/iconSvgs';
 import { InputFinancingProvider } from '@/features/shared/InputFinancing/config/InputFinancingContext';
+import { useGetSubscribersScopedParams } from '@/features/shared/InputFinancing/hooks/useInputFinancingScopedParams';
 import { formatInputFinancingNumber } from '@/features/shared/InputFinancing/utils/inputFinancingHelpers';
 import { useAppSelector } from '@/hooks';
 import { sharedApis } from '@/services/shared';
@@ -37,6 +38,7 @@ const OVERVIEW_ICONS = [
 ];
 
 const MembershipInputFinancingContent: React.FC = () => {
+  const getSubscribersParams = useGetSubscribersScopedParams();
   const businessCode = useAppSelector(selectBusinessCode);
   const [overviewCounts, setOverviewCounts] = useState<InputFinancingDashboardData | null>(null);
   const [overviewLoading, setOverviewLoading] = useState<boolean>(false);
@@ -66,7 +68,7 @@ const MembershipInputFinancingContent: React.FC = () => {
     } finally {
       setOverviewLoading(false);
     }
-  }, [businessCode]);
+  }, [getSubscribersParams]);
 
   useEffect(() => {
     void fetchOverviewCounts();

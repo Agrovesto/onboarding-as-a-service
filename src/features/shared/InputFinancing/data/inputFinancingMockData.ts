@@ -10,6 +10,7 @@ export type SubscriberStatusTab =
   | 'pending-commitment'
   | 'input-release-request'
   | 'commitment-paid'
+  | 'pending-disbursement'
   | 'input-released'
   | 'active'
   | 'completed'
@@ -35,6 +36,8 @@ export const SUBSCRIBER_STATUS_DESCRIPTIONS: Record<SubscriberStatusTab, string>
     'These are subscribers awaiting input release approval',
   'commitment-paid':
     'These subscribers have completed their commitment payment and are awaiting input release.',
+  'pending-disbursement':
+    'Subscribers waiting for input disbursement.',
   'input-released':
     'These subscribers have received their inputs and are now in repayment phase',
   active: 'Subscribers who have received inputs and are currently repaying.',
@@ -53,14 +56,15 @@ export const AGENT_SUBSCRIBER_STATUS_DESCRIPTIONS: Record<SubscriberStatusTab, s
     'Subscribers with pending input release requests awaiting organization approval.',
   'commitment-paid':
     'Subscribers who have paid their commitment and are awaiting input release.',
-    'input-released':
+  'pending-disbursement':
+    'Subscribers waiting for input disbursement.',
+  'input-released':
     'Subscribers who have received their inputs and are now in repayment phase',
   active: 'Subscribers actively repaying their financed inputs',
   completed: 'Subscribers who have fully completed repayments and closed their packages',
   rejected: 'Subscribers whose applications were rejected by the organization.',
   defaulted: 'Subscribers who have defaulted on their repayment obligations.',
 };
-
 /** Membership POV descriptions for subscriber status sub-tabs */
 export const MEMBERSHIP_SUBSCRIBER_STATUS_DESCRIPTIONS: Record<SubscriberStatusTab, string> = {
   'pending-approval':
@@ -71,7 +75,9 @@ export const MEMBERSHIP_SUBSCRIBER_STATUS_DESCRIPTIONS: Record<SubscriberStatusT
     'Subscribers with pending input release requests awaiting organization approval.',
   'commitment-paid':
     'Subscribers who have paid their commitment and are awaiting input release.',
-    'input-released':
+  'pending-disbursement':
+    'Subscribers waiting for input disbursement.',
+  'input-released':
     'Subscribers who have received their inputs and are now in repayment phase',
   active: 'Subscribers actively repaying their financed inputs',
   completed: 'Subscribers who have fully completed repayments and closed their packages',
@@ -79,8 +85,13 @@ export const MEMBERSHIP_SUBSCRIBER_STATUS_DESCRIPTIONS: Record<SubscriberStatusT
   defaulted: 'Subscribers who have defaulted on their repayment obligations.',
 };
 
+/**
+ * Farmer POV status tabs (excludes agent-only pending-disbursement).
+ */
+export type FarmerSubscriberStatusTab = Exclude<SubscriberStatusTab, 'pending-disbursement'>;
+
 /** Farmer POV descriptions for subscriber status sub-tabs */
-export const FARMER_SUBSCRIBER_STATUS_DESCRIPTIONS: Record<SubscriberStatusTab, string> = {
+export const FARMER_SUBSCRIBER_STATUS_DESCRIPTIONS: Record<FarmerSubscriberStatusTab, string> = {
   'pending-approval':
     'Subscribers awaiting organization approval before they can start financing.',
   'pending-commitment':
@@ -89,7 +100,7 @@ export const FARMER_SUBSCRIBER_STATUS_DESCRIPTIONS: Record<SubscriberStatusTab, 
     'Subscribers with pending input release requests awaiting organization approval.',
   'commitment-paid':
     'Subscribers who have paid their commitment and are awaiting input release.',
-    'input-released':
+  'input-released':
     'Subscribers who have received their inputs and are now in repayment phase',
   active: 'Subscribers actively repaying their financed inputs',
   completed: 'Subscribers who have fully completed repayments and closed their packages',
@@ -112,6 +123,7 @@ export const AGENT_SUBSCRIBER_STATUS_TABS: SubscriberStatusTabItem[] = [
   { id: 'pending-approval', label: 'Pending Approval' },
   { id: 'pending-commitment', label: 'Pending Commitment' },
   { id: 'commitment-paid', label: 'Commitment Paid' },
+  { id: 'pending-disbursement', label: 'Pending Disbursement' },
   { id: 'input-released', label: 'Input Released' },
   { id: 'active', label: 'Active' },
   { id: 'completed', label: 'Completed' },

@@ -10,7 +10,7 @@ import {
 import {
   FARMER_SUBSCRIBER_STATUS_DESCRIPTIONS,
   FARMER_SUBSCRIBER_STATUS_TABS,
-  type SubscriberStatusTab,
+  type FarmerSubscriberStatusTab,
 } from '../data/farmerSubscriberStatusTabs';
 
 import StatusBadge from '@/components/common/StatusBadge';
@@ -92,7 +92,8 @@ const FarmerSubscribersTab: React.FC<FarmerSubscribersTabProps> = ({
   const navigate = useNavigate();
   const { getSubscriberDetailPath } = useInputFinancingContext();
 
-  const [activeStatusTab, setActiveStatusTab] = useState<SubscriberStatusTab>('pending-approval');
+  const [activeStatusTab, setActiveStatusTab] =
+    useState<FarmerSubscriberStatusTab>('pending-approval');
   const [subscribers, setSubscribers] = useState<SubscriberRow[]>([]);
   const [loading, setLoading] = useState<boolean>(false);
   const [error, setError] = useState<string | null>(null);
@@ -168,7 +169,7 @@ const FarmerSubscribersTab: React.FC<FarmerSubscribersTabProps> = ({
    *
    * @param nextTab - Status tab to activate.
    */
-  const handleStatusTabChange = (nextTab: SubscriberStatusTab): void => {
+  const handleStatusTabChange = (nextTab: FarmerSubscriberStatusTab): void => {
     setActiveStatusTab(nextTab);
     setPageNumber(1);
   };

@@ -1,4 +1,7 @@
-import { getSubscribersForInputFinancing } from '@/services/organization/input-financing/inputfinancing.service';
+import {
+  getSubscribersForInputFinancing,
+  type GetSubscribersForInputFinancingScopedParams,
+} from '@/services/organization/input-financing/inputfinancing.service';
 import { SubscriberType } from '@/utils/functions/Enums';
 
 /** Overview count metrics derived from subscriber list endpoints. */
@@ -35,23 +38,21 @@ const resolveSubscriberCount = (response: {
 };
 
 /**
- * Fetches overview subscriber counts for the agent Input Financing dashboard.
+ * Fetches overview subscriber counts for the Input Financing dashboard.
  *
  * Derives counts client-side by calling `getSubscribersForInputFinancing` in parallel
- * for each relevant viewType. Uses the same input financing endpoints as organization POV.
+ * for each relevant viewType.
  *
- * @param businessCode - Organization business code.
- * @param organizationCode - Active organization code for scoped APIs.
+ * @param scopedParams - Scoped get-subscribers params (business, org, role).
  * @returns Overview count metrics for the five dashboard cards.
  * @throws When any underlying API request fails unexpectedly.
  */
 export const fetchInputFinancingOverviewCounts = async (
-  businessCode: string,
-  organizationCode: string,
+  scopedParams: GetSubscribersForInputFinancingScopedParams,
 ): Promise<InputFinancingOverviewCounts> => {
   const responses = await Promise.all(
     OVERVIEW_VIEW_TYPES.map((viewType) =>
-      getSubscribersForInputFinancing({ businessCode, organizationCode, viewType }),
+      getSubscribersForInputFinancing({ ...scopedParams, viewType }),
     ),
   );
 

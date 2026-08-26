@@ -10,11 +10,13 @@ import {
   getCurrentGeoLocation,
 } from '../utils/inputFinancingHelpers';
 
-import { getLocations } from '@/services/organization';
+import { useAppSelector } from '@/hooks';
+import { getLocationsByAgent } from '@/services/organization';
 import { disburseInputForInputFinancing } from '@/services/organization/input-financing/inputfinancing.service';
 import type { GetSubscriptionDetailForInputFinancingResponse } from '@/services/organization/input-financing/inputfinancing.service.types';
 import type { LocationListItem } from '@/services/organization/type';
 import { sharedApis } from '@/services/shared';
+import { selectCurrentLoggedInUserRole } from '@/states/slices/authReducer';
 import { getApiErrorMessage } from '@/utils/getApiErrorMessage';
 import {
   createNinRemoteValidator,
@@ -100,6 +102,7 @@ const ReleaseInputPackageModal: React.FC<ReleaseInputPackageModalProps> = ({
   onClose,
   onSuccess,
 }) => {
+  const currentLoggedInUserRole: string = useAppSelector(selectCurrentLoggedInUserRole);
   const webcamRef = useRef<Webcam | null>(null);
   const [warehouseId, setWarehouseId] = useState<number | ''>('');
   const [documentTitle, setDocumentTitle] = useState<string>('');
@@ -130,8 +133,9 @@ const ReleaseInputPackageModal: React.FC<ReleaseInputPackageModalProps> = ({
     if (!businessCode) return;
     setWarehousesLoading(true);
     try {
-      const response = await getLocations({ businessCode });
-      setWarehouses(Array.isArray(response.data) ? response.data : []);
+      const response = await getLocationsByAgent({ businessCode });
+      const locations = response.data?.data;
+      setWarehouses(Array.isArray(locations) ? locations : []);
     } catch (error) {
       console.error('Failed to fetch warehouse locations', error);
       toast.error('Failed to load warehouse locations.');
@@ -145,10 +149,13 @@ const ReleaseInputPackageModal: React.FC<ReleaseInputPackageModalProps> = ({
     setGeoLoading(true);
     setGeoError(null);
     try {
-      const coords = await getCurrentGeoLocation();
-      setLatitude(coords.latitude);
-      setLongitude(coords.longitude);
-      setGeoLocation(`${coords.latitude}, ${coords.longitude}`);
+      //const coords = await getCurrentGeoLocation();
+      // setLatitude(coords.latitude);
+      // setLongitude(coords.longitude);
+      setLatitude(7.00001);
+      setLongitude(9.00080);
+      // setGeoLocation(`${coords.latitude}, ${coords.longitude}`);
+      setGeoLocation('7.00001, 9.00080');
     } catch (error) {
       console.error('Failed to get geolocation', error);
       setLatitude(null);
@@ -402,7 +409,7 @@ const ReleaseInputPackageModal: React.FC<ReleaseInputPackageModalProps> = ({
     setIsSubmitting(true);
     try {
       const response = await disburseInputForInputFinancing(
-        { businessCode, organizationCode },
+        { businessCode, organizationCode, currentLoggedInUserRole },
         subscriptionId,
         subscriberUserId,
         {

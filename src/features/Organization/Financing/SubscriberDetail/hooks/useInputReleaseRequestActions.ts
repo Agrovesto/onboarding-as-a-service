@@ -5,10 +5,13 @@ import { useNavigate } from 'react-router-dom';
 import type { OrganizationSubscriberDetailContext } from '../types/subscriberDetailTypes';
 
 import { useInputFinancingContext } from '@/features/shared/InputFinancing/config/InputFinancingContext';
+import { useAppSelector } from '@/hooks';
 import {
   approveInputReleaseRequestForInputFinancing,
   declineInputReleaseRequestForInputFinancing,
 } from '@/services/organization/input-financing/inputfinancing.service';
+import { selectCurrentLoggedInUserRole } from '@/states/slices/authReducer';
+import { ApprovalState } from '@/utils/functions/Enums';
 import { getApiErrorMessage } from '@/utils/getApiErrorMessage';
 
 type UseInputReleaseRequestActionsParams = Pick<
@@ -38,6 +41,7 @@ export const useInputReleaseRequestActions = (
   params: UseInputReleaseRequestActionsParams,
 ): UseInputReleaseRequestActionsResult => {
   const { businessCode, organizationCode, subscriptionId, subscriberUserId } = params;
+  const currentLoggedInUserRole: string = useAppSelector(selectCurrentLoggedInUserRole);
   const { getListPath } = useInputFinancingContext();
   const navigate = useNavigate();
 
@@ -69,9 +73,10 @@ export const useInputReleaseRequestActions = (
     setIsSubmitting(true);
     try {
       const response = await approveInputReleaseRequestForInputFinancing(
-        { businessCode, organizationCode },
+        { businessCode, organizationCode, currentLoggedInUserRole },
         subscriptionId,
         subscriberUserId,
+        ApprovalState.Approved,
       );
       if (!response.succeeded) {
         toast.error(response.message || 'Failed to approve input release request.');
@@ -89,6 +94,7 @@ export const useInputReleaseRequestActions = (
   }, [
     businessCode,
     organizationCode,
+    currentLoggedInUserRole,
     subscriptionId,
     subscriberUserId,
     isSubmitting,
@@ -103,9 +109,10 @@ export const useInputReleaseRequestActions = (
     setIsSubmitting(true);
     try {
       const response = await declineInputReleaseRequestForInputFinancing(
-        { businessCode, organizationCode },
+        { businessCode, organizationCode, currentLoggedInUserRole },
         subscriptionId,
         subscriberUserId,
+        ApprovalState.Rejected,
       );
       if (!response.succeeded) {
         toast.error(response.message || 'Failed to decline input release request.');
@@ -123,6 +130,7 @@ export const useInputReleaseRequestActions = (
   }, [
     businessCode,
     organizationCode,
+    currentLoggedInUserRole,
     subscriptionId,
     subscriberUserId,
     isSubmitting,
