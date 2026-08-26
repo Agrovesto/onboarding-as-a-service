@@ -13,9 +13,7 @@
     "preview": "vite preview",
     "lint": "eslint 'src/**/*.{ts,tsx}'",
     "lint:fix": "eslint --fix 'src/**/*.{ts,tsx}'",
-    "prepare": "husky",
-    "test": "vitest run",
-    "test:watch": "vitest"
+    "prepare": "husky"
   },
   "dependencies": {
     "@headlessui/react": "^2.2.0",
