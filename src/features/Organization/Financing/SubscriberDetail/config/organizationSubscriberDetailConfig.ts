@@ -1,7 +1,7 @@
 import type { SubscriberStatusTab } from '@/features/shared/InputFinancing/data/inputFinancingMockData';
 
 /** Tab identifiers for organization subscriber detail views. */
-export type SubscriberDetailTabId = 'financing-snapshot' | 'repayment-history';
+export type SubscriberDetailTabId = 'financing-snapshot' | 'repayment-history' | 'documents';
 
 /** Meta field keys shown in the subscriber header card. */
 export type SubscriberDetailMetaField = 'type' | 'agent' | 'location' | 'enrollmentDate' | 'package';
@@ -24,6 +24,7 @@ export type OrganizationSubscriberDetailStatusConfig = {
 export const SUBSCRIBER_DETAIL_TAB_LABELS: Record<SubscriberDetailTabId, string> = {
   'financing-snapshot': 'Financing Snapshot',
   'repayment-history': 'Repayment History',
+  documents: 'Documents',
 };
 
 /** Organization POV subscriber detail configuration keyed by status tab. */
@@ -46,7 +47,7 @@ export const ORG_SUBSCRIBER_DETAIL_CONFIG: Record<
   },
   'pending-commitment': {
     metaFields: ['type', 'agent', 'location', 'package'],
-    detailTabs: ['financing-snapshot'],
+    detailTabs: ['financing-snapshot', 'documents'],
     actions: 'pending-commitment',
   },
   'input-release-request': {
@@ -57,7 +58,7 @@ export const ORG_SUBSCRIBER_DETAIL_CONFIG: Record<
   active: {
     metaFields: ['type', 'agent', 'location', 'package'],
     detailTabs: ['financing-snapshot', 'repayment-history'],
-    actions: 'release',
+    actions: 'reminder-escalate',
   },
   completed: {
     metaFields: ['type', 'agent', 'location', 'package'],

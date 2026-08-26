@@ -105,7 +105,7 @@ const UploadCommissionLetterModal: React.FC<UploadCommissionLetterModalProps> = 
     setIsUploading(true);
     try {
       const response = await uploadCommitmentFormForInputFinancing(
-        { businessCode, organizationCode },
+        { businessCode, organizationCode, currentLoggedInUserRole: 'Membership' },
         subscriptionId,
         file,
       );

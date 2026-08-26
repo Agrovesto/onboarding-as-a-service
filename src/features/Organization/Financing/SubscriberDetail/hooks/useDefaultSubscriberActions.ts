@@ -3,7 +3,9 @@ import toast from 'react-hot-toast';
 
 import type { OrganizationSubscriberDetailContext } from '../types/subscriberDetailTypes';
 
+import { useAppSelector } from '@/hooks';
 import { sendCommitmentReminderForInputFinancing } from '@/services/organization/input-financing/inputfinancing.service';
+import { selectCurrentLoggedInUserRole } from '@/states/slices/authReducer';
 import { getApiErrorMessage } from '@/utils/getApiErrorMessage';
 
 type UseDefaultSubscriberActionsParams = Pick<
@@ -27,6 +29,7 @@ export const useDefaultSubscriberActions = (
   params: UseDefaultSubscriberActionsParams,
 ): UseDefaultSubscriberActionsResult => {
   const { businessCode, organizationCode, subscriptionId } = params;
+  const currentLoggedInUserRole: string = useAppSelector(selectCurrentLoggedInUserRole);
 
   const [isSendingReminder, setIsSendingReminder] = useState<boolean>(false);
 
@@ -44,7 +47,7 @@ export const useDefaultSubscriberActions = (
     setIsSendingReminder(true);
     try {
       const response = await sendCommitmentReminderForInputFinancing(
-        { businessCode, organizationCode },
+        { businessCode, organizationCode, currentLoggedInUserRole },
         subscriptionId,
       );
       if (!response.succeeded) {
@@ -58,7 +61,7 @@ export const useDefaultSubscriberActions = (
     } finally {
       setIsSendingReminder(false);
     }
-  }, [businessCode, organizationCode, isSendingReminder, subscriptionId]);
+  }, [businessCode, organizationCode, currentLoggedInUserRole, isSendingReminder, subscriptionId]);
 
   const handleEscalateCase = useCallback((): void => {
     toast('Escalate case is not available yet.');

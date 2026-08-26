@@ -70,8 +70,10 @@ const formatSubscriberRecoveryRate = (row: InputFinancingSubscriberListRow): str
  * - dueDate → dueDate
  * - outstanding / outstandingBalance → repaymentBalance
  * - recovery → recoveryRate, else repaid ÷ financed
- * - nextDue / nextPayment → nextDueDate / nextPayment
- * - completionDate / completedOn → completionDate / completedOn
+ * - nextDue → nextDueDate
+ * - completedOn → completedOn
+ * - approvedOn → approvedOn
+ * - duration → repaymentDuration
  * - agent → agent (fallback: createdBy)
  * - riskLevel → riskLevel
  * - recoveryMethod → repaymentMethod

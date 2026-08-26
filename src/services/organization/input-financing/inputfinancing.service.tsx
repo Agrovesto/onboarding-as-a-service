@@ -1,13 +1,23 @@
 import { ActionResponse, AddSubscriberToInputPackagePayload, ApproveSubscriberForInputFinancingPayload, ChangeAdditionalCostPayload, ChangePackageInputPayload, CreatePackagePayload, CreatePackageResponse, DisburseInputForInputFinancingPayload, GetInputFinancingDashboardResponse, GetPackagesDetailsResponse, GetPackagesResponse, GetRepaymentLedgerResponse, GetRepaymentScheduleResponse, GetSubscribersForInputFinancingResponse, GetSubscriptionDetailForInputFinancingResponse, GetSubscriptionDocumentsResponse, InitiateCommitmentPaymentPayload, RecordRepaymentPayload, ReviewSubscriptionForInputFinancingResponse, UpdatePackageFinancialPayload, UpdatePackageInstallmentDueDatePayload } from './inputfinancing.service.types';
 
 import { API } from '@/config';
-import { ExportFormat, SubscriberType } from '@/utils/functions/Enums';
+import { ApprovalState, ExportFormat, SubscriberType } from '@/utils/functions/Enums';
 
-/** Shared query params for input-financing APIs that are scoped to an organization. */
-export type InputFinancingScopedParams = {
+/**
+ * Scoped query params for organization input-financing APIs.
+ * Includes `currentLoggedInUserRole` so multi-role users avoid Agrovesto-003.
+ */
+export type GetSubscribersForInputFinancingScopedParams = {
     businessCode: string;
     organizationCode: string;
+    currentLoggedInUserRole: string;
 };
+
+/**
+ * Alias for {@link GetSubscribersForInputFinancingScopedParams}.
+ * Prefer the GetSubscribers name in new call sites.
+ */
+export type InputFinancingScopedParams = GetSubscribersForInputFinancingScopedParams;
 
 /**
  * Appends organizationCode to a query string builder when present.
@@ -21,6 +31,21 @@ const appendOrganizationCode = (
 ): void => {
     if (organizationCode) {
         searchParams.set('organizationCode', organizationCode);
+    }
+};
+
+/**
+ * Appends currentLoggedInUserRole to a query string builder when present.
+ *
+ * @param searchParams - URLSearchParams being built for the request
+ * @param currentLoggedInUserRole - Effective role of the logged-in user
+ */
+const appendCurrentLoggedInUserRole = (
+    searchParams: URLSearchParams,
+    currentLoggedInUserRole: string,
+): void => {
+    if (currentLoggedInUserRole) {
+        searchParams.set('currentLoggedInUserRole', currentLoggedInUserRole);
     }
 };
 
@@ -139,106 +164,116 @@ export const removeInputFromPackage = async (params: { businessCode: string }, p
 }
 
 // Endpoints for Subscirbers
-export const addSubscriberToInputFinancing = async (params: InputFinancingScopedParams, packageId: number, payload: AddSubscriberToInputPackagePayload) => {
+export const addSubscriberToInputFinancing = async (params: GetSubscribersForInputFinancingScopedParams, packageId: number, payload: AddSubscriberToInputPackagePayload) => {
     const searchParams = new URLSearchParams({
         businessCode: params.businessCode,
         packageId: String(packageId),
     });
     appendOrganizationCode(searchParams, params.organizationCode);
+    appendCurrentLoggedInUserRole(searchParams, params.currentLoggedInUserRole);
     const response = await API.post<ActionResponse>(`/api/v2/input-financing/add-subscriber?${searchParams.toString()}`, payload);
     return response.data;
 }
 
-export const getSubscribersForInputFinancing = async (params: InputFinancingScopedParams & { viewType: SubscriberType, pageNumber?: number, pageSize?: number, activeRole?: string }) => {
+export const getSubscribersForInputFinancing = async (params: GetSubscribersForInputFinancingScopedParams & { viewType: SubscriberType, pageNumber?: number, pageSize?: number }) => {
     const searchParams = new URLSearchParams({
         businessCode: params.businessCode,
         viewType: String(params.viewType),
     });
     appendOrganizationCode(searchParams, params.organizationCode);
+    appendCurrentLoggedInUserRole(searchParams, params.currentLoggedInUserRole);
     if (params.pageNumber != null) {
         searchParams.set('pageNumber', String(params.pageNumber));
     }
     if (params.pageSize != null) {
         searchParams.set('pageSize', String(params.pageSize));
     }
-    if (params.activeRole != null) {
-        searchParams.set('currentLoggedInUserRole', String(params.activeRole));
-    }
     const response = await API.get<GetSubscribersForInputFinancingResponse>(`/api/v2/input-financing/get-subscribers?${searchParams.toString()}`);
     return response.data;
 }
-export const getSubscriptionDetailForInputFinancing = async (params: InputFinancingScopedParams, subscriptionId: number, viewType: SubscriberType) => {
+export const getSubscriptionDetailForInputFinancing = async (
+    params: GetSubscribersForInputFinancingScopedParams,
+    subscriptionId: number,
+    viewType: SubscriberType,
+) => {
     const searchParams = new URLSearchParams({
         businessCode: params.businessCode,
         subscriptionId: String(subscriptionId),
         viewType: String(viewType),
     });
     appendOrganizationCode(searchParams, params.organizationCode);
+    appendCurrentLoggedInUserRole(searchParams, params.currentLoggedInUserRole);
     const response = await API.get<GetSubscriptionDetailForInputFinancingResponse>(`/api/v2/input-financing/subscription-detail?${searchParams.toString()}`);
     return response.data;
 }
 
-export const reviewSubscriptionForInputFinancing = async (params: InputFinancingScopedParams, subscriptionId: number) => {
+export const reviewSubscriptionForInputFinancing = async (params: GetSubscribersForInputFinancingScopedParams, subscriptionId: number) => {
     const searchParams = new URLSearchParams({
         businessCode: params.businessCode,
         subscriptionId: String(subscriptionId),
     });
     appendOrganizationCode(searchParams, params.organizationCode);
+    appendCurrentLoggedInUserRole(searchParams, params.currentLoggedInUserRole);
     const response = await API.get<ReviewSubscriptionForInputFinancingResponse>(`/api/v2/input-financing/review-subscription?${searchParams.toString()}`);
     return response.data;
 }
 
-export const approveSubscriberForInputFinancing = async (params: InputFinancingScopedParams, subscriptionId: number, subscriberUserId: string, payload: ApproveSubscriberForInputFinancingPayload) => {
+export const approveSubscriberForInputFinancing = async (params: GetSubscribersForInputFinancingScopedParams, subscriptionId: number, subscriberUserId: string, payload: ApproveSubscriberForInputFinancingPayload) => {
     const searchParams = new URLSearchParams({
         businessCode: params.businessCode,
         subscriptionId: String(subscriptionId),
         subscriberUserId,
     });
     appendOrganizationCode(searchParams, params.organizationCode);
+    appendCurrentLoggedInUserRole(searchParams, params.currentLoggedInUserRole);
     const response = await API.post<ActionResponse>(`/api/v2/input-financing/approve-subscriber?${searchParams.toString()}`, payload);
     return response.data;
 }
 
-export const exportSubscribersForInputFinancing = async (params: InputFinancingScopedParams, viewType: SubscriberType, format: ExportFormat) => {
+export const exportSubscribersForInputFinancing = async (params: GetSubscribersForInputFinancingScopedParams, viewType: SubscriberType, format: ExportFormat) => {
     const searchParams = new URLSearchParams({
         businessCode: params.businessCode,
         viewType: String(viewType),
         format: String(format),
     });
     appendOrganizationCode(searchParams, params.organizationCode);
+    appendCurrentLoggedInUserRole(searchParams, params.currentLoggedInUserRole);
     const response = await API.get<Blob>(`/api/v2/input-financing/export-subscription?${searchParams.toString()}`, {
         responseType: 'blob',
     });
     return response;
 }
-export const sendCommitmentReminderForInputFinancing = async (params: InputFinancingScopedParams, subscriptionId: number) => {
+export const sendCommitmentReminderForInputFinancing = async (params: GetSubscribersForInputFinancingScopedParams, subscriptionId: number) => {
     const searchParams = new URLSearchParams({
         businessCode: params.businessCode,
         subscriptionId: String(subscriptionId),
     });
     appendOrganizationCode(searchParams, params.organizationCode);
+    appendCurrentLoggedInUserRole(searchParams, params.currentLoggedInUserRole);
     const response = await API.post<ActionResponse>(`/api/v2/input-financing/subscription/commitment-reminder?${searchParams.toString()}`);
     return response.data;
 }
 
-export const downloadCommitmentLetterForInputFinancing = async (params: InputFinancingScopedParams, subscriptionId: number) => {
+export const downloadCommitmentLetterForInputFinancing = async (params: GetSubscribersForInputFinancingScopedParams, subscriptionId: number) => {
     const searchParams = new URLSearchParams({
         businessCode: params.businessCode,
         subscriptionId: String(subscriptionId),
     });
     appendOrganizationCode(searchParams, params.organizationCode);
+    appendCurrentLoggedInUserRole(searchParams, params.currentLoggedInUserRole);
     const response = await API.get<Blob>(`/api/v2/input-financing/subscription/commitment-letter?${searchParams.toString()}`, {
         responseType: 'blob',
     });
     return response;
 }
 
-export const downloadCommissionLetterForInputFinancing = async (params: InputFinancingScopedParams, subscriptionId: number) => {
+export const downloadCommissionLetterForInputFinancing = async (params: GetSubscribersForInputFinancingScopedParams, subscriptionId: number) => {
     const searchParams = new URLSearchParams({
         businessCode: params.businessCode,
         subscriptionId: String(subscriptionId),
     });
     appendOrganizationCode(searchParams, params.organizationCode);
+    appendCurrentLoggedInUserRole(searchParams, params.currentLoggedInUserRole);
     const response = await API.get<Blob>(`/api/v2/input-financing/subscription/commission-letter?${searchParams.toString()}`, {
         responseType: 'blob',
     });
@@ -253,7 +288,7 @@ export const downloadCommissionLetterForInputFinancing = async (params: InputFin
  * @returns Full axios blob response for client-side download.
  */
 export const downloadCommitmentPaymentReceiptForInputFinancing = async (
-    params: InputFinancingScopedParams,
+    params: GetSubscribersForInputFinancingScopedParams,
     subscriptionId: number,
 ) => {
     const searchParams = new URLSearchParams({
@@ -261,6 +296,7 @@ export const downloadCommitmentPaymentReceiptForInputFinancing = async (
         subscriptionId: String(subscriptionId),
     });
     appendOrganizationCode(searchParams, params.organizationCode);
+    appendCurrentLoggedInUserRole(searchParams, params.currentLoggedInUserRole);
     const response = await API.get<Blob>(
         `/api/v2/input-financing/subscription/commitment/payment-receipt?${searchParams.toString()}`,
         {
@@ -278,7 +314,7 @@ export const downloadCommitmentPaymentReceiptForInputFinancing = async (
  * @returns Document metadata list.
  */
 export const getSubscriptionDocumentsForInputFinancing = async (
-    params: InputFinancingScopedParams,
+    params: GetSubscribersForInputFinancingScopedParams,
     subscriptionId: number,
 ) => {
     const searchParams = new URLSearchParams({
@@ -286,6 +322,7 @@ export const getSubscriptionDocumentsForInputFinancing = async (
         subscriptionId: String(subscriptionId),
     });
     appendOrganizationCode(searchParams, params.organizationCode);
+    appendCurrentLoggedInUserRole(searchParams, params.currentLoggedInUserRole);
     const response = await API.get<GetSubscriptionDocumentsResponse>(
         `/api/v2/input-financing/subscription/documents?${searchParams.toString()}`,
     );
@@ -302,7 +339,7 @@ export const getSubscriptionDocumentsForInputFinancing = async (
  * @returns Action response indicating success or failure.
  */
 export const uploadCommitmentFormForInputFinancing = async (
-    params: InputFinancingScopedParams,
+    params: GetSubscribersForInputFinancingScopedParams,
     subscriptionId: number,
     file: File,
 ): Promise<ActionResponse> => {
@@ -314,7 +351,7 @@ export const uploadCommitmentFormForInputFinancing = async (
         subscriptionId: String(subscriptionId),
     });
     appendOrganizationCode(searchParams, params.organizationCode);
-
+    appendCurrentLoggedInUserRole(searchParams, params.currentLoggedInUserRole);
     const response = await API.post<ActionResponse>(
         `/api/v2/input-financing/subscription/upload-commitment-form?${searchParams.toString()}`,
         formData,
@@ -327,14 +364,24 @@ export const uploadCommitmentFormForInputFinancing = async (
     return response.data;
 };
 
-export const getInputFinancingDashboard = async (params: InputFinancingScopedParams) => {
+export const getInputFinancingDashboard = async (params: GetSubscribersForInputFinancingScopedParams) => {
     const searchParams = new URLSearchParams({ businessCode: params.businessCode });
     appendOrganizationCode(searchParams, params.organizationCode);
+    appendCurrentLoggedInUserRole(searchParams, params.currentLoggedInUserRole);
     const response = await API.get<GetInputFinancingDashboardResponse>(`/api/v2/input-financing/dashboard?${searchParams.toString()}`);
     return response.data;
 }
 
-export const initiateCommitmentPaymentForInputFinancing = async (params: InputFinancingScopedParams, subscriptionId: number, subscriberUserId: string, payload: InitiateCommitmentPaymentPayload) => {
+/**
+ * Initiates a commitment payment for a pending-commitment subscription.
+ *
+ * @param params - Request params including businessCode and organizationCode.
+ * @param subscriptionId - Target subscription id.
+ * @param subscriberUserId - Subscriber user identifier.
+ * @param payload - Amount, wallet provider, and paid-from account.
+ * @returns Action response from the initiate-payment endpoint.
+ */
+export const initiateCommitmentPaymentForInputFinancing = async (params: GetSubscribersForInputFinancingScopedParams, subscriptionId: number, subscriberUserId: string, payload: InitiateCommitmentPaymentPayload) => {
     const env = import.meta.env.VITE_DEMO as string;
     const searchParams = new URLSearchParams({
         businessCode: params.businessCode,
@@ -343,6 +390,7 @@ export const initiateCommitmentPaymentForInputFinancing = async (params: InputFi
         subscriberUserId,
     });
     appendOrganizationCode(searchParams, params.organizationCode);
+    appendCurrentLoggedInUserRole(searchParams, params.currentLoggedInUserRole);
     const response = await API.post<ActionResponse>(`/api/v2/input-financing/subscription/commitment/initiate-payment?${searchParams.toString()}`, payload);
     return response.data;
 }
@@ -357,7 +405,7 @@ export const initiateCommitmentPaymentForInputFinancing = async (params: InputFi
  * @returns Action response from the release-input endpoint.
  */
 export const releaseInputForInputFinancing = async (
-    params: InputFinancingScopedParams,
+    params: GetSubscribersForInputFinancingScopedParams,
     subscriptionId: number,
     subscriberUserId: string,
 ): Promise<ActionResponse> => {
@@ -367,6 +415,7 @@ export const releaseInputForInputFinancing = async (
         subscriberUserId,
     });
     appendOrganizationCode(searchParams, params.organizationCode);
+    appendCurrentLoggedInUserRole(searchParams, params.currentLoggedInUserRole);
     const response = await API.post<ActionResponse>(
         `/api/v2/input-financing/release-input?${searchParams.toString()}`,
     );
@@ -383,7 +432,7 @@ export const releaseInputForInputFinancing = async (
  * @returns Action response from the request-release-input endpoint.
  */
 export const requestReleaseInputForInputFinancing = async (
-    params: InputFinancingScopedParams,
+    params: GetSubscribersForInputFinancingScopedParams,
     subscriptionId: number,
     subscriberUserId: string,
 ): Promise<ActionResponse> => {
@@ -393,6 +442,7 @@ export const requestReleaseInputForInputFinancing = async (
         subscriberUserId,
     });
     appendOrganizationCode(searchParams, params.organizationCode);
+    appendCurrentLoggedInUserRole(searchParams, params.currentLoggedInUserRole);
     const response = await API.put<ActionResponse>(
         `/api/v2/input-financing/request-release-input?${searchParams.toString()}`,
     );
@@ -401,52 +451,58 @@ export const requestReleaseInputForInputFinancing = async (
 
 /**
  * Approves a pending input release request (organization POV).
- * Temporary stub — update path when backend finalizes the endpoint.
  *
- * @param params - Request params including businessCode and organizationCode.
+ * @param params - Scoped params including businessCode, organizationCode, and role.
  * @param subscriptionId - Target subscription id.
  * @param subscriberUserId - Subscriber user identifier.
- * @returns Action response from the approve-release-input endpoint.
+ * @param approvalState - Backend ApprovalState query value (Approved = 1).
+ * @returns Action response from the approve-input-release endpoint.
  */
 export const approveInputReleaseRequestForInputFinancing = async (
-    params: InputFinancingScopedParams,
+    params: GetSubscribersForInputFinancingScopedParams,
     subscriptionId: number,
     subscriberUserId: string,
+    approvalState: ApprovalState,
 ): Promise<ActionResponse> => {
     const searchParams = new URLSearchParams({
         businessCode: params.businessCode,
         subscriptionId: String(subscriptionId),
         subscriberUserId,
+        approvalState: String(approvalState),
     });
     appendOrganizationCode(searchParams, params.organizationCode);
+    appendCurrentLoggedInUserRole(searchParams, params.currentLoggedInUserRole);
     const response = await API.post<ActionResponse>(
-        `/api/v2/input-financing/approve-release-input?${searchParams.toString()}`,
+        `/api/v2/input-financing/approve-input-release?${searchParams.toString()}`,
     );
     return response.data;
 };
 
 /**
  * Declines a pending input release request (organization POV).
- * Temporary stub — update path when backend finalizes the endpoint.
  *
- * @param params - Request params including businessCode and organizationCode.
+ * @param params - Scoped params including businessCode, organizationCode, and role.
  * @param subscriptionId - Target subscription id.
  * @param subscriberUserId - Subscriber user identifier.
- * @returns Action response from the decline-release-input endpoint.
+ * @param approvalState - Backend ApprovalState query value (Rejected = 2).
+ * @returns Action response from the decline-input-release endpoint.
  */
 export const declineInputReleaseRequestForInputFinancing = async (
-    params: InputFinancingScopedParams,
+    params: GetSubscribersForInputFinancingScopedParams,
     subscriptionId: number,
     subscriberUserId: string,
+    approvalState: ApprovalState,
 ): Promise<ActionResponse> => {
     const searchParams = new URLSearchParams({
         businessCode: params.businessCode,
         subscriptionId: String(subscriptionId),
         subscriberUserId,
+        approvalState: String(approvalState),
     });
     appendOrganizationCode(searchParams, params.organizationCode);
+    appendCurrentLoggedInUserRole(searchParams, params.currentLoggedInUserRole);
     const response = await API.post<ActionResponse>(
-        `/api/v2/input-financing/decline-release-input?${searchParams.toString()}`,
+        `/api/v2/input-financing/decline-input-release?${searchParams.toString()}`,
     );
     return response.data;
 };
@@ -456,7 +512,7 @@ export const declineInputReleaseRequestForInputFinancing = async (
  * Sends multipart form-data with warehouse, NIN, face image, and geo coordinates.
  */
 export const disburseInputForInputFinancing = async (
-    params: InputFinancingScopedParams,
+    params: GetSubscribersForInputFinancingScopedParams,
     subscriptionId: number,
     subscriberUserId: string,
     payload: DisburseInputForInputFinancingPayload,
@@ -474,7 +530,7 @@ export const disburseInputForInputFinancing = async (
         subscriberUserId,
     });
     appendOrganizationCode(searchParams, params.organizationCode);
-
+    appendCurrentLoggedInUserRole(searchParams, params.currentLoggedInUserRole);
     const response = await API.post<ActionResponse>(
         `/api/v2/input-financing/disburse-input?${searchParams.toString()}`,
         formData,
@@ -497,7 +553,7 @@ export const disburseInputForInputFinancing = async (
  * @returns Paginated ledger entries.
  */
 export const getRepaymentLedgerForInputFinancing = async (
-    params: InputFinancingScopedParams & { pageNumber?: number; pageSize?: number },
+    params: GetSubscribersForInputFinancingScopedParams & { pageNumber?: number; pageSize?: number },
     subscriptionId: number,
 ) => {
     const searchParams = new URLSearchParams({
@@ -505,6 +561,7 @@ export const getRepaymentLedgerForInputFinancing = async (
         subscriptionId: String(subscriptionId),
     });
     appendOrganizationCode(searchParams, params.organizationCode);
+    appendCurrentLoggedInUserRole(searchParams, params.currentLoggedInUserRole);
     if (params.pageNumber != null) {
         searchParams.set('pageNumber', String(params.pageNumber));
     }
@@ -525,7 +582,7 @@ export const getRepaymentLedgerForInputFinancing = async (
  * @returns Paginated installment schedule rows.
  */
 export const getRepaymentScheduleForInputFinancing = async (
-    params: InputFinancingScopedParams,
+    params: GetSubscribersForInputFinancingScopedParams,
     subscriptionId: number,
 ) => {
     const searchParams = new URLSearchParams({
@@ -533,6 +590,7 @@ export const getRepaymentScheduleForInputFinancing = async (
         subscriptionId: String(subscriptionId),
     });
     appendOrganizationCode(searchParams, params.organizationCode);
+    appendCurrentLoggedInUserRole(searchParams, params.currentLoggedInUserRole);
     const response = await API.get<GetRepaymentScheduleResponse>(
         `/api/v2/input-financing/subscription/repayment-schedule?${searchParams.toString()}`,
     );
@@ -547,7 +605,7 @@ export const getRepaymentScheduleForInputFinancing = async (
  * @returns Action response indicating success or failure.
  */
 export const sendRepaymentReminderForInputFinancing = async (
-    params: InputFinancingScopedParams,
+    params: GetSubscribersForInputFinancingScopedParams,
     subscriptionId: number,
 ) => {
     const searchParams = new URLSearchParams({
@@ -555,6 +613,7 @@ export const sendRepaymentReminderForInputFinancing = async (
         subscriptionId: String(subscriptionId),
     });
     appendOrganizationCode(searchParams, params.organizationCode);
+    appendCurrentLoggedInUserRole(searchParams, params.currentLoggedInUserRole);
     const response = await API.post<ActionResponse>(
         `/api/v2/input-financing/subscription/repayment-reminder?${searchParams.toString()}`,
     );
@@ -567,14 +626,16 @@ export const sendRepaymentReminderForInputFinancing = async (
  * @param params - Request params including businessCode and organizationCode.
  * @param subscriptionId - Target subscription id.
  * @param subscriberUserId - Subscriber user id.
- * @param payload - Amount, payment channel, and wallet provider.
+ * @param payload - Amount, payment channel, and optional produce/cash fields.
+ * @param produceImage - Optional produce photo; when provided, request is sent as multipart FormData.
  * @returns Action response indicating success or failure.
  */
 export const recordRepaymentForInputFinancing = async (
-    params: InputFinancingScopedParams,
+    params: GetSubscribersForInputFinancingScopedParams,
     subscriptionId: number,
     subscriberUserId: string,
     payload: RecordRepaymentPayload,
+    produceImage?: File | null,
 ) => {
     const env = import.meta.env.VITE_DEMO as string;
     const searchParams = new URLSearchParams({
@@ -584,10 +645,31 @@ export const recordRepaymentForInputFinancing = async (
         subscriptionId: String(subscriptionId),
     });
     appendOrganizationCode(searchParams, params.organizationCode);
-    const response = await API.post<ActionResponse>(
-        `/api/v2/input-financing/subscription/record-repayment?${searchParams.toString()}`,
-        payload,
-    );
+    appendCurrentLoggedInUserRole(searchParams, params.currentLoggedInUserRole);
+    const url = `/api/v2/input-financing/subscription/record-repayment?${searchParams.toString()}`;
+
+    if (produceImage) {
+        const formData = new FormData();
+        formData.append('amount', String(payload.amount));
+        formData.append('paymentChannel', String(payload.paymentChannel));
+        if (payload.walletProviderId != null) {
+            formData.append('walletProviderId', String(payload.walletProviderId));
+        }
+        if (payload.reference) {
+            formData.append('reference', payload.reference);
+        }
+        if (payload.date) {
+            formData.append('date', payload.date);
+        }
+        if (payload.produceDetails) {
+            formData.append('produceDetails', JSON.stringify(payload.produceDetails));
+        }
+        formData.append('produceImage', produceImage);
+        const response = await API.post<ActionResponse>(url, formData);
+        return response.data;
+    }
+
+    const response = await API.post<ActionResponse>(url, payload);
     return response.data;
 };
 

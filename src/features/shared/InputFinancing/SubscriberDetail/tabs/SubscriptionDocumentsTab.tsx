@@ -2,11 +2,13 @@ import { Loader2 } from 'lucide-react';
 import React, { useCallback, useEffect, useState } from 'react';
 
 import { File_Icon } from '@/assets/images';
+import { useAppSelector } from '@/hooks';
 import { getSubscriptionDocumentsForInputFinancing } from '@/services/organization/input-financing/inputfinancing.service';
 import type { SubscriptionDocumentItem } from '@/services/organization/input-financing/inputfinancing.service.types';
+import { selectCurrentLoggedInUserRole } from '@/states/slices/authReducer';
 import { getApiErrorMessage } from '@/utils/getApiErrorMessage';
 
-export interface AgentSubscriptionDocumentsTabProps {
+export interface SubscriptionDocumentsTabProps {
   /** Organization business code for the documents request. */
   businessCode: string;
   /** Active organization code for scoped APIs. */
@@ -34,14 +36,15 @@ const formatDocumentFileSize = (fileSize: number | string | null | undefined): s
 };
 
 /**
- * Agent POV uploaded-documents section for pending/paid commitment.
+ * Uploaded-documents section for pending/paid commitment subscriber detail.
  * Matches Figma: header card with horizontal file chips (no table, no View action).
  */
-const AgentSubscriptionDocumentsTab: React.FC<AgentSubscriptionDocumentsTabProps> = ({
+const SubscriptionDocumentsTab: React.FC<SubscriptionDocumentsTabProps> = ({
   businessCode,
   organizationCode,
   subscriptionId,
 }) => {
+  const currentLoggedInUserRole: string = useAppSelector(selectCurrentLoggedInUserRole);
   const [documents, setDocuments] = useState<SubscriptionDocumentItem[]>([]);
   const [loading, setLoading] = useState<boolean>(true);
   const [error, setError] = useState<string | null>(null);
@@ -63,7 +66,7 @@ const AgentSubscriptionDocumentsTab: React.FC<AgentSubscriptionDocumentsTabProps
     setError(null);
     try {
       const response = await getSubscriptionDocumentsForInputFinancing(
-        { businessCode, organizationCode },
+        { businessCode, organizationCode, currentLoggedInUserRole },
         subscriptionId,
       );
       if (!response.succeeded) {
@@ -78,7 +81,7 @@ const AgentSubscriptionDocumentsTab: React.FC<AgentSubscriptionDocumentsTabProps
     } finally {
       setLoading(false);
     }
-  }, [businessCode, organizationCode, subscriptionId]);
+  }, [businessCode, organizationCode, currentLoggedInUserRole, subscriptionId]);
 
   useEffect(() => {
     void loadDocuments();
@@ -145,4 +148,4 @@ const AgentSubscriptionDocumentsTab: React.FC<AgentSubscriptionDocumentsTabProps
   );
 };
 
-export default AgentSubscriptionDocumentsTab;
+export default SubscriptionDocumentsTab;

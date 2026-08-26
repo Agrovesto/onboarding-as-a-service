@@ -113,7 +113,6 @@ const FinancialStructureTab: React.FC<FinancialStructureTabProps> = ({
             label="Commitment (Equity)"
             value={formatEquityPercent(
               financialStructure.commitmentValue,
-              financialStructure.totalFinancingValue,
               financialStructure.commitmentPercentage,
             )}
           />

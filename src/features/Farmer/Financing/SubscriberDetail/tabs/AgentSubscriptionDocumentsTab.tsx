@@ -63,7 +63,7 @@ const AgentSubscriptionDocumentsTab: React.FC<AgentSubscriptionDocumentsTabProps
     setError(null);
     try {
       const response = await getSubscriptionDocumentsForInputFinancing(
-        { businessCode, organizationCode },
+        { businessCode, organizationCode, currentLoggedInUserRole: 'Farmer' },
         subscriptionId,
       );
       if (!response.succeeded) {

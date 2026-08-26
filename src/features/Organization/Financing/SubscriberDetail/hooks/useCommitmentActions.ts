@@ -3,7 +3,9 @@ import toast from 'react-hot-toast';
 
 import type { OrganizationSubscriberDetailContext } from '../types/subscriberDetailTypes';
 
+import { useAppSelector } from '@/hooks';
 import { sendCommitmentReminderForInputFinancing } from '@/services/organization/input-financing/inputfinancing.service';
+import { selectCurrentLoggedInUserRole } from '@/states/slices/authReducer';
 import { getApiErrorMessage } from '@/utils/getApiErrorMessage';
 
 type UseCommitmentActionsParams = Pick<
@@ -26,6 +28,7 @@ export const useCommitmentActions = (
   params: UseCommitmentActionsParams,
 ): UseCommitmentActionsResult => {
   const { businessCode, organizationCode, subscriptionId } = params;
+  const currentLoggedInUserRole: string = useAppSelector(selectCurrentLoggedInUserRole);
 
   const [isSendingReminder, setIsSendingReminder] = useState<boolean>(false);
 
@@ -43,7 +46,7 @@ export const useCommitmentActions = (
     setIsSendingReminder(true);
     try {
       const response = await sendCommitmentReminderForInputFinancing(
-        { businessCode, organizationCode },
+        { businessCode, organizationCode, currentLoggedInUserRole },
         subscriptionId,
       );
       if (!response.succeeded) {
@@ -57,7 +60,7 @@ export const useCommitmentActions = (
     } finally {
       setIsSendingReminder(false);
     }
-  }, [businessCode, organizationCode, isSendingReminder, subscriptionId]);
+  }, [businessCode, organizationCode, currentLoggedInUserRole, isSendingReminder, subscriptionId]);
 
   return {
     isSendingReminder,

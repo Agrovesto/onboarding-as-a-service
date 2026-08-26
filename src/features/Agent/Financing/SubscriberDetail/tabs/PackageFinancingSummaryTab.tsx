@@ -68,7 +68,7 @@ const PackageFinancingSummaryTab: React.FC<PackageFinancingSummaryTabProps> = ({
           />
           <SummaryField
             label="Commitment (Equity)"
-            value={formatEquityPercent(pkg.commitmentValue, pkg.totalValue)}
+            value={formatEquityPercent(pkg.commitmentValue)}
           />
           {commitmentDetails != null ? (
             <>

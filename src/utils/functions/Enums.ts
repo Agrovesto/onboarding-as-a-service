@@ -202,6 +202,12 @@ export enum UserType {
     OTHER = 5
   }
 
+  /** Backend ApprovalState for approve/reject flows (subscriber review, input release). */
+  export enum ApprovalState {
+    Approved = 1,
+    Rejected = 2,
+  }
+
 
     //"commitmentValue": 10,
   // If CommitmentType = PercentageOfTotalValue:

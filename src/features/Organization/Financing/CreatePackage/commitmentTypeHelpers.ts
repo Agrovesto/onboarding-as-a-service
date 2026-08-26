@@ -7,8 +7,11 @@ import { CommitmentType } from '@/utils/functions/Enums';
 /**
  * API commitment type codes:
  * 1 = StaticFee (fixed amount)
- * 2 = PercentageOfTotalValue (e.g. 0.1 = 10%)
+ * 2 = PercentageOfTotalValue (e.g. 5 = 5%; backend applies percentage math)
  * 3 = Custom
+ *
+ * Commitment values are sent as entered. Do not divide percentages by 100 —
+ * the backend handles manipulation from commitmentType.
  */
 const VALID_COMMITMENT_TYPES = new Set<number>([
   CommitmentType.STATIC_FEE,
@@ -43,33 +46,27 @@ export function resolveCommitmentTypeForApi(
 }
 
 /**
- * Converts a UI commitment value to the API format for the selected commitment type.
+ * Parses a UI commitment value for the API without type-based scaling.
+ * Percentage and static amounts are sent as entered; the backend interprets
+ * them from commitmentType.
  *
- * @param commitmentType - CommitmentType enum value (1, 2, or 3)
+ * @param _commitmentType - CommitmentType enum value (unused; kept for call-site clarity)
  * @param rawValue - User-entered commitment value
- * @returns API-ready commitment value
+ * @returns Parsed numeric commitment value as entered
  */
-export function mapCommitmentValueToApi(commitmentType: CommitmentType, rawValue: string): number {
-  const parsed = parsePackageNumericValue(rawValue);
-  if (commitmentType === CommitmentType.PERCENTAGE_OF_TOTAL_VALUE) {
-    return parsed / 100;
-  }
-  return parsed;
+export function mapCommitmentValueToApi(_commitmentType: CommitmentType, rawValue: string): number {
+  return parsePackageNumericValue(rawValue);
 }
 
 /**
- * Converts an API commitment value into the form display string for the selected type.
+ * Converts an API commitment value into the form display string as returned.
+ * No percentage scaling — backend already stores display-ready values.
  *
- * @param commitmentType - CommitmentType enum value (1, 2, or 3)
+ * @param _commitmentType - CommitmentType enum value (unused; kept for call-site clarity)
  * @param apiValue - Commitment value returned by the package detail API
- * @returns String suitable for form inputs (percent as 0–100 for type 2)
+ * @returns String suitable for form inputs
  */
-export function mapCommitmentValueFromApi(commitmentType: CommitmentType, apiValue: number): string {
-  if (commitmentType === CommitmentType.PERCENTAGE_OF_TOTAL_VALUE) {
-    if (apiValue > 0 && apiValue <= 1) {
-      return String(Math.round(apiValue * 100));
-    }
-  }
+export function mapCommitmentValueFromApi(_commitmentType: CommitmentType, apiValue: number): string {
   return String(apiValue);
 }
 

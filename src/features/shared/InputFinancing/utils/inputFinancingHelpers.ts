@@ -4,7 +4,7 @@ import type { SubscriberStatusTab } from '../data/inputFinancingMockData';
 
 import type { StatusBadgeTone } from '@/components/common/StatusBadge';
 import { AppTableExportOption } from '@/components/ui/AppTable';
-import { ExportFormat, SubscriberType } from '@/utils/functions/Enums';
+import { ApprovalState, ExportFormat, SubscriberType } from '@/utils/functions/Enums';
 
 /** Maps UI subscriber sub-tab ids to API viewType enum values */
 export const SUBSCRIBER_STATUS_TO_VIEW_TYPE: Record<SubscriberStatusTab, SubscriberType> = {
@@ -12,6 +12,7 @@ export const SUBSCRIBER_STATUS_TO_VIEW_TYPE: Record<SubscriberStatusTab, Subscri
   'pending-commitment': SubscriberType.PENDING_COMMITMENT,
   'input-release-request': SubscriberType.INPUT_RELEASE_REQUEST,
   'commitment-paid': SubscriberType.COMMITMENT_PAID,
+  'pending-disbursement': SubscriberType.PENDING_DISBURSEMENT,
   'input-released': SubscriberType.INPUT_RELEASED,
   active: SubscriberType.ACTIVE,
   completed: SubscriberType.COMPLETED,
@@ -25,6 +26,7 @@ export const SUBSCRIBER_STATUS_LABELS: Record<SubscriberStatusTab, string> = {
   'pending-commitment': 'Pending Commitment',
   'input-release-request': 'Input Release Requests',
   'commitment-paid': 'Commitment Paid',
+  'pending-disbursement': 'Pending Disbursement',
   'input-released': 'Input Released',
   active: 'Active',
   completed: 'Completed',
@@ -241,40 +243,93 @@ export const EXPORT_FORMAT_OPTIONS_V2: AppTableExportOption[] = [
 ];
 
 /**
- * Formats commitment equity as currency with percentage.
+ * Formats commitment equity as Naira with optional percentage from the API.
  *
- * Prefers `commitmentPercentage` from the API when provided (decimal, e.g. 0.09 = 9%).
- * Falls back to deriving the percentage from amount ÷ total value.
+ * Uses `commitmentPercentage` as returned by the backend (already in percent, e.g. 5 = 5%).
+ * Does not derive a percentage from amount ÷ total — backend is the source of truth.
  *
- * @param commitmentValue - Equity commitment amount from API
- * @param totalValue - Total package/financing value (fallback for percentage)
- * @param commitmentPercentage - Optional API decimal percentage (e.g. 0.09 = 9%)
- * @returns Formatted string e.g. "₦1.26 (9%)"
+ * @param commitmentValue - Equity commitment amount in Naira from API
+ * @param commitmentPercentage - Optional API percentage (e.g. 5.00 = 5%)
+ * @returns Formatted string e.g. "₦30 (5%)" or "₦30" when percentage is absent
  */
 export const formatEquityPercent = (
   commitmentValue: number,
-  totalValue: number,
   commitmentPercentage?: number,
 ): string => {
   const currency = formatInputFinancingCurrency(commitmentValue);
   if (commitmentPercentage != null && Number.isFinite(commitmentPercentage)) {
-    const percent = Math.round(commitmentPercentage * 100);
+    const percent = Math.round(commitmentPercentage);
     return `${currency} (${percent}%)`;
   }
-  if (totalValue <= 0) {
-    return currency;
-  }
-  const percent = Math.round((commitmentValue / totalValue) * 100);
-  return `${currency} (${percent}%)`;
+  return currency;
 };
 
-/** Default payment channel when collecting commitment via wallet provider. */
-export const DEFAULT_COMMITMENT_PAYMENT_CHANNEL = 1;
+/**
+ * Normalizes repayment schedule installment status for comparisons and display.
+ *
+ * Backend may return a string label (e.g. "Paid") or a numeric status code.
+ *
+ * @param status - Raw status from the repayment schedule API
+ * @returns Trimmed lowercase string, or empty string when status is absent
+ */
+export const normalizeRepaymentScheduleStatus = (
+  status: string | number | null | undefined,
+): string => {
+  if (status == null) {
+    return '';
+  }
+  return String(status).trim().toLowerCase();
+};
 
-export const SUBSCRIPTION_APPROVAL_STATE = {
-  APPROVED: 1,
-  REJECTED: 2,
+/**
+ * Derives a human-readable installment status from schedule amounts.
+ * Prefer amounts over numeric status codes, which are not documented as labels.
+ *
+ * @param item - Schedule row with payment amount fields
+ * @returns Paid, Partial, or Pending
+ */
+export const resolveRepaymentScheduleStatusLabel = (item: {
+  outstandingAmount: number;
+  amountPaid: number;
+}): string => {
+  if (item.outstandingAmount <= 0) {
+    return 'Paid';
+  }
+  if (item.amountPaid > 0) {
+    return 'Partial';
+  }
+  return 'Pending';
+};
+
+/**
+ * Backend `PaidFromAccount` values for commitment payment (`paidFromAccount` payload field).
+ * Subscriber = 1, CurrentUser = 2.
+ */
+export const COMMITMENT_PAID_FROM_ACCOUNT = {
+  SUBSCRIBER: 1,
+  CURRENT_USER: 2,
 } as const;
+
+export type CommitmentPaidFromAccount =
+  (typeof COMMITMENT_PAID_FROM_ACCOUNT)[keyof typeof COMMITMENT_PAID_FROM_ACCOUNT];
+
+/** Pay-from options shown in the commitment payment drawer. */
+export const COMMITMENT_PAY_FROM_OPTIONS: {
+  value: CommitmentPaidFromAccount;
+  label: string;
+  description: string;
+}[] = [
+  {
+    value: COMMITMENT_PAID_FROM_ACCOUNT.SUBSCRIBER,
+    label: 'Subscriber',
+    description: "Deduct the payment from the subscriber's wallet.",
+  },
+  {
+    value: COMMITMENT_PAID_FROM_ACCOUNT.CURRENT_USER,
+    label: 'Current User',
+    description: "Deduct the payment from the current user's wallet.",
+  },
+];
 
 /**
  * Parses a user-entered currency amount string into a number.
@@ -287,6 +342,12 @@ export const parseCommitmentAmountInput = (value: string): number => {
   if (normalized === '') return Number.NaN;
   return Number(normalized);
 };
+
+/** Maps UI labels to backend {@link ApprovalState} for subscription review. */
+export const SUBSCRIPTION_APPROVAL_STATE = {
+  APPROVED: ApprovalState.Approved,
+  REJECTED: ApprovalState.Rejected,
+} as const;
 
 /** Geo coordinates captured at input release time. */
 export interface ReleaseGeoLocation {

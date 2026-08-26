@@ -19,6 +19,7 @@ import AddSubscriberDrawer from '@/features/shared/InputFinancing/components/Add
 import InputFinancingTabBar from '@/features/shared/InputFinancing/components/InputFinancingTabBar';
 import TableRowActionMenu from '@/features/shared/InputFinancing/components/TableRowActionMenu';
 import { useInputFinancingContext } from '@/features/shared/InputFinancing/config/InputFinancingContext';
+import { useGetSubscribersScopedParams } from '@/features/shared/InputFinancing/hooks/useInputFinancingScopedParams';
 import {
   EXPORT_FORMAT_OPTIONS,
   getRiskLevelTextClass,
@@ -27,14 +28,11 @@ import {
   SUBSCRIBER_STATUS_TO_VIEW_TYPE,
 } from '@/features/shared/InputFinancing/utils/inputFinancingHelpers';
 import { getSubscriberListCellValue } from '@/features/shared/InputFinancing/utils/subscriberListTableCells';
-import { useAppSelector } from '@/hooks';
 import {
   exportSubscribersForInputFinancing,
   getSubscribersForInputFinancing,
 } from '@/services/organization/input-financing/inputfinancing.service';
 import type { GetSubscribersForInputFinancingResponse } from '@/services/organization/input-financing/inputfinancing.service.types';
-import { selectActiveOrganizationCode } from '@/states/slices/authReducer';
-import { selectBusinessCode } from '@/states/slices/businessReducer';
 import { downloadFileFromResponse } from '@/utils/downloadFileFromResponse';
 import { ExportFormat } from '@/utils/functions/Enums';
 import { getApiErrorMessage } from '@/utils/getApiErrorMessage';
@@ -93,8 +91,9 @@ const SubscribersTab: React.FC<SubscribersTabProps> = ({
   onAddSubscriberOpenChange,
   showRowAddButton = true,
 }) => {
-  const businessCode = useAppSelector(selectBusinessCode);
-  const organizationCode = useAppSelector(selectActiveOrganizationCode);
+  const getSubscribersParams = useGetSubscribersScopedParams();
+  const businessCode = getSubscribersParams?.businessCode ?? '';
+  const organizationCode = getSubscribersParams?.organizationCode ?? '';
   const navigate = useNavigate();
   const { getSubscriberDetailPath } = useInputFinancingContext();
 
@@ -127,17 +126,16 @@ const SubscribersTab: React.FC<SubscribersTabProps> = ({
 
   // fetch subscribers for input financing
   const fetchSubscribers = useCallback(async (): Promise<void> => {
-    if (!businessCode || !organizationCode) return;
+    if (!getSubscribersParams) return;
     setLoading(true);
     setError(null);
     try {
       const response = await getSubscribersForInputFinancing({
-        businessCode,
-        organizationCode,
+        ...getSubscribersParams,
         viewType: SUBSCRIBER_STATUS_TO_VIEW_TYPE[activeStatusTab],
         pageNumber,
         pageSize,
-        activeRole: 'Organization',
+        currentLoggedInUserRole: 'Organization',
       });
       if (!response.succeeded) {
         setError(response.message.trim() || 'Unable to load subscribers.');
@@ -160,7 +158,7 @@ const SubscribersTab: React.FC<SubscribersTabProps> = ({
     } finally {
       setLoading(false);
     }
-  }, [businessCode, organizationCode, activeStatusTab, pageNumber, pageSize]);
+  }, [getSubscribersParams, activeStatusTab, pageNumber, pageSize]);
 
   useEffect(() => {
     void fetchSubscribers();
@@ -182,7 +180,7 @@ const SubscribersTab: React.FC<SubscribersTabProps> = ({
   };
 
   const handleExport = async (format: ExportFormat): Promise<void> => {
-    if (!businessCode || !organizationCode || exporting) return;
+    if (!getSubscribersParams || exporting) return;
 
     if (format === ExportFormat.PDF) {
       if (subscribers.length === 0) {
@@ -214,7 +212,7 @@ const SubscribersTab: React.FC<SubscribersTabProps> = ({
     setExporting(true);
     try {
       const response = await exportSubscribersForInputFinancing(
-        { businessCode, organizationCode },
+        getSubscribersParams,
         SUBSCRIBER_STATUS_TO_VIEW_TYPE[activeStatusTab],
         format,
       );

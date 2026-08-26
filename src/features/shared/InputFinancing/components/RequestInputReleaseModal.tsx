@@ -4,7 +4,9 @@ import { Fragment, useMemo, useState } from 'react';
 import toast from 'react-hot-toast';
 
 import { formatInputFinancingCurrency } from '@/features/shared/InputFinancing/utils/inputFinancingHelpers';
+import { useAppSelector } from '@/hooks';
 import { requestReleaseInputForInputFinancing } from '@/services/organization/input-financing/inputfinancing.service';
+import { selectCurrentLoggedInUserRole } from '@/states/slices/authReducer';
 import { getApiErrorMessage } from '@/utils/getApiErrorMessage';
 
 export interface RequestInputReleaseModalProps {
@@ -55,6 +57,7 @@ const RequestInputReleaseModal: React.FC<RequestInputReleaseModalProps> = ({
   onClose,
   onSuccess,
 }) => {
+  const currentLoggedInUserRole: string = useAppSelector(selectCurrentLoggedInUserRole);
   const [isSubmitting, setIsSubmitting] = useState<boolean>(false);
 
   const farmerRows = useMemo(
@@ -82,7 +85,7 @@ const RequestInputReleaseModal: React.FC<RequestInputReleaseModalProps> = ({
     setIsSubmitting(true);
     try {
       const response = await requestReleaseInputForInputFinancing(
-        { businessCode, organizationCode },
+        { businessCode, organizationCode, currentLoggedInUserRole },
         subscriptionId,
         subscriberUserId,
       );
