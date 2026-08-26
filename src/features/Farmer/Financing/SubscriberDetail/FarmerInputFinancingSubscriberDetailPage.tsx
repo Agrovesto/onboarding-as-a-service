@@ -304,6 +304,7 @@ const FarmerInputFinancingSubscriberDetailContent: React.FC = () => {
           organizationCode,
           subscriptionId,
           letterType,
+          currentLoggedInUserRole: 'Farmer',
         });
         toast.success('Letter downloaded.');
       } catch (downloadError) {
@@ -336,6 +337,7 @@ const FarmerInputFinancingSubscriberDetailContent: React.FC = () => {
         organizationCode,
         subscriptionId,
         letterType: 'payment-receipt',
+        currentLoggedInUserRole: 'Farmer',
       });
       toast.success('Payment invoice downloaded.');
     } catch (downloadError) {

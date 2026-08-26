@@ -138,7 +138,7 @@ const FarmerSubscribersTab: React.FC<FarmerSubscribersTabProps> = ({
         viewType: SUBSCRIBER_STATUS_TO_VIEW_TYPE[activeStatusTab],
         pageNumber,
         pageSize,
-        activeRole: 'Farmer',
+        currentLoggedInUserRole: 'Farmer',
       });
       if (!response.succeeded) {
         setError(response.message.trim() || 'Unable to load subscribers.');
@@ -186,7 +186,7 @@ const FarmerSubscribersTab: React.FC<FarmerSubscribersTabProps> = ({
       }
       try {
         return await exportSubscribersForInputFinancing(
-          { businessCode, organizationCode },
+          { businessCode, organizationCode, currentLoggedInUserRole: 'Farmer' },
           SUBSCRIBER_STATUS_TO_VIEW_TYPE[activeStatusTab],
           formatCode,
         );

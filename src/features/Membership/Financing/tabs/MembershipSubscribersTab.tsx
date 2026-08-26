@@ -21,13 +21,13 @@ import InputFinancingTabBar from '@/features/shared/InputFinancing/components/In
 import ReviewSubscriptionModal from '@/features/shared/InputFinancing/components/ReviewSubscriptionModal';
 import TableRowActionMenu from '@/features/shared/InputFinancing/components/TableRowActionMenu';
 import { useInputFinancingContext } from '@/features/shared/InputFinancing/config/InputFinancingContext';
+import { useGetSubscribersScopedParams } from '@/features/shared/InputFinancing/hooks/useInputFinancingScopedParams';
 import {
   EXPORT_FORMAT_OPTIONS_V2,
   getSubscriberStatusTone,
   SUBSCRIBER_STATUS_LABELS,
   SUBSCRIBER_STATUS_TO_VIEW_TYPE,
 } from '@/features/shared/InputFinancing/utils/inputFinancingHelpers';
-import { useGetSubscribersScopedParams } from '@/features/shared/InputFinancing/hooks/useInputFinancingScopedParams';
 import { getSubscriberListCellValue } from '@/features/shared/InputFinancing/utils/subscriberListTableCells';
 import {
   exportSubscribersForInputFinancing,
@@ -135,7 +135,7 @@ const MembershipSubscribersTab: React.FC<MembershipSubscribersTabProps> = ({
         viewType: SUBSCRIBER_STATUS_TO_VIEW_TYPE[activeStatusTab],
         pageNumber,
         pageSize,
-        activeRole: 'Membership',
+        currentLoggedInUserRole: 'Membership',
       });
       if (!response.succeeded) {
         setError(response.message.trim() || 'Unable to load subscribers.');

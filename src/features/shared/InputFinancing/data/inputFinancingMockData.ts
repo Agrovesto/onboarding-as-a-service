@@ -23,6 +23,13 @@ export interface SubscriberStatusTabItem {
   label: string;
 }
 
+/** Tab item shape for farmer POV subscriber status sub-tabs. */
+export interface FarmerSubscriberStatusTabItem {
+  id: FarmerSubscriberStatusTab;
+  label: string;
+}
+
+
 /** Top-level tab identifiers */
 export type InputFinancingMainTab = 'package-configuration' | 'subscribers' | 'product-list';
 
@@ -141,7 +148,7 @@ export const MEMBERSHIP_SUBSCRIBER_STATUS_TABS: SubscriberStatusTabItem[] = [
   { id: 'rejected', label: 'Rejected' },
 ];
 /** Membership POV subscriber status sub-tabs (ordered). */
-export const FARMER_SUBSCRIBER_STATUS_TABS: SubscriberStatusTabItem[] = [
+export const FARMER_SUBSCRIBER_STATUS_TABS: FarmerSubscriberStatusTabItem[] = [
   { id: 'pending-approval', label: 'Pending Approval' },
   { id: 'pending-commitment', label: 'Pending Commitment' },
   { id: 'commitment-paid', label: 'Commitment Paid' },
