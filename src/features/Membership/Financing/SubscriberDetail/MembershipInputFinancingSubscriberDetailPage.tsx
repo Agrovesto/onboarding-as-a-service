@@ -369,6 +369,7 @@ const MembershipInputFinancingSubscriberDetailContent: React.FC = () => {
           currentLoggedInUserRole,
           subscriptionId,
           letterType,
+          currentLoggedInUserRole: 'Membership',
         });
         toast.success('Letter downloaded.');
       } catch (downloadError) {
@@ -406,6 +407,7 @@ const MembershipInputFinancingSubscriberDetailContent: React.FC = () => {
         currentLoggedInUserRole,
         subscriptionId,
         letterType: 'payment-receipt',
+        currentLoggedInUserRole: 'Membership',
       });
       toast.success('Payment invoice downloaded.');
     } catch (downloadError) {

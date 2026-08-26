@@ -389,7 +389,7 @@ const OrganizationFarmerManagement = () => {
           </div>
         </div>
 
-        <div className="p-4">
+        <div className="p-4 pb-[100px]">
           <div className="overflow-x-auto rounded-[12px] border border-[#efeff3]">
             <table className="min-w-full">
               <thead className="bg-[#fafafa]">

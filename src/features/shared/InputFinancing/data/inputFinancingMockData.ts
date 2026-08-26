@@ -23,6 +23,13 @@ export interface SubscriberStatusTabItem {
   label: string;
 }
 
+/** Tab item shape for farmer POV subscriber status sub-tabs. */
+export interface FarmerSubscriberStatusTabItem {
+  id: FarmerSubscriberStatusTab;
+  label: string;
+}
+
+
 /** Top-level tab identifiers */
 export type InputFinancingMainTab = 'package-configuration' | 'subscribers' | 'product-list';
 

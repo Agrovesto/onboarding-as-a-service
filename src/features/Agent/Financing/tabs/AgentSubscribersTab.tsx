@@ -24,6 +24,7 @@ import RequestInputReleaseModal from '@/features/shared/InputFinancing/component
 import ReviewSubscriptionModal from '@/features/shared/InputFinancing/components/ReviewSubscriptionModal';
 import TableRowActionMenu from '@/features/shared/InputFinancing/components/TableRowActionMenu';
 import { useInputFinancingContext } from '@/features/shared/InputFinancing/config/InputFinancingContext';
+import { useGetSubscribersScopedParams } from '@/features/shared/InputFinancing/hooks/useInputFinancingScopedParams';
 import {
   EXPORT_FORMAT_OPTIONS,
   getSubscriberStatusTone,
@@ -31,7 +32,6 @@ import {
   SUBSCRIBER_STATUS_TO_VIEW_TYPE,
 } from '@/features/shared/InputFinancing/utils/inputFinancingHelpers';
 import { getSubscriberListCellValue } from '@/features/shared/InputFinancing/utils/subscriberListTableCells';
-import { useGetSubscribersScopedParams } from '@/features/shared/InputFinancing/hooks/useInputFinancingScopedParams';
 import {
   exportSubscribersForInputFinancing,
   getSubscribersForInputFinancing,
