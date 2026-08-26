@@ -1,5 +1,5 @@
 import { Bell } from 'lucide-react';
-import React from 'react';
+import React, { useState } from 'react';
 
 import { CollectCommitmentActionIcon } from '../components/subscriberDetailActionIcons';
 import {
@@ -53,6 +53,8 @@ const PendingCommitmentSubscriberDetailPage: React.FC<OrganizationStatusDetailPa
     subscriptionId,
   });
 
+  const [documentsRefreshKey, setDocumentsRefreshKey] = useState<number>(0);
+
   const actions = (
     <>
       <button type="button" onClick={openPaymentModal} className={PRIMARY_ACTION_CLASS}>
@@ -88,7 +90,12 @@ const PendingCommitmentSubscriberDetailPage: React.FC<OrganizationStatusDetailPa
         actions={actions}
       />
 
-      <SubscriberDetailTabbedSection detail={detail} tabIds={statusConfig.detailTabs} />
+      <SubscriberDetailTabbedSection
+        detail={detail}
+        tabIds={statusConfig.detailTabs}
+        documentsContext={{ businessCode, organizationCode, subscriptionId }}
+        documentsRefreshKey={documentsRefreshKey}
+      />
 
       <InitiateCommitmentPaymentModal
         isOpen={isPaymentModalOpen}
@@ -111,7 +118,10 @@ const PendingCommitmentSubscriberDetailPage: React.FC<OrganizationStatusDetailPa
         organizationCode={organizationCode}
         subscriptionId={subscriptionId}
         onClose={closeUploadLetterModal}
-        onSuccess={() => void loadDetail()}
+        onSuccess={() => {
+          setDocumentsRefreshKey((previous) => previous + 1);
+          void loadDetail();
+        }}
       />
     </div>
   );

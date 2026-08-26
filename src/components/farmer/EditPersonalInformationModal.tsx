@@ -211,7 +211,7 @@ const EditPersonalInformationModal = ({
       toast.error(ninBvnError);
       return;
     }
-    if (!(await validateNinRemotely())) return;
+    // if (!(await validateNinRemotely())) return;
 
     const nBvn = normalizeNinBvnInput(bvn);
     const nNin = normalizeNinBvnInput(nin);
@@ -252,7 +252,7 @@ const EditPersonalInformationModal = ({
               leaveFrom="opacity-100 scale-100"
               leaveTo="opacity-0 scale-95"
             >
-              <Dialog.Panel className="w-full max-w-[539px] transform overflow-auto rounded-[16px] bg-white text-left align-middle shadow-xl transition-all">
+              <Dialog.Panel className="w-full max-w-[539px] max-h-[80vh] overflow-y-auto transform rounded-[16px] bg-white text-left align-middle shadow-xl transition-all flex flex-col">
               <div className="px-[16px] py-[24px]">
                 {/* Header */}
                  {/* Close Button */}
@@ -433,7 +433,7 @@ const EditPersonalInformationModal = ({
                       setVerifiedNinValue(null);
                     }}
                     onBlur={() => {
-                      void validateNinRemotely();
+                      // void validateNinRemotely();
                     }}
                       placeholder="Enter NIN"
                       maxLength={11}

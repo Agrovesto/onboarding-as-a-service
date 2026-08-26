@@ -272,6 +272,14 @@ const WalletOverviewPage = () => {
     }
   }, [bizCode, walletId, txnFilters]);
 
+  const refreshWalletData = useCallback(async () => {
+    await Promise.all([
+      fetchWallets(),
+      loadPage(),
+      activeTab === 'history' ? fetchTransactions(currentPage, txnFilters) : Promise.resolve(),
+    ]);
+  }, [fetchWallets, loadPage, activeTab, currentPage, txnFilters, fetchTransactions]);
+
   useEffect(() => {
     if (activeTab === 'history') {
       void fetchTransactions(currentPage, txnFilters);
@@ -623,6 +631,7 @@ const WalletOverviewPage = () => {
         defaultWalletId={defaultSourceWalletId}
         onClose={() => setTopUpModalOpen(false)}
         onSuccess={() => {
+          void refreshWalletData();
           setTopUpModalOpen(false);
         }} />
 
@@ -632,6 +641,7 @@ const WalletOverviewPage = () => {
         defaultWalletId={defaultSourceWalletId}
         onClose={() => setBankTransferModalOpen(false)}
         onSuccess={() => {
+          void refreshWalletData();
           setBankTransferModalOpen(false);
         }} />
 
@@ -641,6 +651,7 @@ const WalletOverviewPage = () => {
         defaultSourceWalletId={defaultSourceWalletId}
         onClose={() => setWalletTransferModalOpen(false)}
         onSuccess={() => {
+          void refreshWalletData();
           setWalletTransferModalOpen(false);
         }} />
 

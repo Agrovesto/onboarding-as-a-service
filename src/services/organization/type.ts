@@ -428,6 +428,17 @@ export interface GetLocationsResponse {
     totalPages: number;
 }
 
+/**
+ * Response for `GET /api/v2/organization/locations-by-agent`.
+ * Locations are nested under `data.data` (double envelope).
+ */
+export interface GetLocationsByAgentResponse {
+    code: string;
+    succeeded: boolean;
+    message: string;
+    data: GetLocationsResponse;
+}
+
 export interface GetLocationDetailsResponse {
     code: string;
     succeeded: boolean;

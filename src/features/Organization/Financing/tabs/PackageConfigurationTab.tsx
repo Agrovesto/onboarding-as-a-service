@@ -23,18 +23,12 @@ const nairaFormatter: Intl.NumberFormat = new Intl.NumberFormat('en-NG', {
 const numberFormatter: Intl.NumberFormat = new Intl.NumberFormat('en-NG');
 
 /**
- * Formats commitment value as currency or percentage depending on magnitude.
+ * Formats commitment value as Naira currency.
  *
  * @param value - Commitment amount from API
- * @param totalValue - Total financing value for percentage calculation
- * @returns Formatted commitment string
+ * @returns Formatted commitment string in NGN
  */
-const formatCommitment = (value: number, totalValue: number): string => {
-  if (totalValue > 0 && value > 0 && value <= 100) {
-    return `${value}%`;
-  }
-  return nairaFormatter.format(value);
-};
+const formatCommitment = (value: number): string => nairaFormatter.format(value);
 
 /**
  * Package Configuration tab — lists financing packages from the real API.
@@ -125,7 +119,7 @@ const PackageConfigurationTab: React.FC = () => {
     {
       key: 'commitment',
       header: 'Commitment',
-      accessor: (row) => formatCommitment(row.commitmentValue, row.totalFinancingValue),
+      accessor: (row) => formatCommitment(row.commitmentValue),
     },
     {
       key: 'repaymentModel',

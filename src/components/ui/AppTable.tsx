@@ -105,7 +105,7 @@ export interface AppTableExportConfig<F extends Record<string, any> = Record<str
     /**
      * Point this straight at an axios-style service function, e.g.:
      *   (filters, format, formatCode) => exportSubscribersForInputFinancing(
-     *       { businessCode, organizationCode }, viewType, formatCode
+     *       { businessCode, organizationCode, currentLoggedInUserRole }, viewType, formatCode
      *   )
      * AppTable calls it with the selected format's `formatCode` and handles
      * the download itself, deriving a filename from `Content-Disposition`
@@ -411,7 +411,7 @@ function ExportMenu({
     };
 
     const triggerClass =
-        'inline-flex h-10 w-full items-center justify-center gap-2 rounded-[10px] border border-[#e4e4e6] bg-white px-4 text-[13px] font-medium text-[#1e1e1e] shadow-[0px_1px_2px_0px_rgba(16,24,40,0.05)] transition-colors hover:bg-[#fafafa] disabled:cursor-not-allowed disabled:opacity-60 sm:w-auto';
+        'inline-flex h-10 w-full items-center justify-center gap-2 rounded-[10px] border border-[#e4e4e6] bg-white px-4 text-[13px] font-medium text-[#686868] shadow-[0px_1px_2px_0px_rgba(16,24,40,0.05)] transition-colors hover:bg-[#fafafa] disabled:cursor-not-allowed disabled:opacity-60 sm:w-auto';
 
     // Single format: skip the dropdown, act as a direct button.
     if (formats.length <= 1) {
@@ -548,7 +548,7 @@ export function AppTable<T, F extends Record<string, any> = Record<string, any>>
             )}
 
             {/* ---------------- Desktop / tablet: real table, sm and up ---------------- */}
-            <div className="hidden overflow-x-auto sm:block">
+            <div className="hidden overflow-x-auto sm:block min-h-[280px]">
                 <table className="w-full text-left text-[13px] border-separate border-spacing-0">
                     <thead className="text-[#686868] bg-[#FAFAFA]">
                         <tr>

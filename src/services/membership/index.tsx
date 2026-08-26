@@ -21,10 +21,12 @@ export const getMembershipFarmers = async (params: {
     businessCode: string;
     pageNumber?: number;
     pageSize?: number;
+    search?: string;
 }): Promise<ApiResponse<MembershipFarmerListItem[]> & { count?: number; totalPages?: number }> => {
     const searchParams = new URLSearchParams({ businessCode: params.businessCode });
     if (params.pageNumber != null) searchParams.set('pageNumber', String(params.pageNumber));
     if (params.pageSize != null) searchParams.set('pageSize', String(params.pageSize));
+    if (params.search != null) searchParams.set('searchParam', String(params.search));
     const response = await API.get<
         ApiResponse<MembershipFarmerListItem[]> & {
             count?: number;

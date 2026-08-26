@@ -26,7 +26,7 @@ import {
   getInputPackages,
 } from '@/services/organization/input-financing/inputfinancing.service';
 import type { GetPackagesDetailsResponse } from '@/services/organization/input-financing/inputfinancing.service.types';
-import { selectUser } from '@/states/slices/authReducer';
+import { selectCurrentLoggedInUserRole, selectUser } from '@/states/slices/authReducer';
 import { InputSubScriptionType } from '@/utils/functions/Enums';
 import { getApiErrorMessage } from '@/utils/getApiErrorMessage';
 
@@ -80,6 +80,7 @@ const AddSubscriberDrawer: React.FC<AddSubscriberDrawerProps> = ({
 }) => {
   const { isAgent, isMembership } = useInputFinancingContextOptional();
   const user = useAppSelector(selectUser);
+  const currentLoggedInUserRole: string = useAppSelector(selectCurrentLoggedInUserRole);
   const [step, setStep] = useState<AddSubscriberStep>('form');
   const [subscriberKind, setSubscriberKind] = useState<SubscriberKind | null>(null);
   const [subscribers, setSubscribers] = useState<SubscriberSelectOption[]>([]);
@@ -357,7 +358,7 @@ const AddSubscriberDrawer: React.FC<AddSubscriberDrawerProps> = ({
           : InputSubScriptionType.MEMBERSHIP;
 
       const response = await addSubscriberToInputFinancing(
-        { businessCode, organizationCode },
+        { businessCode, organizationCode, currentLoggedInUserRole },
         selectedPackageId,
         {
           subscriberUserId: selectedSubscriberUserId,

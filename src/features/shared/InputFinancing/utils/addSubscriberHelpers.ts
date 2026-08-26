@@ -48,7 +48,7 @@ export const fetchOrganizationFarmersForSelect = async (
     businessCode,
     pageNumber,
     pageSize,
-    // TODO: verify getOrganizationFarmers actually supports a search/name
+    search,
   });
   if (!response.succeeded) {
     throw new Error(response.message || 'Unable to load farmers.');
@@ -87,7 +87,7 @@ export const fetchMembershipFarmersForSelect = async (
     businessCode,
     pageNumber,
     pageSize,
-    // TODO: verify getMembershipFarmers actually supports a search/name
+    search,
   });
   if (!response.succeeded) {
     throw new Error(response.message || 'Unable to load farmers.');
@@ -126,7 +126,7 @@ export const fetchOrganizationMembershipsForSelect = async (
     businessCode,
     pageNumber,
     pageSize,
-    ...(search ? { search } : {}),
+    search,
   });
   if (!response.succeeded) {
     throw new Error(response.message || 'Unable to load memberships.');
@@ -164,6 +164,7 @@ export const fetchAgentFarmersForSelect = async (
     pageSize,
     pageNumber,
     userId: agentUserId,
+    search,
     businessCode,
     startDate: '',
     endDate: '',
@@ -215,7 +216,7 @@ export const fetchAgentMembershipsForSelect = async (
   pageSize = LIST_PAGE_SIZE,
   search = '',
 ): Promise<SubscriberPageResult> => {
-  const response = await getMemberships({ businessCode });
+  const response = await getMemberships({ businessCode, search });
   if (!response.succeeded) {
     throw new Error(response.message || 'Unable to load memberships.');
   }

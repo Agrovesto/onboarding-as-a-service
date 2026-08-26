@@ -21,6 +21,7 @@ import {
 } from '@/services/organization/input-financing/inputfinancing.service';
 import type { GetPackagesDetailsResponse } from '@/services/organization/input-financing/inputfinancing.service.types';
 import { selectBusinessCode } from '@/states/slices/businessReducer';
+import { getApiErrorMessage } from '@/utils/getApiErrorMessage';
 
 type PackageDetail = GetPackagesDetailsResponse['data'];
 type PackageDetailTab = 'financial-structure' | 'repayment-breakdown' | 'package-inputs' | 'additional-costs';
@@ -65,14 +66,14 @@ const InputFinancingPackageDetailPage: React.FC = () => {
       const response = await getInputPackageById({ businessCode }, packageId);
       if (!response.succeeded) {
         setDetail(null);
-        setError(response.message || 'Unable to load package.');
+        setError(response.message?.trim() || 'Unable to load package.');
         return;
       }
       setDetail(response.data);
     } catch (fetchError) {
       console.error('Failed to fetch input package detail', fetchError);
       setDetail(null);
-      setError('Unable to load package.');
+      setError(getApiErrorMessage(fetchError, 'Unable to load package.'));
     } finally {
       setLoading(false);
     }
@@ -95,15 +96,15 @@ const InputFinancingPackageDetailPage: React.FC = () => {
     try {
       const response = await deactivateInputPackage({ businessCode }, packageId);
       if (!response.succeeded) {
-        toast.error(response.message || 'Deactivation failed.');
+        toast.error(response.message?.trim() || 'Deactivation failed.');
         return;
       }
-      toast.success(response.message || 'Package deactivated.');
+      toast.success(response.message?.trim() || 'Package deactivated.');
       setIsDeactivateOpen(false);
       void navigate('/organization/input-financing');
     } catch (deactivateError) {
       console.error('Failed to deactivate package', deactivateError);
-      toast.error('Could not deactivate package.');
+      toast.error(getApiErrorMessage(deactivateError, 'Could not deactivate package.'));
     } finally {
       setIsDeactivating(false);
     }
@@ -182,7 +183,7 @@ const InputFinancingPackageDetailPage: React.FC = () => {
         )}
 
         {!loading && error && (
-          <div className="rounded-[12px] border border-[#fecaca] bg-[#fef2f2] px-4 py-3 text-[13px] text-[#b91c1c]">
+          <div className="rounded-[12px] border border-[#fecaca] bg-[#fef2f2] mx-4 px-4 py-3 text-[13px] text-[#b91c1c]">
             {error}
           </div>
         )}

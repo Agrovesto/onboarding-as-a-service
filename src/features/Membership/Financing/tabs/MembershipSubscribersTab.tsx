@@ -21,6 +21,7 @@ import InputFinancingTabBar from '@/features/shared/InputFinancing/components/In
 import ReviewSubscriptionModal from '@/features/shared/InputFinancing/components/ReviewSubscriptionModal';
 import TableRowActionMenu from '@/features/shared/InputFinancing/components/TableRowActionMenu';
 import { useInputFinancingContext } from '@/features/shared/InputFinancing/config/InputFinancingContext';
+import { useGetSubscribersScopedParams } from '@/features/shared/InputFinancing/hooks/useInputFinancingScopedParams';
 import {
   EXPORT_FORMAT_OPTIONS_V2,
   getSubscriberStatusTone,
@@ -28,14 +29,11 @@ import {
   SUBSCRIBER_STATUS_TO_VIEW_TYPE,
 } from '@/features/shared/InputFinancing/utils/inputFinancingHelpers';
 import { getSubscriberListCellValue } from '@/features/shared/InputFinancing/utils/subscriberListTableCells';
-import { useAppSelector } from '@/hooks';
 import {
   exportSubscribersForInputFinancing,
   getSubscribersForInputFinancing,
 } from '@/services/organization/input-financing/inputfinancing.service';
 import type { GetSubscribersForInputFinancingResponse } from '@/services/organization/input-financing/inputfinancing.service.types';
-import { selectActiveOrganizationCode } from '@/states/slices/authReducer';
-import { selectBusinessCode } from '@/states/slices/businessReducer';
 import { getApiErrorMessage } from '@/utils/getApiErrorMessage';
 
 type SubscriberRow = GetSubscribersForInputFinancingResponse['data'][number];
@@ -87,8 +85,9 @@ const MembershipSubscribersTab: React.FC<MembershipSubscribersTabProps> = ({
   onAddSubscriberOpenChange,
   showRowAddButton = true,
 }) => {
-  const businessCode = useAppSelector(selectBusinessCode);
-  const organizationCode = useAppSelector(selectActiveOrganizationCode);
+  const getSubscribersParams = useGetSubscribersScopedParams();
+  const businessCode = getSubscribersParams?.businessCode ?? '';
+  const organizationCode = getSubscribersParams?.organizationCode ?? '';
   const navigate = useNavigate();
   const { getSubscriberDetailPath } = useInputFinancingContext();
 
@@ -110,7 +109,7 @@ const MembershipSubscribersTab: React.FC<MembershipSubscribersTabProps> = ({
 
   const isAddSubscriberOpen = addSubscriberOpen ?? internalAddSubscriberOpen;
 
-  
+
   const statusLabel = SUBSCRIBER_STATUS_LABELS[activeStatusTab];
   const statusTone = getSubscriberStatusTone(activeStatusTab);
 
@@ -127,13 +126,12 @@ const MembershipSubscribersTab: React.FC<MembershipSubscribersTabProps> = ({
   );
 
   const fetchSubscribers = useCallback(async (): Promise<void> => {
-    if (!businessCode || !organizationCode) return;
+    if (!getSubscribersParams) return;
     setLoading(true);
     setError(null);
     try {
       const response = await getSubscribersForInputFinancing({
-        businessCode,
-        organizationCode,
+        ...getSubscribersParams,
         viewType: SUBSCRIBER_STATUS_TO_VIEW_TYPE[activeStatusTab],
         pageNumber,
         pageSize,
@@ -156,7 +154,7 @@ const MembershipSubscribersTab: React.FC<MembershipSubscribersTabProps> = ({
     } finally {
       setLoading(false);
     }
-  }, [businessCode, organizationCode, activeStatusTab, pageNumber]);
+  }, [getSubscribersParams, activeStatusTab, pageNumber]);
 
   useEffect(() => {
     void fetchSubscribers();
@@ -179,12 +177,12 @@ const MembershipSubscribersTab: React.FC<MembershipSubscribersTabProps> = ({
 
   const handleExportRequest = useCallback(
     async (_filters: unknown, _format: string, formatCode: number) => {
-      if (!businessCode || !organizationCode) {
+      if (!getSubscribersParams) {
         throw new Error('Missing business or organization context.');
       }
       try {
         return await exportSubscribersForInputFinancing(
-          { businessCode, organizationCode },
+          getSubscribersParams,
           SUBSCRIBER_STATUS_TO_VIEW_TYPE[activeStatusTab],
           formatCode,
         );
@@ -194,7 +192,7 @@ const MembershipSubscribersTab: React.FC<MembershipSubscribersTabProps> = ({
         throw exportError;
       }
     },
-    [businessCode, organizationCode, activeStatusTab],
+    [getSubscribersParams, activeStatusTab],
   );
 
   const handleViewSubscriber = useCallback(
@@ -227,15 +225,15 @@ const MembershipSubscribersTab: React.FC<MembershipSubscribersTabProps> = ({
             return <StatusBadge label={statusLabel} tone={statusTone} />;
           }
 
-          const handleReview = activeStatusTab === 'pending-approval' 
+          const handleReview = activeStatusTab === 'pending-approval'
             ? () => {
-                setReviewSubscriptionId(row.subscriptionId);
-                setReviewSubscriberName(row.subscriberName);
-              }
+              setReviewSubscriptionId(row.subscriptionId);
+              setReviewSubscriberName(row.subscriberName);
+            }
             : undefined;
 
-          const handleInitiatePayment = activeStatusTab === 'pending-commitment' 
-            ? () => setPaymentRow(row) 
+          const handleInitiatePayment = activeStatusTab === 'pending-commitment'
+            ? () => setPaymentRow(row)
             : undefined;
 
           const handleView = () => handleViewSubscriber(row);
@@ -251,12 +249,6 @@ const MembershipSubscribersTab: React.FC<MembershipSubscribersTabProps> = ({
                   activeStatusTab === 'pending-commitment' ? 'Collect Commitment' : undefined
                 }
               />
-            );
-          }
-
-          if (column.id === 'subscriberName') {
-            return (
-              <span className="text-[#1e1e1e]">{getSubscriberListCellValue(column.id, row)}</span>
             );
           }
 

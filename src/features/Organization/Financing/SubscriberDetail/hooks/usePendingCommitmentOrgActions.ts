@@ -6,6 +6,8 @@ import type { OrganizationSubscriberDetailContext } from '../types/subscriberDet
 import { useCommitmentActions } from './useCommitmentActions';
 
 import { downloadInputFinancingLetter } from '@/features/shared/InputFinancing/utils/downloadInputFinancingLetter';
+import { useAppSelector } from '@/hooks';
+import { selectCurrentLoggedInUserRole } from '@/states/slices/authReducer';
 
 type UsePendingCommitmentOrgActionsParams = Pick<
   OrganizationSubscriberDetailContext,
@@ -38,6 +40,7 @@ export const usePendingCommitmentOrgActions = (
   params: UsePendingCommitmentOrgActionsParams,
 ): UsePendingCommitmentOrgActionsResult => {
   const { businessCode, organizationCode, subscriptionId } = params;
+  const currentLoggedInUserRole: string = useAppSelector(selectCurrentLoggedInUserRole);
 
   const { isSendingReminder, handleSendReminder } = useCommitmentActions(params);
 
@@ -62,6 +65,7 @@ export const usePendingCommitmentOrgActions = (
       await downloadInputFinancingLetter({
         businessCode,
         organizationCode,
+        currentLoggedInUserRole,
         subscriptionId,
         letterType: 'commission',
       });
@@ -73,7 +77,7 @@ export const usePendingCommitmentOrgActions = (
     } finally {
       setIsDownloadingLetter(false);
     }
-  }, [businessCode, organizationCode, isDownloadingLetter, subscriptionId]);
+  }, [businessCode, organizationCode, currentLoggedInUserRole, isDownloadingLetter, subscriptionId]);
 
   const handlePaymentInvoice = useCallback(async (): Promise<void> => {
     if (
@@ -91,6 +95,7 @@ export const usePendingCommitmentOrgActions = (
       await downloadInputFinancingLetter({
         businessCode,
         organizationCode,
+        currentLoggedInUserRole,
         subscriptionId,
         letterType: 'payment-receipt',
       });
@@ -104,7 +109,7 @@ export const usePendingCommitmentOrgActions = (
     } finally {
       setIsDownloadingInvoice(false);
     }
-  }, [businessCode, organizationCode, isDownloadingInvoice, subscriptionId]);
+  }, [businessCode, organizationCode, currentLoggedInUserRole, isDownloadingInvoice, subscriptionId]);
 
   const handleUploadCommissionLetter = useCallback((): void => {
     setIsUploadLetterModalOpen(true);

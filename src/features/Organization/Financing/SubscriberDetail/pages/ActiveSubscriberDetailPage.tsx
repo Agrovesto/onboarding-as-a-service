@@ -1,65 +1,54 @@
+import { Bell, Flag } from 'lucide-react';
 import React, { useCallback, useState } from 'react';
-import toast from 'react-hot-toast';
 
-import ConfirmInputReleaseModal from '../components/ConfirmInputReleaseModal';
-import { ReleaseActionIcon } from '../components/subscriberDetailActionIcons';
 import { OUTLINE_ACTION_CLASS } from '../components/subscriberDetailActionStyles';
 import SubscriberDetailHeaderCard from '../components/SubscriberDetailHeaderCard';
 import SubscriberDetailTabbedSection from '../components/SubscriberDetailTabbedSection';
 import type { OrganizationStatusDetailPageProps } from '../types/subscriberDetailTypes';
 
-import RequestInputReleaseModal from '@/features/shared/InputFinancing/components/RequestInputReleaseModal';
+import EscalateCaseModal from '@/features/shared/InputFinancing/components/EscalateCaseModal';
+import SendRepaymentReminderModal from '@/features/shared/InputFinancing/components/SendRepaymentReminderModal';
 
 /**
  * Organization subscriber detail for active status.
- * Header actions: Request for Input Release and Release inputs.
+ * Header actions: Send Reminder (repayment) and Escalate Case.
  */
 const ActiveSubscriberDetailPage: React.FC<OrganizationStatusDetailPageProps> = ({
   detail,
   detailContext,
   statusConfig,
 }) => {
-  const {
-    subscriberName,
-    packageName,
-    businessCode,
-    organizationCode,
-    subscriptionId,
-    subscriberUserId,
-    loadDetail,
-  } = detailContext;
+  const { subscriberName, packageName, businessCode, organizationCode, subscriptionId } =
+    detailContext;
 
-  const [isReleaseModalOpen, setIsReleaseModalOpen] = useState<boolean>(false);
-  const [isRequestReleaseModalOpen, setIsRequestReleaseModalOpen] = useState<boolean>(false);
+  const [isReminderModalOpen, setIsReminderModalOpen] = useState<boolean>(false);
+  const [isEscalateModalOpen, setIsEscalateModalOpen] = useState<boolean>(false);
 
-  const handleRequestInputRelease = useCallback((): void => {
-    if (!subscriberUserId) {
-      toast.error(
-        'Missing subscriber identifier. Please return to the subscribers list and try again.',
-      );
-      return;
-    }
-    setIsRequestReleaseModalOpen(true);
-  }, [subscriberUserId]);
+  const openReminderModal = useCallback((): void => {
+    setIsReminderModalOpen(true);
+  }, []);
 
-  const handleRelease = useCallback((): void => {
-    if (!subscriberUserId) {
-      toast.error(
-        'Missing subscriber identifier. Please return to the subscribers list and try again.',
-      );
-      return;
-    }
-    setIsReleaseModalOpen(true);
-  }, [subscriberUserId]);
+  const closeReminderModal = useCallback((): void => {
+    setIsReminderModalOpen(false);
+  }, []);
+
+  const openEscalateModal = useCallback((): void => {
+    setIsEscalateModalOpen(true);
+  }, []);
+
+  const closeEscalateModal = useCallback((): void => {
+    setIsEscalateModalOpen(false);
+  }, []);
 
   const actions = (
     <>
-      <button type="button" onClick={handleRequestInputRelease} className={OUTLINE_ACTION_CLASS}>
-        Request for Input Release
+      <button type="button" onClick={openReminderModal} className={OUTLINE_ACTION_CLASS}>
+        <Bell className="h-4 w-4" />
+        Send Reminder
       </button>
-      <button type="button" onClick={handleRelease} className={OUTLINE_ACTION_CLASS}>
-        <ReleaseActionIcon />
-        Release
+      <button type="button" onClick={openEscalateModal} className={OUTLINE_ACTION_CLASS}>
+        <Flag className="h-4 w-4" />
+        Escalate Case
       </button>
     </>
   );
@@ -76,35 +65,15 @@ const ActiveSubscriberDetailPage: React.FC<OrganizationStatusDetailPageProps> = 
 
       <SubscriberDetailTabbedSection detail={detail} tabIds={statusConfig.detailTabs} />
 
-      <RequestInputReleaseModal
-        isOpen={isRequestReleaseModalOpen}
+      <SendRepaymentReminderModal
+        isOpen={isReminderModalOpen}
         businessCode={businessCode}
-        organizationCode={organizationCode === '' ? null : organizationCode}
+        organizationCode={organizationCode}
         subscriptionId={subscriptionId}
-        subscriberUserId={subscriberUserId || null}
-        subscriberName={subscriberName}
-        packageName={packageName}
-        packageValue={detail.package?.totalValue ?? detail.financingSnapshot.totalFinancedValue}
-        commitmentPaid={detail.financingSnapshot.commitmentPaid}
-        commitmentRequired={detail.financingSnapshot.commitmentAmountRequired}
-        onClose={() => setIsRequestReleaseModalOpen(false)}
-        onSuccess={() => void loadDetail()}
+        onClose={closeReminderModal}
       />
 
-      <ConfirmInputReleaseModal
-        isOpen={isReleaseModalOpen}
-        businessCode={businessCode}
-        organizationCode={organizationCode || null}
-        subscriptionId={subscriptionId}
-        subscriberUserId={subscriberUserId || null}
-        subscriberName={subscriberName}
-        packageName={packageName}
-        totalFinancedValue={detail.financingSnapshot.totalFinancedValue}
-        repaymentDuration={detail.financingSnapshot.repaymentDuration}
-        repaymentModel={detail.financingSnapshot.repaymentModel}
-        onClose={() => setIsReleaseModalOpen(false)}
-        onSuccess={() => void loadDetail()}
-      />
+      <EscalateCaseModal isOpen={isEscalateModalOpen} onClose={closeEscalateModal} />
     </div>
   );
 };
