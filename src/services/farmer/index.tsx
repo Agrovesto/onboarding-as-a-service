@@ -2,7 +2,9 @@ import { API } from "../../config";
 import { ApiResponse } from "../admin/warehouses/types";
 import { AddFarmPayload } from "../agent/type";
 
-import { CreateFarmerWalletPayload, FarmerAgentsResponse, FarmerDashboardResponse, FarmerFarmDetailsResponse, FarmerFarmsResponse, FarmerMembershipDetailsResponse, FarmerMembershipsResponse, FarmerWalletsResponse, WalletProviders, WalletProvidersResponse } from "./type";
+import { CreateFarmerWalletPayload, FarmerAgentsResponse, FarmerDashboardResponse, FarmerFarmDetailsResponse, FarmerFarmsResponse, FarmerMembershipDetailsResponse, FarmerMembershipsResponse, FarmerWalletsResponse, InputFinancingDashboardData, WalletProviders, WalletProvidersResponse } from "./type";
+
+const resolveEnv = (env?: string) => env ?? (import.meta.env.VITE_DEMO as string | undefined) ?? '';
 
 export const farmerApis = {
     farmerDashboard: async (params: {
@@ -140,4 +142,20 @@ export const farmerApis = {
         );
         return response.data;
     },
+
+
+    // Add this function to your API service object
+    getInputFinancingDashboard: async ({
+        businessCode,
+        env = resolveEnv(),
+    }: {
+        businessCode: string;
+        env?: string;
+    }) => {
+        const response = await API.get<ApiResponse<InputFinancingDashboardData>>(
+            `/api/v2/input-financing/dashboard?businessCode=${encodeURIComponent(businessCode)}&env=${encodeURIComponent(env)}`
+        );
+        return response.data;
+    },
+    
 };

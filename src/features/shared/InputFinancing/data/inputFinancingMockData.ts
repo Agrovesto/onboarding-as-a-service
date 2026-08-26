@@ -85,6 +85,29 @@ export const MEMBERSHIP_SUBSCRIBER_STATUS_DESCRIPTIONS: Record<SubscriberStatusT
   defaulted: 'Subscribers who have defaulted on their repayment obligations.',
 };
 
+/**
+ * Farmer POV status tabs (excludes agent-only pending-disbursement).
+ */
+export type FarmerSubscriberStatusTab = Exclude<SubscriberStatusTab, 'pending-disbursement'>;
+
+/** Farmer POV descriptions for subscriber status sub-tabs */
+export const FARMER_SUBSCRIBER_STATUS_DESCRIPTIONS: Record<FarmerSubscriberStatusTab, string> = {
+  'pending-approval':
+    'Subscribers awaiting organization approval before they can start financing.',
+  'pending-commitment':
+    'Approved subscribers who still need to complete their commitment payment.',
+  'input-release-request':
+    'Subscribers with pending input release requests awaiting organization approval.',
+  'commitment-paid':
+    'Subscribers who have paid their commitment and are awaiting input release.',
+  'input-released':
+    'Subscribers who have received their inputs and are now in repayment phase',
+  active: 'Subscribers actively repaying their financed inputs',
+  completed: 'Subscribers who have fully completed repayments and closed their packages',
+  rejected: 'Subscribers whose applications were rejected by the organization.',
+  defaulted: 'Subscribers who have defaulted on their repayment obligations.',
+};
+
 /** Organization POV subscriber status sub-tabs (ordered). */
 export const ORGANIZATION_SUBSCRIBER_STATUS_TABS: SubscriberStatusTabItem[] = [
   { id: 'pending-approval', label: 'Pending Approval' },
@@ -109,6 +132,16 @@ export const AGENT_SUBSCRIBER_STATUS_TABS: SubscriberStatusTabItem[] = [
 
 /** Membership POV subscriber status sub-tabs (ordered). */
 export const MEMBERSHIP_SUBSCRIBER_STATUS_TABS: SubscriberStatusTabItem[] = [
+  { id: 'pending-approval', label: 'Pending Approval' },
+  { id: 'pending-commitment', label: 'Pending Commitment' },
+  { id: 'commitment-paid', label: 'Commitment Paid' },
+  { id: 'input-released', label: 'Input Released' },
+  { id: 'active', label: 'Active' },
+  { id: 'completed', label: 'Completed' },
+  { id: 'rejected', label: 'Rejected' },
+];
+/** Membership POV subscriber status sub-tabs (ordered). */
+export const FARMER_SUBSCRIBER_STATUS_TABS: SubscriberStatusTabItem[] = [
   { id: 'pending-approval', label: 'Pending Approval' },
   { id: 'pending-commitment', label: 'Pending Commitment' },
   { id: 'commitment-paid', label: 'Commitment Paid' },
