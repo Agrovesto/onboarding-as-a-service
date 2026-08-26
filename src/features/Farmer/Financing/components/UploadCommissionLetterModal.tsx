@@ -4,7 +4,9 @@ import React, { Fragment, useCallback, useEffect, useRef, useState } from 'react
 import toast from 'react-hot-toast';
 
 import { Bulk_Upload_Icon, Upload_document_icon } from '@/assets/images';
+import { useAppSelector } from '@/hooks';
 import { uploadCommitmentFormForInputFinancing } from '@/services/organization/input-financing/inputfinancing.service';
+import { selectCurrentLoggedInUserRole } from '@/states/slices/authReducer';
 import { getApiErrorMessage } from '@/utils/getApiErrorMessage';
 
 const MAX_FILE_SIZE_BYTES = 2 * 1024 * 1024;
@@ -36,6 +38,7 @@ const UploadCommissionLetterModal: React.FC<UploadCommissionLetterModalProps> = 
   onClose,
   onSuccess,
 }) => {
+  const currentLoggedInUserRole: string = useAppSelector(selectCurrentLoggedInUserRole);
   const [file, setFile] = useState<File | null>(null);
   const [isUploading, setIsUploading] = useState<boolean>(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
@@ -105,7 +108,7 @@ const UploadCommissionLetterModal: React.FC<UploadCommissionLetterModalProps> = 
     setIsUploading(true);
     try {
       const response = await uploadCommitmentFormForInputFinancing(
-        { businessCode, organizationCode, currentLoggedInUserRole: 'Farmer' },
+        { businessCode, organizationCode, currentLoggedInUserRole },
         subscriptionId,
         file,
       );
