@@ -18,7 +18,7 @@ import { useNavigate } from 'react-router-dom';
 import OrganizationAddMembershipModal from './OrganizationAddMembershipModal';
 
 import OverviewCard from '@/components/dashboard/OverviewCard';
-import { Total_Membership_Farmers_Icon, TotalMembershipInputDisbursedIcon, Total_Membership_Recovery_Amount_Icon, Total_Membership_UnVerified_Farmers_Icon, Total_Membership_Verified_Farmers_Icon, Total_Memberships_Icon } from '@/components/iconSvgs';
+import { TotalMembershipFarmersIcon, TotalMembershipInputDisbursedIcon, TotalMembershipRecoveryAmountIcon, TotalMembershipUnVerifiedFarmersIcon, TotalMembershipVerifiedFarmersIcon, TotalMembershipsIcon } from '@/components/iconSvgs';
 import BulkUploadModal from '@/components/membership/BulkUploadModal';
 import TablePagination from '@/components/ui/TablePagination';
 import { useAppSelector } from '@/hooks';
@@ -173,35 +173,35 @@ const OrganizationMembershipManagement = () => {
         <OverviewCard
           title="Total Memberships"
           value={numberFormatter.format(overview?.totalMemberships ?? totalCount)}
-          icon={<Total_Memberships_Icon />}
+          icon={<TotalMembershipsIcon />}
           error={overviewError}
           loading={overviewLoading}
         />
         <OverviewCard
           title="Total Farmers"
           value={numberFormatter.format(overview?.totalFarmers ?? 0)}
-          icon={<Total_Membership_Farmers_Icon />}
+          icon={<TotalMembershipFarmersIcon />}
           error={overviewError}
           loading={overviewLoading}
         />
         <OverviewCard
           title="Verified Farmers"
           value={numberFormatter.format(overview?.totalVerifiedFarmers ?? 0)}
-          icon={<Total_Membership_Verified_Farmers_Icon />}
+          icon={<TotalMembershipVerifiedFarmersIcon />}
           error={overviewError}
           loading={overviewLoading}
         />
         <OverviewCard
           title="Unverified Farmers"
           value={numberFormatter.format(overview?.totalUnverifiedFarmers ?? 0)}
-          icon={<Total_Membership_UnVerified_Farmers_Icon />}
+          icon={<TotalMembershipUnVerifiedFarmersIcon />}
           error={overviewError}
           loading={overviewLoading}
         />
         <OverviewCard
           title="Total Recovery Amount"
           value={nairaFormatter.format(overview?.totalRecoveryAmount ?? 0)}
-          icon={<Total_Membership_Recovery_Amount_Icon />}
+          icon={<TotalMembershipRecoveryAmountIcon />}
           error={overviewError}
           loading={overviewLoading}
         />
@@ -373,7 +373,7 @@ const OrganizationMembershipManagement = () => {
           </div>
         </div>
 
-        <div className="p-4">
+        <div className="p-4 pb-32 lg:p-6">
           <div className="overflow-x-auto rounded-[12px] border border-[#efeff3]">
             <table className="min-w-full">
               <thead className="bg-[#fafafa]">
