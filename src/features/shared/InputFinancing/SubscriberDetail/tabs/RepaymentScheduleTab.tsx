@@ -17,6 +17,8 @@ export interface RepaymentScheduleTabProps {
   loading?: boolean;
   /** Optional fetch error message. */
   error?: string | null;
+  /** Determines which column layout to render. Farmers see a simplified "Amount" column instead of the expected/paid/outstanding breakdown. Defaults to 'agent'. */
+  viewerRole?: 'agent' | 'farmer';
 }
 
 /**
@@ -40,14 +42,17 @@ const RepaymentScheduleTab: React.FC<RepaymentScheduleTabProps> = ({
   schedule,
   loading = false,
   error = null,
+  viewerRole = 'agent',
 }) => {
   const rows = useMemo(
     () => (Array.isArray(schedule) ? schedule : []),
     [schedule],
   );
 
+  const isFarmerView = viewerRole === 'farmer';
+
   const columns = useMemo((): AppTableColumn<RepaymentScheduleItem>[] => {
-    return [
+    const baseColumns: AppTableColumn<RepaymentScheduleItem>[] = [
       {
         key: 'installmentNumber',
         header: 'Installment',
@@ -58,31 +63,45 @@ const RepaymentScheduleTab: React.FC<RepaymentScheduleTabProps> = ({
         header: 'Due Date',
         render: (row) => formatInputFinancingDate(row.dueDate),
       },
-      {
-        key: 'expectedAmount',
-        header: 'Expected Amount',
-        render: (row) => formatInputFinancingCurrency(row.expectedAmount),
-      },
-      {
-        key: 'amountPaid',
-        header: 'Amount Paid',
-        render: (row) => formatInputFinancingCurrency(row.amountPaid),
-      },
-      {
-        key: 'outstandingAmount',
-        header: 'Outstanding',
-        render: (row) => formatInputFinancingCurrency(row.outstandingAmount),
-      },
-      {
-        key: 'status',
-        header: 'Status',
-        render: (row) => {
-          const statusLabel = resolveRepaymentScheduleStatusLabel(row);
-          return <StatusBadge label={statusLabel} tone={getInstallmentStatusTone(statusLabel)} />;
-        },
-      },
     ];
-  }, []);
+
+    const amountColumns: AppTableColumn<RepaymentScheduleItem>[] = isFarmerView
+      ? [
+          {
+            key: 'expectedAmount',
+            header: 'Amount',
+            render: (row) => formatInputFinancingCurrency(row.expectedAmount),
+          },
+        ]
+      : [
+          {
+            key: 'expectedAmount',
+            header: 'Expected Amount',
+            render: (row) => formatInputFinancingCurrency(row.expectedAmount),
+          },
+          {
+            key: 'amountPaid',
+            header: 'Amount Paid',
+            render: (row) => formatInputFinancingCurrency(row.amountPaid),
+          },
+          {
+            key: 'outstandingAmount',
+            header: 'Outstanding',
+            render: (row) => formatInputFinancingCurrency(row.outstandingAmount),
+          },
+        ];
+
+    const statusColumn: AppTableColumn<RepaymentScheduleItem> = {
+      key: 'status',
+      header: 'Status',
+      render: (row) => {
+        const statusLabel = resolveRepaymentScheduleStatusLabel(row);
+        return <StatusBadge label={statusLabel} tone={getInstallmentStatusTone(statusLabel)} />;
+      },
+    };
+
+    return [...baseColumns, ...amountColumns, statusColumn];
+  }, [isFarmerView]);
 
   if (loading) {
     return (

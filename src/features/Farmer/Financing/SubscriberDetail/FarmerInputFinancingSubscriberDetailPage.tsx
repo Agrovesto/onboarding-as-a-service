@@ -22,8 +22,10 @@ import {
   useInputFinancingContext,
 } from '@/features/shared/InputFinancing/config/InputFinancingContext';
 import type { SubscriberStatusTab } from '@/features/shared/InputFinancing/data/inputFinancingMockData';
+import { useRepaymentSchedule } from '@/features/shared/InputFinancing/hooks/useRepaymentSchedule';
 import FinancingSnapshotTab from '@/features/shared/InputFinancing/SubscriberDetail/tabs/FinancingSnapshotTab';
 import RepaymentHistoryTab from '@/features/shared/InputFinancing/SubscriberDetail/tabs/RepaymentHistoryTab';
+import RepaymentScheduleTab from '@/features/shared/InputFinancing/SubscriberDetail/tabs/RepaymentScheduleTab';
 import { downloadInputFinancingLetter } from '@/features/shared/InputFinancing/utils/downloadInputFinancingLetter';
 import {
   formatInputFinancingDate,
@@ -45,10 +47,16 @@ type SubscriberDetailTabId =
   | 'package-inputs'
   | 'repayment-breakdown'
   | 'full-ledger-history'
+  | 'repayment-schedule'
   | 'documents';
 
 const DEFAULT_DETAIL_TABS: { id: SubscriberDetailTabId; label: string }[] = [
   { id: 'financing-snapshot', label: 'Financing Snapshot' },
+  { id: 'repayment-history', label: 'Repayment History' },
+];
+const FARMER_ACTIVE_DETAIL_TABS: { id: SubscriberDetailTabId; label: string }[] = [
+  { id: 'financing-snapshot', label: 'Financing Snapshot' },
+  { id: 'repayment-schedule', label: 'Payment Schedule' },
   { id: 'repayment-history', label: 'Repayment History' },
 ];
 
@@ -141,7 +149,6 @@ const FarmerInputFinancingSubscriberDetailContent: React.FC = () => {
   const [isPaymentModalOpen, setIsPaymentModalOpen] = useState<boolean>(false);
   const [isRequestReleaseModalOpen, setIsRequestReleaseModalOpen] = useState<boolean>(false);
 
-
   // this is the status tab that is used to determine the actions that are available to the agent
   const statusTab = useMemo((): SubscriberStatusTab | null => {
     const match = Object.entries(SUBSCRIBER_STATUS_TO_VIEW_TYPE).find(
@@ -186,11 +193,18 @@ const FarmerInputFinancingSubscriberDetailContent: React.FC = () => {
     [viewType, statusTab],
   );
 
+  const isSubActive = useMemo(
+    (): boolean =>
+      viewType === SubscriberType.ACTIVE || statusTab === 'active',
+    [viewType, statusTab],
+  );
+
   const isSubStatusDetail =
     isSubPendingApproval ||
     isSubPendingCommitment ||
     isSubCommitmentPaid ||
     isSubRejected ||
+    isSubActive ||
     isSubCompleted;
 
   const detailTabs = useMemo(() => {
@@ -198,13 +212,21 @@ const FarmerInputFinancingSubscriberDetailContent: React.FC = () => {
     if (isSubPendingCommitment) return FARMER_PENDING_COMMITMENT_DETAIL_TABS;
     if (isSubCommitmentPaid) return FARMER_COMMITMENT_PAID_DETAIL_TABS;
     if (isSubCompleted) return FARMER_COMPLETED_DETAIL_TABS;
+    if (isSubActive) return FARMER_ACTIVE_DETAIL_TABS;
     return DEFAULT_DETAIL_TABS;
   }, [
     isSubPendingApproval,
     isSubPendingCommitment,
     isSubCommitmentPaid,
     isSubCompleted,
+    isSubActive,
   ]);
+
+  const {
+    schedule: repaymentSchedule,
+    loading: repaymentScheduleLoading,
+    error: repaymentScheduleError,
+  } = useRepaymentSchedule(subscriptionId, isSubActive);
 
   const subscriberName = detail?.subscriber.name ?? locationState.subscriberName ?? '—';
   const subscriberUserId = locationState.subscriberUserId ?? '';
@@ -396,6 +418,15 @@ const FarmerInputFinancingSubscriberDetailContent: React.FC = () => {
         );
       case 'financing-snapshot':
         return <FinancingSnapshotTab snapshot={detail.financingSnapshot} />;
+      case 'repayment-schedule':
+        return (
+          <RepaymentScheduleTab
+            viewerRole='farmer'
+            schedule={repaymentSchedule}
+            loading={repaymentScheduleLoading}
+            error={repaymentScheduleError}
+          />
+        );
       case 'repayment-history':
         return <RepaymentHistoryTab repaymentHistory={detail.repaymentHistory} />;
       case 'payment-history':
@@ -426,6 +457,9 @@ const FarmerInputFinancingSubscriberDetailContent: React.FC = () => {
     isSubCommitmentPaid,
     isSubCompleted,
     subscriptionId,
+    repaymentSchedule,
+    repaymentScheduleLoading,
+    repaymentScheduleError,
   ]);
 
   // this is the detail section content that is used to display the detail tabs

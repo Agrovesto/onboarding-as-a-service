@@ -85,7 +85,7 @@ const FarmerWalletPage = () => {
     if (!bizCode) return;
     setLoadingObligations(true);
     try {
-      const response = await farmerApis.getFarmerInputObligations({ businessCode: bizCode });
+      const response = await farmerApis.getFarmerInputObligations({ businessCode: bizCode, userId: user?.id ?? '' });
       const rawData = response.data;
       const list = Array.isArray(rawData) ? rawData : [];
       setObligations(list);

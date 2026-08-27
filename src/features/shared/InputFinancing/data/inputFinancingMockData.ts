@@ -100,19 +100,19 @@ export type FarmerSubscriberStatusTab = Exclude<SubscriberStatusTab, 'pending-di
 /** Farmer POV descriptions for subscriber status sub-tabs */
 export const FARMER_SUBSCRIBER_STATUS_DESCRIPTIONS: Record<FarmerSubscriberStatusTab, string> = {
   'pending-approval':
-    'Subscribers awaiting organization approval before they can start financing.',
+    'Packages enrolled by Agent and awaiting Organization decision',
   'pending-commitment':
-    'Approved subscribers who still need to complete their commitment payment.',
+    'Approved packages awaiting full commitment payment',
   'input-release-request':
     'Subscribers with pending input release requests awaiting organization approval.',
   'commitment-paid':
-    'Subscribers who have paid their commitment and are awaiting input release.',
+    'Packages where full commitment has been paid and verified. Awaiting input release',
   'input-released':
-    'Subscribers who have received their inputs and are now in repayment phase',
-  active: 'Subscribers actively repaying their financed inputs',
-  completed: 'Subscribers who have fully completed repayments and closed their packages',
-  rejected: 'Subscribers whose applications were rejected by the organization.',
-  defaulted: 'Subscribers who have defaulted on their repayment obligations.',
+    'Packages where input has been successfully delivered and repayment cycle has officially begun.',
+  active: 'Packages where input has been successfully delivered and repayment cycle has officially begun.',
+  completed: 'Packages where input has been successfully delivered and repayment cycle has officially begun.',
+  rejected: 'Packages where input has been successfully delivered and repayment cycle has officially begun.',
+  defaulted: 'Packages where you have defaulted on their repayment obligations.',
 };
 
 /** Organization POV subscriber status sub-tabs (ordered). */

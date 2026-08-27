@@ -290,9 +290,9 @@ const FarmerSubscribersTab: React.FC<FarmerSubscribersTabProps> = ({
             data={error ? [] : subscribers}
             rowKey={(row) => `${row.subscriptionId}-${row.subscriberUserId}`}
             isLoading={loading}
-            loadingMessage="Loading subscribers..."
+            loadingMessage="Loading subscriptions..."
             emptyMessage={
-              error ? <span className="text-[#D14343]">{error}</span> : 'No subscribers found.'
+              error ? <span className="text-[#D14343]">{error}</span> : 'No subscriptions found.'
             }
             showSerialNumber
             serialNumberOffset={(pageNumber - 1) * pageSize}
