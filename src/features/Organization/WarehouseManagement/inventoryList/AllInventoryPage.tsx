@@ -175,7 +175,7 @@ const AllInventoryPage = () => {
           <p className="max-w-xl text-[14px] leading-relaxed text-[#686868]">
             View inventory records across all warehouse locations.
           </p>
-          <div className="flex items-center gap-3">
+          <div className="flex flex-col md:flex-row items-end md:items-center gap-3">
             <TableExportMenu
               options={CLIENT_TABLE_EXPORT_OPTIONS}
               onExport={(format) => void handleExport(format)}
@@ -212,7 +212,7 @@ const AllInventoryPage = () => {
           {!loading && !error && (
             <>
               <div className="overflow-x-auto">
-                <table className="w-full min-w-[960px] border-collapse text-left text-[13px]">
+                <table className="w-full min-w-[960px] border-collapse text-left text-[13px] pb-32 lg:pb-0">
                   <thead>
                     <tr className="border-b border-[#efeff3] bg-[#fafafa] text-[13px] font-medium text-[#686868]">
                       <th className="px-3 py-3 font-medium">S/n</th>

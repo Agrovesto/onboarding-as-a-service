@@ -158,17 +158,15 @@ export const WalletListTable: React.FC<WalletListTableProps> = ({
   ];
 
   return (
-    <div className="pb-32">
-      <AppTable<WalletListItem>
-        columns={columns}
-        data={wallets}
-        rowKey={(w) => w.id}
-        isLoading={isLoading}
-        showSerialNumber
-        emptyMessage="No wallets yet. Create a wallet to get started."
-        className={className}
-      />
-    </div>
+    <AppTable<WalletListItem>
+      columns={columns}
+      data={wallets}
+      rowKey={(w) => w.id}
+      isLoading={isLoading}
+      showSerialNumber
+      emptyMessage="No wallets yet. Create a wallet to get started."
+      className={className}
+    />
   );
 };
 

@@ -55,7 +55,7 @@ const DashboardLayout = (props: LayoutProps) => {
         }}
       />
 
-      <div className=" lg:flex-1 lg:h-[calc(100vh-40px)] h-full overflow-hidden bg-white lg:m-5 border border-[#E4E4E6] lg:rounded-[16px]">
+      <div className=" lg:flex-1 lg:h-[calc(100vh-40px)] h-full overflow-hidden bg-white lg:m-5 border border-[#E4E4E6] lg:rounded-[16px] pb-32 lg:pb-0">
         <Header onMenu={() => setSideNavVisible(true)} isSidebarOpen={isSideNavVisible} />
         <div className="lg:hidden">
         <div className="flex items-center lg:flex p-4 border-b border-[#E4E4E6]">

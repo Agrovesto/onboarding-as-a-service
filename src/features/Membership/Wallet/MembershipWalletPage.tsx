@@ -141,7 +141,7 @@ const MembershipWalletPage = () => {
             />
           </div>
 
-          <div className="bg-white border border-[#e4e4e6]  overflow-hidden">
+          <div className="bg-white border-t border-[#e4e4e6]  overflow-hidden">
             <div className="flex border-b border-[#e4e4e6]">
               {(['wallets'] as const).map((tab) => (
                 <button
