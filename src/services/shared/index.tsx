@@ -8,7 +8,7 @@ import {
 } from "../admin/agents/types";
 import { ApiResponse } from "../admin/warehouses/types";
 
-import { CreateWalletPayload, FarmerCredit, FarmerDetailDto, GetInputFinancingCategoriesResponse, InitiateTopUpResponse, NINVerificationResponse, NameEnquiryResponse, NinValidationResult, UserProfileResponse, WalletProviderResponse, WalletTransactionsResponse, WalletsResponse, ProfileVerificationResponse, WalletWithdrawData, ValidatePinPayload, ValidatePinResult, WalletPinResetOtpResult, UpdatePinPayload, VerifyPinResetOtpPayload, InputFinancingDashboardData, InputFinancingPOV, InputFinancingScopedParams, SubscriberType, GetSubscriptionDetailForInputFinancingResponse, ActionResponse} from "./type";
+import { CreateWalletPayload, FarmerCredit, FarmerDetailDto, GetInputFinancingCategoriesResponse, InitiateTopUpResponse, NINVerificationResponse, NameEnquiryResponse, NinValidationResult, UserProfileResponse, WalletProviderResponse, WalletTransactionsResponse, WalletsResponse, ProfileVerificationResponse, WalletWithdrawData, ValidatePinPayload, ValidatePinResult, WalletPinResetOtpResult, UpdatePinPayload, VerifyPinResetOtpPayload, InputFinancingDashboardData, InputFinancingPOV, InputFinancingScopedParams, SubscriberType, GetSubscriptionDetailForInputFinancingResponse, ActionResponse, GetWalletLinkedPackagesParams, LinkedInputPackageDto} from "./type";
 
 import { API } from "@/config";
 const resolveEnv = (env?: string) => env ?? (import.meta.env.VITE_DEMO as string | undefined) ?? '';
@@ -582,5 +582,30 @@ export const sharedApis = {
     appendOrganizationCode(searchParams, params.organizationCode);
     const response = await API.post<ActionResponse>(`/api/v2/input-financing/subscription/commitment-reminder?${searchParams.toString()}`);
     return response.data;
-  }
+  },
+
+  getWalletLinkedPackages: async (
+    params: GetWalletLinkedPackagesParams
+  ): Promise<ApiResponse<LinkedInputPackageDto[]>> => {
+    const searchParams = new URLSearchParams({
+      businessCode: params.businessCode,
+    });
+
+    if (params.userId) {
+      searchParams.append('UserId', params.userId);
+    }
+    if (params.env) {
+      searchParams.append('Env', params.env);
+    }else{
+      searchParams.append('Env', resolveEnv());
+    }
+    if (params.id !== undefined && params.id !== null) {
+      searchParams.append('Id', String(params.id));
+    }
+
+    const response = await API.get<ApiResponse<LinkedInputPackageDto[]>>(
+      `/api/v2/wallet/linked-packages?${searchParams.toString()}`
+    );
+    return response.data;
+  },
 };

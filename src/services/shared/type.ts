@@ -893,3 +893,29 @@ export type ActionResponse = {
   code: string;
   traceId: string;
 }
+
+export interface LinkedInputPackageDto {
+  packageId: number;
+  walletId: number;
+  packageName: string;
+  activeLoans: number;
+  outstandingPortfolio: number;
+}
+
+export interface InputObligationItem {
+  id: number;
+  inputReference: string;
+  name: string;
+  totalCost: number;
+  amountPaid: number;
+  remainigBalance: number;
+  date: string;
+  repaymentProgress: number;
+} 
+
+export interface GetWalletLinkedPackagesParams {
+  businessCode: string;
+  userId?: string;
+  env?: string;
+  id?: number; // Wallet Id
+}
