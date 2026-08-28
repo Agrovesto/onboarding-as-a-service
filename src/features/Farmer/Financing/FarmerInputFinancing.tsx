@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 
-import MembershipSubscribersTab from './tabs/FarmerSubscribersTab';
+import FarmerSubscribersTab from './tabs/FarmerSubscribersTab';
 
 import OverviewCard from '@/components/dashboard/OverviewCard';
 import {
@@ -108,10 +108,9 @@ const FarmerInputFinancingContent: React.FC = () => {
     <div className="w-full">
       <div className="mb-0 flex flex-col gap-4 p-4 pb-0 lg:flex-row lg:items-start lg:justify-between lg:p-6 lg:pb-0">
         <div>
-          <h1 className="text-[20px] font-semibold text-[#1e1e1e]">Input Financing</h1>
+          {/* <h1 className="text-[20px] font-semibold text-[#1e1e1e]">Input Financing</h1> */}
           <p className="mt-2 max-w-[640px] text-[14px] text-[#686868]">
-            Manage your subscribers, track commitments, and release inputs all from one central
-            dashboard
+            Track your packages, pay your commitment, receive inputs, and monitor your repayments from one dashboard
           </p>
         </div>
       </div>
@@ -129,7 +128,7 @@ const FarmerInputFinancingContent: React.FC = () => {
         ))}
       </div>
 
-      <MembershipSubscribersTab
+      <FarmerSubscribersTab
         addSubscriberOpen={isAddSubscriberOpen}
         onAddSubscriberOpenChange={setIsAddSubscriberOpen}
         showRowAddButton={false}

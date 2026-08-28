@@ -893,3 +893,83 @@ export type ActionResponse = {
   code: string;
   traceId: string;
 }
+
+export interface LinkedInputPackageDto {
+  packageId: number;
+  walletId: number;
+  packageName: string;
+  activeLoans: number;
+  outstandingPortfolio: number;
+}
+
+export interface InputObligationItem {
+  id: number;
+  inputReference: string;
+  name: string;
+  totalCost: number;
+  amountPaid: number;
+  remainigBalance: number;
+  date: string;
+  repaymentProgress: number;
+} 
+
+export interface GetWalletLinkedPackagesParams {
+  businessCode: string;
+  userId?: string;
+  env?: string;
+  id?: number; // Wallet Id
+}
+
+export enum InputFinancingPaymentChannel {
+  Wallet = 1,
+  OfflineBankTransfer = 2,
+  Cash = 3,
+  PaymentGateway = 4,
+  Produce = 5,
+  POS = 6,
+}
+
+export interface InitiateCommitmentPaymentForInputFinancingParams {
+  businessCode: string;
+  subscriptionId: number;
+  subscriberUserId: string;
+  env?: string;
+}
+
+export interface InitiateCommitmentPaymentForInputFinancingPayload {
+  amount: number;
+  walletProviderId: number;
+  walletPin: string;
+}
+
+export interface RecordRepaymentProduceDetails {
+  organizationProductId: number;
+  locationId: number;
+  quantityBrought: number;
+  grade: string;
+  latitude: number;
+  longitude: number;
+}
+
+export interface RecordRepaymentForInputFinancingParams {
+  businessCode: string;
+  subscriptionId: number;
+  subscriberUserId: string;
+  env?: string;
+}
+
+export interface RecordRepaymentForInputFinancingPayload {
+  amount: number;
+  paymentChannel: InputFinancingPaymentChannel;
+  walletProviderId?: number;
+  produceDetails?: RecordRepaymentProduceDetails;
+  reference?: string;
+  date?: string;
+}
+
+// TODO: type this once the real success-response shape is confirmed — Postman only shows the request here.
+export interface InputFinancingPaymentResult {
+  reference?: string;
+  transactionId?: string;
+  updatedBalance?: number;
+}

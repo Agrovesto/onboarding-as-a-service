@@ -12,6 +12,7 @@ import { Calendar05Icon, Invoice01Icon, Payment1Icon, Wallet02Icon } from '@/com
 import AppTable, { AppTableColumn } from '@/components/ui/AppTable';
 import WalletListTable from '@/components/ui/WalletListTable';
 import WalletTransactionTable from '@/components/ui/WalletTransactionTable';
+import SelfPayModal from '@/features/shared/InputFinancing/components/SelfPayModal';
 import CreateWalletModal from '@/features/shared/Wallet/CreateWalletModal';
 import TopUpWalletModal from '@/features/shared/Wallet/TopUpWalletModal';
 // services & state
@@ -46,6 +47,19 @@ const FarmerWalletPage = () => {
   // modal states
   const [createModalOpen, setCreateModalOpen] = useState(false);
   const [topUpModalOpen, setTopUpModalOpen] = useState(false);
+  const [selfPayModalOpen, setSelfPayModalOpen] = useState(false);
+  const [selfPayObligation, setSelfPayObligation] = useState<InputObligationItem | null>(null);
+
+  const handleRecordRepaymentClick = (obligation: InputObligationItem) => {
+    setSelfPayObligation(obligation);
+    setSelfPayModalOpen(true);
+  };
+
+  const handleSelfPaySuccess = () => {
+    void fetchObligations();
+    void fetchWallets();
+    void fetchSummary();
+  };
 
   const bizCode = businessCode ?? import.meta.env.VITE_BSCD ?? '';
 
@@ -85,7 +99,7 @@ const FarmerWalletPage = () => {
     if (!bizCode) return;
     setLoadingObligations(true);
     try {
-      const response = await farmerApis.getFarmerInputObligations({ businessCode: bizCode });
+      const response = await farmerApis.getFarmerInputObligations({ businessCode: bizCode, userId: user?.id ?? '' });
       const rawData = response.data;
       const list = Array.isArray(rawData) ? rawData : [];
       setObligations(list);
@@ -186,7 +200,7 @@ const FarmerWalletPage = () => {
     {
       key: 'remainigBalance',
       header: 'Remaining Balance',
-      accessor: (row) => `₦${(row.remainigBalance || 0).toLocaleString('en-NG')}`,
+      accessor: (row) => `₦${(row.remainingBalance || 0).toLocaleString('en-NG')}`,
     },
     {
       key: 'repaymentProgress',
@@ -216,11 +230,9 @@ const FarmerWalletPage = () => {
       render: (row) => (
         <button
           type="button"
-          onClick={() => {
-            // Placeholder action until backend endpoint is available
-            console.log('Record Repayment clicked for:', row);
-          }}
-          className="inline-flex items-center gap-2 px-3 py-1.5 border border-[#E4E4E6] rounded-[10px] text-[13px] font-medium text-[#1e1e1e] hover:bg-[#F4F4F5] transition-colors"
+          onClick={() => handleRecordRepaymentClick(row)}
+          disabled={(row.remainingBalance ?? 0) <= 0}
+          className="inline-flex items-center gap-2 px-3 py-1.5 border border-[#E4E4E6] rounded-[10px] text-[13px] font-medium text-[#1e1e1e] hover:bg-[#F4F4F5] transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
         >
           <Payment1Icon color='#686868' className="w-4 h-4 text-[#686868]" />
           Record Repayment
@@ -389,6 +401,28 @@ const FarmerWalletPage = () => {
           setTopUpModalOpen(false);
           void fetchWallets();
           void fetchSummary();
+        }}
+      />
+      <SelfPayModal
+        isOpen={selfPayModalOpen}
+        mode="repayment"
+        businessCode={bizCode}
+        // TODO: confirm `InputObligationItem.id` is actually the subscriptionId the
+        // record-repayment endpoint expects — swap to the right field if it's separate
+        // (e.g. row.subscriptionId) once that's confirmed on the type.
+        subscriptionId={selfPayObligation?.id ?? null}
+        subscriberUserId={user?.id ?? null}
+        packageName={selfPayObligation?.name}
+        suggestedAmount={selfPayObligation?.remainingBalance ?? 0}
+        maxAmount={selfPayObligation?.remainingBalance ?? undefined}
+        onClose={() => {
+          setSelfPayModalOpen(false);
+          setSelfPayObligation(null);
+        }}
+        onSuccess={() => {
+          setSelfPayModalOpen(false);
+          setSelfPayObligation(null);
+          handleSelfPaySuccess();
         }}
       />
     </div>

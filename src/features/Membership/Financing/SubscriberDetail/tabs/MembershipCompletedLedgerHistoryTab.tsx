@@ -15,7 +15,7 @@ type LedgerHistoryItem = NonNullable<
 type RepaymentHistoryItem =
   GetSubscriptionDetailForInputFinancingResponse['data']['repaymentHistory'][number];
 
-export interface AgentCompletedLedgerHistoryTabProps {
+export interface MembershipCompletedLedgerHistoryTabProps {
   /** Preferred ledger rows when the API provides them. */
   ledgerHistory: LedgerHistoryItem[] | null | undefined;
   /** Fallback rows mapped from repayment history. */
@@ -50,7 +50,7 @@ const handleViewReceipt = (receiptUrl: string | null): void => {
 /**
  * Agent POV completed full ledger history table with receipt view action.
  */
-const AgentCompletedLedgerHistoryTab: React.FC<AgentCompletedLedgerHistoryTabProps> = ({
+const MembershipCompletedLedgerHistoryTab: React.FC<MembershipCompletedLedgerHistoryTabProps> = ({
   ledgerHistory,
   repaymentHistory,
 }) => {
@@ -127,4 +127,4 @@ const AgentCompletedLedgerHistoryTab: React.FC<AgentCompletedLedgerHistoryTabPro
   );
 };
 
-export default AgentCompletedLedgerHistoryTab;
+export default MembershipCompletedLedgerHistoryTab;

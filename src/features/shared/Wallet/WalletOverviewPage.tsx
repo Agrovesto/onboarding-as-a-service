@@ -220,6 +220,28 @@ const WalletOverviewPage = () => {
       } else {
         setSummary(null);
       }
+
+      if (found?.id) {
+        try {
+          const packagesRes = await sharedApis.getWalletLinkedPackages({
+            businessCode: bizCode,
+            userId: user?.id ?? undefined,
+            id: found.id,
+          });
+          const packageList = packagesRes?.data ?? [];
+          setLinkedPackages(
+            packageList.map((item) => ({
+              id: item.packageId,
+              packageName: item.packageName,
+              activeLoans: item.activeLoans,
+              outstandingPortfolio: item.outstandingPortfolio,
+            }))
+          );
+        } catch (error) {
+          console.error('Error fetching linked packages:', error);
+          setLinkedPackages([]);
+        }
+      }
     } catch (error) {
       console.error('Error fetching wallet:', error);
       toast.error('Failed to load wallet');

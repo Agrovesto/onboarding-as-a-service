@@ -3,29 +3,32 @@ import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import toast from 'react-hot-toast';
 import { Link, useLocation, useParams, useSearchParams } from 'react-router-dom';
 
+import FinancingSummaryGrid, { type SummaryFieldData } from '../components/FinancingSummaryGrid';
 import UploadCommissionLetterModal from '../components/UploadCommissionLetterModal';
 
-import AgentCompletedFinancingSummary from './tabs/AgentCompletedFinancingSummary';
-import AgentCompletedLedgerHistoryTab from './tabs/AgentCompletedLedgerHistoryTab';
-import AgentCompletedRepaymentBreakdownTab from './tabs/AgentCompletedRepaymentBreakdownTab';
-import AgentRejectedApplicationSummary from './tabs/AgentRejectedApplicationSummary';
-import AgentSubscriptionDocumentsTab from './tabs/AgentSubscriptionDocumentsTab';
-import PackageFinancingSummaryTab from './tabs/PackageFinancingSummaryTab';
+import FarmerCompletedLedgerHistoryTab from './tabs/FarmerCompletedLedgerHistoryTab';
+import FarmerCompletedRepaymentBreakdownTab from './tabs/FarmerCompletedRepaymentBreakdownTab';
+import FarmerRejectedApplicationSummary from './tabs/FarmerRejectedApplicationSummary';
+import FarmerSubscriptionDocumentsTab from './tabs/FarmerSubscriptionDocumentsTab';
 import PackageInputsBreakdownTab from './tabs/PackageInputsBreakdownTab';
 
 import { BoxIcon, Payment02Icon } from '@/components/iconSvgs';
-import InitiateCommitmentPaymentModal from '@/features/shared/InputFinancing/components/InitiateCommitmentPaymentModal';
 import InputFinancingTabBar from '@/features/shared/InputFinancing/components/InputFinancingTabBar';
 import RequestInputReleaseModal from '@/features/shared/InputFinancing/components/RequestInputReleaseModal';
+import SelfPayModal, { type SelfPayMode } from '@/features/shared/InputFinancing/components/SelfPayModal';
 import {
   InputFinancingProvider,
   useInputFinancingContext,
 } from '@/features/shared/InputFinancing/config/InputFinancingContext';
 import type { SubscriberStatusTab } from '@/features/shared/InputFinancing/data/inputFinancingMockData';
+import { useRepaymentSchedule } from '@/features/shared/InputFinancing/hooks/useRepaymentSchedule';
 import FinancingSnapshotTab from '@/features/shared/InputFinancing/SubscriberDetail/tabs/FinancingSnapshotTab';
 import RepaymentHistoryTab from '@/features/shared/InputFinancing/SubscriberDetail/tabs/RepaymentHistoryTab';
+import RepaymentScheduleTab from '@/features/shared/InputFinancing/SubscriberDetail/tabs/RepaymentScheduleTab';
 import { downloadInputFinancingLetter } from '@/features/shared/InputFinancing/utils/downloadInputFinancingLetter';
 import {
+  formatEquityPercent,
+  formatInputFinancingCurrency,
   formatInputFinancingDate,
   SUBSCRIBER_STATUS_LABELS,
   SUBSCRIBER_STATUS_TO_VIEW_TYPE,
@@ -42,9 +45,17 @@ type SubscriberDetailTabId =
   | 'repayment-history'
   | 'payment-history'
   | 'financing-summary'
+  | 'financing-summary-pending-approval'
+  | 'financing-summary-pending-commitment'
+  | 'financing-summary-commitment-paid'
+  | 'financing-summary-completed'
+  | 'financing-summary-active'
+  | 'financing-summary-input-released'
   | 'package-inputs'
   | 'repayment-breakdown'
   | 'full-ledger-history'
+  | 'repayment-schedule'
+  | 'delivery-info'
   | 'documents';
 
 const DEFAULT_DETAIL_TABS: { id: SubscriberDetailTabId; label: string }[] = [
@@ -52,22 +63,41 @@ const DEFAULT_DETAIL_TABS: { id: SubscriberDetailTabId; label: string }[] = [
   { id: 'repayment-history', label: 'Repayment History' },
 ];
 
+const FARMER_ACTIVE_DETAIL_TABS: { id: SubscriberDetailTabId; label: string }[] = [
+  { id: 'financing-summary-active', label: 'Financing Summary' },
+  { id: 'repayment-schedule', label: 'Payment Schedule' },
+  { id: 'repayment-history', label: 'Repayment History' },
+  { id: 'documents', label: 'Documents' },
+];
+
+// this is the detail tabs that are used to display the input released details
+// (farmer-side equivalent of "Active" once inputs have been delivered — see
+// image3 right: Financing Summary, Delivery Info, Package Input, Payment
+// Schedule, Payment History).
+const FARMER_INPUT_RELEASED_DETAIL_TABS: { id: SubscriberDetailTabId; label: string }[] = [
+  { id: 'financing-summary-input-released', label: 'Financing Summary' },
+  { id: 'delivery-info', label: 'Delivery Info' },
+  { id: 'package-inputs', label: 'Package Input' },
+  { id: 'repayment-schedule', label: 'Payment Schedule' },
+  { id: 'payment-history', label: 'Payment History' },
+];
+
 // this is the detail tabs that are used to display the pending approval details
 const FARMER_PENDING_APPROVAL_DETAIL_TABS: { id: SubscriberDetailTabId; label: string }[] = [
-  { id: 'financing-summary', label: 'Financing Summary' },
+  { id: 'financing-summary-pending-approval', label: 'Financing Summary' },
   { id: 'package-inputs', label: 'Package Inputs (Breakdown)' },
 ];
 
 // this is the detail tabs that are used to display the pending commitment details
 const FARMER_PENDING_COMMITMENT_DETAIL_TABS: { id: SubscriberDetailTabId; label: string }[] = [
-  { id: 'financing-summary', label: 'Financing Summary' },
+  { id: 'financing-summary-pending-commitment', label: 'Financing Summary' },
   { id: 'package-inputs', label: 'Package Inputs' },
   { id: 'documents', label: 'Documents' },
 ];
 
 // this is the detail tabs that are used to display the commitment paid details
 const FARMER_COMMITMENT_PAID_DETAIL_TABS: { id: SubscriberDetailTabId; label: string }[] = [
-  { id: 'financing-summary', label: 'Financing Summary' },
+  { id: 'financing-summary-commitment-paid', label: 'Financing Summary' },
   { id: 'package-inputs', label: 'Package Inputs' },
   { id: 'payment-history', label: 'Payment History' },
   { id: 'documents', label: 'Documents' },
@@ -75,9 +105,19 @@ const FARMER_COMMITMENT_PAID_DETAIL_TABS: { id: SubscriberDetailTabId; label: st
 
 // this is the detail tabs that are used to display the completed details
 const FARMER_COMPLETED_DETAIL_TABS: { id: SubscriberDetailTabId; label: string }[] = [
-  { id: 'financing-summary', label: 'Financing Summary' },
+  { id: 'financing-summary-completed', label: 'Financing Summary' },
   { id: 'repayment-breakdown', label: 'Repayment Breakdown' },
   { id: 'full-ledger-history', label: 'Full Ledger History' },
+  { id: 'documents', label: 'Documents' },
+];
+
+// this is the detail tabs that are used to display the rejected details.
+// Currently unused by detailSectionContent (which renders
+// FarmerRejectedApplicationSummary directly for rejected subs instead of a
+// tab bar), but kept here so detailTabs resolves correctly for isSubRejected
+// rather than silently falling through to DEFAULT_DETAIL_TABS.
+const FARMER_REJECTED_DETAIL_TABS: { id: SubscriberDetailTabId; label: string }[] = [
+  { id: 'financing-snapshot', label: 'Financing Snapshot' },
 ];
 
 type LocationState = {
@@ -100,7 +140,7 @@ interface SubscriberNameIconProps {
 
 const SubscriberNameIcon: React.FC<SubscriberNameIconProps> = ({ packageName }) => {
   return (
-    <div className="flex flex-col gap-4 sm:flex-row sm:items-center">
+    <div className="flex gap-4 flex-row sm:items-center">
       <BoxIcon className="h-16 w-16 rounded-full bg-[#EFEFF3] p-5" />
       <div>
         <p className="text-[13px] text-[#9ca3af]">Package ID</p>
@@ -140,7 +180,6 @@ const FarmerInputFinancingSubscriberDetailContent: React.FC = () => {
   const [documentsRefreshKey, setDocumentsRefreshKey] = useState<number>(0);
   const [isPaymentModalOpen, setIsPaymentModalOpen] = useState<boolean>(false);
   const [isRequestReleaseModalOpen, setIsRequestReleaseModalOpen] = useState<boolean>(false);
-
 
   // this is the status tab that is used to determine the actions that are available to the agent
   const statusTab = useMemo((): SubscriberStatusTab | null => {
@@ -186,11 +225,25 @@ const FarmerInputFinancingSubscriberDetailContent: React.FC = () => {
     [viewType, statusTab],
   );
 
+  const isSubActive = useMemo(
+    (): boolean =>
+      viewType === SubscriberType.ACTIVE || statusTab === 'active',
+    [viewType, statusTab],
+  );
+
+  const isSubInputReleased = useMemo(
+    (): boolean =>
+      viewType === SubscriberType.INPUT_RELEASED || statusTab === 'input-released',
+    [viewType, statusTab],
+  );
+
   const isSubStatusDetail =
     isSubPendingApproval ||
     isSubPendingCommitment ||
     isSubCommitmentPaid ||
     isSubRejected ||
+    isSubActive ||
+    isSubInputReleased ||
     isSubCompleted;
 
   const detailTabs = useMemo(() => {
@@ -198,13 +251,37 @@ const FarmerInputFinancingSubscriberDetailContent: React.FC = () => {
     if (isSubPendingCommitment) return FARMER_PENDING_COMMITMENT_DETAIL_TABS;
     if (isSubCommitmentPaid) return FARMER_COMMITMENT_PAID_DETAIL_TABS;
     if (isSubCompleted) return FARMER_COMPLETED_DETAIL_TABS;
+    if (isSubInputReleased) return FARMER_INPUT_RELEASED_DETAIL_TABS;
+    if (isSubActive) return FARMER_ACTIVE_DETAIL_TABS;
+    if (isSubRejected) return FARMER_REJECTED_DETAIL_TABS;
     return DEFAULT_DETAIL_TABS;
   }, [
     isSubPendingApproval,
     isSubPendingCommitment,
     isSubCommitmentPaid,
     isSubCompleted,
+    isSubInputReleased,
+    isSubActive,
+    isSubRejected,
   ]);
+
+  const selfPayMode: SelfPayMode = isSubPendingCommitment ? 'commitment' : 'repayment';
+
+  const selfPaySuggestedAmount = isSubPendingCommitment
+    ? (detail?.financingSnapshot.commitmentOutstandingBalance ?? 0)
+    : // TODO: once the repayment-schedule shape is confirmed, default this to the *next due*
+      // installment instead of the full outstanding balance.
+      (detail?.financingSnapshot.commitmentOutstandingBalance ?? 0);
+
+  const selfPayMaxAmount = isSubPendingCommitment
+    ? (detail?.financingSnapshot.commitmentAmountRequired ?? undefined)
+    : undefined;
+
+  const {
+    schedule: repaymentSchedule,
+    loading: repaymentScheduleLoading,
+    error: repaymentScheduleError,
+  } = useRepaymentSchedule(subscriptionId, isSubActive);
 
   const subscriberName = detail?.subscriber.name ?? locationState.subscriberName ?? '—';
   const subscriberUserId = locationState.subscriberUserId ?? '';
@@ -352,50 +429,137 @@ const FarmerInputFinancingSubscriberDetailContent: React.FC = () => {
     }
   }, [businessCode, organizationCode, currentLoggedInUserRole, isDownloadingInvoice, subscriptionId]);
 
+
+  /**
+   * Builds the label/value fields for the financing summary grid based on the
+   * subscriber's current status. Field names below are taken directly from
+   * GetSubscriptionDetailForInputFinancingResponse['data'] — see comments where
+   * a value had to be derived because the API doesn't return it directly.
+ */
+  const financingSummaryFields = useMemo((): SummaryFieldData[] => {
+    if (detail == null) return [];
+
+    const { package: pkg, financingSnapshot: snapshot, repaymentHistory, commitmentPaymentHistory } = detail;
+
+    if (isSubCompleted) {
+      // API has no explicit "installment count" or "on-time payments" field,
+      // so these are derived from repaymentHistory length.
+      return [
+        { label: 'Total Repaid', value: formatInputFinancingCurrency(snapshot.totalRepaidAmount) },
+        { label: 'Total Installments', value: String(repaymentHistory.length || 0) },
+        { label: 'On-Time Payments', value: String(repaymentHistory.length || 0) },
+      ];
+    }
+
+    if (isSubCommitmentPaid) {
+      // Payment method comes from the most recent commitment payment record,
+      // not from financingSnapshot.
+      const lastCommitmentPayment = commitmentPaymentHistory[commitmentPaymentHistory.length - 1];
+      return [
+        { label: 'Required Commitment', value: formatInputFinancingCurrency(snapshot.commitmentAmountRequired) },
+        { label: 'Amount Paid', value: formatInputFinancingCurrency(snapshot.commitmentPaid) },
+        { label: 'Payment Method', value: lastCommitmentPayment.paymentMethod || '—' },
+      ];
+    }
+
+    if (isSubPendingCommitment) {
+      return [
+        { label: 'Total Package Value', value: formatInputFinancingCurrency(pkg?.totalValue ?? 0) },
+        { label: 'Required Commitment', value: formatInputFinancingCurrency(snapshot.commitmentAmountRequired) },
+        { label: 'Amount Paid', value: formatInputFinancingCurrency(snapshot.commitmentPaid) },
+        { label: 'Balance to Pay', value: formatInputFinancingCurrency(snapshot.commitmentOutstandingBalance) },
+      ];
+    }
+
+    if (isSubInputReleased) {
+      return [
+        { label: 'Required Commitment', value: formatInputFinancingCurrency(snapshot.commitmentAmountRequired || 0) },
+        { label: 'Amount Paid', value: formatInputFinancingCurrency(snapshot.commitmentPaid) },
+        { label: 'Payment Method', value: repaymentHistory[0]?.paymentMethod || '—' },
+      ];
+    }
+
+    if (isSubActive) {
+      // API doesn't return a single "next installment amount"/"next due date" —
+      // repaymentDaysLeft is the closest proxy ("Paid" or a countdown string).
+      return [
+        { label: 'Amount Repaid', value: formatInputFinancingCurrency(snapshot.totalRepaidAmount) },
+        { label: 'Outstanding Balance', value: formatInputFinancingCurrency(snapshot.totalRepaymentBalance) },
+        { label: 'Repayment Required', value: formatInputFinancingCurrency(snapshot.totalRepaymentRequired) },
+        { label: 'Days Left', value: String(snapshot.repaymentDaysLeft || '—') },
+      ];
+    }
+
+    if (isSubPendingApproval) {
+      return [
+        { label: 'Total Package Value', value: formatInputFinancingCurrency(pkg?.totalValue ?? 0) },
+        {
+          label: 'Commitment (Equity)',
+          value: formatEquityPercent(
+            pkg?.commitmentValue ?? 0,
+            pkg ? (pkg.commitmentValue / pkg.totalValue) * 100 : 0,
+          ),
+        },
+        { label: 'Repayment Value', value: formatInputFinancingCurrency(pkg?.repaymentValue ?? 0) },
+        { label: 'Repayment Duration', value: pkg?.repaymentDuration ?? '—' },
+      ];
+    }
+
+    // Fallback: agent-style summary for any other status.
+    return [
+      { label: 'Total Package Value', value: formatInputFinancingCurrency(pkg?.totalValue ?? 0) },
+      {
+        label: 'Commitment (Equity)',
+        value: formatEquityPercent(
+          pkg?.commitmentValue ?? 0,
+          pkg ? (pkg.commitmentValue / pkg.totalValue) * 100 : 0,
+        ),
+      },
+      { label: 'Repayment Value', value: formatInputFinancingCurrency(pkg?.repaymentValue ?? 0) },
+      { label: 'Repayment Duration', value: pkg?.repaymentDuration ?? '—' },
+      { label: 'Repayment Model', value: pkg?.repaymentModel ?? '—' },
+      { label: 'Risk Category', value: pkg?.riskCategory ?? '—' },
+    ];
+  }, [detail, isSubCompleted, isSubCommitmentPaid, isSubPendingCommitment, isSubActive, isSubPendingApproval, isSubInputReleased]);
+
   // this is the tab content that is used to display the detail tabs
   const tabContent = useMemo(() => {
     if (detail == null) return null;
     switch (activeTab) {
       case 'financing-summary':
-        if (isSubCompleted) {
-          return (
-            <AgentCompletedFinancingSummary
-              snapshot={detail.financingSnapshot}
-              packageData={detail.package}
-            />
-          );
-        }
-        return (
-          <PackageFinancingSummaryTab
-            package={detail.package}
-            commitmentDetails={
-              isSubCommitmentPaid
-                ? {
-                  amountPaid: detail.financingSnapshot.commitmentPaid,
-                  outstandingBalance: detail.financingSnapshot.commitmentOutstandingBalance,
-                  subscriptionType: detail.subscriber.type,
-                }
-                : undefined
-            }
-          />
-        );
+      case 'financing-summary-pending-approval':
+      case 'financing-summary-pending-commitment':
+      case 'financing-summary-commitment-paid':
+      case 'financing-summary-completed':
+      case 'financing-summary-input-released':
+      case 'financing-summary-active':
+        return <FinancingSummaryGrid fields={financingSummaryFields} />;
       case 'package-inputs':
         return <PackageInputsBreakdownTab inputBreakdown={detail.inputBreakdown} />;
       case 'repayment-breakdown':
         return (
-          <AgentCompletedRepaymentBreakdownTab
+          <FarmerCompletedRepaymentBreakdownTab
             repaymentBreakdown={detail.repaymentBreakdown}
           />
         );
       case 'full-ledger-history':
         return (
-          <AgentCompletedLedgerHistoryTab
+          <FarmerCompletedLedgerHistoryTab
             ledgerHistory={detail.ledgerHistory}
             repaymentHistory={detail.repaymentHistory}
           />
         );
       case 'financing-snapshot':
         return <FinancingSnapshotTab snapshot={detail.financingSnapshot} />;
+      case 'repayment-schedule':
+        return (
+          <RepaymentScheduleTab
+            viewerRole='farmer'
+            schedule={repaymentSchedule}
+            loading={repaymentScheduleLoading}
+            error={repaymentScheduleError}
+          />
+        );
       case 'repayment-history':
         return <RepaymentHistoryTab repaymentHistory={detail.repaymentHistory} />;
       case 'payment-history':
@@ -407,7 +571,7 @@ const FarmerInputFinancingSubscriberDetailContent: React.FC = () => {
         );
       case 'documents':
         return (
-          <AgentSubscriptionDocumentsTab
+          <FarmerSubscriptionDocumentsTab
             key={documentsRefreshKey}
             businessCode={businessCode ?? ''}
             organizationCode={organizationCode}
@@ -423,18 +587,19 @@ const FarmerInputFinancingSubscriberDetailContent: React.FC = () => {
     documentsRefreshKey,
     organizationCode,
     detail,
-    isSubCommitmentPaid,
-    isSubCompleted,
+    financingSummaryFields,
     subscriptionId,
+    repaymentSchedule,
+    repaymentScheduleLoading,
+    repaymentScheduleError,
   ]);
-
   // this is the detail section content that is used to display the detail tabs
   const detailSectionContent = useMemo((): React.ReactNode => {
     if (detail == null) return null;
 
     if (isSubRejected) {
       return (
-        <AgentRejectedApplicationSummary
+        <FarmerRejectedApplicationSummary
           packageData={detail.package}
           subscriber={detail.subscriber}
           packageName={packageName}
@@ -735,17 +900,16 @@ const FarmerInputFinancingSubscriberDetailContent: React.FC = () => {
         ) : null}
       </div>
 
-      <InitiateCommitmentPaymentModal
+      <SelfPayModal
         isOpen={isPaymentModalOpen}
+        mode={selfPayMode}
         businessCode={businessCode}
-        organizationCode={organizationCode === '' ? null : organizationCode}
         subscriptionId={subscriptionId}
         subscriberUserId={subscriberUserId || null}
         subscriberName={subscriberName}
         packageName={packageName}
-        totalCommitmentRequired={detail?.financingSnapshot.commitmentAmountRequired ?? 0}
-        amountPaidSoFar={detail?.financingSnapshot.commitmentPaid ?? 0}
-        outstandingBalance={detail?.financingSnapshot.commitmentOutstandingBalance ?? 0}
+        suggestedAmount={selfPaySuggestedAmount}
+        maxAmount={selfPayMaxAmount}
         onClose={() => setIsPaymentModalOpen(false)}
         onSuccess={() => void loadDetail()}
       />
