@@ -248,7 +248,7 @@ export interface InputObligationItem {
     name: string;
     totalCost: number;
     amountPaid: number;
-    remainigBalance: number;
+    remainingBalance: number;
     date: string;
     repaymentProgress: number;
 } 
