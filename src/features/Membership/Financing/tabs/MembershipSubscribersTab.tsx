@@ -243,7 +243,6 @@ const MembershipSubscribersTab: React.FC<MembershipSubscribersTabProps> = ({
               <TableRowActionMenu
                 tabType="subscribers"
                 onView={handleView}
-                onReview={handleReview}
                 onInitiatePayment={handleInitiatePayment}
                 initiatePaymentLabel={
                   activeStatusTab === 'pending-commitment' ? 'Collect Commitment' : undefined

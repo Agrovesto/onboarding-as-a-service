@@ -5,17 +5,18 @@ import { Link, useLocation, useNavigate, useParams, useSearchParams } from 'reac
 
 import UploadCommissionLetterModal from '../components/UploadCommissionLetterModal';
 
-import AgentCompletedFinancingSummary from './tabs/AgentCompletedFinancingSummary';
-import AgentCompletedLedgerHistoryTab from './tabs/AgentCompletedLedgerHistoryTab';
-import AgentCompletedRepaymentBreakdownTab from './tabs/AgentCompletedRepaymentBreakdownTab';
-import AgentRejectedApplicationSummary from './tabs/AgentRejectedApplicationSummary';
-import AgentSubscriptionDocumentsTab from './tabs/AgentSubscriptionDocumentsTab';
+import MembershipCompletedFinancingSummary from './tabs/MembershipCompletedFinancingSummary';
+import MembershipCompletedLedgerHistoryTab from './tabs/MembershipCompletedLedgerHistoryTab';
+import MembershipCompletedRepaymentBreakdownTab from './tabs/MembershipCompletedRepaymentBreakdownTab';
+import MembershipRejectedApplicationSummary from './tabs/MembershipRejectedApplicationSummary';
+import MembershipSubscriptionDocumentsTab from './tabs/MembershipSubscriptionDocumentsTab';
 import PackageFinancingSummaryTab from './tabs/PackageFinancingSummaryTab';
 import PackageInputsBreakdownTab from './tabs/PackageInputsBreakdownTab';
 
 import InitiateCommitmentPaymentModal from '@/features/shared/InputFinancing/components/InitiateCommitmentPaymentModal';
 import InputFinancingTabBar from '@/features/shared/InputFinancing/components/InputFinancingTabBar';
 import PendingCommitmentMoreMenu from '@/features/shared/InputFinancing/components/PendingCommitmentMoreMenu';
+import RecordRepaymentModal from '@/features/shared/InputFinancing/components/RecordRepaymentModal';
 import ReleaseInputPackageModal from '@/features/shared/InputFinancing/components/ReleaseInputPackageModal';
 import RequestInputReleaseModal from '@/features/shared/InputFinancing/components/RequestInputReleaseModal';
 import {
@@ -160,6 +161,11 @@ const MembershipInputFinancingSubscriberDetailContent: React.FC = () => {
   const [isPaymentModalOpen, setIsPaymentModalOpen] = useState<boolean>(false);
   const [isReleaseModalOpen, setIsReleaseModalOpen] = useState<boolean>(false);
   const [isRequestReleaseModalOpen, setIsRequestReleaseModalOpen] = useState<boolean>(false);
+  const [isRecordRepaymentModalOpen, setIsRecordRepaymentModalOpen] = useState<boolean>(false);
+
+  const closeRecordRepaymentModal = useCallback((): void => {
+    setIsRecordRepaymentModalOpen(false);
+  }, []);
 
 
   // this is the status tab that is used to determine the actions that are available to the agent
@@ -203,6 +209,18 @@ const MembershipInputFinancingSubscriberDetailContent: React.FC = () => {
   const isSubCompleted = useMemo(
     (): boolean =>
       viewType === SubscriberType.COMPLETED || statusTab === 'completed',
+    [viewType, statusTab],
+  );
+
+  const isSubInputReleased = useMemo(
+    (): boolean =>
+      viewType === SubscriberType.INPUT_RELEASED || statusTab === 'input-released',
+    [viewType, statusTab],
+  );
+
+  const isSubActive = useMemo(
+    (): boolean =>
+      viewType === SubscriberType.ACTIVE || statusTab === 'active',
     [viewType, statusTab],
   );
 
@@ -444,6 +462,9 @@ const MembershipInputFinancingSubscriberDetailContent: React.FC = () => {
     !isSubPendingCommitment &&
     !isSubCommitmentPaid &&
     (viewType === SubscriberType.ACTIVE || statusTab === 'active');
+  
+  const showRecordRepaymentAction = isSubActive || isSubInputReleased;
+
   const showDefaultActions =
     !isSubRejected &&
     !isSubCompleted &&
@@ -459,7 +480,7 @@ const MembershipInputFinancingSubscriberDetailContent: React.FC = () => {
       case 'financing-summary':
         if (isSubCompleted) {
           return (
-            <AgentCompletedFinancingSummary
+            <MembershipCompletedFinancingSummary
               snapshot={detail.financingSnapshot}
               packageData={detail.package}
             />
@@ -483,13 +504,13 @@ const MembershipInputFinancingSubscriberDetailContent: React.FC = () => {
         return <PackageInputsBreakdownTab inputBreakdown={detail.inputBreakdown} />;
       case 'repayment-breakdown':
         return (
-          <AgentCompletedRepaymentBreakdownTab
+          <MembershipCompletedRepaymentBreakdownTab
             repaymentBreakdown={detail.repaymentBreakdown}
           />
         );
       case 'full-ledger-history':
         return (
-          <AgentCompletedLedgerHistoryTab
+          <MembershipCompletedLedgerHistoryTab
             ledgerHistory={detail.ledgerHistory}
             repaymentHistory={detail.repaymentHistory}
           />
@@ -507,7 +528,7 @@ const MembershipInputFinancingSubscriberDetailContent: React.FC = () => {
         );
       case 'documents':
         return (
-          <AgentSubscriptionDocumentsTab
+          <MembershipSubscriptionDocumentsTab
             key={documentsRefreshKey}
             businessCode={businessCode ?? ''}
             organizationCode={organizationCode}
@@ -534,7 +555,7 @@ const MembershipInputFinancingSubscriberDetailContent: React.FC = () => {
 
     if (isSubRejected) {
       return (
-        <AgentRejectedApplicationSummary
+        <MembershipRejectedApplicationSummary
           packageData={detail.package}
           subscriber={detail.subscriber}
           packageName={packageName}
@@ -773,8 +794,8 @@ const MembershipInputFinancingSubscriberDetailContent: React.FC = () => {
                       </button>
                     ) : null}
 
-                    {showDefaultActions ? (
-                      <>
+                    {showRecordRepaymentAction ? (
+                      <div className="flex flex-wrap items-center gap-3">
                         <button
                           type="button"
                           onClick={() => void handleSendReminder()}
@@ -784,6 +805,26 @@ const MembershipInputFinancingSubscriberDetailContent: React.FC = () => {
                           <Bell className="h-4 w-4" />
                           {isSendingReminder ? 'Sending…' : 'Send Reminder'}
                         </button>
+                        <button
+                          type="button"
+                          onClick={() => void setIsRecordRepaymentModalOpen(true)}
+                          disabled={isReleaseModalOpen}
+                          className={PRIMARY_ACTION_CLASS}
+                        >
+                          <svg width="16" height="16" viewBox="0 0 16 16" fill="none" xmlns="http://www.w3.org/2000/svg">
+                            <path d="M1.33594 3H5.84084C6.37128 3 6.88 3.21071 7.25507 3.58579L9.33594 5.66667" stroke="white" strokeWidth="0.866667" strokeLinecap="round" strokeLinejoin="round" />
+                            <path d="M3.33594 9H1.33594" stroke="white" strokeWidth="0.866667" strokeLinecap="round" strokeLinejoin="round" />
+                            <path d="M5.66927 5L7.0026 6.33333C7.3708 6.70153 7.3708 7.29847 7.0026 7.66667C6.63442 8.03487 6.03746 8.03487 5.66927 7.66667L4.66927 6.66667C4.09548 7.24047 3.18708 7.305 2.5379 6.81813L2.33594 6.66667" stroke="white" strokeWidth="0.866667" strokeLinecap="round" strokeLinejoin="round" />
+                            <path d="M3.33594 7.33464V10.3346C3.33594 11.5917 3.33594 12.2202 3.72646 12.6108C4.11698 13.0013 4.74552 13.0013 6.0026 13.0013H12.0026C13.2597 13.0013 13.8882 13.0013 14.2787 12.6108C14.6693 12.2202 14.6693 11.5917 14.6693 10.3346V8.33464C14.6693 7.07757 14.6693 6.44902 14.2787 6.0585C13.8882 5.66797 13.2597 5.66797 12.0026 5.66797H6.33594" stroke="white" strokeWidth="0.866667" strokeLinecap="round" strokeLinejoin="round" />
+                            <path d="M10.1693 9.33464C10.1693 9.97897 9.64694 10.5013 9.0026 10.5013C8.35827 10.5013 7.83594 9.97897 7.83594 9.33464C7.83594 8.6903 8.35827 8.16797 9.0026 8.16797C9.64694 8.16797 10.1693 8.6903 10.1693 9.33464Z" stroke="white" strokeWidth="0.866667" strokeLinecap="round" strokeLinejoin="round" />
+                          </svg>
+                          Record Repayment
+                        </button>
+                      </div>
+                    ) : null}
+
+                    {/* {showDefaultActions ? (
+                      <>
                         <button
                           type="button"
                           onClick={handleEscalateCase}
@@ -807,7 +848,7 @@ const MembershipInputFinancingSubscriberDetailContent: React.FC = () => {
                           Escalate Case
                         </button>
                       </>
-                    ) : null}
+                    ) : null} */}
                   </div>
 
                 </div>
@@ -872,6 +913,19 @@ const MembershipInputFinancingSubscriberDetailContent: React.FC = () => {
         subscriptionId={subscriptionId}
         onClose={() => setIsUploadLetterModalOpen(false)}
         onSuccess={() => setDocumentsRefreshKey((previous) => previous + 1)}
+      />
+
+      <RecordRepaymentModal
+        isOpen={isRecordRepaymentModalOpen}
+        businessCode={businessCode}
+        organizationCode={organizationCode === '' ? null : organizationCode}
+        subscriptionId={subscriptionId}
+        subscriberUserId={subscriberUserId || null}
+        subscriberName={subscriberName}
+        packageName={packageName}
+        outstandingBalance={detail?.financingSnapshot.totalRepaymentBalance ?? 0}
+        onClose={closeRecordRepaymentModal}
+        onSuccess={() => void loadDetail()}
       />
     </div>
   );

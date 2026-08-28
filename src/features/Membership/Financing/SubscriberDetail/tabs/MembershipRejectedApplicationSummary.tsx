@@ -6,7 +6,7 @@ import type { GetSubscriptionDetailForInputFinancingResponse } from '@/services/
 type SubscriptionPackage = GetSubscriptionDetailForInputFinancingResponse['data']['package'];
 type SubscriberDetail = GetSubscriptionDetailForInputFinancingResponse['data']['subscriber'];
 
-export interface AgentRejectedApplicationSummaryProps {
+export interface MembershipRejectedApplicationSummaryProps {
   packageData: SubscriptionPackage;
   subscriber: SubscriberDetail;
   packageName: string;
@@ -19,7 +19,7 @@ const DETAIL_VALUE_CLASS = 'text-[14px] font-medium text-[#1e1e1e]';
  * Read-only application summary for agent POV rejected subscriber detail.
  * Matches Figma: Agent - Input & Financing - Rejected - Details.
  */
-const AgentRejectedApplicationSummary: React.FC<AgentRejectedApplicationSummaryProps> = ({
+const MembershipRejectedApplicationSummary: React.FC<MembershipRejectedApplicationSummaryProps> = ({
   packageData,
   subscriber,
   packageName,
@@ -58,4 +58,4 @@ const AgentRejectedApplicationSummary: React.FC<AgentRejectedApplicationSummaryP
   );
 };
 
-export default AgentRejectedApplicationSummary;
+export default MembershipRejectedApplicationSummary;

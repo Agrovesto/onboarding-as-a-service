@@ -6,7 +6,7 @@ import type { GetSubscriptionDetailForInputFinancingResponse } from '@/services/
 type FinancingSnapshot = GetSubscriptionDetailForInputFinancingResponse['data']['financingSnapshot'];
 type PackageDetail = GetSubscriptionDetailForInputFinancingResponse['data']['package'];
 
-export interface AgentCompletedFinancingSummaryProps {
+export interface MembershipCompletedFinancingSummaryProps {
   /** Financing snapshot from the subscription detail API. */
   snapshot: FinancingSnapshot;
   /** Package economics from the subscription detail API. */
@@ -31,7 +31,7 @@ const formatRecoveryRate = (totalRepaid: number, totalRequired: number): string 
 /**
  * Agent POV completed financing summary using detail payload fields only.
  */
-const AgentCompletedFinancingSummary: React.FC<AgentCompletedFinancingSummaryProps> = ({
+const MembershipCompletedFinancingSummary: React.FC<MembershipCompletedFinancingSummaryProps> = ({
   snapshot,
   packageData,
 }) => {
@@ -77,4 +77,4 @@ const AgentCompletedFinancingSummary: React.FC<AgentCompletedFinancingSummaryPro
   );
 };
 
-export default AgentCompletedFinancingSummary;
+export default MembershipCompletedFinancingSummary;

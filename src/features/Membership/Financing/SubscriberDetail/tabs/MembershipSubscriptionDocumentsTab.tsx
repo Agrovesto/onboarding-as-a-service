@@ -8,7 +8,7 @@ import type { SubscriptionDocumentItem } from '@/services/organization/input-fin
 import { selectCurrentLoggedInUserRole } from '@/states/slices/authReducer';
 import { getApiErrorMessage } from '@/utils/getApiErrorMessage';
 
-export interface AgentSubscriptionDocumentsTabProps {
+export interface MembershipSubscriptionDocumentsTabProps {
   /** Organization business code for the documents request. */
   businessCode: string;
   /** Active organization code for scoped APIs. */
@@ -39,7 +39,7 @@ const formatDocumentFileSize = (fileSize: number | string | null | undefined): s
  * Agent POV uploaded-documents section for pending/paid commitment.
  * Matches Figma: header card with horizontal file chips (no table, no View action).
  */
-const AgentSubscriptionDocumentsTab: React.FC<AgentSubscriptionDocumentsTabProps> = ({
+const MembershipSubscriptionDocumentsTab: React.FC<MembershipSubscriptionDocumentsTabProps> = ({
   businessCode,
   organizationCode,
   subscriptionId,
@@ -148,4 +148,4 @@ const AgentSubscriptionDocumentsTab: React.FC<AgentSubscriptionDocumentsTabProps
   );
 };
 
-export default AgentSubscriptionDocumentsTab;
+export default MembershipSubscriptionDocumentsTab;

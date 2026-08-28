@@ -10,7 +10,7 @@ type RepaymentBreakdownItem = NonNullable<
   GetSubscriptionDetailForInputFinancingResponse['data']['repaymentBreakdown']
 >[number];
 
-export interface AgentCompletedRepaymentBreakdownTabProps {
+export interface MembershipCompletedRepaymentBreakdownTabProps {
   /** Installment schedule rows for completed subscriptions. */
   repaymentBreakdown: RepaymentBreakdownItem[] | null | undefined;
 }
@@ -22,7 +22,7 @@ const BODY_CELL_CLASS = 'px-4 py-3 text-[13px] text-[#686868]';
  * Agent POV completed repayment breakdown table
  * (Installment, Due Date, Amount, Grace Period).
  */
-const AgentCompletedRepaymentBreakdownTab: React.FC<AgentCompletedRepaymentBreakdownTabProps> = ({
+const MembershipCompletedRepaymentBreakdownTab: React.FC<MembershipCompletedRepaymentBreakdownTabProps> = ({
   repaymentBreakdown,
 }) => {
   const rows = Array.isArray(repaymentBreakdown) ? repaymentBreakdown : [];
@@ -65,4 +65,4 @@ const AgentCompletedRepaymentBreakdownTab: React.FC<AgentCompletedRepaymentBreak
   );
 };
 
-export default AgentCompletedRepaymentBreakdownTab;
+export default MembershipCompletedRepaymentBreakdownTab;
