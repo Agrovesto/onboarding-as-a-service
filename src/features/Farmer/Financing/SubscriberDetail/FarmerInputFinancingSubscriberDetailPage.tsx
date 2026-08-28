@@ -5,18 +5,18 @@ import { Link, useLocation, useParams, useSearchParams } from 'react-router-dom'
 
 import UploadCommissionLetterModal from '../components/UploadCommissionLetterModal';
 
-import AgentCompletedFinancingSummary from './tabs/AgentCompletedFinancingSummary';
-import AgentCompletedLedgerHistoryTab from './tabs/AgentCompletedLedgerHistoryTab';
-import AgentCompletedRepaymentBreakdownTab from './tabs/AgentCompletedRepaymentBreakdownTab';
-import AgentRejectedApplicationSummary from './tabs/AgentRejectedApplicationSummary';
-import AgentSubscriptionDocumentsTab from './tabs/AgentSubscriptionDocumentsTab';
+import FarmerCompletedFinancingSummary from './tabs/FarmerCompletedFinancingSummary';
+import FarmerCompletedLedgerHistoryTab from './tabs/FarmerCompletedLedgerHistoryTab';
+import FarmerCompletedRepaymentBreakdownTab from './tabs/FarmerCompletedRepaymentBreakdownTab';
+import FarmerRejectedApplicationSummary from './tabs/FarmerRejectedApplicationSummary';
+import FarmerSubscriptionDocumentsTab from './tabs/FarmerSubscriptionDocumentsTab';
 import PackageFinancingSummaryTab from './tabs/PackageFinancingSummaryTab';
 import PackageInputsBreakdownTab from './tabs/PackageInputsBreakdownTab';
 
 import { BoxIcon, Payment02Icon } from '@/components/iconSvgs';
-import InitiateCommitmentPaymentModal from '@/features/shared/InputFinancing/components/InitiateCommitmentPaymentModal';
 import InputFinancingTabBar from '@/features/shared/InputFinancing/components/InputFinancingTabBar';
 import RequestInputReleaseModal from '@/features/shared/InputFinancing/components/RequestInputReleaseModal';
+import SelfPayModal, { type SelfPayMode } from '@/features/shared/InputFinancing/components/SelfPayModal';
 import {
   InputFinancingProvider,
   useInputFinancingContext,
@@ -108,7 +108,7 @@ interface SubscriberNameIconProps {
 
 const SubscriberNameIcon: React.FC<SubscriberNameIconProps> = ({ packageName }) => {
   return (
-    <div className="flex flex-col gap-4 sm:flex-row sm:items-center">
+    <div className="flex gap-4 flex-row sm:items-center">
       <BoxIcon className="h-16 w-16 rounded-full bg-[#EFEFF3] p-5" />
       <div>
         <p className="text-[13px] text-[#9ca3af]">Package ID</p>
@@ -221,6 +221,18 @@ const FarmerInputFinancingSubscriberDetailContent: React.FC = () => {
     isSubCompleted,
     isSubActive,
   ]);
+
+  const selfPayMode: SelfPayMode = isSubPendingCommitment ? 'commitment' : 'repayment';
+
+  const selfPaySuggestedAmount = isSubPendingCommitment
+    ? (detail?.financingSnapshot.commitmentOutstandingBalance ?? 0)
+    : // TODO: once the repayment-schedule shape is confirmed, default this to the *next due*
+      // installment instead of the full outstanding balance.
+      (detail?.financingSnapshot.commitmentOutstandingBalance ?? 0);
+
+  const selfPayMaxAmount = isSubPendingCommitment
+    ? (detail?.financingSnapshot.commitmentAmountRequired ?? undefined)
+    : undefined;
 
   const {
     schedule: repaymentSchedule,
@@ -381,7 +393,7 @@ const FarmerInputFinancingSubscriberDetailContent: React.FC = () => {
       case 'financing-summary':
         if (isSubCompleted) {
           return (
-            <AgentCompletedFinancingSummary
+            <FarmerCompletedFinancingSummary
               snapshot={detail.financingSnapshot}
               packageData={detail.package}
             />
@@ -405,13 +417,13 @@ const FarmerInputFinancingSubscriberDetailContent: React.FC = () => {
         return <PackageInputsBreakdownTab inputBreakdown={detail.inputBreakdown} />;
       case 'repayment-breakdown':
         return (
-          <AgentCompletedRepaymentBreakdownTab
+          <FarmerCompletedRepaymentBreakdownTab
             repaymentBreakdown={detail.repaymentBreakdown}
           />
         );
       case 'full-ledger-history':
         return (
-          <AgentCompletedLedgerHistoryTab
+          <FarmerCompletedLedgerHistoryTab
             ledgerHistory={detail.ledgerHistory}
             repaymentHistory={detail.repaymentHistory}
           />
@@ -438,7 +450,7 @@ const FarmerInputFinancingSubscriberDetailContent: React.FC = () => {
         );
       case 'documents':
         return (
-          <AgentSubscriptionDocumentsTab
+          <FarmerSubscriptionDocumentsTab
             key={documentsRefreshKey}
             businessCode={businessCode ?? ''}
             organizationCode={organizationCode}
@@ -468,7 +480,7 @@ const FarmerInputFinancingSubscriberDetailContent: React.FC = () => {
 
     if (isSubRejected) {
       return (
-        <AgentRejectedApplicationSummary
+        <FarmerRejectedApplicationSummary
           packageData={detail.package}
           subscriber={detail.subscriber}
           packageName={packageName}
@@ -769,17 +781,16 @@ const FarmerInputFinancingSubscriberDetailContent: React.FC = () => {
         ) : null}
       </div>
 
-      <InitiateCommitmentPaymentModal
+      <SelfPayModal
         isOpen={isPaymentModalOpen}
+        mode={selfPayMode}
         businessCode={businessCode}
-        organizationCode={organizationCode === '' ? null : organizationCode}
         subscriptionId={subscriptionId}
         subscriberUserId={subscriberUserId || null}
         subscriberName={subscriberName}
         packageName={packageName}
-        totalCommitmentRequired={detail?.financingSnapshot.commitmentAmountRequired ?? 0}
-        amountPaidSoFar={detail?.financingSnapshot.commitmentPaid ?? 0}
-        outstandingBalance={detail?.financingSnapshot.commitmentOutstandingBalance ?? 0}
+        suggestedAmount={selfPaySuggestedAmount}
+        maxAmount={selfPayMaxAmount}
         onClose={() => setIsPaymentModalOpen(false)}
         onSuccess={() => void loadDetail()}
       />

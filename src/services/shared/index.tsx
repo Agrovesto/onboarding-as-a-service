@@ -8,7 +8,40 @@ import {
 } from "../admin/agents/types";
 import { ApiResponse } from "../admin/warehouses/types";
 
-import { CreateWalletPayload, FarmerCredit, FarmerDetailDto, GetInputFinancingCategoriesResponse, InitiateTopUpResponse, NINVerificationResponse, NameEnquiryResponse, NinValidationResult, UserProfileResponse, WalletProviderResponse, WalletTransactionsResponse, WalletsResponse, ProfileVerificationResponse, WalletWithdrawData, ValidatePinPayload, ValidatePinResult, WalletPinResetOtpResult, UpdatePinPayload, VerifyPinResetOtpPayload, InputFinancingDashboardData, InputFinancingPOV, InputFinancingScopedParams, SubscriberType, GetSubscriptionDetailForInputFinancingResponse, ActionResponse, GetWalletLinkedPackagesParams, LinkedInputPackageDto} from "./type";
+import { 
+  ActionResponse,
+  CreateWalletPayload, 
+  FarmerCredit, 
+  FarmerDetailDto, 
+  GetInputFinancingCategoriesResponse, 
+  GetSubscriptionDetailForInputFinancingResponse,
+  GetWalletLinkedPackagesParams,
+  InitiateCommitmentPaymentForInputFinancingParams,
+  InitiateCommitmentPaymentForInputFinancingPayload,
+  InputFinancingDashboardData, 
+  InputFinancingPaymentResult,
+  InputFinancingPOV, 
+  InputFinancingScopedParams, 
+  InitiateTopUpResponse, 
+  LinkedInputPackageDto,
+  NameEnquiryResponse, 
+  NinValidationResult, 
+  NINVerificationResponse, 
+  ProfileVerificationResponse, 
+  RecordRepaymentForInputFinancingParams,
+  RecordRepaymentForInputFinancingPayload,
+  SubscriberType, 
+  UpdatePinPayload, 
+  UserProfileResponse, 
+  ValidatePinPayload, 
+  ValidatePinResult, 
+  VerifyPinResetOtpPayload, 
+  WalletPinResetOtpResult, 
+  WalletProviderResponse, 
+  WalletsResponse, 
+  WalletTransactionsResponse, 
+  WalletWithdrawData, 
+} from "./type";
 
 import { API } from "@/config";
 const resolveEnv = (env?: string) => env ?? (import.meta.env.VITE_DEMO as string | undefined) ?? '';
@@ -605,6 +638,47 @@ export const sharedApis = {
 
     const response = await API.get<ApiResponse<LinkedInputPackageDto[]>>(
       `/api/v2/wallet/linked-packages?${searchParams.toString()}`
+    );
+    return response.data;
+  },
+
+  initiateCommitmentPaymentForInputFinancing: async (
+    params: InitiateCommitmentPaymentForInputFinancingParams,
+    payload: InitiateCommitmentPaymentForInputFinancingPayload,
+  ) => {
+    const env = resolveEnv(params.env);
+    const searchParams = new URLSearchParams({
+      businessCode: params.businessCode,
+      env,
+      subscriptionId: String(params.subscriptionId),
+      subscriberUserId: params.subscriberUserId,
+    });
+    const response = await API.post<ApiResponse<InputFinancingPaymentResult>>(
+      `api/v2/input-financing/subscription/commitment/initiate-payment?${searchParams.toString()}`,
+      payload,
+    );
+    return response.data;
+  },
+
+  /**
+   * Records a repayment against an input financing subscription (wallet, bank transfer,
+   * cash, gateway, produce, or POS — see `InputFinancingPaymentChannel`).
+   * POST /api/v2/input-financing/subscription/record-repayment
+   */
+  recordRepaymentForInputFinancing: async (
+    params: RecordRepaymentForInputFinancingParams,
+    payload: RecordRepaymentForInputFinancingPayload,
+  ) => {
+    const env = resolveEnv(params.env);
+    const searchParams = new URLSearchParams({
+      businessCode: params.businessCode,
+      env,
+      subscriberUserId: params.subscriberUserId,
+      subscriptionId: String(params.subscriptionId),
+    });
+    const response = await API.post<ApiResponse<InputFinancingPaymentResult>>(
+      `api/v2/input-financing/subscription/record-repayment?${searchParams.toString()}`,
+      payload,
     );
     return response.data;
   },
