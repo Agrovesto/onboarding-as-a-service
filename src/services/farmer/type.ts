@@ -244,6 +244,8 @@ export interface WalletProviders {
 
 export interface InputObligationItem {
     id: number;
+    /** Subscription id when the API returns it separately from `id`. */
+    subscriptionId?: number;
     inputReference: string;
     name: string;
     totalCost: number;

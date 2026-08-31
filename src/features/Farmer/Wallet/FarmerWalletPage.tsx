@@ -18,10 +18,51 @@ import TopUpWalletModal from '@/features/shared/Wallet/TopUpWalletModal';
 // services & state
 import { farmerApis } from '@/services/farmer';
 import { InputObligationItem } from '@/services/farmer/type';
+import { getSubscribersForInputFinancing } from '@/services/organization/input-financing/inputfinancing.service';
 import { sharedApis } from '@/services/shared';
-import { WalletListItem, WalletSummaryResponse, WalletTransactionItem } from '@/services/shared/type';
-import { selectUser, selectActiveOrganizationCode } from '@/states/slices/authReducer';
+import { SubscriberType, WalletListItem, WalletSummaryResponse, WalletTransactionItem } from '@/services/shared/type';
+import {
+  selectUser,
+  selectActiveOrganizationCode,
+  selectCurrentLoggedInUserRole,
+} from '@/states/slices/authReducer';
 import { selectBusinessCode } from '@/states/slices/businessReducer';
+
+/**
+ * Builds a lookup of package name -> subscriptionId for the signed-in farmer.
+ *
+ * `/farmer/input-obligations` returns no subscription identifier, so the id the
+ * repayment endpoints require is recovered from the subscribers list, which is
+ * the same source the Financing screens use.
+ *
+ * @param params - Scoped params for the get-subscribers endpoint.
+ * @param subscriberUserId - Signed-in farmer's user id.
+ * @returns Map keyed by normalized package name.
+ */
+const fetchSubscriptionIdsByPackageName = async (
+  params: { businessCode: string; organizationCode: string; currentLoggedInUserRole: string },
+  subscriberUserId: string,
+): Promise<Map<string, number>> => {
+  const lookup = new Map<string, number>();
+  const response = await getSubscribersForInputFinancing({
+    ...params,
+    viewType: SubscriberType.ALL,
+    pageNumber: 1,
+    pageSize: 100,
+  });
+  if (!response.succeeded || !Array.isArray(response.data)) return lookup;
+
+  for (const subscriber of response.data) {
+    if (subscriber.subscriberUserId !== subscriberUserId) continue;
+    const key = subscriber.packageName.trim().toLowerCase();
+    const id = Number(subscriber.subscriptionId);
+    // Keep the first (most recent) subscription when a package was subscribed to twice.
+    if (key && Number.isFinite(id) && id > 0 && !lookup.has(key)) {
+      lookup.set(key, id);
+    }
+  }
+  return lookup;
+};
 
 const PackageNameCell = ({ name }: { name: string }) => (
   <span className="text-[#1e1e1e] font-normal">{name}</span>
@@ -31,6 +72,7 @@ const FarmerWalletPage = () => {
   const businessCode = useSelector(selectBusinessCode);
   const user = useSelector(selectUser);
   const organizationCode = useSelector(selectActiveOrganizationCode);
+  const currentLoggedInUserRole = useSelector(selectCurrentLoggedInUserRole);
   const [wallets, setWallets] = useState<WalletListItem[]>([]);
   const [summary, setSummary] = useState<WalletSummaryResponse | null>(null);
   const [transactions, setTransactions] = useState<any[]>([]);
@@ -62,6 +104,14 @@ const FarmerWalletPage = () => {
   };
 
   const bizCode = businessCode ?? import.meta.env.VITE_BSCD ?? '';
+
+  const resolveObligationSubscriptionId = (
+    obligation: InputObligationItem | null,
+  ): number | null => {
+    if (obligation == null) return null;
+    const subscriptionId = Number(obligation.subscriptionId ?? obligation.id);
+    return Number.isFinite(subscriptionId) && subscriptionId > 0 ? subscriptionId : null;
+  };
 
   const fetchWallets = useCallback(async () => {
     if (!bizCode) return;
@@ -99,9 +149,37 @@ const FarmerWalletPage = () => {
     if (!bizCode) return;
     setLoadingObligations(true);
     try {
-      const response = await farmerApis.getFarmerInputObligations({ businessCode: bizCode, userId: user?.id ?? '' });
+      const userId = user?.id ?? '';
+      const response = await farmerApis.getFarmerInputObligations({ businessCode: bizCode, userId });
       const rawData = response.data;
-      const list = Array.isArray(rawData) ? rawData : [];
+      const rows = (Array.isArray(rawData) ? rawData : []) as InputObligationItem[];
+
+      // The obligations payload carries no subscription id, so resolve it by package name.
+      let subscriptionIdsByPackageName = new Map<string, number>();
+      if (organizationCode && userId) {
+        try {
+          subscriptionIdsByPackageName = await fetchSubscriptionIdsByPackageName(
+            { businessCode: bizCode, organizationCode, currentLoggedInUserRole },
+            userId,
+          );
+        } catch (lookupError) {
+          // Non-fatal: the table still renders, only Record Repayment is unavailable.
+          console.error('Failed to resolve obligation subscription ids', lookupError);
+        }
+      }
+
+      const list = rows.map((obligation) => {
+        const fromPayload = Number(obligation.subscriptionId ?? obligation.id);
+        const resolved =
+          Number.isFinite(fromPayload) && fromPayload > 0
+            ? fromPayload
+            : subscriptionIdsByPackageName.get(obligation.name.trim().toLowerCase());
+        return {
+          ...obligation,
+          subscriptionId: resolved ?? obligation.subscriptionId,
+          id: resolved ?? obligation.id,
+        };
+      });
       setObligations(list);
     } catch (error) {
       console.error('Error fetching input obligations:', error);
@@ -110,7 +188,7 @@ const FarmerWalletPage = () => {
     } finally {
       setLoadingObligations(false);
     }
-  }, [bizCode]);
+  }, [bizCode, user?.id, organizationCode, currentLoggedInUserRole]);
 
   const [currentTransactionPage, setCurrentTransactionPage] = useState<number>(1);
   const [totalTransactionPages, setTotalTransactionPages] = useState<number>(1);
@@ -231,7 +309,15 @@ const FarmerWalletPage = () => {
         <button
           type="button"
           onClick={() => handleRecordRepaymentClick(row)}
-          disabled={(row.remainingBalance ?? 0) <= 0}
+          disabled={
+            (row.remainingBalance ?? 0) <= 0 ||
+            resolveObligationSubscriptionId(row) == null
+          }
+          title={
+            resolveObligationSubscriptionId(row) == null
+              ? 'Subscription details unavailable for this package.'
+              : undefined
+          }
           className="inline-flex items-center gap-2 px-3 py-1.5 border border-[#E4E4E6] rounded-[10px] text-[13px] font-medium text-[#1e1e1e] hover:bg-[#F4F4F5] transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
         >
           <Payment1Icon color='#686868' className="w-4 h-4 text-[#686868]" />
@@ -407,10 +493,7 @@ const FarmerWalletPage = () => {
         isOpen={selfPayModalOpen}
         mode="repayment"
         businessCode={bizCode}
-        // TODO: confirm `InputObligationItem.id` is actually the subscriptionId the
-        // record-repayment endpoint expects — swap to the right field if it's separate
-        // (e.g. row.subscriptionId) once that's confirmed on the type.
-        subscriptionId={selfPayObligation?.id ?? null}
+        subscriptionId={resolveObligationSubscriptionId(selfPayObligation)}
         subscriberUserId={user?.id ?? null}
         packageName={selfPayObligation?.name}
         suggestedAmount={selfPayObligation?.remainingBalance ?? 0}

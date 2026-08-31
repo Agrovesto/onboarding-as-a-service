@@ -31,3 +31,5 @@ yarn-error.log*
 
 .husky/_
 .cursor/
+.claude/
+CLAUDE.md
