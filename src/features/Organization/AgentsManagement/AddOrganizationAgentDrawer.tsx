@@ -29,6 +29,10 @@ interface AddOrganizationAgentDrawerProps {
 const inputClassName =
   'w-full rounded-[12px] border border-[#E4E4E6] px-4 py-3 text-[14px] outline-none focus:border-transparent focus:ring-2 focus:ring-[#059669]';
 
+// Opens the native date picker on year 2000 instead of the current year, since agents
+// are typically adults born well before now and the picker otherwise defaults to today.
+const DEFAULT_DATE_OF_BIRTH = '2000-01-01';
+
 const AddOrganizationAgentDrawer = ({
   isOpen,
   onClose,
@@ -42,7 +46,7 @@ const AddOrganizationAgentDrawer = ({
   const [middleName, setMiddleName] = useState('');
   const [lastName, setLastName] = useState('');
   const [gender, setGender] = useState('');
-  const [dateOfBirth, setDateOfBirth] = useState('');
+  const [dateOfBirth, setDateOfBirth] = useState(DEFAULT_DATE_OF_BIRTH);
   const [email, setEmail] = useState('');
   const [phoneNumber, setPhoneNumber] = useState('');
 
@@ -71,7 +75,7 @@ const AddOrganizationAgentDrawer = ({
     setMiddleName('');
     setLastName('');
     setGender('');
-    setDateOfBirth('');
+    setDateOfBirth(DEFAULT_DATE_OF_BIRTH);
     setEmail('');
     setPhoneNumber('');
     setSelectedState(null);
