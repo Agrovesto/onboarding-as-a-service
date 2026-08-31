@@ -5,8 +5,8 @@ import { Link, useLocation, useNavigate, useParams, useSearchParams } from 'reac
 
 import UploadCommissionLetterModal from '../components/UploadCommissionLetterModal';
 
-import AgentActiveHeaderActions from './components/AgentActiveHeaderActions';
 import AgentPendingDisbursementHeader from './components/AgentPendingDisbursementHeader';
+// import AgentActiveHeaderActions from './components/AgentActiveHeaderActions';
 import AgentSubscriberDetailTabContent, {
   type AgentSubscriberDetailTabId,
 } from './components/AgentSubscriberDetailTabContent';
@@ -116,7 +116,7 @@ const AgentInputFinancingSubscriberDetailContent: React.FC = () => {
   const subscriptionId = Number(subscriptionIdParam);
   const viewTypeParam = searchParams.get('viewType');
   const viewType: SubscriberType =
-    viewTypeParam != null ? Number(viewTypeParam) : SubscriberType.ACTIVE;
+    viewTypeParam != null ? Number(viewTypeParam) : SubscriberType.PENDING_APPROVAL;
 
   const [activeTab, setActiveTab] = useState<SubscriberDetailTabId>('financing-snapshot');
   const [detail, setDetail] = useState<GetSubscriptionDetailForInputFinancingResponse['data'] | null>(
@@ -457,12 +457,7 @@ const AgentInputFinancingSubscriberDetailContent: React.FC = () => {
     setIsRequestReleaseModalOpen(true);
   }, [subscriberUserId]);
 
-  const showActiveLetterAction =
-    !isAgentPendingApproval &&
-    !isAgentPendingCommitment &&
-    !isAgentCommitmentPaid &&
-    !isAgentPendingDisbursement &&
-    (viewType === SubscriberType.ACTIVE || statusTab === 'active');
+  // Agent Active viewType temporarily disabled — re-enable when Active tab returns.
   const showDefaultActions =
     !isAgentRejected &&
     !isAgentCompleted &&
@@ -470,8 +465,7 @@ const AgentInputFinancingSubscriberDetailContent: React.FC = () => {
     !isAgentPendingCommitment &&
     !isAgentCommitmentPaid &&
     !isAgentPendingDisbursement &&
-    !isAgentInputReleased &&
-    !showActiveLetterAction;
+    !isAgentInputReleased;
 
   // this is the detail section content that is used to display the detail tabs
   const detailSectionContent = useMemo((): React.ReactNode => {
@@ -776,6 +770,7 @@ const AgentInputFinancingSubscriberDetailContent: React.FC = () => {
                         </>
                       ) : null}
 
+                      {/* Agent Active viewType temporarily disabled.
                       {showActiveLetterAction ? (
                         <AgentActiveHeaderActions
                           isDownloadingLetter={isDownloadingLetter}
@@ -785,6 +780,7 @@ const AgentInputFinancingSubscriberDetailContent: React.FC = () => {
                           outlineActionClassName={OUTLINE_ACTION_CLASS}
                         />
                       ) : null}
+                      */}
 
                       {isAgentInputReleased ? (
                         <>

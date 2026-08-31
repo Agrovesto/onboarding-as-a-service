@@ -115,7 +115,7 @@ describe('getSubscriberTableColumns', () => {
     ]);
   });
 
-  it('keeps the agent active column set', () => {
+  it.skip('keeps the agent active column set — Agent Active tab temporarily disabled', () => {
     const columnIds = getSubscriberTableColumns('agent', 'active').map((column) => column.id);
 
     expect(columnIds).toEqual([

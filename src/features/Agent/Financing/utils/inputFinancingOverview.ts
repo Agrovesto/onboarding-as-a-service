@@ -10,7 +10,7 @@ export interface InputFinancingOverviewCounts {
   pendingApproval: number;
   pendingCommitment: number;
   inputsReleased: number;
-  activeSubscribers: number;
+  // activeSubscribers: number; // TODO: re-enable when Agent Active tab returns
 }
 
 const OVERVIEW_VIEW_TYPES: SubscriberType[] = [
@@ -18,7 +18,7 @@ const OVERVIEW_VIEW_TYPES: SubscriberType[] = [
   SubscriberType.PENDING_APPROVAL,
   SubscriberType.PENDING_COMMITMENT,
   SubscriberType.INPUT_RELEASED,
-  SubscriberType.ACTIVE,
+  // SubscriberType.ACTIVE,
 ];
 
 /**
@@ -44,7 +44,7 @@ const resolveSubscriberCount = (response: {
  * for each relevant viewType.
  *
  * @param scopedParams - Scoped get-subscribers params (business, org, role).
- * @returns Overview count metrics for the five dashboard cards.
+ * @returns Overview count metrics for the dashboard cards.
  * @throws When any underlying API request fails unexpectedly.
  */
 export const fetchInputFinancingOverviewCounts = async (
@@ -61,7 +61,6 @@ export const fetchInputFinancingOverviewCounts = async (
     pendingApprovalResponse,
     pendingCommitmentResponse,
     inputsReleasedResponse,
-    activeResponse,
   ] = responses;
 
   return {
@@ -69,6 +68,6 @@ export const fetchInputFinancingOverviewCounts = async (
     pendingApproval: resolveSubscriberCount(pendingApprovalResponse),
     pendingCommitment: resolveSubscriberCount(pendingCommitmentResponse),
     inputsReleased: resolveSubscriberCount(inputsReleasedResponse),
-    activeSubscribers: resolveSubscriberCount(activeResponse),
+    // activeSubscribers: resolveSubscriberCount(activeResponse),
   };
 };

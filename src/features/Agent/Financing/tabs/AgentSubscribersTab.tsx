@@ -10,7 +10,7 @@ import {
 import {
   AGENT_SUBSCRIBER_STATUS_DESCRIPTIONS,
   AGENT_SUBSCRIBER_STATUS_TABS,
-  type SubscriberStatusTab,
+  type AgentSubscriberStatusTab,
 } from '../data/agentSubscriberStatusTabs';
 
 import StatusBadge from '@/components/common/StatusBadge';
@@ -94,7 +94,7 @@ const AgentSubscribersTab: React.FC<AgentSubscribersTabProps> = ({
   const navigate = useNavigate();
   const { getSubscriberDetailPath } = useInputFinancingContext();
 
-  const [activeStatusTab, setActiveStatusTab] = useState<SubscriberStatusTab>('pending-approval');
+  const [activeStatusTab, setActiveStatusTab] = useState<AgentSubscriberStatusTab>('pending-approval');
   const [subscribers, setSubscribers] = useState<SubscriberRow[]>([]);
   const [loading, setLoading] = useState<boolean>(false);
   const [error, setError] = useState<string | null>(null);
@@ -166,7 +166,7 @@ const AgentSubscribersTab: React.FC<AgentSubscribersTabProps> = ({
    *
    * @param nextTab - Status tab to activate.
    */
-  const handleStatusTabChange = (nextTab: SubscriberStatusTab): void => {
+  const handleStatusTabChange = (nextTab: AgentSubscriberStatusTab): void => {
     setActiveStatusTab(nextTab);
     setPageNumber(1);
   };
