@@ -212,10 +212,10 @@ const OrganizationAddMembershipModal = ({
       toast.error(phoneError);
       return;
     }
-    if (!email.trim()) {
-      toast.error('Please enter email');
-      return;
-    }
+    // if (!email.trim()) {
+    //   toast.error('Please enter email');
+    //   return;
+    // }
     if (!gender) {
       toast.error('Please select gender');
       return;

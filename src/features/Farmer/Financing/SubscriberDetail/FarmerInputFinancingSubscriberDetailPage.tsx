@@ -36,7 +36,7 @@ import {
 import { useAppSelector } from '@/hooks';
 import {sharedApis} from '@/services/shared';
 import type {GetSubscriptionDetailForInputFinancingResponse} from '@/services/shared/type';
-import { selectActiveOrganizationCode, selectCurrentLoggedInUserRole } from '@/states/slices/authReducer';
+import { selectActiveOrganizationCode, selectCurrentLoggedInUserRole, selectUser } from '@/states/slices/authReducer';
 import { selectBusinessCode } from '@/states/slices/businessReducer';
 import { SubscriberType } from '@/utils/functions/Enums';
 
@@ -155,8 +155,10 @@ const SubscriberNameIcon: React.FC<SubscriberNameIconProps> = ({ packageName }) 
 const FarmerInputFinancingSubscriberDetailContent: React.FC = () => {
   const { subscriptionId: subscriptionIdParam } = useParams<{ subscriptionId: string }>();
   const businessCode = useAppSelector(selectBusinessCode);
+  const effectiveBusinessCode = businessCode ?? import.meta.env.VITE_BSCD ?? '';
   const organizationCode = useAppSelector(selectActiveOrganizationCode);
   const currentLoggedInUserRole: string = useAppSelector(selectCurrentLoggedInUserRole);
+  const currentUser = useAppSelector(selectUser);
   const { getListPath } = useInputFinancingContext();
 
   const [searchParams] = useSearchParams();
@@ -275,7 +277,15 @@ const FarmerInputFinancingSubscriberDetailContent: React.FC = () => {
 
   const selfPayMaxAmount = isSubPendingCommitment
     ? (detail?.financingSnapshot.commitmentAmountRequired ?? undefined)
-    : undefined;
+    : (detail?.financingSnapshot.totalRepaymentBalance ?? undefined);
+
+  const selfPaySubscriptionId = useMemo((): number | null => {
+    const normalizeSubscriptionId = (value: number | undefined): number | null => {
+      if (value == null || !Number.isFinite(value) || value <= 0) return null;
+      return value;
+    };
+    return normalizeSubscriptionId(detail?.subscriptionId) ?? normalizeSubscriptionId(subscriptionId);
+  }, [detail?.subscriptionId, subscriptionId]);
 
   const {
     schedule: repaymentSchedule,
@@ -284,7 +294,11 @@ const FarmerInputFinancingSubscriberDetailContent: React.FC = () => {
   } = useRepaymentSchedule(subscriptionId, isSubActive);
 
   const subscriberName = detail?.subscriber.name ?? locationState.subscriberName ?? '—';
-  const subscriberUserId = locationState.subscriberUserId ?? '';
+  const subscriberUserId =
+    locationState.subscriberUserId ??
+    detail?.subscriber.userId ??
+    currentUser?.id ??
+    '';
 
   const packageName = useMemo((): string => {
     const fromApi = detail?.package?.packageName ?? detail?.subscriber.package;
@@ -320,7 +334,7 @@ const FarmerInputFinancingSubscriberDetailContent: React.FC = () => {
 
   const loadDetail = useCallback(async (): Promise<void> => {
     if (
-      !businessCode ||
+      !effectiveBusinessCode ||
       !organizationCode ||
       !Number.isFinite(subscriptionId) ||
       subscriptionId <= 0
@@ -335,7 +349,7 @@ const FarmerInputFinancingSubscriberDetailContent: React.FC = () => {
     setError(null);
     try {
       const response = await sharedApis.getSubscriptionDetailForInputFinancing(
-        { businessCode, organizationCode, 'activeRole': 'farmer' },
+        { businessCode: effectiveBusinessCode, organizationCode, 'activeRole': 'farmer' },
         subscriptionId,
         viewType,
       );
@@ -352,7 +366,7 @@ const FarmerInputFinancingSubscriberDetailContent: React.FC = () => {
     } finally {
       setLoading(false);
     }
-  }, [businessCode, organizationCode, subscriptionId, viewType]);
+  }, [effectiveBusinessCode, organizationCode, subscriptionId, viewType]);
 
   useEffect(() => {
     void loadDetail();
@@ -903,8 +917,8 @@ const FarmerInputFinancingSubscriberDetailContent: React.FC = () => {
       <SelfPayModal
         isOpen={isPaymentModalOpen}
         mode={selfPayMode}
-        businessCode={businessCode}
-        subscriptionId={subscriptionId}
+        businessCode={effectiveBusinessCode}
+        subscriptionId={selfPaySubscriptionId ?? subscriptionId}
         subscriberUserId={subscriberUserId || null}
         subscriberName={subscriberName}
         packageName={packageName}
