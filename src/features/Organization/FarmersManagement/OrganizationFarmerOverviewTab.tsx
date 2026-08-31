@@ -70,7 +70,7 @@ const OrganizationFarmerOverviewTab = ({
 
   const farmSizeTotalHa = farmerDetail.farmSize;
   const farmerImageUrl: string | null = farmerDetail.farmerImage ?? null;
-  const dateOfBirth: string | undefined = farmerDetail.dateOfBirth ?? undefined;
+  const dateOfBirth: string | undefined = farmerDetail.dob ?? undefined;
 
   return (
     <div className="space-y-6 p-4 lg:mb-0 mb-20">

@@ -408,7 +408,7 @@ const OrganizationFarmerDetailsPage = ({
         currentInfo={{
           name: farmerDetail.name,
           gender: farmerDetail.gender,
-          dateOfBirth: farmerDetail.dateOfBirth ?? '',
+          dateOfBirth: farmerDetail.dob ?? '',
           phoneNumber: farmerDetail.phoneNumber,
           email: farmerDetail.email ?? null,
           bvn: farmerDetail.bvn ?? null,
