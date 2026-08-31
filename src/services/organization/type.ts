@@ -639,6 +639,7 @@ export interface GetOrganizationFarmerDetailResponse {
         email: string | null;
         gender: string;
         dateOfBirth?: string | null;
+        dob?: string | null
         farmerImage?: string | null;
         bvn?: string | null;
         nin?: string | null;
