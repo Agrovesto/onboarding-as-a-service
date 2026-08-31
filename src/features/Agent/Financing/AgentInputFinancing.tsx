@@ -81,10 +81,9 @@ const AgentInputFinancingContent: React.FC = () => {
 
   return (
     <div className="w-full">
-      <div className="mb-6 flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between p-4 lg:p-6">
+      <div className="mb-0 flex flex-col gap-4 p-4 pb-0 lg:flex-row lg:items-center lg:justify-between lg:p-4 lg:pb-0">
         <div>
-          <h1 className="text-[20px] font-semibold text-[#1e1e1e]">Input Financing</h1>
-          <p className="mt-2 max-w-[640px] text-[14px] text-[#686868]">
+          <p className="max-w-[640px] text-[14px] text-[#686868]">
             Manage your subscribers, track commitments, and release inputs all from one central
             dashboard
           </p>
@@ -99,7 +98,7 @@ const AgentInputFinancingContent: React.FC = () => {
         </button>
       </div>
 
-      <div className="mb-6 grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-4 p-4 lg:p-6">
+      <div className="mb-0 grid grid-cols-1 gap-4 p-4 md:grid-cols-2 lg:p-4 xl:grid-cols-4">
         {overviewCards.map((stat, index) => (
           <OverviewCard
             key={stat.title}
