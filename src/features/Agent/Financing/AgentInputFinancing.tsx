@@ -9,7 +9,6 @@ import {
 
 import OverviewCard from '@/components/dashboard/OverviewCard';
 import {
-  Active_Farmers_Icon,
   Total_Agent_Equity_Paid_Icon,
   Total_Agent_Subscribers_Icon,
   Total_Loan_Repaid_Icon,
@@ -24,7 +23,7 @@ const AGENT_OVERVIEW_ICONS = [
   <Total_Loan_Repaid_Icon key="pending-approval" />,
   <Total_Agent_Equity_Paid_Icon key="pending-commitment" />,
   <TotalMembershipInputDisbursedIcon key="inputs-released" />,
-  <Active_Farmers_Icon key="active-subscribers" />,
+  // <Active_Farmers_Icon key="active-subscribers" />,
 ];
 
 const AgentInputFinancingContent: React.FC = () => {
@@ -72,10 +71,10 @@ const AgentInputFinancingContent: React.FC = () => {
         title: 'Inputs Released',
         value: formatInputFinancingNumber(overviewCounts?.inputsReleased ?? 0),
       },
-      {
-        title: 'Active Subscribers',
-        value: formatInputFinancingNumber(overviewCounts?.activeSubscribers ?? 0),
-      },
+      // {
+      //   title: 'Active Subscribers',
+      //   value: formatInputFinancingNumber(overviewCounts?.activeSubscribers ?? 0),
+      // },
     ],
     [overviewCounts],
   );
@@ -100,7 +99,7 @@ const AgentInputFinancingContent: React.FC = () => {
         </button>
       </div>
 
-      <div className="mb-6 grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-5 p-4 lg:p-6">
+      <div className="mb-6 grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-4 p-4 lg:p-6">
         {overviewCards.map((stat, index) => (
           <OverviewCard
             key={stat.title}

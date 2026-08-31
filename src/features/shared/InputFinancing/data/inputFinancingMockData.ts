@@ -125,14 +125,22 @@ export const ORGANIZATION_SUBSCRIBER_STATUS_TABS: SubscriberStatusTabItem[] = [
   { id: 'defaulted', label: 'Defaulted' },
 ];
 
+/**
+ * Agent POV status tabs (excludes Active — temporarily disabled).
+ */
+export type AgentSubscriberStatusTab = Exclude<SubscriberStatusTab, 'active'>;
+
 /** Agent POV subscriber status sub-tabs (ordered). */
-export const AGENT_SUBSCRIBER_STATUS_TABS: SubscriberStatusTabItem[] = [
+export const AGENT_SUBSCRIBER_STATUS_TABS: {
+  id: AgentSubscriberStatusTab;
+  label: string;
+}[] = [
   { id: 'pending-approval', label: 'Pending Approval' },
   { id: 'pending-commitment', label: 'Pending Commitment' },
   { id: 'commitment-paid', label: 'Commitment Paid' },
   { id: 'pending-disbursement', label: 'Pending Disbursement' },
   { id: 'input-released', label: 'Input Released' },
-  { id: 'active', label: 'Active' },
+  // { id: 'active', label: 'Active' },
   { id: 'completed', label: 'Completed' },
   { id: 'rejected', label: 'Rejected' },
 ];
@@ -179,4 +187,6 @@ export const getSubscriberStatusDescriptions = (
  * @returns Ordered status tab items with labels.
  */
 export const getSubscriberStatusTabs = (pov: InputFinancingPov): SubscriberStatusTabItem[] =>
-  pov === 'agent' ? AGENT_SUBSCRIBER_STATUS_TABS : ORGANIZATION_SUBSCRIBER_STATUS_TABS;
+  pov === 'agent'
+    ? (AGENT_SUBSCRIBER_STATUS_TABS as SubscriberStatusTabItem[])
+    : ORGANIZATION_SUBSCRIBER_STATUS_TABS;
