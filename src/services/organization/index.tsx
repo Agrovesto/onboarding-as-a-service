@@ -533,8 +533,18 @@ export const getOrganizationMemberships = async (params: {
   pageSize: number;
   search?: string;
 }): Promise<GetOrganizationMembershipsResponse> => {
+  const queryParams = new URLSearchParams({
+    businessCode: params.businessCode,
+    pageNumber: params.pageNumber.toString(),
+    pageSize: params.pageSize.toString(),
+  });
+
+  if (params.search) {
+    queryParams.append('searchParam', params.search);
+  }
+
   const response = await API.get<GetOrganizationMembershipsResponse>(
-    `/api/v2/organization/memberships?businessCode=${params.businessCode}&pageNumber=${params.pageNumber}&pageSize=${params.pageSize}&searchParam=${params.search}`,
+    `/api/v2/organization/memberships?${queryParams.toString()}`,
   );
   return response.data;
 };
