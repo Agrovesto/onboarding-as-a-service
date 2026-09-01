@@ -149,13 +149,10 @@ const ReleaseInputPackageModal: React.FC<ReleaseInputPackageModalProps> = ({
     setGeoLoading(true);
     setGeoError(null);
     try {
-      //const coords = await getCurrentGeoLocation();
-      // setLatitude(coords.latitude);
-      // setLongitude(coords.longitude);
-      setLatitude(7.00001);
-      setLongitude(9.00080);
-      // setGeoLocation(`${coords.latitude}, ${coords.longitude}`);
-      setGeoLocation('7.00001, 9.00080');
+      const coords = await getCurrentGeoLocation();
+      setLatitude(coords.latitude);
+      setLongitude(coords.longitude);
+      setGeoLocation(`${coords.latitude}, ${coords.longitude}`);
     } catch (error) {
       console.error('Failed to get geolocation', error);
       setLatitude(null);
