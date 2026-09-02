@@ -3,7 +3,7 @@ import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import toast from 'react-hot-toast';
 import { Link, useLocation, useParams, useSearchParams } from 'react-router-dom';
 
-import FinancingSummaryGrid, { type SummaryFieldData } from '../components/FinancingSummaryGrid';
+
 import UploadCommissionLetterModal from '../components/UploadCommissionLetterModal';
 
 import FarmerCompletedLedgerHistoryTab from './tabs/FarmerCompletedLedgerHistoryTab';
@@ -13,6 +13,7 @@ import FarmerSubscriptionDocumentsTab from './tabs/FarmerSubscriptionDocumentsTa
 import PackageInputsBreakdownTab from './tabs/PackageInputsBreakdownTab';
 
 import { BoxIcon, Payment02Icon } from '@/components/iconSvgs';
+import FinancingSummaryGrid, { type SummaryFieldData } from '@/features/shared/InputFinancing/components/FinancingSummaryGrid';
 import InputFinancingTabBar from '@/features/shared/InputFinancing/components/InputFinancingTabBar';
 import RequestInputReleaseModal from '@/features/shared/InputFinancing/components/RequestInputReleaseModal';
 import SelfPayModal, { type SelfPayMode } from '@/features/shared/InputFinancing/components/SelfPayModal';
