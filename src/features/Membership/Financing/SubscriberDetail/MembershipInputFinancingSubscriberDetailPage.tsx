@@ -69,6 +69,7 @@ const MEMBERSHIP_PENDING_APPROVAL_DETAIL_TABS: { id: SubscriberDetailTabId; labe
 const MEMBERSHIP_PENDING_COMMITMENT_DETAIL_TABS: { id: SubscriberDetailTabId; label: string }[] = [
   { id: 'financing-summary', label: 'Financing Summary' },
   { id: 'package-inputs', label: 'Package Inputs' },
+  { id: 'payment-history', label: 'Payment History' },
   { id: 'documents', label: 'Documents' },
 ];
 
