@@ -5,6 +5,8 @@ import React, { Fragment } from 'react';
 export interface PendingCommitmentMoreMenuProps {
   /** Downloads the commission letter for the subscription. */
   onDownloadCommissionLetter: () => void;
+  /** Downloads the mandate form for the subscription. */
+  onDownloadMandateForm?: () => void;
   /** Opens the upload commission letter modal. */
   onUploadCommissionLetter: () => void;
   /** Downloads the payment invoice / commitment payment receipt. */
@@ -13,6 +15,9 @@ export interface PendingCommitmentMoreMenuProps {
   isDownloadingLetter?: boolean;
   /** Disables payment invoice while a receipt request is in flight. */
   isDownloadingInvoice?: boolean;
+  /** Disables download while a mandate form request is in flight. */
+  isDownloadingMandateForm?: boolean;
+
 }
 
 const MENU_ITEM_CLASS =
@@ -27,10 +32,12 @@ const MENU_ITEM_CLASS =
  */
 const PendingCommitmentMoreMenu: React.FC<PendingCommitmentMoreMenuProps> = ({
   onDownloadCommissionLetter,
+  onDownloadMandateForm,
   onUploadCommissionLetter,
   onPaymentInvoice,
   isDownloadingLetter = false,
   isDownloadingInvoice = false,
+  isDownloadingMandateForm = false,
 }) => (
   <Menu as="div" className="relative inline-block text-left">
     <Menu.Button
@@ -79,6 +86,19 @@ const PendingCommitmentMoreMenu: React.FC<PendingCommitmentMoreMenuProps> = ({
             >
               <Download className="h-4 w-4 shrink-0" />
               {isDownloadingLetter ? 'Downloading…' : 'Download Commission Letter'}
+            </button>
+          )}
+        </Menu.Item>
+        <Menu.Item>
+          {({ active }) => (
+            <button
+              type="button"
+              onClick={onDownloadMandateForm}
+              disabled={isDownloadingMandateForm}
+              className={`${MENU_ITEM_CLASS} ${active ? 'bg-[#f6f6f6]' : ''} disabled:opacity-50`}
+            >
+              <Download className="h-4 w-4 shrink-0" />
+              {isDownloadingMandateForm ? 'Downloading…' : 'Download Mandate Form'}
             </button>
           )}
         </Menu.Item>

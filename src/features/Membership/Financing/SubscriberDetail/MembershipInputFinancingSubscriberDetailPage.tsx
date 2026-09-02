@@ -1,18 +1,17 @@
-import { Bell, Download, Loader2 } from 'lucide-react';
+import { Bell, Loader2 } from 'lucide-react';
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import toast from 'react-hot-toast';
 import { Link, useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 
 import UploadCommissionLetterModal from '../components/UploadCommissionLetterModal';
 
-import MembershipCompletedFinancingSummary from './tabs/MembershipCompletedFinancingSummary';
 import MembershipCompletedLedgerHistoryTab from './tabs/MembershipCompletedLedgerHistoryTab';
 import MembershipCompletedRepaymentBreakdownTab from './tabs/MembershipCompletedRepaymentBreakdownTab';
 import MembershipRejectedApplicationSummary from './tabs/MembershipRejectedApplicationSummary';
 import MembershipSubscriptionDocumentsTab from './tabs/MembershipSubscriptionDocumentsTab';
-import PackageFinancingSummaryTab from './tabs/PackageFinancingSummaryTab';
 import PackageInputsBreakdownTab from './tabs/PackageInputsBreakdownTab';
 
+import FinancingSummaryGrid, { type SummaryFieldData } from '@/features/shared/InputFinancing/components/FinancingSummaryGrid';
 import InitiateCommitmentPaymentModal from '@/features/shared/InputFinancing/components/InitiateCommitmentPaymentModal';
 import InputFinancingTabBar from '@/features/shared/InputFinancing/components/InputFinancingTabBar';
 import PendingCommitmentMoreMenu from '@/features/shared/InputFinancing/components/PendingCommitmentMoreMenu';
@@ -24,10 +23,14 @@ import {
   useInputFinancingContext,
 } from '@/features/shared/InputFinancing/config/InputFinancingContext';
 import type { SubscriberStatusTab } from '@/features/shared/InputFinancing/data/inputFinancingMockData';
+import { useRepaymentSchedule } from '@/features/shared/InputFinancing/hooks/useRepaymentSchedule';
 import FinancingSnapshotTab from '@/features/shared/InputFinancing/SubscriberDetail/tabs/FinancingSnapshotTab';
 import RepaymentHistoryTab from '@/features/shared/InputFinancing/SubscriberDetail/tabs/RepaymentHistoryTab';
+import RepaymentScheduleTab from '@/features/shared/InputFinancing/SubscriberDetail/tabs/RepaymentScheduleTab';
 import { downloadInputFinancingLetter } from '@/features/shared/InputFinancing/utils/downloadInputFinancingLetter';
 import {
+  formatEquityPercent,
+  formatInputFinancingCurrency,
   formatInputFinancingDate,
   SUBSCRIBER_STATUS_LABELS,
   SUBSCRIBER_STATUS_TO_VIEW_TYPE,
@@ -48,6 +51,7 @@ type SubscriberDetailTabId =
   | 'package-inputs'
   | 'repayment-breakdown'
   | 'full-ledger-history'
+  | 'repayment-schedule'
   | 'documents';
 
 const DEFAULT_DETAIL_TABS: { id: SubscriberDetailTabId; label: string }[] = [
@@ -65,6 +69,7 @@ const MEMBERSHIP_PENDING_APPROVAL_DETAIL_TABS: { id: SubscriberDetailTabId; labe
 const MEMBERSHIP_PENDING_COMMITMENT_DETAIL_TABS: { id: SubscriberDetailTabId; label: string }[] = [
   { id: 'financing-summary', label: 'Financing Summary' },
   { id: 'package-inputs', label: 'Package Inputs' },
+  { id: 'payment-history', label: 'Payment History' },
   { id: 'documents', label: 'Documents' },
 ];
 
@@ -81,6 +86,11 @@ const MEMBERSHIP_COMPLETED_DETAIL_TABS: { id: SubscriberDetailTabId; label: stri
   { id: 'financing-summary', label: 'Financing Summary' },
   { id: 'repayment-breakdown', label: 'Repayment Breakdown' },
   { id: 'full-ledger-history', label: 'Full Ledger History' },
+];
+const MEMBERSHIP_ACTIVE_DETAIL_TABS: { id: SubscriberDetailTabId; label: string }[] = [
+  { id: 'financing-summary', label: 'Financing Summary' },
+  { id: 'repayment-schedule', label: 'Repayment Schedule' },
+  { id: 'full-ledger-history', label: 'Repayment Ledger' },
 ];
 
 type LocationState = {
@@ -156,6 +166,7 @@ const MembershipInputFinancingSubscriberDetailContent: React.FC = () => {
   const [isSendingReminder, setIsSendingReminder] = useState<boolean>(false);
   const [isDownloadingLetter, setIsDownloadingLetter] = useState<boolean>(false);
   const [isDownloadingInvoice, setIsDownloadingInvoice] = useState<boolean>(false);
+  const [isDownloadingMandateForm, setIsDownloadingMandateForm] = useState<boolean>(false);
   const [isUploadLetterModalOpen, setIsUploadLetterModalOpen] = useState<boolean>(false);
   const [documentsRefreshKey, setDocumentsRefreshKey] = useState<number>(0);
   const [isPaymentModalOpen, setIsPaymentModalOpen] = useState<boolean>(false);
@@ -235,6 +246,7 @@ const MembershipInputFinancingSubscriberDetailContent: React.FC = () => {
     if (isSubPendingApproval) return MEMBERSHIP_PENDING_APPROVAL_DETAIL_TABS;
     if (isSubPendingCommitment) return MEMBERSHIP_PENDING_COMMITMENT_DETAIL_TABS;
     if (isSubCommitmentPaid) return MEMBERSHIP_COMMITMENT_PAID_DETAIL_TABS;
+    if (isSubActive) return MEMBERSHIP_ACTIVE_DETAIL_TABS;
     if (isSubCompleted) return MEMBERSHIP_COMPLETED_DETAIL_TABS;
     return DEFAULT_DETAIL_TABS;
   }, [
@@ -242,7 +254,14 @@ const MembershipInputFinancingSubscriberDetailContent: React.FC = () => {
     isSubPendingCommitment,
     isSubCommitmentPaid,
     isSubCompleted,
+    isSubActive,
   ]);
+
+  const {
+    schedule: repaymentSchedule,
+    loading: repaymentScheduleLoading,
+    error: repaymentScheduleError,
+  } = useRepaymentSchedule(subscriptionId, isSubActive);
 
   const subscriberName = detail?.subscriber?.name ?? locationState.subscriberName ?? '—';
   const subscriberUserId = locationState.subscriberUserId ?? '';
@@ -269,6 +288,12 @@ const MembershipInputFinancingSubscriberDetailContent: React.FC = () => {
     if (rawDate == null || rawDate.trim() === '') return '—';
     return formatInputFinancingDate(rawDate);
   }, [detail?.subscriber.releaseDate]);
+
+  const dueDate = useMemo((): string => {
+    const rawDate = detail?.package?.repaymentEndDate;
+    if (rawDate == null || rawDate.trim() === '') return '—';
+    return formatInputFinancingDate(rawDate);
+  }, [detail?.package?.repaymentEndDate]); // TODO: use dueDate from confirmed variables when available from API
 
   const completionDate = useMemo((): string => {
     const rawDate = detail?.subscriber.completionDate;
@@ -473,33 +498,127 @@ const MembershipInputFinancingSubscriberDetailContent: React.FC = () => {
     !isSubCommitmentPaid &&
     !showActiveLetterAction;
 
-  // this is the tab content that is used to display the detail tabs
+  /**
+   * Builds the label/value fields for the financing summary grid based on the
+   * subscriber's current status.
+   */
+  const financingSummaryFields = useMemo((): SummaryFieldData[] => {
+    if (detail == null) return [];
+
+    const { package: pkg, financingSnapshot: snapshot, subscriber } = detail;
+
+    // Completed Status
+    if (isSubCompleted) {
+      const netMargin = (snapshot.totalRepaidAmount || 0) - (pkg?.totalValue || 0);
+      const recoveryRate = pkg?.totalValue
+        ? Math.round((snapshot.totalRepaidAmount / pkg.totalValue) * 100)
+        : 0;
+
+      return [
+        { label: 'Total Input Value', value: formatInputFinancingCurrency(pkg?.totalValue ?? 0) },
+        { label: 'Total Repaid', value: formatInputFinancingCurrency(snapshot.totalRepaidAmount) },
+        { label: 'Net Margin', value: formatInputFinancingCurrency(netMargin) },
+        { label: 'Recovery Rate', value: `${recoveryRate}%` },
+      ];
+    }
+
+    // Active Status
+    if (isSubActive) {
+      const recoveryRate = pkg?.totalValue
+        ? Math.round((snapshot.totalRepaidAmount / pkg.totalValue) * 100)
+        : 0;
+
+      return [
+        { label: 'Total Input Value', value: formatInputFinancingCurrency(pkg?.totalValue ?? 0) },
+        { label: 'Total Repayable', value: formatInputFinancingCurrency(snapshot.totalRepaymentRequired) },
+        { label: 'Paid So Far', value: formatInputFinancingCurrency(snapshot.totalRepaidAmount) },
+        { label: 'Outstanding Balance', value: formatInputFinancingCurrency(snapshot.totalRepaymentBalance) },
+        { label: 'Risk Category', value: pkg?.riskCategory ?? snapshot.riskCategory ?? '—' },
+        { label: 'Recovery %', value: `${recoveryRate}%` },
+      ];
+    }
+
+    // Release Input (Input Released) Status
+    if (isSubInputReleased) {
+      const recoveryRate = pkg?.totalValue
+        ? Math.round((snapshot.totalRepaidAmount / pkg.totalValue) * 100)
+        : 0;
+
+      return [
+        { label: 'Total Input Value', value: formatInputFinancingCurrency(pkg?.totalValue ?? 0) },
+        { label: 'Equity Paid', value: formatInputFinancingCurrency(snapshot.commitmentPaid) },
+        { label: 'Total Repayable', value: formatInputFinancingCurrency(snapshot.totalRepaymentRequired) },
+        { label: 'Outstanding Balance', value: formatInputFinancingCurrency(snapshot.totalRepaymentBalance) },
+        { label: 'Risk Category', value: pkg?.riskCategory ?? snapshot.riskCategory ?? '—' },
+        { label: 'Recovery %', value: `${recoveryRate}%` },
+      ];
+    }
+
+    // Commitment Paid Status
+    if (isSubCommitmentPaid) {
+      return [
+        { label: 'Total Package Value', value: formatInputFinancingCurrency(pkg?.totalValue ?? 0) },
+        {
+          label: 'Commitment (Equity)',
+          value: formatEquityPercent(
+            pkg?.commitmentValue ?? snapshot.commitmentAmountRequired ?? 0,
+            pkg?.totalValue ? ((pkg?.commitmentValue ?? snapshot.commitmentAmountRequired ?? 0) / pkg.totalValue) * 100 : 0,
+          ),
+        },
+        { label: 'Amount Paid', value: formatInputFinancingCurrency(snapshot.commitmentPaid) },
+        { label: 'Outstanding Balance', value: formatInputFinancingCurrency(snapshot.commitmentOutstandingBalance) },
+        { label: 'Repayment Value', value: formatInputFinancingCurrency(pkg?.repaymentValue ?? 0) },
+        { label: 'Repayment Duration', value: pkg?.repaymentDuration ?? snapshot.repaymentDuration ?? '—' },
+        { label: 'Repayment Model', value: pkg?.repaymentModel ?? snapshot.repaymentModel ?? '—' },
+        { label: 'Risk Category', value: pkg?.riskCategory ?? snapshot.riskCategory ?? '—' },
+        { label: 'Subscription Type', value: subscriber?.type ?? '—' },
+      ];
+    }
+
+    // Pending Commitment Status
+    if (isSubPendingCommitment) {
+      return [
+        { label: 'Total Package Value', value: formatInputFinancingCurrency(pkg?.totalValue ?? 0) },
+        {
+          label: 'Commitment (Equity)',
+          value: formatEquityPercent(
+            pkg?.commitmentValue ?? snapshot.commitmentAmountRequired ?? 0,
+            pkg?.totalValue ? ((pkg?.commitmentValue ?? snapshot.commitmentAmountRequired ?? 0) / pkg.totalValue) * 100 : 0,
+          ),
+        },
+        { label: 'Amount Paid', value: formatInputFinancingCurrency(snapshot.commitmentPaid) },
+        { label: 'Outstanding Balance', value: formatInputFinancingCurrency(snapshot.commitmentOutstandingBalance) },
+        { label: 'Repayment Value', value: formatInputFinancingCurrency(pkg?.repaymentValue ?? 0) },
+        { label: 'Repayment Duration', value: pkg?.repaymentDuration ?? snapshot.repaymentDuration ?? '—' },
+        { label: 'Repayment Model', value: pkg?.repaymentModel ?? snapshot.repaymentModel ?? '—' },
+        { label: 'Risk Category', value: pkg?.riskCategory ?? snapshot.riskCategory ?? '—' },
+        { label: 'Subscription Type', value: subscriber?.type ?? '—' },
+      ];
+    }
+
+    // Pending Approval & Fallback Status
+    return [
+      { label: 'Total Package Value', value: formatInputFinancingCurrency(pkg?.totalValue ?? 0) },
+      {
+        label: 'Commitment (Equity)',
+        value: formatEquityPercent(
+          pkg?.commitmentValue ?? snapshot.commitmentAmountRequired ?? 0,
+          pkg?.totalValue ? ((pkg?.commitmentValue ?? snapshot.commitmentAmountRequired ?? 0) / pkg.totalValue) * 100 : 0,
+        ),
+      },
+      { label: 'Repayment Value', value: formatInputFinancingCurrency(pkg?.repaymentValue ?? 0) },
+      { label: 'Repayment Duration', value: pkg?.repaymentDuration ?? snapshot.repaymentDuration ?? '—' },
+      { label: 'Repayment Model', value: pkg?.repaymentModel ?? snapshot.repaymentModel ?? '—' },
+      { label: 'Risk Category', value: pkg?.riskCategory ?? snapshot.riskCategory ?? '—' },
+    ];
+  }, [detail, isSubCompleted, isSubActive, isSubInputReleased, isSubCommitmentPaid, isSubPendingCommitment]);
+
+  // Tab content renderer using FinancingSummaryGrid for financing-summary tab variants
   const tabContent = useMemo(() => {
     if (detail == null) return null;
     switch (activeTab) {
       case 'financing-summary':
-        if (isSubCompleted) {
-          return (
-            <MembershipCompletedFinancingSummary
-              snapshot={detail.financingSnapshot}
-              packageData={detail.package}
-            />
-          );
-        }
-        return (
-          <PackageFinancingSummaryTab
-            package={detail.package}
-            commitmentDetails={
-              isSubCommitmentPaid
-                ? {
-                  amountPaid: detail.financingSnapshot.commitmentPaid,
-                  outstandingBalance: detail.financingSnapshot.commitmentOutstandingBalance,
-                  subscriptionType: detail.subscriber.type,
-                }
-                : undefined
-            }
-          />
-        );
+        return <FinancingSummaryGrid fields={financingSummaryFields} />;
       case 'package-inputs':
         return <PackageInputsBreakdownTab inputBreakdown={detail.inputBreakdown} />;
       case 'repayment-breakdown':
@@ -513,6 +632,15 @@ const MembershipInputFinancingSubscriberDetailContent: React.FC = () => {
           <MembershipCompletedLedgerHistoryTab
             ledgerHistory={detail.ledgerHistory}
             repaymentHistory={detail.repaymentHistory}
+          />
+        );
+      case 'repayment-schedule':
+        return (
+          <RepaymentScheduleTab
+            viewerRole='farmer'
+            schedule={repaymentSchedule}
+            loading={repaymentScheduleLoading}
+            error={repaymentScheduleError}
           />
         );
       case 'financing-snapshot':
@@ -544,9 +672,11 @@ const MembershipInputFinancingSubscriberDetailContent: React.FC = () => {
     documentsRefreshKey,
     organizationCode,
     detail,
-    isSubCommitmentPaid,
-    isSubCompleted,
+    financingSummaryFields,
     subscriptionId,
+    repaymentSchedule,
+    repaymentScheduleLoading,
+    repaymentScheduleError,
   ]);
 
   // this is the detail section content that is used to display the detail tabs
@@ -611,12 +741,10 @@ const MembershipInputFinancingSubscriberDetailContent: React.FC = () => {
           ) : (
             <>
               <Link to={listPath} className="text-[#686868] hover:text-[#059669]">
-                Subscribers
+                {statusLabel}
               </Link>
               <span className="text-[#686868]">{'>'}</span>
-              <span className="font-medium text-[#059669]">{statusLabel}</span>
-              <span className="text-[#686868]">{'>'}</span>
-              <span className="text-[#686868]">{subscriberName}</span>
+              <span className="text-[#059669]">{subscriberName}</span>
             </>
           )}
         </div>
@@ -701,7 +829,7 @@ const MembershipInputFinancingSubscriberDetailContent: React.FC = () => {
                   <SubscriberNameIcon subscriberName={subscriberName} />
                     <div className="py-[20px]">
                       <div
-                        className={`grid gap-4 sm:grid-cols-2 ${isSubStatusDetail ? 'lg:grid-cols-5' : 'lg:grid-cols-4'
+                        className={`grid gap-4 sm:grid-cols-2 ${isSubActive || isSubInputReleased  ? 'lg:grid-cols-3' : 'lg:grid-cols-5'
                           }`}
                       >
                         <div>
@@ -716,24 +844,48 @@ const MembershipInputFinancingSubscriberDetailContent: React.FC = () => {
                             {detail.subscriber.agent || '—'}
                           </p>
                         </div>
-                        <div>
-                          <p className="text-[12px] text-[#9ca3af]">Location</p>
-                          <p className="text-[14px] font-medium text-[#1e1e1e]">
-                            {detail.subscriber.location || '—'}
-                          </p>
-                        </div>
-                        <div>
-                          <p className="text-[12px] text-[#9ca3af]">Package</p>
-                          <p className="text-[14px] font-medium text-[#1e1e1e]">{packageName}</p>
-                        </div>
-                        {isSubStatusDetail ? (
-                          <div>
-                            <p className="text-[12px] text-[#9ca3af]">Warehouse Assigned</p>
-                            <p className="text-[14px] font-medium text-[#1e1e1e]">
-                              {detail.subscriber.warehouseAssigned || '—'}
-                            </p>
-                          </div>
-                        ) : null}
+                        {
+                          isSubActive && (
+                            <>
+                              <div className="flex flex-col gap-1">
+                                <p className="text-[12px] text-[#b9b9b9]">Package</p>
+                                <p className="text-[14px] font-medium text-[#1e1e1e]">{packageName}</p>
+                              </div>
+                              <div className="flex flex-col gap-1">
+                                <p className="text-[12px] text-[#b9b9b9]">Release Date</p>
+                                <p className="text-[14px] font-medium text-[#1e1e1e]">{releaseDate}</p>
+                              </div>
+                              <div className="flex flex-col gap-1">
+                                <p className="text-[12px] text-[#b9b9b9]">Due Date</p>
+                                <p className="text-[14px] font-medium text-[#1e1e1e]">{dueDate}</p>
+                              </div>
+                            </>
+                          )
+                        }
+                        {
+                          !isSubActive && (
+                            <>
+                              <div>
+                                <p className="text-[12px] text-[#9ca3af]">Location</p>
+                                <p className="text-[14px] font-medium text-[#1e1e1e]">
+                                  {detail.subscriber.location || '—'}
+                                </p>
+                              </div>
+                              <div>
+                                <p className="text-[12px] text-[#9ca3af]">Package</p>
+                                <p className="text-[14px] font-medium text-[#1e1e1e]">{packageName}</p>
+                              </div>
+                              {isSubStatusDetail ? (
+                                <div>
+                                  <p className="text-[12px] text-[#9ca3af]">Warehouse Assigned</p>
+                                  <p className="text-[14px] font-medium text-[#1e1e1e]">
+                                    {detail.subscriber.warehouseAssigned || '—'}
+                                  </p>
+                                </div>
+                              ) : null}
+                            </>
+                          )
+                        }
                       </div>
                     </div>
                   </div>
@@ -775,23 +927,13 @@ const MembershipInputFinancingSubscriberDetailContent: React.FC = () => {
                         <PendingCommitmentMoreMenu
                           isDownloadingLetter={isDownloadingLetter}
                           isDownloadingInvoice={isDownloadingInvoice}
+                          isDownloadingMandateForm={isDownloadingMandateForm}
                           onUploadCommissionLetter={handleUploadCommissionLetter}
                           onDownloadCommissionLetter={() => void handleDownloadLetter('commission')}
+                          onDownloadMandateForm={() => void handleDownloadLetter('commission')}//TODO: change to mandate form when available from API
                           onPaymentInvoice={() => void handlePaymentInvoice()}
                         />
                       </>
-                    ) : null}
-
-                    {showActiveLetterAction ? (
-                      <button
-                        type="button"
-                        onClick={() => void handleDownloadLetter('commission')}
-                        disabled={isDownloadingLetter}
-                        className={OUTLINE_ACTION_CLASS}
-                      >
-                        <Download className="h-4 w-4" />
-                        Commission Letter
-                      </button>
                     ) : null}
 
                     {showRecordRepaymentAction ? (

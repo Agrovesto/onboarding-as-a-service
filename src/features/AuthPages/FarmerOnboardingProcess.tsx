@@ -710,7 +710,7 @@ const FarmerOnboardingProcess = ({ onGoBack }: FarmerOnboardingProcessProps) => 
         </div>
 
         {/* FORM STEPS */}
-        <form onSubmit={void handleSubmit} className="flex flex-col gap-[24px]">
+        <form onSubmit={(e) => void handleSubmit(e)} className="flex flex-col gap-[24px]">
           {step === 1 && (
 
             <>
