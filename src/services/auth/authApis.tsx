@@ -149,6 +149,10 @@ export const authApis = {
     });
     return response.data;
   },
+  logout: async () => {
+    const response = await API.post("/api/v2/account/logout");
+    return response.data;
+  }
 };
 
 export default authApis;
