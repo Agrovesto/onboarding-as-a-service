@@ -1,5 +1,6 @@
-import { Loader2 } from 'lucide-react';
+import { Download, Loader2 } from 'lucide-react';
 import React, { useCallback, useEffect, useState } from 'react';
+import toast from 'react-hot-toast';
 
 import { File_Icon } from '@/assets/images';
 import { useAppSelector } from '@/hooks';
@@ -33,6 +34,38 @@ const formatDocumentFileSize = (fileSize: number | string | null | undefined): s
   if (fileSize < 1024) return `${fileSize}b`;
   if (fileSize < 1024 * 1024) return `${(fileSize / 1024).toFixed(0)}kb`;
   return `${(fileSize / (1024 * 1024)).toFixed(0)}mb`;
+};
+
+/**
+ * Triggers a browser download for a given file URL/name, wrapped in a toast
+ * so the user gets loading/success/error feedback.
+ *
+ * @param fileUrl - Direct URL of the file to download.
+ * @param fileName - Name to save the downloaded file as.
+ */
+const downloadDocument = async (fileUrl: string, fileName: string): Promise<void> => {
+  await toast.promise(
+    (async () => {
+      const response = await fetch(fileUrl);
+      if (!response.ok) {
+        throw new Error('Download failed');
+      }
+      const blob = await response.blob();
+      const objectUrl = window.URL.createObjectURL(blob);
+      const link = document.createElement('a');
+      link.href = objectUrl;
+      link.download = fileName || 'document';
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      window.URL.revokeObjectURL(objectUrl);
+    })(),
+    {
+      loading: 'Downloading…',
+      success: 'Download complete',
+      error: 'Unable to download file',
+    },
+  );
 };
 
 /**
@@ -87,6 +120,19 @@ const MembershipSubscriptionDocumentsTab: React.FC<MembershipSubscriptionDocumen
     void loadDocuments();
   }, [loadDocuments]);
 
+  const handleDownloadClick = useCallback(
+    (documentItem: SubscriptionDocumentItem) => (event: React.MouseEvent<HTMLButtonElement>) => {
+      event.stopPropagation();
+      const fileUrl = documentItem.filePath;
+      if (!fileUrl) {
+        toast.error('File is unavailable for download');
+        return;
+      }
+      void downloadDocument(fileUrl, documentItem.fileName || 'document');
+    },
+    [],
+  );
+
   if (loading) {
     return (
       <div className="flex items-center justify-center gap-2 p-8 text-[13px] text-[#686868]">
@@ -125,7 +171,7 @@ const MembershipSubscriptionDocumentsTab: React.FC<MembershipSubscriptionDocumen
                     <p className="mb-1 text-[16px] text-[#686868]">File</p>
                     <div className="inline-flex max-w-[220px] items-center gap-3 rounded-[8px] border border-[#efeff3] bg-white p-2">
                       <img src={File_Icon} alt="" className="h-7 w-6 shrink-0" />
-                      <div className="min-w-0">
+                      <div className="min-w-0 flex-1">
                         <p
                           className="truncate text-[14px] font-medium text-[#1e1e1e]"
                           title={documentItem.fileName}
@@ -136,6 +182,14 @@ const MembershipSubscriptionDocumentsTab: React.FC<MembershipSubscriptionDocumen
                           <p className="text-[12px] text-[#686868]">{sizeLabel}</p>
                         ) : null}
                       </div>
+                      <button
+                        type="button"
+                        onClick={handleDownloadClick(documentItem)}
+                        className="shrink-0 rounded p-1 text-[#686868] hover:bg-[#f2f2f2] hover:text-[#1e1e1e]"
+                        aria-label={`Download ${documentItem.fileName || 'file'}`}
+                      >
+                        <Download className="h-4 w-4" />
+                      </button>
                     </div>
                   </div>
                 );

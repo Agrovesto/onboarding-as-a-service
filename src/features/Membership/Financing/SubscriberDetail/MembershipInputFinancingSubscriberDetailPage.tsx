@@ -498,104 +498,63 @@ const MembershipInputFinancingSubscriberDetailContent: React.FC = () => {
     !showActiveLetterAction;
 
   /**
-     * Builds the label/value fields for the financing summary grid based on the
-     * subscriber's current status.
-     */
-    const financingSummaryFields = useMemo((): SummaryFieldData[] => {
-      if (detail == null) return [];
+   * Builds the label/value fields for the financing summary grid based on the
+   * subscriber's current status.
+   */
+  const financingSummaryFields = useMemo((): SummaryFieldData[] => {
+    if (detail == null) return [];
 
-      const { package: pkg, financingSnapshot: snapshot, subscriber } = detail;
+    const { package: pkg, financingSnapshot: snapshot, subscriber } = detail;
 
-      // Completed Status
-      if (isSubCompleted) {
-        const netMargin = (snapshot.totalRepaidAmount || 0) - (pkg?.totalValue || 0);
-        const recoveryRate = pkg?.totalValue
-          ? Math.round((snapshot.totalRepaidAmount / pkg.totalValue) * 100)
-          : 0;
+    // Completed Status
+    if (isSubCompleted) {
+      const netMargin = (snapshot.totalRepaidAmount || 0) - (pkg?.totalValue || 0);
+      const recoveryRate = pkg?.totalValue
+        ? Math.round((snapshot.totalRepaidAmount / pkg.totalValue) * 100)
+        : 0;
 
-        return [
-          { label: 'Total Input Value', value: formatInputFinancingCurrency(pkg?.totalValue ?? 0) },
-          { label: 'Total Repaid', value: formatInputFinancingCurrency(snapshot.totalRepaidAmount) },
-          { label: 'Net Margin', value: formatInputFinancingCurrency(netMargin) },
-          { label: 'Recovery Rate', value: `${recoveryRate}%` },
-        ];
-      }
+      return [
+        { label: 'Total Input Value', value: formatInputFinancingCurrency(pkg?.totalValue ?? 0) },
+        { label: 'Total Repaid', value: formatInputFinancingCurrency(snapshot.totalRepaidAmount) },
+        { label: 'Net Margin', value: formatInputFinancingCurrency(netMargin) },
+        { label: 'Recovery Rate', value: `${recoveryRate}%` },
+      ];
+    }
 
-      // Active Status
-      if (isSubActive) {
-        const recoveryRate = pkg?.totalValue
-          ? Math.round((snapshot.totalRepaidAmount / pkg.totalValue) * 100)
-          : 0;
+    // Active Status
+    if (isSubActive) {
+      const recoveryRate = pkg?.totalValue
+        ? Math.round((snapshot.totalRepaidAmount / pkg.totalValue) * 100)
+        : 0;
 
-        return [
-          { label: 'Total Input Value', value: formatInputFinancingCurrency(pkg?.totalValue ?? 0) },
-          { label: 'Total Repayable', value: formatInputFinancingCurrency(snapshot.totalRepaymentRequired) },
-          { label: 'Paid So Far', value: formatInputFinancingCurrency(snapshot.totalRepaidAmount) },
-          { label: 'Outstanding Balance', value: formatInputFinancingCurrency(snapshot.totalRepaymentBalance) },
-          { label: 'Risk Category', value: pkg?.riskCategory ?? snapshot.riskCategory ?? '—' },
-          { label: 'Recovery %', value: `${recoveryRate}%` },
-        ];
-      }
+      return [
+        { label: 'Total Input Value', value: formatInputFinancingCurrency(pkg?.totalValue ?? 0) },
+        { label: 'Total Repayable', value: formatInputFinancingCurrency(snapshot.totalRepaymentRequired) },
+        { label: 'Paid So Far', value: formatInputFinancingCurrency(snapshot.totalRepaidAmount) },
+        { label: 'Outstanding Balance', value: formatInputFinancingCurrency(snapshot.totalRepaymentBalance) },
+        { label: 'Risk Category', value: pkg?.riskCategory ?? snapshot.riskCategory ?? '—' },
+        { label: 'Recovery %', value: `${recoveryRate}%` },
+      ];
+    }
 
-      // Release Input (Input Released) Status
-      if (isSubInputReleased) {
-        const recoveryRate = pkg?.totalValue
-          ? Math.round((snapshot.totalRepaidAmount / pkg.totalValue) * 100)
-          : 0;
+    // Release Input (Input Released) Status
+    if (isSubInputReleased) {
+      const recoveryRate = pkg?.totalValue
+        ? Math.round((snapshot.totalRepaidAmount / pkg.totalValue) * 100)
+        : 0;
 
-        return [
-          { label: 'Total Input Value', value: formatInputFinancingCurrency(pkg?.totalValue ?? 0) },
-          { label: 'Equity Paid', value: formatInputFinancingCurrency(snapshot.commitmentPaid) },
-          { label: 'Total Repayable', value: formatInputFinancingCurrency(snapshot.totalRepaymentRequired) },
-          { label: 'Outstanding Balance', value: formatInputFinancingCurrency(snapshot.totalRepaymentBalance) },
-          { label: 'Risk Category', value: pkg?.riskCategory ?? snapshot.riskCategory ?? '—' },
-          { label: 'Recovery %', value: `${recoveryRate}%` },
-        ];
-      }
+      return [
+        { label: 'Total Input Value', value: formatInputFinancingCurrency(pkg?.totalValue ?? 0) },
+        { label: 'Equity Paid', value: formatInputFinancingCurrency(snapshot.commitmentPaid) },
+        { label: 'Total Repayable', value: formatInputFinancingCurrency(snapshot.totalRepaymentRequired) },
+        { label: 'Outstanding Balance', value: formatInputFinancingCurrency(snapshot.totalRepaymentBalance) },
+        { label: 'Risk Category', value: pkg?.riskCategory ?? snapshot.riskCategory ?? '—' },
+        { label: 'Recovery %', value: `${recoveryRate}%` },
+      ];
+    }
 
-      // Commitment Paid Status
-      if (isSubCommitmentPaid) {
-        return [
-          { label: 'Total Package Value', value: formatInputFinancingCurrency(pkg?.totalValue ?? 0) },
-          {
-            label: 'Commitment (Equity)',
-            value: formatEquityPercent(
-              pkg?.commitmentValue ?? snapshot.commitmentAmountRequired ?? 0,
-              pkg?.totalValue ? ((pkg?.commitmentValue ?? snapshot.commitmentAmountRequired ?? 0) / pkg.totalValue) * 100 : 0,
-            ),
-          },
-          { label: 'Amount Paid', value: formatInputFinancingCurrency(snapshot.commitmentPaid) },
-          { label: 'Outstanding Balance', value: formatInputFinancingCurrency(snapshot.commitmentOutstandingBalance) },
-          { label: 'Repayment Value', value: formatInputFinancingCurrency(pkg?.repaymentValue ?? 0) },
-          { label: 'Repayment Duration', value: pkg?.repaymentDuration ?? snapshot.repaymentDuration ?? '—' },
-          { label: 'Repayment Model', value: pkg?.repaymentModel ?? snapshot.repaymentModel ?? '—' },
-          { label: 'Risk Category', value: pkg?.riskCategory ?? snapshot.riskCategory ?? '—' },
-          { label: 'Subscription Type', value: subscriber?.type ?? '—' },
-        ];
-      }
-
-      // Pending Commitment Status
-      if (isSubPendingCommitment) {
-        return [
-          { label: 'Total Package Value', value: formatInputFinancingCurrency(pkg?.totalValue ?? 0) },
-          {
-            label: 'Commitment (Equity)',
-            value: formatEquityPercent(
-              pkg?.commitmentValue ?? snapshot.commitmentAmountRequired ?? 0,
-              pkg?.totalValue ? ((pkg?.commitmentValue ?? snapshot.commitmentAmountRequired ?? 0) / pkg.totalValue) * 100 : 0,
-            ),
-          },
-          { label: 'Amount Paid', value: formatInputFinancingCurrency(snapshot.commitmentPaid) },
-          { label: 'Outstanding Balance', value: formatInputFinancingCurrency(snapshot.commitmentOutstandingBalance) },
-          { label: 'Repayment Value', value: formatInputFinancingCurrency(pkg?.repaymentValue ?? 0) },
-          { label: 'Repayment Duration', value: pkg?.repaymentDuration ?? snapshot.repaymentDuration ?? '—' },
-          { label: 'Repayment Model', value: pkg?.repaymentModel ?? snapshot.repaymentModel ?? '—' },
-          { label: 'Risk Category', value: pkg?.riskCategory ?? snapshot.riskCategory ?? '—' },
-          { label: 'Subscription Type', value: subscriber?.type ?? '—' },
-        ];
-      }
-
-      // Pending Approval & Fallback Status
+    // Commitment Paid Status
+    if (isSubCommitmentPaid) {
       return [
         { label: 'Total Package Value', value: formatInputFinancingCurrency(pkg?.totalValue ?? 0) },
         {
@@ -605,78 +564,119 @@ const MembershipInputFinancingSubscriberDetailContent: React.FC = () => {
             pkg?.totalValue ? ((pkg?.commitmentValue ?? snapshot.commitmentAmountRequired ?? 0) / pkg.totalValue) * 100 : 0,
           ),
         },
+        { label: 'Amount Paid', value: formatInputFinancingCurrency(snapshot.commitmentPaid) },
+        { label: 'Outstanding Balance', value: formatInputFinancingCurrency(snapshot.commitmentOutstandingBalance) },
         { label: 'Repayment Value', value: formatInputFinancingCurrency(pkg?.repaymentValue ?? 0) },
         { label: 'Repayment Duration', value: pkg?.repaymentDuration ?? snapshot.repaymentDuration ?? '—' },
         { label: 'Repayment Model', value: pkg?.repaymentModel ?? snapshot.repaymentModel ?? '—' },
         { label: 'Risk Category', value: pkg?.riskCategory ?? snapshot.riskCategory ?? '—' },
+        { label: 'Subscription Type', value: subscriber?.type ?? '—' },
       ];
-    }, [detail, isSubCompleted, isSubActive, isSubInputReleased, isSubCommitmentPaid, isSubPendingCommitment]);
+    }
 
-    // Tab content renderer using FinancingSummaryGrid for financing-summary tab variants
-    const tabContent = useMemo(() => {
-      if (detail == null) return null;
-      switch (activeTab) {
-        case 'financing-summary':
-          return <FinancingSummaryGrid fields={financingSummaryFields} />;
-        case 'package-inputs':
-          return <PackageInputsBreakdownTab inputBreakdown={detail.inputBreakdown} />;
-        case 'repayment-breakdown':
-          return (
-            <MembershipCompletedRepaymentBreakdownTab
-              repaymentBreakdown={detail.repaymentBreakdown}
-            />
-          );
-        case 'full-ledger-history':
-          return (
-            <MembershipCompletedLedgerHistoryTab
-              ledgerHistory={detail.ledgerHistory}
-              repaymentHistory={detail.repaymentHistory}
-            />
-          );
-        case 'repayment-schedule':
-          return (
-            <RepaymentScheduleTab
-              viewerRole='farmer'
-              schedule={repaymentSchedule}
-              loading={repaymentScheduleLoading}
-              error={repaymentScheduleError}
-            />
-          );
-        case 'financing-snapshot':
-          return <FinancingSnapshotTab snapshot={detail.financingSnapshot} />;
-        case 'repayment-history':
-          return <RepaymentHistoryTab repaymentHistory={detail.repaymentHistory} />;
-        case 'payment-history':
-          return (
-            <RepaymentHistoryTab
-              repaymentHistory={detail.commitmentPaymentHistory}
-              emptyMessage="No payment history found."
-            />
-          );
-        case 'documents':
-          return (
-            <MembershipSubscriptionDocumentsTab
-              key={documentsRefreshKey}
-              businessCode={businessCode ?? ''}
-              organizationCode={organizationCode}
-              subscriptionId={subscriptionId}
-            />
-          );
-        default:
-          return null;
-      }
-    }, [
-      activeTab,
-      businessCode,
-      documentsRefreshKey,
-      organizationCode,
-      detail,
-      financingSummaryFields,
-      subscriptionId,
-      repaymentSchedule,
-      repaymentScheduleLoading,
-      repaymentScheduleError,
-    ]);
+    // Pending Commitment Status
+    if (isSubPendingCommitment) {
+      return [
+        { label: 'Total Package Value', value: formatInputFinancingCurrency(pkg?.totalValue ?? 0) },
+        {
+          label: 'Commitment (Equity)',
+          value: formatEquityPercent(
+            pkg?.commitmentValue ?? snapshot.commitmentAmountRequired ?? 0,
+            pkg?.totalValue ? ((pkg?.commitmentValue ?? snapshot.commitmentAmountRequired ?? 0) / pkg.totalValue) * 100 : 0,
+          ),
+        },
+        { label: 'Amount Paid', value: formatInputFinancingCurrency(snapshot.commitmentPaid) },
+        { label: 'Outstanding Balance', value: formatInputFinancingCurrency(snapshot.commitmentOutstandingBalance) },
+        { label: 'Repayment Value', value: formatInputFinancingCurrency(pkg?.repaymentValue ?? 0) },
+        { label: 'Repayment Duration', value: pkg?.repaymentDuration ?? snapshot.repaymentDuration ?? '—' },
+        { label: 'Repayment Model', value: pkg?.repaymentModel ?? snapshot.repaymentModel ?? '—' },
+        { label: 'Risk Category', value: pkg?.riskCategory ?? snapshot.riskCategory ?? '—' },
+        { label: 'Subscription Type', value: subscriber?.type ?? '—' },
+      ];
+    }
+
+    // Pending Approval & Fallback Status
+    return [
+      { label: 'Total Package Value', value: formatInputFinancingCurrency(pkg?.totalValue ?? 0) },
+      {
+        label: 'Commitment (Equity)',
+        value: formatEquityPercent(
+          pkg?.commitmentValue ?? snapshot.commitmentAmountRequired ?? 0,
+          pkg?.totalValue ? ((pkg?.commitmentValue ?? snapshot.commitmentAmountRequired ?? 0) / pkg.totalValue) * 100 : 0,
+        ),
+      },
+      { label: 'Repayment Value', value: formatInputFinancingCurrency(pkg?.repaymentValue ?? 0) },
+      { label: 'Repayment Duration', value: pkg?.repaymentDuration ?? snapshot.repaymentDuration ?? '—' },
+      { label: 'Repayment Model', value: pkg?.repaymentModel ?? snapshot.repaymentModel ?? '—' },
+      { label: 'Risk Category', value: pkg?.riskCategory ?? snapshot.riskCategory ?? '—' },
+    ];
+  }, [detail, isSubCompleted, isSubActive, isSubInputReleased, isSubCommitmentPaid, isSubPendingCommitment]);
+
+  // Tab content renderer using FinancingSummaryGrid for financing-summary tab variants
+  const tabContent = useMemo(() => {
+    if (detail == null) return null;
+    switch (activeTab) {
+      case 'financing-summary':
+        return <FinancingSummaryGrid fields={financingSummaryFields} />;
+      case 'package-inputs':
+        return <PackageInputsBreakdownTab inputBreakdown={detail.inputBreakdown} />;
+      case 'repayment-breakdown':
+        return (
+          <MembershipCompletedRepaymentBreakdownTab
+            repaymentBreakdown={detail.repaymentBreakdown}
+          />
+        );
+      case 'full-ledger-history':
+        return (
+          <MembershipCompletedLedgerHistoryTab
+            ledgerHistory={detail.ledgerHistory}
+            repaymentHistory={detail.repaymentHistory}
+          />
+        );
+      case 'repayment-schedule':
+        return (
+          <RepaymentScheduleTab
+            viewerRole='farmer'
+            schedule={repaymentSchedule}
+            loading={repaymentScheduleLoading}
+            error={repaymentScheduleError}
+          />
+        );
+      case 'financing-snapshot':
+        return <FinancingSnapshotTab snapshot={detail.financingSnapshot} />;
+      case 'repayment-history':
+        return <RepaymentHistoryTab repaymentHistory={detail.repaymentHistory} />;
+      case 'payment-history':
+        return (
+          <RepaymentHistoryTab
+            repaymentHistory={detail.commitmentPaymentHistory}
+            emptyMessage="No payment history found."
+          />
+        );
+      case 'documents':
+        return (
+          <MembershipSubscriptionDocumentsTab
+            key={documentsRefreshKey}
+            businessCode={businessCode ?? ''}
+            organizationCode={organizationCode}
+            subscriptionId={subscriptionId}
+          />
+        );
+      default:
+        return null;
+    }
+  }, [
+    activeTab,
+    businessCode,
+    documentsRefreshKey,
+    organizationCode,
+    detail,
+    financingSummaryFields,
+    subscriptionId,
+    repaymentSchedule,
+    repaymentScheduleLoading,
+    repaymentScheduleError,
+  ]);
 
   // this is the detail section content that is used to display the detail tabs
   const detailSectionContent = useMemo((): React.ReactNode => {
