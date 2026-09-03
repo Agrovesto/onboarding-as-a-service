@@ -1,3 +1,5 @@
+import type { ReactNode } from 'react';
+
 import {
   CUSTOM_CROP_OPTION,
   PRODUCTION_SEASON_OPTIONS,
@@ -19,6 +21,11 @@ export interface StepBasicDetailsProps {
   categoryOptions: FinancingCategoryOption[];
   categoriesLoading: boolean;
   isCropCategory: boolean;
+  /**
+   * When true (Livestock / Equipment / Mixed), Package Target is derived from the
+   * category name and the free-text field is hidden.
+   */
+  usesCategoryDerivedInputTarget: boolean;
   subScriptionType: number;
   onSubScriptionTypeChange: (value: number) => void;
   inputTarget: string;
@@ -64,6 +71,7 @@ const StepBasicDetails: React.FC<StepBasicDetailsProps> = ({
   categoryOptions,
   categoriesLoading,
   isCropCategory,
+  usesCategoryDerivedInputTarget,
   subScriptionType,
   onSubScriptionTypeChange,
   inputTarget,
@@ -75,6 +83,85 @@ const StepBasicDetails: React.FC<StepBasicDetailsProps> = ({
 }) => {
   const targetCropSelectValue = resolveTargetCropSelectValue(inputTarget, customInputTarget);
   const isCustomCrop = targetCropSelectValue === CUSTOM_CROP_OPTION;
+
+  let packageTargetFields: ReactNode = null;
+  if (isCropCategory) {
+    packageTargetFields = (
+      <>
+        <div>
+          <label className="mb-1 block text-[13px] text-[#686868]" htmlFor="target-crop">
+            Package Target
+          </label>
+          <select
+            id="target-crop"
+            value={targetCropSelectValue}
+            onChange={(event) => {
+              const nextValue = event.target.value;
+              if (nextValue === CUSTOM_CROP_OPTION) {
+                onInputTargetChange(CUSTOM_CROP_OPTION);
+                return;
+              }
+              onCustomInputTargetChange('');
+              onInputTargetChange(nextValue);
+            }}
+            className={FIELD_CLASS}
+          >
+            <option value="">Select</option>
+            {TARGET_CROP_OPTIONS.map((option) => (
+              <option key={option.value} value={option.value}>
+                {option.label}
+              </option>
+            ))}
+          </select>
+        </div>
+
+        {isCustomCrop ? (
+          <div>
+            <label
+              className="mb-1 block text-[13px] text-[#686868]"
+              htmlFor="custom-target-crop"
+            >
+              Custom Package Target
+            </label>
+            <input
+              id="custom-target-crop"
+              type="text"
+              value={customInputTarget}
+              onChange={(event) => {
+                const nextCustom = event.target.value;
+                onCustomInputTargetChange(nextCustom);
+                onInputTargetChange(nextCustom.trim());
+              }}
+              placeholder="Enter package target"
+              className={FIELD_CLASS}
+              autoComplete="off"
+            />
+          </div>
+        ) : null}
+      </>
+    );
+  } else if (!usesCategoryDerivedInputTarget) {
+    packageTargetFields = (
+      <div>
+        <label className="mb-1 block text-[13px] text-[#686868]" htmlFor="package-target">
+          Package Target
+        </label>
+        <input
+          id="package-target"
+          type="text"
+          value={inputTarget}
+          onChange={(event) => {
+            const nextValue = event.target.value;
+            onCustomInputTargetChange('');
+            onInputTargetChange(nextValue);
+          }}
+          placeholder="Enter package target"
+          className={FIELD_CLASS}
+          autoComplete="off"
+        />
+      </div>
+    );
+  }
 
   return (
     <div className="space-y-4">
@@ -143,60 +230,7 @@ const StepBasicDetails: React.FC<StepBasicDetailsProps> = ({
         </select>
       </div>
 
-      {isCropCategory ? (
-        <>
-          <div>
-            <label className="mb-1 block text-[13px] text-[#686868]" htmlFor="target-crop">
-              Target Crop
-            </label>
-            <select
-              id="target-crop"
-              value={targetCropSelectValue}
-              onChange={(event) => {
-                const nextValue = event.target.value;
-                if (nextValue === CUSTOM_CROP_OPTION) {
-                  onInputTargetChange(CUSTOM_CROP_OPTION);
-                  return;
-                }
-                onCustomInputTargetChange('');
-                onInputTargetChange(nextValue);
-              }}
-              className={FIELD_CLASS}
-            >
-              <option value="">Select</option>
-              {TARGET_CROP_OPTIONS.map((option) => (
-                <option key={option.value} value={option.value}>
-                  {option.label}
-                </option>
-              ))}
-            </select>
-          </div>
-
-          {isCustomCrop ? (
-            <div>
-              <label
-                className="mb-1 block text-[13px] text-[#686868]"
-                htmlFor="custom-target-crop"
-              >
-                Custom Target Crop
-              </label>
-              <input
-                id="custom-target-crop"
-                type="text"
-                value={customInputTarget}
-                onChange={(event) => {
-                  const nextCustom = event.target.value;
-                  onCustomInputTargetChange(nextCustom);
-                  onInputTargetChange(nextCustom.trim());
-                }}
-                placeholder="Enter crop name"
-                className={FIELD_CLASS}
-                autoComplete="off"
-              />
-            </div>
-          ) : null}
-        </>
-      ) : null}
+      {packageTargetFields}
 
       <div>
         <label className="mb-1 block text-[13px] text-[#686868]" htmlFor="production-season">

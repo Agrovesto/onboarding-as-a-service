@@ -205,7 +205,10 @@ export function createEmptyAdditionalCost(): CreatePackageAdditionalCost {
 }
 
 export type ValidateCreatePackageStepOptions = {
-  /** When true, target crop is required on step 1. */
+  /**
+   * Kept for call-site compatibility. Package target (`inputTarget`) is always
+   * required by the API, regardless of financing category.
+   */
   isCropCategory?: boolean;
 };
 
@@ -220,7 +223,7 @@ export type ValidateCreatePackageStepOptions = {
 export function validateCreatePackageStep(
   step: CreatePackageStep,
   form: CreatePackageFormState,
-  options: ValidateCreatePackageStepOptions = {},
+  _options: ValidateCreatePackageStepOptions = {},
 ): boolean {
   if (step === 1) {
     if (!form.name.trim()) {
@@ -235,11 +238,9 @@ export function validateCreatePackageStep(
       toast.error('Please select a subscription type.');
       return false;
     }
-    if (options.isCropCategory) {
-      if (!resolveInputTargetValue(form)) {
-        toast.error('Please select a target crop.');
-        return false;
-      }
+    if (!resolveInputTargetValue(form)) {
+      toast.error('Package Target is required.');
+      return false;
     }
     if (!form.inputSeason.trim()) {
       toast.error('Please select a production season.');
