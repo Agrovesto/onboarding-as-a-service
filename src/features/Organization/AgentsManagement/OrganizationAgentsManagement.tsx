@@ -72,6 +72,9 @@ const formatCurrency = (value: number | undefined): string => currencyFormatter.
 const normalizeText = (value: unknown): string =>
   typeof value === 'string' ? value.toLowerCase() : '';
 
+/** Page size used when client search requires a full in-memory set. */
+const SEARCH_FETCH_PAGE_SIZE = 1000;
+
 const OrganizationAgentsManagement = () => {
   const businessCode = useAppSelector(selectBusinessCode);
   const [activeTab, setActiveTab] = useState<MainTab>('agents');
@@ -101,6 +104,16 @@ const OrganizationAgentsManagement = () => {
   const [deleteTargetLocation, setDeleteTargetLocation] = useState<LocationRow | null>(null);
   const [isDeletingLocation, setIsDeletingLocation] = useState(false);
 
+  const agentsClientPaging = agentSearchText.trim().length > 0;
+  const locationsClientPaging =
+    locationSearchText.trim().length > 0 ||
+    locationStatusFilter !== 'all' ||
+    locationTypeFilter !== 'all';
+  const agentsFetchPage = agentsClientPaging ? 1 : pageNumber;
+  const agentsFetchSize = agentsClientPaging ? SEARCH_FETCH_PAGE_SIZE : pageSize;
+  const locationsFetchPage = locationsClientPaging ? 1 : pageNumber;
+  const locationsFetchSize = locationsClientPaging ? SEARCH_FETCH_PAGE_SIZE : pageSize;
+
 
   // fetch agent management overview
   const fetchOverview = useCallback(async (): Promise<void> => {
@@ -127,8 +140,8 @@ const OrganizationAgentsManagement = () => {
     try {
       const response: GetAgentsResponse = await getAgents({
         businessCode,
-        pageNumber,
-        pageSize,
+        pageNumber: agentsFetchPage,
+        pageSize: agentsFetchSize,
       });
       const mappedRows: AgentRow[] = (Array.isArray(response.data) ? response.data : []).map((agent) => ({
         agentId: agent.agentId,
@@ -142,11 +155,13 @@ const OrganizationAgentsManagement = () => {
         productSold: agent.productSold,
       }));
       setAgents(mappedRows);
-      setAgentsTotalPages(
-        typeof response.totalPages === 'number' && response.totalPages > 0
-          ? response.totalPages
-          : Math.max(1, Math.ceil((response.count > 0 ? response.count : mappedRows.length) / pageSize)),
-      );
+      if (!agentsClientPaging) {
+        setAgentsTotalPages(
+          typeof response.totalPages === 'number' && response.totalPages > 0
+            ? response.totalPages
+            : Math.max(1, Math.ceil((response.count > 0 ? response.count : mappedRows.length) / pageSize)),
+        );
+      }
     } catch (error) {
       console.error('Failed to fetch organization agents', error);
       setAgentsError('Unable to load agent records.');
@@ -155,7 +170,7 @@ const OrganizationAgentsManagement = () => {
     } finally {
       setAgentsLoading(false);
     }
-  }, [businessCode, pageNumber, pageSize]);
+  }, [businessCode, agentsFetchPage, agentsFetchSize, agentsClientPaging, pageSize]);
 
   // fetch organization locations (server-paged)
   const fetchLocations = useCallback(async (): Promise<void> => {
@@ -165,16 +180,18 @@ const OrganizationAgentsManagement = () => {
     try {
       const response: GetLocationsResponse = await getLocations({
         businessCode,
-        pageNumber,
-        pageSize,
+        pageNumber: locationsFetchPage,
+        pageSize: locationsFetchSize,
       });
       const rows = normalizeLocationListRows(response.data);
       setLocations(rows);
-      setLocationsTotalPages(
-        typeof response.totalPages === 'number' && response.totalPages > 0
-          ? response.totalPages
-          : Math.max(1, Math.ceil((response.count > 0 ? response.count : rows.length) / pageSize)),
-      );
+      if (!locationsClientPaging) {
+        setLocationsTotalPages(
+          typeof response.totalPages === 'number' && response.totalPages > 0
+            ? response.totalPages
+            : Math.max(1, Math.ceil((response.count > 0 ? response.count : rows.length) / pageSize)),
+        );
+      }
     } catch (error) {
       console.error('Failed to fetch organization locations', error);
       setLocationsError('Unable to load locations.');
@@ -183,7 +200,7 @@ const OrganizationAgentsManagement = () => {
     } finally {
       setLocationsLoading(false);
     }
-  }, [businessCode, pageNumber, pageSize]);
+  }, [businessCode, locationsFetchPage, locationsFetchSize, locationsClientPaging, pageSize]);
 
   // fetch agent management overview on mount
   useEffect(() => {
@@ -206,7 +223,7 @@ const OrganizationAgentsManagement = () => {
     setPageNumber(1);
   }, [agentSearchText, locationSearchText, activeTab, agentSort, locationSort, locationStatusFilter, locationTypeFilter]);
 
-  // filter agents based on search text (current API page only)
+  // filter agents based on search text (full set when searching)
   const filteredAgents = useMemo(() => {
     const normalizedSearch = agentSearchText.trim().toLowerCase();
     const searchedRows = !normalizedSearch
@@ -228,7 +245,7 @@ const OrganizationAgentsManagement = () => {
     return rows;
   }, [agentSearchText, agents, agentSort]);
 
-  // filter/sort locations on the current API page only
+  // filter/sort locations (full set when searching / filtering)
   const filteredLocations = useMemo(() => {
     const normalizedSearch = locationSearchText.trim().toLowerCase();
     const searchedRows = !normalizedSearch
@@ -263,6 +280,16 @@ const OrganizationAgentsManagement = () => {
     return rows;
   }, [locationSearchText, locations, locationSort, locationStatusFilter, locationTypeFilter]);
 
+  useEffect(() => {
+    if (!agentsClientPaging) return;
+    setAgentsTotalPages(Math.max(1, Math.ceil(filteredAgents.length / pageSize)));
+  }, [agentsClientPaging, filteredAgents.length, pageSize]);
+
+  useEffect(() => {
+    if (!locationsClientPaging) return;
+    setLocationsTotalPages(Math.max(1, Math.ceil(filteredLocations.length / pageSize)));
+  }, [locationsClientPaging, filteredLocations.length, pageSize]);
+
   const locationTypeOptions = useMemo(() => {
     const unique = new Set<string>();
     locations.forEach((loc) => {
@@ -272,7 +299,7 @@ const OrganizationAgentsManagement = () => {
     return Array.from(unique).sort((a, b) => a.localeCompare(b, 'en'));
   }, [locations]);
 
-  // calculate total pages based on active tab (both tabs are server-paged)
+  // calculate total pages based on active tab
   const totalPages = useMemo(() => {
     if (activeTab === 'agents') {
       return Math.max(1, agentsTotalPages);
@@ -280,9 +307,12 @@ const OrganizationAgentsManagement = () => {
     return Math.max(1, locationsTotalPages);
   }, [activeTab, agentsTotalPages, locationsTotalPages]);
 
-  // Both tabs use server pages; local filter/sort applies to the current page only
-  const paginatedAgents = filteredAgents;
-  const paginatedLocations = filteredLocations;
+  const paginatedAgents = agentsClientPaging
+    ? filteredAgents.slice((pageNumber - 1) * pageSize, pageNumber * pageSize)
+    : filteredAgents;
+  const paginatedLocations = locationsClientPaging
+    ? filteredLocations.slice((pageNumber - 1) * pageSize, pageNumber * pageSize)
+    : filteredLocations;
 
   const handlePageChange = (nextPage: number): void => {
     if (nextPage < 1 || nextPage > totalPages) return;

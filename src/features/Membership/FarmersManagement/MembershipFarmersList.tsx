@@ -77,6 +77,7 @@ const MembershipFarmersList = () => {
         businessCode,
         pageNumber,
         pageSize,
+        search: search.trim() || undefined,
       });
 
       // Prefer list data even when succeeded is false (backend quirk with valid rows).
@@ -116,7 +117,7 @@ const MembershipFarmersList = () => {
     } finally {
       setIsLoading(false);
     }
-  }, [businessCode, pageNumber, pageSize]);
+  }, [businessCode, pageNumber, pageSize, search]);
 
   useEffect(() => {
     if (activeTab === 'Farmers') {
@@ -138,16 +139,6 @@ const MembershipFarmersList = () => {
   }, []);
 
   const filteredFarmers = farmers
-    .filter((f) => {
-      const query = search.trim().toLowerCase();
-      if (!query) return true;
-      return (
-        f.fullName.toLowerCase().includes(query) ||
-        f.farmerUserId.toLowerCase().includes(query) ||
-        f.state.toLowerCase().includes(query) ||
-        f.lga.toLowerCase().includes(query)
-      );
-    })
     .filter((f) => {
       if (mappingFilter === 'all') return true;
       const status = (f.mappingStatus ?? '').toLowerCase();
