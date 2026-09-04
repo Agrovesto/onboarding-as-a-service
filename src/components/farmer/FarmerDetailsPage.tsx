@@ -13,12 +13,13 @@ import EditPersonalInformationModal from '@/components/farmer/EditPersonalInform
 import LinkMembershipModal from '@/components/farmer/LinkMembershipModal';
 import RemoveMembershipModal from '@/components/farmer/RemoveMembershipModal';
 import UploadLiveImageModal from '@/components/farmer/UploadLiveImageModal';
-import { getFarmerProfile, getFarmerFarm, removeFarmerFromMembership, updateFarmerProfile } from '@/services/agent';
+import { getFarmerProfile, getFarmerFarm, normalizeFarmerFarmList, removeFarmerFromMembership, updateFarmerProfile } from '@/services/agent';
 import { FarmListItem } from '@/services/agent/type';
 import { sharedApis } from '@/services/shared';
 import { FarmerProfileDto } from '@/services/shared/type';
 import { selectBusinessCode } from '@/states/slices/businessReducer';
 import { UserType } from '@/utils/functions/Enums';
+import { getApiErrorMessage } from '@/utils/getApiErrorMessage';
 
 
 interface FarmerDetailsPageProps {
@@ -99,12 +100,10 @@ const FarmerDetailsPage = ({ basePath }: FarmerDetailsPageProps) => {
     setFarmsLoading(true);
     try {
       const response = await getFarmerFarm({ businessCode, farmerId: getFarmerId });
-      const { data } = response;
-      const list = Array.isArray(data) ? data : (data as { data?: FarmListItem[] }).data ?? [];
-      setFarms(list);
+      setFarms(normalizeFarmerFarmList(response));
     } catch (error) {
       console.error('Error fetching farms:', error);
-      toast.error('Failed to load farms');
+      toast.error(getApiErrorMessage(error, 'Failed to load farms'));
       setFarms([]);
     } finally {
       setFarmsLoading(false);

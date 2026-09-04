@@ -284,12 +284,12 @@ export const addFarm = async (
 export const getFarmDetails = async (params: {
   businessCode: string;
   farmId: string;
-}): Promise<ApiResponse<FarmDetailsDto>> => {
+}): Promise<ApiResponse<FarmDetailsDto | null>> => {
   const searchParams = new URLSearchParams({
     businessCode: params.businessCode,
     farmId: params.farmId,
   });
-  const response = await API.get<ApiResponse<FarmDetailsDto>>(
+  const response = await API.get<ApiResponse<FarmDetailsDto | null>>(
     `/api/v2/farms/details?${searchParams.toString()}`
   );
   return response.data;
@@ -299,11 +299,31 @@ export const getFarmDetails = async (params: {
 export const getFarmerFarm = async (params: {
   businessCode: string;
   farmerId: string;
-}): Promise<ApiResponse<FarmListItem[]>> => {
-  const response = await API.get<ApiResponse<FarmListItem[]>>(
+}): Promise<ApiResponse<FarmListItem[] | null>> => {
+  const response = await API.get<ApiResponse<FarmListItem[] | null>>(
     `/api/v2/farms/by-farmer?businessCode=${params.businessCode}&farmerId=${params.farmerId}`
   );
   return response.data;
+};
+
+/**
+ * Normalizes a `getFarmerFarm` / farms-by-farmer envelope into a farm list.
+ * Handles `data: null` ("No record found") without throwing.
+ *
+ * @param response - API envelope from getFarmerFarm
+ * @returns Farm list, or empty array when no records / unexpected shape
+ */
+export const normalizeFarmerFarmList = (
+  response: ApiResponse<FarmListItem[] | null> | null | undefined,
+): FarmListItem[] => {
+  const data = response?.data;
+  if (Array.isArray(data)) {
+    return data;
+  }
+  if (data != null && typeof data === 'object' && Array.isArray((data as { data?: FarmListItem[] }).data)) {
+    return (data as { data: FarmListItem[] }).data;
+  }
+  return [];
 };
 
 // get all farms by agent
@@ -371,6 +391,7 @@ export const agentManagementApis = {
   addFarm,
   getFarmDetails,
   getFarmerFarm,
+  normalizeFarmerFarmList,
   getAllFarmsByAgent,
   agentWallets,
   // fetchWalletProviders,
