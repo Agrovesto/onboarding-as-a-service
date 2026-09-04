@@ -95,6 +95,7 @@ const OrganizationMembershipManagement = () => {
         businessCode,
         pageNumber,
         pageSize,
+        search: searchText.trim() || undefined,
       });
       if (!response.succeeded) {
         setListError(response.message || 'Unable to load memberships.');
@@ -120,7 +121,7 @@ const OrganizationMembershipManagement = () => {
     } finally {
       setListLoading(false);
     }
-  }, [businessCode, pageNumber, pageSize]);
+  }, [businessCode, pageNumber, pageSize, searchText]);
 
   useEffect(() => {
     void fetchOverview();
@@ -141,26 +142,13 @@ const OrganizationMembershipManagement = () => {
   }, [memberships]);
 
   const displayMemberships = useMemo(() => {
-    const q = searchText.trim().toLowerCase();
-
     return memberships.filter((membership) => {
       const statusValue = membership.hasbeenAssignedAgent ? 'active' : 'inactive';
       const matchesStatus = statusFilter === 'all' ? true : statusValue === statusFilter;
       const matchesLocation = locationFilter === 'all' ? true : membership.location === locationFilter;
-
-      const matchesSearch =
-        q.length === 0
-          ? true
-          : membership.name.toLowerCase().includes(q) ||
-          membership.userId.toLowerCase().includes(q) ||
-          membership.phoneNumber.toLowerCase().includes(q) ||
-          membership.location.toLowerCase().includes(q) ||
-          membership.state.toLowerCase().includes(q) ||
-          membership.lga.toLowerCase().includes(q);
-
-      return matchesStatus && matchesLocation && matchesSearch;
+      return matchesStatus && matchesLocation;
     });
-  }, [memberships, searchText, statusFilter, locationFilter]);
+  }, [memberships, statusFilter, locationFilter]);
 
   const handlePageChange = (nextPage: number): void => {
     if (nextPage < 1 || nextPage > totalPages) return;

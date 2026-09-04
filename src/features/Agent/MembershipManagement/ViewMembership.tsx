@@ -1,6 +1,6 @@
 import { Check, Eye, Filter, Plus, Search, Upload } from 'lucide-react';
 import moment from 'moment';
-import { useEffect, useState, useCallback, useRef } from 'react';
+import { useEffect, useState, useCallback, useRef, useMemo } from 'react';
 import toast from 'react-hot-toast';
 import { useSelector } from 'react-redux';
 import { useParams, useNavigate, Link, useSearchParams } from 'react-router-dom';
@@ -131,6 +131,11 @@ const ViewMembership = () => {
   const [searchQuery, setSearchQuery] = useState('');
   const filterDropdownRef = useRef<HTMLDivElement | null>(null);
 
+  const useClientPaging =
+    searchQuery.trim().length > 0 || levelFilter !== 'all' || dateSort !== 'none';
+  const fetchPageNumber = useClientPaging ? 1 : pageNumber;
+  const fetchPageSize = useClientPaging ? 1000 : pageSize;
+
   // Fetch membership details
   useEffect(() => {
     const fetchMembership = async () => {
@@ -195,14 +200,16 @@ const ViewMembership = () => {
         const response = await getFarmersByMembership({
           businessCode,
           userId: membershipId,
-          pageNumber,
-          pageSize,
+          pageNumber: fetchPageNumber,
+          pageSize: fetchPageSize,
         });
 
         // Backend may return succeeded:false with a valid data array (e.g. Agrovesto-003).
         if (hasMembershipFarmersList(response.data)) {
           setFarmers(mapMembershipFarmersResponse(response.data));
-          setTotalPages(resolveFarmersTotalPages(response));
+          if (!useClientPaging) {
+            setTotalPages(resolveFarmersTotalPages(response));
+          }
           return;
         }
 
@@ -226,7 +233,7 @@ const ViewMembership = () => {
     };
 
     void fetchFarmers();
-  }, [businessCode, membershipId, activeTab, pageNumber, pageSize]);
+  }, [businessCode, membershipId, activeTab, fetchPageNumber, fetchPageSize, useClientPaging]);
 
   const formatDate = (dateString: string | undefined): string => {
     if (!dateString) return 'N/A';
@@ -243,6 +250,10 @@ const ViewMembership = () => {
     return () => document.removeEventListener('mousedown', handleOutsideClick);
   }, []);
 
+  useEffect(() => {
+    setPageNumber(1);
+  }, [searchQuery, levelFilter, dateSort]);
+
   const refreshFarmers = useCallback(async () => {
     if (!businessCode || !membershipId) return;
     setIsLoadingFarmers(true);
@@ -250,12 +261,14 @@ const ViewMembership = () => {
       const response = await getFarmersByMembership({
         businessCode,
         userId: membershipId,
-        pageNumber,
-        pageSize,
+        pageNumber: fetchPageNumber,
+        pageSize: fetchPageSize,
       });
       if (hasMembershipFarmersList(response.data)) {
         setFarmers(mapMembershipFarmersResponse(response.data));
-        setTotalPages(resolveFarmersTotalPages(response));
+        if (!useClientPaging) {
+          setTotalPages(resolveFarmersTotalPages(response));
+        }
         return;
       }
       if (response.succeeded === false) {
@@ -272,7 +285,7 @@ const ViewMembership = () => {
     } finally {
       setIsLoadingFarmers(false);
     }
-  }, [businessCode, membershipId, pageNumber, pageSize]);
+  }, [businessCode, membershipId, fetchPageNumber, fetchPageSize, useClientPaging]);
 
   const handleDrawerClose = () => {
     setIsDrawerOpen(false);
@@ -281,6 +294,39 @@ const ViewMembership = () => {
       void refreshFarmers();
     }
   };
+
+  const filteredFarmersAll = useMemo(() => {
+    const query = searchQuery.trim().toLowerCase();
+    const bySearch =
+      query.length === 0
+        ? farmers
+        : farmers.filter((farmer) =>
+          farmer.name.toLowerCase().includes(query) ||
+          farmer.farmerUserId.toLowerCase().includes(query) ||
+          farmer.level.toLowerCase().includes(query)
+        );
+    const byLevel =
+      levelFilter === 'all'
+        ? bySearch
+        : bySearch.filter((farmer) => farmer.level.toLowerCase() === levelFilter.toLowerCase());
+    if (dateSort === 'none') return byLevel;
+    return [...byLevel].sort((first, second) => {
+      const firstTime = first.dateAdded ? new Date(first.dateAdded).getTime() : 0;
+      const secondTime = second.dateAdded ? new Date(second.dateAdded).getTime() : 0;
+      return dateSort === 'newest' ? secondTime - firstTime : firstTime - secondTime;
+    });
+  }, [farmers, searchQuery, levelFilter, dateSort]);
+
+  const filteredFarmers = useClientPaging
+    ? filteredFarmersAll.slice((pageNumber - 1) * pageSize, pageNumber * pageSize)
+    : filteredFarmersAll;
+
+  useEffect(() => {
+    if (!useClientPaging) return;
+    setTotalPages(Math.max(1, Math.ceil(filteredFarmersAll.length / pageSize)));
+  }, [useClientPaging, filteredFarmersAll.length, pageSize]);
+
+  const hasActiveFilters = levelFilter !== 'all' || dateSort !== 'none' || searchQuery.trim().length > 0;
 
   if (isLoading) {
     return (
@@ -330,30 +376,6 @@ const ViewMembership = () => {
   const levelOptions = Array.from(new Set(farmers.map((farmer) => farmer.level).filter(Boolean))).sort((a, b) =>
     a.localeCompare(b)
   );
-
-  const filteredFarmers = (() => {
-    const query = searchQuery.trim().toLowerCase();
-    const bySearch =
-      query.length === 0
-        ? farmers
-        : farmers.filter((farmer) =>
-          farmer.name.toLowerCase().includes(query) ||
-          farmer.farmerUserId.toLowerCase().includes(query) ||
-          farmer.level.toLowerCase().includes(query)
-        );
-    const byLevel =
-      levelFilter === 'all'
-        ? bySearch
-        : bySearch.filter((farmer) => farmer.level.toLowerCase() === levelFilter.toLowerCase());
-    if (dateSort === 'none') return byLevel;
-    return [...byLevel].sort((first, second) => {
-      const firstTime = first.dateAdded ? new Date(first.dateAdded).getTime() : 0;
-      const secondTime = second.dateAdded ? new Date(second.dateAdded).getTime() : 0;
-      return dateSort === 'newest' ? secondTime - firstTime : firstTime - secondTime;
-    });
-  })();
-
-  const hasActiveFilters = levelFilter !== 'all' || dateSort !== 'none' || searchQuery.trim().length > 0;
 
   return (
     <div className="w-full">
@@ -756,16 +778,14 @@ const ViewMembership = () => {
               </div>
 
               {/* Pagination */}
-              {!hasActiveFilters ? (
-                <TablePagination
-                  pageNumber={pageNumber}
-                  totalPages={totalPages}
-                  onPageChange={setPageNumber}
-                  variant="numbered"
-                  showEllipsis={false}
-                  className="border-t border-[#e4e4e6] px-6 py-4"
-                />
-              ) : null}
+              <TablePagination
+                pageNumber={pageNumber}
+                totalPages={totalPages}
+                onPageChange={setPageNumber}
+                variant="numbered"
+                showEllipsis={false}
+                className="border-t border-[#e4e4e6] px-6 py-4"
+              />
             </div>
           )}
         </div>

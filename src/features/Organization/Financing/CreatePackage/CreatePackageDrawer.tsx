@@ -4,7 +4,7 @@ import toast from 'react-hot-toast';
 
 import { buildCreatePackagePayload } from './buildCreatePackagePayload';
 import { buildEditPackageForm } from './buildEditPackageForm';
-import { validateCreatePackageStep } from './createPackageTypes';
+import { validateCreatePackageStep, type CreatePackageFormState } from './createPackageTypes';
 import StepBasicDetails, { type FinancingCategoryOption } from './steps/StepBasicDetails';
 import StepFinancialTerms from './steps/StepFinancialTerms';
 import StepInputStructure from './steps/StepInputStructure';
@@ -71,6 +71,62 @@ function isCropFinancingCategory(
   }
   const selected = categoryOptions.find((option) => option.id === categoryId);
   return selected?.label.trim().toLowerCase() === 'crop';
+}
+
+/**
+ * Categories that use the category name itself as `inputTarget` (Package Target).
+ */
+const CATEGORY_DERIVED_INPUT_TARGETS = new Set(['livestock', 'equipment', 'mixed']);
+
+/**
+ * Resolves the selected financing category option.
+ *
+ * @param categoryOptions - Loaded financing category options
+ * @param categoryId - Selected category id
+ * @returns Matching option, or undefined
+ */
+function findFinancingCategoryOption(
+  categoryOptions: FinancingCategoryOption[],
+  categoryId: number,
+): FinancingCategoryOption | undefined {
+  if (!categoryId || categoryId <= 0) {
+    return undefined;
+  }
+  return categoryOptions.find((option) => option.id === categoryId);
+}
+
+/**
+ * Returns true when Package Target should be derived from the category label
+ * (Livestock, Equipment, Mixed) instead of a crop picker / free-text field.
+ *
+ * @param categoryLabel - Financing category display name
+ * @returns Whether `inputTarget` should equal the category name string
+ */
+function isCategoryDerivedInputTarget(categoryLabel: string): boolean {
+  return CATEGORY_DERIVED_INPUT_TARGETS.has(categoryLabel.trim().toLowerCase());
+}
+
+/**
+ * Builds form patches for `inputTarget` when the financing category changes.
+ *
+ * Crop → clear target so the user picks a crop.
+ * Livestock / Equipment / Mixed → set `inputTarget` to the category name string.
+ * Other → clear and let the free-text Package Target field collect a value.
+ *
+ * @param categoryOptions - Loaded financing category options
+ * @param categoryId - Newly selected category id
+ * @returns Partial form state for `inputTarget` / `customInputTarget`
+ */
+function resolveInputTargetPatchForCategory(
+  categoryOptions: FinancingCategoryOption[],
+  categoryId: number,
+): Pick<CreatePackageFormState, 'inputTarget' | 'customInputTarget'> {
+  const selected = findFinancingCategoryOption(categoryOptions, categoryId);
+  const label = selected?.label.trim() ?? '';
+  if (isCategoryDerivedInputTarget(label)) {
+    return { inputTarget: label, customInputTarget: '' };
+  }
+  return { inputTarget: '', customInputTarget: '' };
 }
 
 /**
@@ -205,7 +261,19 @@ const CreatePackageDrawer: React.FC<CreatePackageDrawerProps> = ({
     if (!isOpen || !isEditMode || editDetail == null) return;
 
     const nextForm = buildEditPackageForm(editDetail, categoryOptions, products);
-    setForm(nextForm);
+    const selected = findFinancingCategoryOption(
+      categoryOptions,
+      nextForm.inputFinancingCategoryId,
+    );
+    if (selected != null && isCategoryDerivedInputTarget(selected.label)) {
+      setForm({
+        ...nextForm,
+        inputTarget: selected.label.trim(),
+        customInputTarget: '',
+      });
+    } else {
+      setForm(nextForm);
+    }
     setStep(1);
     setSelectedProductId(0);
   }, [categoryOptions, editDetail, isEditMode, isOpen, products, setForm, setSelectedProductId, setStep]);
@@ -234,6 +302,14 @@ const CreatePackageDrawer: React.FC<CreatePackageDrawerProps> = ({
     () => isCropFinancingCategory(categoryOptions, form.inputFinancingCategoryId),
     [categoryOptions, form.inputFinancingCategoryId],
   );
+
+  const usesCategoryDerivedInputTarget = useMemo((): boolean => {
+    const selected = findFinancingCategoryOption(
+      categoryOptions,
+      form.inputFinancingCategoryId,
+    );
+    return selected != null && isCategoryDerivedInputTarget(selected.label);
+  }, [categoryOptions, form.inputFinancingCategoryId]);
 
   const handleContinue = (): void => {
     if (!validateCreatePackageStep(step, form, { isCropCategory })) {
@@ -339,17 +415,15 @@ const CreatePackageDrawer: React.FC<CreatePackageDrawerProps> = ({
               onNameChange={(value) => patchForm({ name: value })}
               inputFinancingCategoryId={form.inputFinancingCategoryId}
               onInputFinancingCategoryIdChange={(id) => {
-                const nextIsCrop = isCropFinancingCategory(categoryOptions, id);
                 patchForm({
                   inputFinancingCategoryId: id,
-                  ...(nextIsCrop
-                    ? {}
-                    : { inputTarget: '', customInputTarget: '' }),
+                  ...resolveInputTargetPatchForCategory(categoryOptions, id),
                 });
               }}
               categoryOptions={categoryOptions}
               categoriesLoading={categoriesLoading}
               isCropCategory={isCropCategory}
+              usesCategoryDerivedInputTarget={usesCategoryDerivedInputTarget}
               subScriptionType={form.subScriptionType}
               onSubScriptionTypeChange={(value) => patchForm({ subScriptionType: value })}
               inputTarget={form.inputTarget}

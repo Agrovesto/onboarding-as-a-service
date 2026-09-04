@@ -14,6 +14,7 @@ type AgentListRow = GetAgentsResponse['data'][number];
 type AgentSortOption = 'name_asc' | 'name_desc' | 'subscribers_desc';
 
 const PAGE_SIZE = 10;
+const SEARCH_FETCH_PAGE_SIZE = 1000;
 
 const numberFormatter = new Intl.NumberFormat('en-NG');
 
@@ -33,6 +34,10 @@ const AllWarehouseAgentsPage = () => {
   const [pageNumber, setPageNumber] = useState(1);
   const [totalPages, setTotalPages] = useState(1);
 
+  const useClientPaging = searchText.trim().length > 0;
+  const fetchPageNumber = useClientPaging ? 1 : pageNumber;
+  const fetchPageSize = useClientPaging ? SEARCH_FETCH_PAGE_SIZE : PAGE_SIZE;
+
   const loadAgents = useCallback(async (): Promise<void> => {
     if (!businessCode) {
       setAgents([]);
@@ -44,8 +49,8 @@ const AllWarehouseAgentsPage = () => {
     try {
       const response = await getAgents({
         businessCode,
-        pageNumber,
-        pageSize: PAGE_SIZE,
+        pageNumber: fetchPageNumber,
+        pageSize: fetchPageSize,
       });
       if (!response.succeeded) {
         setError(response.message || 'Unable to load agents.');
@@ -54,11 +59,13 @@ const AllWarehouseAgentsPage = () => {
         return;
       }
       setAgents(Array.isArray(response.data) ? response.data : []);
-      setTotalPages(
-        typeof response.totalPages === 'number' && response.totalPages > 0
-          ? response.totalPages
-          : Math.max(1, Math.ceil((response.count ?? 0) / PAGE_SIZE)),
-      );
+      if (!useClientPaging) {
+        setTotalPages(
+          typeof response.totalPages === 'number' && response.totalPages > 0
+            ? response.totalPages
+            : Math.max(1, Math.ceil((response.count ?? 0) / PAGE_SIZE)),
+        );
+      }
     } catch (loadError) {
       console.error('getAgents failed', loadError);
       setError('Unable to load agents.');
@@ -67,7 +74,7 @@ const AllWarehouseAgentsPage = () => {
     } finally {
       setLoading(false);
     }
-  }, [businessCode, pageNumber]);
+  }, [businessCode, fetchPageNumber, fetchPageSize, useClientPaging]);
 
   useEffect(() => {
     void loadAgents();
@@ -77,7 +84,7 @@ const AllWarehouseAgentsPage = () => {
     setPageNumber(1);
   }, [searchText, agentSort]);
 
-  const paginatedAgents = useMemo(() => {
+  const filteredAgentsAll = useMemo(() => {
     const query = searchText.trim().toLowerCase();
     const searched = !query
       ? agents
@@ -97,6 +104,15 @@ const AllWarehouseAgentsPage = () => {
     }
     return sorted;
   }, [agents, searchText, agentSort]);
+
+  const paginatedAgents = useClientPaging
+    ? filteredAgentsAll.slice((pageNumber - 1) * PAGE_SIZE, pageNumber * PAGE_SIZE)
+    : filteredAgentsAll;
+
+  useEffect(() => {
+    if (!useClientPaging) return;
+    setTotalPages(Math.max(1, Math.ceil(filteredAgentsAll.length / PAGE_SIZE)));
+  }, [useClientPaging, filteredAgentsAll.length]);
 
   const handlePageChange = (nextPage: number): void => {
     if (nextPage < 1 || nextPage > totalPages) {

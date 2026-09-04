@@ -124,21 +124,20 @@ const FarmDetailsPage = ({
         const detailsData = await loadFarmDetails({ farmId, farmerId, farmerUserId }).catch(() => null);
         if (detailsData && typeof detailsData === 'object' && 'farmId' in detailsData && detailsData.farmId) {
           setFarm(detailsData);
-          setIsLoading(false);
           return;
         }
 
         if (!loadFarmerFarms) {
           setFarm(null);
-          setIsLoading(false);
+          toast.error('Failed to load farm details');
           return;
         }
 
         const list = await loadFarmerFarms({ farmerId, farmerUserId });
-        const found = list.find((f: FarmListItem) => (f.farmId ?? f.farmId ?? '') === farmId);
+        const found = list.find((f: FarmListItem) => (f.farmId ?? '') === farmId);
         if (found) {
           setFarm({
-            farmId: found.farmId ?? found.farmId ?? farmId,
+            farmId: found.farmId ?? farmId,
             dateAdded: found.dateAdded,
             mappingStatus: found.mappingStatus,
             currentMeasurement: found.landSize != null ? `${found.landSize} hectares` : undefined,
@@ -146,6 +145,8 @@ const FarmDetailsPage = ({
           });
         } else {
           setFarm(null);
+          // Soft API empties (e.g. data: null "No record found") no longer throw; toast explicitly.
+          toast.error('Failed to load farm details');
         }
       } catch (error) {
         console.error('Error loading farm details:', error);

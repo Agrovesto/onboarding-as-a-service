@@ -19,6 +19,7 @@ import {
 } from '@/utils/warehouseLocationDetail';
 
 const PAGE_SIZE = 10;
+const SEARCH_FETCH_PAGE_SIZE = 1000;
 
 const AllSubWarehousesPage = () => {
   const businessCode = useAppSelector(selectBusinessCode);
@@ -33,6 +34,10 @@ const AllSubWarehousesPage = () => {
   const [isDeleting, setIsDeleting] = useState(false);
   const [editingRow, setEditingRow] = useState<SubWarehouseTableRow | null>(null);
 
+  const useClientPaging = searchText.trim().length > 0;
+  const fetchPageNumber = useClientPaging ? 1 : pageNumber;
+  const fetchPageSize = useClientPaging ? SEARCH_FETCH_PAGE_SIZE : PAGE_SIZE;
+
   const load = useCallback(async (): Promise<void> => {
     if (!businessCode) {
       setRows([]);
@@ -44,8 +49,8 @@ const AllSubWarehousesPage = () => {
     try {
       const response = await getAllSubWarehouses({
         businessCode,
-        pageNumber,
-        pageSize: PAGE_SIZE,
+        pageNumber: fetchPageNumber,
+        pageSize: fetchPageSize,
       });
       if (!response.succeeded) {
         setError(response.message || 'Unable to load sub-warehouses.');
@@ -58,11 +63,13 @@ const AllSubWarehousesPage = () => {
           .map((item) => mapSubWarehouseApiItemToRow(item as Record<string, unknown>))
           .filter((row) => row.id > 0),
       );
-      const pages =
-        typeof response.totalPages === 'number' && response.totalPages > 0
-          ? response.totalPages
-          : 1;
-      setTotalPages(pages);
+      if (!useClientPaging) {
+        const pages =
+          typeof response.totalPages === 'number' && response.totalPages > 0
+            ? response.totalPages
+            : 1;
+        setTotalPages(pages);
+      }
     } catch (loadError) {
       console.error('getAllSubWarehouses failed', loadError);
       setError('Unable to load sub-warehouses.');
@@ -70,7 +77,7 @@ const AllSubWarehousesPage = () => {
     } finally {
       setLoading(false);
     }
-  }, [businessCode, pageNumber]);
+  }, [businessCode, fetchPageNumber, fetchPageSize, useClientPaging]);
 
   useEffect(() => {
     void load();
@@ -80,7 +87,7 @@ const AllSubWarehousesPage = () => {
     setPageNumber(1);
   }, [searchText]);
 
-  const filteredRows = useMemo(() => {
+  const filteredRowsAll = useMemo(() => {
     const query = searchText.trim().toLowerCase();
     if (!query) {
       return rows;
@@ -97,6 +104,15 @@ const AllSubWarehousesPage = () => {
       return haystack.includes(query);
     });
   }, [rows, searchText]);
+
+  const filteredRows = useClientPaging
+    ? filteredRowsAll.slice((pageNumber - 1) * PAGE_SIZE, pageNumber * PAGE_SIZE)
+    : filteredRowsAll;
+
+  useEffect(() => {
+    if (!useClientPaging) return;
+    setTotalPages(Math.max(1, Math.ceil(filteredRowsAll.length / PAGE_SIZE)));
+  }, [useClientPaging, filteredRowsAll.length]);
 
   const handleConfirmDelete = async (
     payload: DeleteSubWarehousePayload,

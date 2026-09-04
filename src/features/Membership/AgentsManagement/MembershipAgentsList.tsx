@@ -72,6 +72,9 @@ const formatAgentId = (userId: string | undefined): string => {
   return `AGV-${slice.padStart(6, '0')}`;
 };
 
+/** Page size used when search/date filters require a full in-memory set. */
+const SEARCH_FETCH_PAGE_SIZE = 1000;
+
 const MembershipAgentsList = () => {
   const navigate = useNavigate();
   const businessCode = useAppSelector(selectBusinessCode);
@@ -91,14 +94,19 @@ const MembershipAgentsList = () => {
   const [isAssignModalOpen, setIsAssignModalOpen] = useState(false);
   const [assignAgentUserId, setAssignAgentUserId] = useState<string | null>(null);
 
+  const hasDateFilter = filterDateFrom !== '' || filterDateTo !== '';
+  const useClientPaging = search.trim().length > 0 || hasDateFilter;
+  const fetchPageNumber = useClientPaging ? 1 : pageNumber;
+  const fetchPageSize = useClientPaging ? SEARCH_FETCH_PAGE_SIZE : pageSize;
+
   const getAgents = useCallback(async () => {
     if (!businessCode) return;
     setIsLoading(true);
     try {
       const response = await getMembershipAgents({
         businessCode,
-        pageNumber,
-        pageSize,
+        pageNumber: fetchPageNumber,
+        pageSize: fetchPageSize,
       });
       const raw = response as unknown as { data?: unknown; totalPages?: number; count?: number; succeeded?: boolean; message?: string | null };
       const list = extractMembershipAgentsList(raw.data);
@@ -116,17 +124,19 @@ const MembershipAgentsList = () => {
           lga: a.lga ?? '',
         }));
         setAgents(rows);
-        const responseTotalPages =
-          typeof response.totalPages === 'number' && response.totalPages > 0
-            ? response.totalPages
-            : null;
-        const rawTotalPages =
-          typeof raw.totalPages === 'number' && raw.totalPages > 0 ? raw.totalPages : null;
-        setTotalPages(
-          responseTotalPages
-            ?? rawTotalPages
-            ?? Math.max(1, Math.ceil((response.count ?? raw.count ?? rows.length) / pageSize)),
-        );
+        if (!useClientPaging) {
+          const responseTotalPages =
+            typeof response.totalPages === 'number' && response.totalPages > 0
+              ? response.totalPages
+              : null;
+          const rawTotalPages =
+            typeof raw.totalPages === 'number' && raw.totalPages > 0 ? raw.totalPages : null;
+          setTotalPages(
+            responseTotalPages
+              ?? rawTotalPages
+              ?? Math.max(1, Math.ceil((response.count ?? raw.count ?? rows.length) / pageSize)),
+          );
+        }
         return;
       }
 
@@ -147,7 +157,7 @@ const MembershipAgentsList = () => {
     } finally {
       setIsLoading(false);
     }
-  }, [businessCode, pageNumber, pageSize]);
+  }, [businessCode, fetchPageNumber, fetchPageSize, pageSize, useClientPaging]);
 
   useEffect(() => {
     void getAgents();
@@ -172,7 +182,6 @@ const MembershipAgentsList = () => {
     )
     : agents;
 
-  const hasDateFilter = filterDateFrom !== '' || filterDateTo !== '';
   const dateFiltered = hasDateFilter
     ? searchFiltered.filter((a) => {
       if (!a.dateAdded) return false;
@@ -183,11 +192,18 @@ const MembershipAgentsList = () => {
     })
     : searchFiltered;
 
-  const displayAgents = dateFiltered;
+  const displayAgents = useClientPaging
+    ? dateFiltered.slice((pageNumber - 1) * pageSize, pageNumber * pageSize)
+    : dateFiltered;
 
   useEffect(() => {
     setPageNumber(1);
   }, [filterDateFrom, filterDateTo, search]);
+
+  useEffect(() => {
+    if (!useClientPaging) return;
+    setTotalPages(Math.max(1, Math.ceil(dateFiltered.length / pageSize)));
+  }, [useClientPaging, dateFiltered.length, pageSize]);
 
   const clearDateFilter = () => {
     setFilterDateFrom('');
