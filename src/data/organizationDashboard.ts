@@ -10,7 +10,6 @@ import InputFinancingSubscriberDetailPage from "@/features/Organization/Financin
 import OrganizationMembershipManagement from "@/features/Organization/MembershipManagement/OrganizationMembershipManagement";
 import OrganizationMembershipProfilePage from "@/features/Organization/MembershipManagement/OrganizationMembershipProfilePage";
 import ViewOrganizationMembershipFarmer from "@/features/Organization/MembershipManagement/ViewOrganizationMembershipFarmer";
-import OrganizationProfile from "@/features/Organization/Profile/OrganizationProfile";
 import OrganizationReports from "@/features/Organization/Reports/OrganizationReports";
 import OrganizationSettings from "@/features/Organization/Settings/OrganizationSettings";
 import OrganizationWalletPage from "@/features/Organization/Wallet/OrganizationWalletPage";
@@ -21,6 +20,7 @@ import WarehouseLocationDetailPage from "@/features/Organization/WarehouseManage
 import OrganizationWarehouseManagement from "@/features/Organization/WarehouseManagement/OrganizationWarehouseManagement";
 import WarehouseProductDetailPage from "@/features/Organization/WarehouseManagement/productDetail/WarehouseProductDetailPage";
 import AllSubWarehousesPage from "@/features/Organization/WarehouseManagement/subWarehousesList/AllSubWarehousesPage";
+import ProfilePage from "@/features/shared/Profile/ProfilePage";
 import WalletOverviewPage from "@/features/shared/Wallet/WalletOverviewPage";
 
 
@@ -156,7 +156,7 @@ export const organizationDashboardRoutes = [
     id: 17,
     name: 'Profile',
     path: 'organization/profile',
-    element: OrganizationProfile,
+    element: ProfilePage,
   },
   {
     id: 18,

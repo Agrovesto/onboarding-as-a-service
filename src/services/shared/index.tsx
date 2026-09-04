@@ -40,7 +40,9 @@ import {
   WalletProviderResponse, 
   WalletsResponse, 
   WalletTransactionsResponse, 
-  WalletWithdrawData, 
+  WalletWithdrawData,
+  UpdateProfileParams,
+  UpdateProfilePayload, 
 } from "./type";
 
 import { API } from "@/config";
@@ -135,6 +137,26 @@ export const sharedApis = {
     return response.data;
   },
 
+  updateProfile :async (
+      params: UpdateProfileParams, 
+      payload: UpdateProfilePayload
+  ) => {
+    // 1. Resolve role segment from the incoming parameter
+    const roleSegment = params.userType.toLowerCase();
+
+    // 2. Build search parameters standardly
+    const searchParams = new URLSearchParams({
+        userId: params.userId,
+    });
+
+    // 3. Construct dynamic route based on caller's userType
+    const response = await API.post<ApiResponse<boolean>>(
+        `/api/v2/${roleSegment}/update-profile?${searchParams.toString()}`,
+        payload
+    );
+
+    return response.data;
+  },
 
   /** POST /api/v2/profile/verify-bvn?Env=&UserId=&businessCode= { number } */
   verifyProfileBvn: async (params: { userId: string; businessCode: string; number: string; env?: string }) => {

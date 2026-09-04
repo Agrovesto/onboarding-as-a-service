@@ -555,9 +555,6 @@ const CreateWalletModal = ({ isOpen, onClose, onSuccess }: CreateWalletModalProp
 
   /** Continue from step 2: if the phone isn't verified yet, send an OTP and pause on the popup first. */
   const handleContinueStep2 = async () => {
-    console.log('fullNameOk', fullNameOk,'basicDetailsOk', basicDetailsOk,'identityVerified', identityVerified,'pinDetailsOk', pinDetailsOk);
-    if (!canContinueStep2 || sendingOtp) return;
-
     if (!phoneVerified) {
       if (!user?.id) return;
       setSendingOtp(true);

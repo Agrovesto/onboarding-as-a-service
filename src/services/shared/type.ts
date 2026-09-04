@@ -667,10 +667,25 @@ export interface FarmerPersonalInformation {
   email: string | null;
   bvn: string;
   nin: string;
-  farmerImage: string;
+  farmerImage: string | null;
   farmerLevel: string;
   isActive: boolean;
   dateRegistered: string;
+}
+
+export interface CooperativeInformation {
+  fullName: string;
+  dateAdded: string;
+  cooperativeId: number;
+  cooperativeName: string;
+  onboardedBy: string;
+}
+
+export interface FarmerLocation {
+  state: string;
+  lga: string;
+  ward: string;
+  location: string;
 }
 
 export interface CooperativeInformation {
@@ -692,22 +707,77 @@ export interface FarmerData {
   cooperativeInformation: CooperativeInformation[];
 }
 
-export interface UserProfileResponse {
-  userId: string;
-  userType: string;
+export interface AgentData {
+  id: number;
   name: string;
   email: string | null;
+  phoneNumber: string;
+  userId: string;
+  location: string;
+  state: string;
+  lga: string;
+  ward: string;
+  belongToBusinessCode: string;
+  onBoardedOn: string;
+  supervisorUserId: string | null;
+  onboardedById: string | null;
+  organizationId: number | string | null;
+}
+
+export interface MembershipData {
+  id: number;
+  name: string;
+  email: string | null;
+  phoneNumber: string;
+  userId: string;
+  belongToBusinessCode: string;
+  location: string;
+  state: string;
+  lga: string;
+  ward: string;
+  nin: string | null;
+  bvn: string | null;
+  contactPerson: string;
+  membershipTypeId: number;
+  membershipType: string | null;
+  isLeaderAFarmer: boolean;
+  membershipLeaderFirstName: string;
+  membershipLeaderMiddleName: string | null;
+  membershipLeaderLastName: string;
+  membershipLeaderGender: string;
+  hasbeenAssignedAgent: boolean;
+  isAssignedToAgentId: number | null;
+  agentIds: number[];
+  totalFarmers: number;
+  farmers: unknown;
+  wallet: unknown;
+  organizationId: number | string | null;
+  onboardedById: string | null;
+  tier: string;
+  onBoardedOn: string;
+  password?: string | null;
+  pin?: string | null;
+}
+
+export interface UserProfileResponse {
+  kyc: unknown;
+  userId: string;
+  userType: 'Farmer' | 'Agent' | 'MemberShip' | 'Organization';
+  name: string | null;
+  gender: string | null;
+  email: string | null;
   phone: string;
-  nin: string;
-  bvn: string;
+  nin: string | null;
+  bvn: string | null;
+  dateOfBirth: string | null;
   isPhoneVerified: boolean;
   isEmailVerified: boolean;
-  isNinVerified: boolean,
-  isBvnVerified: boolean,
+  isNinVerified: boolean;
+  isBvnVerified: boolean;
   roles: Role[];
-  farmer: FarmerData;
-  agent: unknown;
-  membership: unknown;
+  farmer: FarmerData | null;
+  agent: AgentData | null;
+  membership: MembershipData | null;
   organization: unknown;
 }
 
@@ -973,3 +1043,102 @@ export interface InputFinancingPaymentResult {
   transactionId?: string;
   updatedBalance?: number;
 }
+
+/**
+ * -----------------------------------------------------------------------
+ * Additions for `src/services/shared` — merge into the existing files.
+ *
+ * 1. Add the types below to `services/shared/type.ts`.
+ * 2. Add the `updateProfile` method below to the `sharedApis` object in
+ *    `services/shared/index.ts` (next to the existing `getUserProfile`).
+ *
+ * `getUserProfile` already exists and matches the real response shape
+ * (`{ code, succeeded, message, data: UserProfileResponse }`) — no changes
+ * needed there beyond widening `UserProfileResponse` slightly (see below),
+ * since the live response includes a couple of top-level fields
+ * (`gender`, `dateOfBirth`, `kyc`) the current interface doesn't declare.
+ * -----------------------------------------------------------------------
+ */
+
+// ---------------------------------------------------------------------
+// 1. Types — add to services/shared/type.ts
+// ---------------------------------------------------------------------
+
+/**
+ * Matches `subAccountType` in POST /api/Business/update-profile.
+ * TODO: confirm the exact numeric values with backend — the sample curl
+ * only shows `subAccountType: 1`. Kept as `number` in the payload so a
+ * wrong guess here doesn't break the request shape.
+ */
+export enum SubAccountType {
+  Farmer = 1,
+  Agent = 2,
+  Membership = 3,
+  Organization = 4,
+}
+
+/** Query params for POST /api/Business/update-profile */
+export interface UpdateProfileParams {
+  userId: string;
+  env?: string;
+  userType: string; 
+}
+
+/**
+ * Body for POST /api/Business/update-profile, per the working curl sample.
+ * Every field except `subAccountId`, `userId`, and `subAccountType` is
+ * optional here so callers can send a partial update (e.g. just the
+ * personal-info fields, or just the location fields) without having to
+ * round-trip every value the endpoint accepts.
+ */
+export interface UpdateProfilePayload {
+  subAccountId: number;
+  userId: string;
+  subAccountType: SubAccountType | number;
+
+  firstName?: string;
+  middleName?: string;
+  lastName?: string;
+  subAccountName?: string;
+
+  email?: string | null;
+  phoneNumber?: string;
+  dob?: string;
+  bvn?: string | null;
+  nin?: string | null;
+  isNinVerified?: boolean;
+
+  address?: string;
+  city?: string;
+  alias?: string;
+
+  bankAccount?: string;
+  bankName?: string;
+  walletCode?: string;
+
+  organizationCode?: string;
+  businessId?: number;
+  status?: string;
+  isMainAccount?: boolean;
+  onBoardedOn?: string;
+  createdBy?: string;
+}
+
+/** Widen the existing UserProfileResponse to match the live payload. */
+export interface UserProfileResponseExtra {
+  gender?: string | null;
+  dateOfBirth?: string | null;
+  kyc?: unknown;
+}
+
+// ---------------------------------------------------------------------
+// 2. API method — add to the `sharedApis` object in services/shared/index.ts
+// ---------------------------------------------------------------------
+
+/*
+import { UpdateProfileParams, UpdateProfilePayload } from './type';
+
+  ...inside `sharedApis = { ... }`:
+
+
+*/

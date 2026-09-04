@@ -11,6 +11,7 @@ import MembershipInputFinancingSubscriberDetailPage from '@/features/Membership/
 import MembershipDashboard from '@/features/Membership/overview/MembershipDashboard';
 import MembershipWalletPage from '@/features/Membership/Wallet/MembershipWalletPage';
 import MembershipWarehouseManagement from '@/features/Membership/WarehouseManagement/MembershipWarehouseManagement';
+import ProfilePage from '@/features/shared/Profile/ProfilePage';
 import WalletOverviewPage from '@/features/shared/Wallet/WalletOverviewPage';
 
 interface MembershipRoute {
@@ -98,5 +99,11 @@ export const membershipDashboardRoutes: MembershipRoute[] = [
     name: 'Input Financing Subscriber',
     path: 'membership/input-financing/subscriber/:subscriptionId',
     element: MembershipInputFinancingSubscriberDetailPage,
+  },
+  {
+    id: 11,
+    name: 'Profile',
+    path: 'membership/profile',
+    element: ProfilePage,
   },
 ];

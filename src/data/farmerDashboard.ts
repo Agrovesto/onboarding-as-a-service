@@ -9,6 +9,7 @@ import FarmerMembershipDetailsPage from '@/features/Farmer/Membership/FarmerMemb
 import FarmerMembershipListPage from '@/features/Farmer/Membership/FarmerMembershipListPage';
 import FarmerDashboard from '@/features/Farmer/overview';
 import FarmerWalletPage from '@/features/Farmer/Wallet/FarmerWalletPage';
+import ProfilePage from '@/features/shared/Profile/ProfilePage';
 import WalletOverviewPage from '@/features/shared/Wallet/WalletOverviewPage';
 
 interface FarmerRoute {
@@ -79,4 +80,10 @@ export const farmerDashboardRoutes: FarmerRoute[] = [
     path: 'farmer/input-financing/subscriber/:subscriptionId',
     element: FarmerInputFinancingSubscriberDetailPage,
   },
+  {
+    id: 11,
+    name: 'Profile',
+    path: 'farmer/profile',
+    element: ProfilePage,
+  }
 ];
