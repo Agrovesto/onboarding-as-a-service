@@ -40,6 +40,15 @@ export const AuthSlice = createSlice({
     setUser: (state, action: PayloadAction<UserPayload>) => {
       state.user = action.payload;
     },
+    /**
+     * Merges a partial update into the persisted user (e.g. clear requiresCredentialChange).
+     *
+     * @param action - Fields to overwrite on the current user
+     */
+    patchUser: (state, action: PayloadAction<Partial<UserPayload>>) => {
+      if (state.user == null) return;
+      state.user = { ...state.user, ...action.payload };
+    },
     setToken: (state, action: PayloadAction<string>) => {
       state.token = action.payload;
     },
@@ -72,6 +81,7 @@ export const AuthSlice = createSlice({
 
 export const {
   setUser,
+  patchUser,
   setToken,
   reset,
   setRefreshToken,

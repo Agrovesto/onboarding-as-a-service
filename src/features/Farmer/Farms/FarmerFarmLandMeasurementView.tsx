@@ -13,7 +13,7 @@ const FarmerFarmLandMeasurementView = () => {
       farmsListPath="/farmer/farms"
       getFarmDetailsPath={(farmId) => `/farmer/farms/${farmId}`}
       loadFarmDetails={({ farmId }) =>
-        businessCode ? getFarmDetails({ businessCode, farmId }).then((r) => r.data ?? r) : Promise.resolve(null)
+        businessCode ? getFarmDetails({ businessCode, farmId }).then((r) => r.data) : Promise.resolve(null)
       }
     />
   );

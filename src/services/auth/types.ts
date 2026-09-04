@@ -253,3 +253,17 @@ code: string;
     managerRoleOther?: string;
   }
 
+/** Body for POST /api/v2/account/change-password */
+export interface ChangePasswordPayload {
+  oldPassword: string;
+  newPassword: string;
+  confirmPassword: string;
+}
+
+/** Body for POST /api/v2/account/change-pin */
+export interface ChangePinPayload {
+  oldPin: string;
+  newPin: string;
+  confirmPin: string;
+}
+

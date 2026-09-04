@@ -264,7 +264,7 @@ export const getOrganizationFarmerDetails = async (params: {
 export const getOrganizationFarmDetails = async (params: {
   businessCode: string;
   farmId: string;
-}): Promise<FarmDetailsDto> => {
+}): Promise<FarmDetailsDto | null> => {
   const res = await getFarmDetails(params);
   return res.data;
 };

@@ -17,6 +17,8 @@ import {
   ResendOtpPayloadTypes,
   CreateAccountResponse,
   OrganizationOnboardingPayload,
+  ChangePasswordPayload,
+  ChangePinPayload,
 } from './types';
 //import { getLoginJsonHeaders } from "@/helperFunction";
 export const authApis = {
@@ -152,7 +154,41 @@ export const authApis = {
   logout: async () => {
     const response = await API.post("/api/v2/account/logout");
     return response.data;
-  }
+  },
+
+  /**
+   * Updates the account password for the authenticated user.
+   *
+   * @param params - Business code query param
+   * @param payload - Old / new / confirm password
+   */
+  changePassword: async (
+    params: { businessCode: string },
+    payload: ChangePasswordPayload,
+  ): Promise<ApiResponse<unknown>> => {
+    const response = await API.post<ApiResponse<unknown>>(
+      `/api/v2/account/change-password?businessCode=${params.businessCode}`,
+      payload,
+    );
+    return response.data;
+  },
+
+  /**
+   * Updates the account PIN for the authenticated user.
+   *
+   * @param params - Business code query param
+   * @param payload - Old / new / confirm PIN
+   */
+  changePin: async (
+    params: { businessCode: string },
+    payload: ChangePinPayload,
+  ): Promise<ApiResponse<unknown>> => {
+    const response = await API.post<ApiResponse<unknown>>(
+      `/api/v2/account/change-pin?businessCode=${params.businessCode}`,
+      payload,
+    );
+    return response.data;
+  },
 };
 
 export default authApis;
