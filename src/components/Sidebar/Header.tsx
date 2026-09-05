@@ -98,11 +98,15 @@ const Header = (props: HeaderProps) => {
     setShowOrganizationMenu(false);
   };
 
+  const handleGotoProfile = () => {
+    void navigate(`/${effectiveRole.toLocaleLowerCase()}/profile`) ;
+  };
+
   return (
     <div className="h-[58px] flex items-center justify-between px-4 border-b border-[#e4e4e6] sticky top-0 z-10">
       {/* Mobile Menu Button */}
       <div className="flex items-center lg:hidden">
-        <button onClick={props.onMenu} className="p-2">
+        <button onClick={props.onMenu} type="button" className="p-2">
           <img src={Menu_Icon} alt="Menu Icon" className="" />
         </button>
       </div>
@@ -126,7 +130,7 @@ const Header = (props: HeaderProps) => {
       <div className=" lg:flex lg:flex-1 lg:items-center lg:justify-end lg:gap-2">
         {/* Search Bar */}
         <div className="relative w-full max-w-[252px] hidden xl:block">
-          <button className="w-full bg-white border border-[#e4e4e6] rounded-[12px] px-[10px] py-[9px] shadow-[0px_1px_2px_0px_rgba(229,229,229,0.38)] flex items-center gap-[26px]">
+          <button type="button" className="w-full bg-white border border-[#e4e4e6] rounded-[12px] px-[10px] py-[9px] shadow-[0px_1px_2px_0px_rgba(229,229,229,0.38)] flex items-center gap-[26px]">
             <div className="flex flex-1 items-center gap-2">
               <Search className="w-[14px] h-[14px] text-[#b9b9b9]" />
               <input
@@ -225,6 +229,7 @@ const Header = (props: HeaderProps) => {
           {/* Notification Button */}
           <div className="relative" ref={notificationRef}>
             <button
+              type="button"
               onClick={() => setShowNotifications(!showNotifications)}
               className="bg-white rounded-[10px] px-2 py-[10px] flex items-center gap-[6px] hover:bg-[#f1f1f3] transition-colors"
             >
@@ -244,6 +249,7 @@ const Header = (props: HeaderProps) => {
           {/* User Profile Dropdown */}
           <div className="relative" ref={userMenuRef}>
             <button
+              type="button"
               onClick={() => setShowUserMenu(!showUserMenu)}
               className="bg-white rounded-[10px] px-2 py-1 flex items-center lg:gap-[24px] gap-2 hover:bg-[#f1f1f3] transition-colors"
             >
@@ -270,10 +276,10 @@ const Header = (props: HeaderProps) => {
             </button>
             {showUserMenu && (
               <div className="absolute right-0 mt-2 w-48 bg-white border border-[#e4e4e6] rounded-[12px] shadow-lg p-2 z-50">
-                <button className="w-full text-left px-3 py-2 rounded-lg hover:bg-[#f1f1f3] text-[13px] text-[#686868]">
+                <button onClick={handleGotoProfile} type="button" className="w-full text-left px-3 py-2 rounded-lg hover:bg-[#f1f1f3] text-[13px] text-[#686868]">
                   Profile
                 </button>
-                <button className="w-full text-left px-3 py-2 rounded-lg hover:bg-[#f1f1f3] text-[13px] text-[#686868]">
+                <button type="button" className="w-full text-left px-3 py-2 rounded-lg hover:bg-[#f1f1f3] text-[13px] text-[#686868]">
                   Settings
                 </button>
               </div>

@@ -6,6 +6,7 @@ import toast from 'react-hot-toast';
 import { useSelector } from 'react-redux';
 
 import UploadLiveImageModal from '@/components/farmer/UploadLiveImageModal';
+import { getMembershipTypes } from '@/services/agent';
 import { sharedApis } from '@/services/shared';
 import {
     AgentInformation,
@@ -23,6 +24,7 @@ import {
 import { selectBusinessCode } from '@/states/slices/businessReducer';
 import { getEffectiveRole, roleDisplayLabel, UserType } from '@/utils/functions/Enums';
 
+
 /**
  * ProfilePage
  * ------------------------------------------------------------------
@@ -31,18 +33,6 @@ import { getEffectiveRole, roleDisplayLabel, UserType } from '@/utils/functions/
  * the real GET /api/v2/profile/user-profile (sharedApis.getUserProfile)
  * and POST /api/Business/update-profile (sharedApis.updateProfile)
  * endpoints.
- *
- * Data reality check (from the sample response):
- *   - `data.farmer` is fully populated for a Farmer user and matches
- *     `FarmerData` closely (location, personalInformation,
- *     cooperativeInformation, etc.) — this branch is wired for real.
- *   - `data.agent` / `data.membership` / `data.organization` came back
- *     `null` in the sample and are typed `unknown` in the shared types,
- *     i.e. those endpoints/shapes aren't finalized yet. Those branches
- *     fall back to the top-level profile fields (`name`, `gender`,
- *     `dateOfBirth`, `phone`, `email`, `bvn`, `nin`) that are present
- *     for every user type, and are clearly marked below so they're easy
- *     to swap out once the backend returns the real nested object.
  * ------------------------------------------------------------------
  */
 
@@ -112,6 +102,7 @@ export interface EntityProfile {
         address?: string | null;
         subAccountId?: number;
         organizationCode?: string | null;
+        membershipType?: string | null;
     };
 }
 
@@ -133,11 +124,11 @@ const getInitials = (name?: string | null): string =>
         .map((part) => part[0])
         .join('')
         .toUpperCase()
-        .slice(0, 2) || 'U';
+        .slice(0, 2) ?? 'U';
 
 const handleRemoveMembership = (id: string) => {
     //TODO: sortout remove memebership
-}
+};
 
 const maskId = (value: string | null | undefined): string | null => {
     if (!value) return null;
@@ -171,20 +162,22 @@ const InfoCard = ({
     title,
     fields,
     editable,
+    cols=3,
     onEdit,
 }: {
     title: string;
     fields: ProfileField[];
     editable?: boolean;
+    cols?: number;
     onEdit?: () => void;
 }) => (
     <div className="bg-white border border-[#e4e4e6] rounded-[16px]">
         <div
-        className={`rounded-t-[16px] bg-[#f8f8f8] px-4 py-3 border-b border-[#e4e4e6] ${
+        className={`rounded-t-[16px] bg-[#F8F8F8] px-6 py-3 border-b border-[#e4e4e6] ${
             editable ? 'flex items-center justify-between' : ''
         }`}
         >
-            <h3 className="text-[#1e1e1e] text-[16px] font-semibold">{title}</h3>
+            <h3 className="text-[#989898] text-sm">{title}</h3>
             {editable && (
                 <button
                 type="button"
@@ -196,26 +189,9 @@ const InfoCard = ({
                 </button>
             )}
         </div>
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-6 p-6">
+        <div className={`p-6 grid gap-6 sm:grid-cols-2 lg:grid-cols-${cols}`}>
             {fields.map((field) => (
                 <InfoField key={field.label} field={field} />
-            ))}
-        </div>
-    </div>
-);
-
-const StatsRow = ({ stats }: { stats: ProfileStat[] }) => (
-    <div className="bg-white border border-[#e4e4e6] rounded-[16px] p-6">
-        <p className="text-[#686868] text-[13px] mb-4">Summary</p>
-        <div
-        className="grid gap-6"
-        style={{ gridTemplateColumns: `repeat(${Math.min(stats.length, 4)}, minmax(0, 1fr))` }}
-        >
-            {stats.map((stat) => (
-                <div key={stat.label}>
-                <p className="text-[#686868] text-[13px] mb-1">{stat.label}</p>
-                <p className="text-[#1e1e1e] text-[20px] font-semibold">{stat.value}</p>
-                </div>
             ))}
         </div>
     </div>
@@ -266,9 +242,7 @@ const LinkedMembershipsCard = ({ memberships }: { memberships: LinkedMembership[
 );
 
 // ---------------------------------------------------------------------------
-// Generic "edit details" modal — text/select fields, shared by all four
-// profile roles. It writes back into `UpdateProfilePayload`-shaped keys
-// directly so `handleSave` doesn't need to remap anything.
+// Generic "edit details" modal — text/select fields, shared by all four profile roles.
 // ---------------------------------------------------------------------------
 
 type EditFieldConfig =
@@ -304,8 +278,7 @@ const GenericEditModal = ({
             setValues(initialValues);
             setOpenSelectKey(null);
         }
-        // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [isOpen]);
+    }, [isOpen, initialValues]);
 
     const handleSave = () => {
         for (const field of fields) {
@@ -316,7 +289,6 @@ const GenericEditModal = ({
         }
         onSave(values);
     };
-
 
     return (
         <Transition appear show={isOpen} as={Fragment}>
@@ -347,6 +319,7 @@ const GenericEditModal = ({
                         <Dialog.Panel className="w-full max-w-[539px] transform overflow-auto rounded-[16px] bg-white text-left align-middle shadow-xl transition-all">
                             <div className="px-[16px] py-[24px] relative">
                             <button
+                                type="button"
                                 onClick={onClose}
                                 className="absolute top-4 right-4 text-[#686868] hover:text-[#1e1e1e] transition-colors"
                             >
@@ -483,22 +456,19 @@ const splitFullName = (fullName: string | null | undefined): { firstName: string
 };
 
 function mapUserProfileToEntityProfile(profile: UserProfileResponse, role: ProfileRole): EntityProfile {
-    // Every user type gets these top-level fields back from
-    // GET /api/v2/profile/user-profile, regardless of whether the
-    // role-specific nested object (`farmer` / `agent` / `membership` /
-    // `organization`) is populated yet.
     const topLevel = profile as unknown as {
         userId: string;
-        name: string;
+        name: string | null;
         gender?: string | null;
         dateOfBirth?: string | null;
         email: string | null;
         phone: string;
-        nin: string;
-        bvn: string;
-        isNinVerified: boolean;
+        nin: string | null;
+        bvn: string | null;
+        isNinVerified?: boolean;
     };
 
+    // FARMER PROFILE
     if (role === 'farmer' && profile.farmer) {
         const f = profile.farmer;
         const personal = f.personalInformation;
@@ -513,133 +483,202 @@ function mapUserProfileToEntityProfile(profile: UserProfileResponse, role: Profi
         );
 
         return {
-        role,
-        userId: personal.userId,
-        idLabel: personal.userId,
-        name: personal.name,
-        imageUrl: personal.farmerImage,
-        status: personal.isActive ? 'Active' : 'Inactive',
-        dateRegistered: personal.dateRegistered,
-        level: personal.farmerLevel,
-        primaryInfo: {
-            title: 'Personal Information',
-            fields: [
-                { label: 'Gender', value: personal.gender },
-                { label: 'Date of Birth', value: formatDate(personal.dateOfBirth) },
-                { label: 'Phone Number', value: personal.phoneNumber },
-                { label: 'Email Address', value: personal.email },
-                { label: 'BVN', value: maskId(personal.bvn) },
-                { label: 'NIN', value: maskId(personal.nin) },
+            role,
+            userId: personal.userId,
+            idLabel: personal.userId,
+            name: personal.name,
+            imageUrl: personal.farmerImage,
+            status: personal.isActive ? 'Active' : 'Inactive',
+            dateRegistered: personal.dateRegistered,
+            level: personal.farmerLevel,
+            primaryInfo: {
+                title: 'Personal Information',
+                fields: [
+                    { label: 'Gender', value: personal.gender },
+                    { label: 'Date of Birth', value: formatDate(personal.dateOfBirth) },
+                    { label: 'Phone Number', value: personal.phoneNumber },
+                    { label: 'Email Address', value: personal.email },
+                    { label: 'BVN', value: maskId(personal.bvn) },
+                    { label: 'NIN', value: maskId(personal.nin) },
+                ],
+            },
+            locationInfo: [
+                { label: 'State', value: f.location?.state },
+                { label: 'Local Government Area', value: f.location?.lga },
+                { label: 'Ward', value: f.location?.ward },
+                { label: 'Community / Location', value: f.location?.location },
             ],
-        },
-        locationInfo: [
-            { label: 'State', value: f.location?.state },
-            { label: 'Local Government Area', value: f.location?.lga },
-            { label: 'Ward', value: f.location?.ward },
-            { label: 'Community / Location', value: f.location?.location },
-        ],
-        linkedMemberships,
-        canEditPrimaryInfo: true,
-        canEditLocation: true,
-        canUploadLiveImage: true,
-        raw: {
-            gender: personal.gender,
-            dateOfBirth: personal.dateOfBirth,
-            email: personal.email,
-            phone: personal.phoneNumber,
-            bvn: personal.bvn,
-            nin: personal.nin,
-            state: f.location?.state,
-            lga: f.location?.lga,
-            ward: f.location?.ward,
-            address: f.location?.location,
-        },
+            linkedMemberships,
+            canEditPrimaryInfo: true,
+            canEditLocation: true,
+            canUploadLiveImage: true,
+            raw: {
+                gender: personal.gender,
+                dateOfBirth: personal.dateOfBirth,
+                email: personal.email,
+                phone: personal.phoneNumber,
+                bvn: personal.bvn,
+                nin: personal.nin,
+                state: f.location?.state,
+                lga: f.location?.lga,
+                ward: f.location?.ward,
+                address: f.location?.location,
+            },
         };
     }
 
-    // TODO: `agent`, `membership`, and `organization` came back `null` in the
-    // sample response — swap this block out per-role once the backend
-    // populates those nested objects (mirroring the `farmer` branch above).
-    // Until then, render what's actually available: the top-level profile
-    // fields shared by every user type.
+    // AGENT PROFILE
+    if (role === 'agent') {
+        const ag = profile.agent;
+        const name = ag?.name || topLevel.name || 'N/A';
+        const userId = ag?.userId || topLevel.userId || '';
+        const phone = ag?.phoneNumber || topLevel.phone || '';
+        const email = ag?.email ?? topLevel.email;
+        const dateRegistered = ag?.onBoardedOn || '';
+
+        return {
+            role,
+            userId,
+            idLabel: userId,
+            name,
+            status: 'Active',
+            dateRegistered,
+            primaryInfo: {
+                title: 'Personal Information',
+                fields: [
+                    { label: 'Gender', value: topLevel.gender },
+                    { label: 'Date of Birth', value: formatDate(topLevel.dateOfBirth) },
+                    { label: 'Phone Number', value: phone },
+                    { label: 'Email Address', value: email },
+                    { label: 'BVN', value: maskId(topLevel.bvn) },
+                    { label: 'NIN', value: maskId(topLevel.nin) },
+                ],
+            },
+            locationInfo: [
+                { label: 'State', value: ag?.state },
+                { label: 'Local Government Area', value: ag?.lga },
+                { label: 'Ward', value: ag?.ward },
+                { label: 'Community / Location', value: ag?.location },
+            ],
+            canEditPrimaryInfo: true,
+            canEditLocation: false,
+            raw: {
+                gender: topLevel.gender,
+                dateOfBirth: topLevel.dateOfBirth,
+                email,
+                phone,
+                bvn: topLevel.bvn,
+                nin: topLevel.nin,
+                state: ag?.state,
+                lga: ag?.lga,
+                ward: ag?.ward,
+                address: ag?.location,
+            },
+        };
+    }
+
+    // MEMBERSHIP PROFILE
+    if (role === 'membership') {
+        const mb = profile.membership;
+        const name = mb?.name ?? topLevel.name ?? 'N/A';
+        const userId = mb?.userId ?? topLevel.userId ?? '';
+        const dateRegistered = mb?.onBoardedOn ?? '';
+        const locationDisplay = mb?.state && mb.location ? `${mb.state}, ${mb.location}` : mb?.state ?? mb?.location ?? '';
+
+        const leaderFullName = mb
+            ? [mb.membershipLeaderFirstName, mb.membershipLeaderMiddleName, mb.membershipLeaderLastName]
+                .filter(Boolean)
+                .join(' ')
+            : '';
+
+        return {
+            role,
+            userId,
+            idLabel: userId,
+            name,
+            status: 'Active',
+            dateRegistered,
+            location: locationDisplay,
+            stats: mb
+                ? [
+                    { label: 'Total Farmers', value: (mb.totalFarmers ?? 0).toLocaleString() },
+                    { label: 'Active Agents', value: (mb.agentIds?.length ?? 0).toString() },
+                    { label: 'Active Finance', value: '-' },
+                ]
+                : undefined,
+            primaryInfo: {
+                title: 'Membership Information',
+                fields: [
+                    { label: 'Membership Name', value: name },
+                    { label: 'Membership Type', value: mb?.membershipType },
+                    { label: 'Membership ID', value: '-' },
+                    { label: 'CAC ID', value: '-' },
+                    { label: 'Date Registered', value: formatDate(dateRegistered) },
+                ],
+            },
+            representativeInfo: mb
+                ? [
+                    { label: 'Full Name', value: leaderFullName || 'N/A' },
+                    { label: 'Email Address', value: mb.email },
+                    { label: 'Phone Number', value: mb.phoneNumber },
+                ]
+                : undefined,
+            locationInfo: mb
+                ? [
+                    { label: 'State', value: mb.state },
+                    { label: 'LGA', value: mb.lga },
+                    { label: 'Address', value: mb.location },
+                ]
+                : undefined,
+            canEditPrimaryInfo: false,
+            canEditLocation: false,
+            raw: {
+                email: mb?.email ?? topLevel.email,
+                phone: mb?.phoneNumber ?? topLevel.phone,
+                state: mb?.state,
+                lga: mb?.lga,
+                ward: mb?.ward,
+                address: mb?.location,
+                membershipType: mb?.membershipType,
+            },
+        };
+    }
+
+    // FALLBACK / ORGANIZATION PROFILE
     const TITLE_BY_ROLE: Record<string, string> = {
         organization: 'Organization Information',
-        membership: 'Membership Information',
     };
 
-    // Fallback to 'Personal Information' for any other role
     const title = TITLE_BY_ROLE[role] ?? 'Personal Information';
 
     return {
         role,
         userId: topLevel.userId,
         idLabel: topLevel.userId,
-        name: topLevel.name,
+        name: topLevel.name ?? 'N/A',
         status: 'Active',
         dateRegistered: '',
         primaryInfo: {
-        title,
-        fields:
-            role === 'agent'
-            ? [
-                { label: 'Gender', value: topLevel.gender },
-                { label: 'Date of Birth', value: formatDate(topLevel.dateOfBirth) },
-                { label: 'Phone Number', value: topLevel.phone },
-                { label: 'Email Address', value: topLevel.email },
-                { label: 'BVN', value: maskId(topLevel.bvn) },
-                { label: 'NIN', value: topLevel.nin },
-                ]
-            : [
+            title,
+            fields: [
                 { label: `${title.split(' ')[0]} Name`, value: topLevel.name },
                 { label: 'Phone Number', value: topLevel.phone },
                 { label: 'Email Address', value: topLevel.email },
-                ],
+            ],
         },
         canEditPrimaryInfo: true,
         canEditLocation: false,
         raw: {
-        gender: topLevel.gender,
-        dateOfBirth: topLevel.dateOfBirth,
-        email: topLevel.email,
-        phone: topLevel.phone,
-        bvn: topLevel.bvn,
-        nin: topLevel.nin,
-        isNinVerified: topLevel.isNinVerified,
+            gender: topLevel.gender,
+            dateOfBirth: topLevel.dateOfBirth,
+            email: topLevel.email,
+            phone: topLevel.phone,
+            bvn: topLevel.bvn,
+            nin: topLevel.nin,
+            isNinVerified: topLevel.isNinVerified,
         },
     };
 }
-
-// Field-config for the generic edit modal, per role.
-const editFieldsForRole: Record<ProfileRole, EditFieldConfig[]> = {
-    organization: [
-        { type: 'text', key: 'subAccountName', label: 'Organization Name', required: true },
-        { type: 'text', key: 'phoneNumber', label: 'Phone Number' },
-        { type: 'text', key: 'email', label: 'Email Address' },
-    ],
-    membership: [
-        { type: 'text', key: 'subAccountName', label: 'Membership Name', required: true },
-        { type: 'text', key: 'phoneNumber', label: 'Phone Number' },
-        { type: 'text', key: 'email', label: 'Email Address' },
-    ],
-    agent: [
-        { type: 'text', key: 'firstName', label: 'First Name', required: true },
-        { type: 'text', key: 'lastName', label: 'Last Name', required: true },
-        { type: 'select', key: 'gender', label: 'Gender', options: ['Male', 'Female', 'Other'], required: true },
-        { type: 'text', key: 'dob', label: 'Date of Birth', required: true },
-        { type: 'text', key: 'phoneNumber', label: 'Phone Number', required: true },
-        { type: 'text', key: 'email', label: 'Email Address' },
-    ],
-    farmer: [
-        { type: 'text', key: 'firstName', label: 'First Name', required: true },
-        { type: 'text', key: 'lastName', label: 'Last Name', required: true },
-        { type: 'select', key: 'gender', label: 'Gender', options: ['Male', 'Female', 'Other'], required: true },
-        { type: 'text', key: 'dob', label: 'Date of Birth', required: true },
-        { type: 'text', key: 'phoneNumber', label: 'Phone Number', required: true },
-        { type: 'text', key: 'email', label: 'Email Address' },
-        { type: 'text', key: 'bvn', label: 'BVN', maxLength: 11 },
-        { type: 'text', key: 'nin', label: 'NIN', maxLength: 11 },
-    ],
-};
 
 const editModalCopy: Record<ProfileRole, { title: string; description: string }> = {
     organization: {
@@ -668,29 +707,82 @@ const ProfilePage = () => {
     const user = useSelector(selectUser) as { userId?: string; id?: string; name?: string } | null;
     const roles = useSelector(selectRoles);
     const activeRole = useSelector(selectActiveRole);
-    const activeOrganization = useSelector(selectActiveOrganization);
     const effectiveRole = getEffectiveRole(roles, activeRole);
     const profileRole = useMemo(() => roleToProfileRole(effectiveRole), [effectiveRole]);
     const businessCode = useSelector(selectBusinessCode) ?? (import.meta.env.VITE_BSCD as string | undefined) ?? '';
     const userId = user?.userId ?? user?.id ?? '';
 
     const [profile, setProfile] = useState<EntityProfile | null>(null);
+    const [membershipTypes, setMembershipTypes] = useState<Array<string | { name?: string; label?: string; value?: string }>>([]);
     const [isLoading, setIsLoading] = useState(true);
     const [isEditOpen, setIsEditOpen] = useState(false);
     const [isUploadImageOpen, setIsUploadImageOpen] = useState(false);
     const [isSaving, setIsSaving] = useState(false);
 
+    useEffect(() => {
+        const fetchMembershipTypes = async () => {
+            if (!businessCode) return;
+            try {
+                const response = await getMembershipTypes({ businessCode });
+                const { data } = response;
+                setMembershipTypes(Array.isArray(data) ? data : []);
+            } catch (error) {
+                console.error('Error fetching membership types:', error);
+                setMembershipTypes([]);
+            }
+        };
+        void fetchMembershipTypes();
+    }, [businessCode]);
+
+    const membershipTypeOptions = useMemo(() => {
+        return membershipTypes.map((item) => {
+            if (typeof item === 'string') return item;
+            return item.name || item.label || item.value || '';
+        }).filter(Boolean);
+    }, [membershipTypes]);
+
+    const editFieldsForRole = useMemo<Record<ProfileRole, EditFieldConfig[]>>(() => ({
+        organization: [
+            { type: 'text', key: 'subAccountName', label: 'Organization Name', required: true },
+            { type: 'text', key: 'phoneNumber', label: 'Phone Number' },
+            { type: 'text', key: 'email', label: 'Email Address' },
+        ],
+        membership: [
+            { type: 'text', key: 'subAccountName', label: 'Membership Name', required: true },
+            { type: 'select', key: 'membershipType', label: 'Membership Type', options: membershipTypeOptions, required: true },
+            { type: 'text', key: 'cacId', label: 'CAC ID', required: false },
+        ],
+        agent: [
+            { type: 'text', key: 'firstName', label: 'First Name', required: true },
+            { type: 'text', key: 'lastName', label: 'Last Name', required: true },
+            { type: 'select', key: 'gender', label: 'Gender', options: ['Male', 'Female', 'Other'], required: true },
+            { type: 'text', key: 'dob', label: 'Date of Birth', required: true },
+            { type: 'text', key: 'phoneNumber', label: 'Phone Number', required: true },
+            { type: 'text', key: 'email', label: 'Email Address' },
+        ],
+        farmer: [
+            { type: 'text', key: 'firstName', label: 'First Name', required: true },
+            { type: 'text', key: 'lastName', label: 'Last Name', required: true },
+            { type: 'select', key: 'gender', label: 'Gender', options: ['Male', 'Female', 'Other'], required: true },
+            { type: 'text', key: 'dob', label: 'Date of Birth', required: true },
+            { type: 'text', key: 'phoneNumber', label: 'Phone Number', required: true },
+            { type: 'text', key: 'email', label: 'Email Address' },
+            { type: 'text', key: 'bvn', label: 'BVN', maxLength: 11 },
+            { type: 'text', key: 'nin', label: 'NIN', maxLength: 11 },
+        ],
+    }), [membershipTypeOptions]);
+
     const fetchProfile = async (): Promise<void> => {
         if (!userId) return;
         setIsLoading(true);
         try {
-        const response = await sharedApis.getUserProfile({ userId});
-        setProfile(mapUserProfileToEntityProfile(response.data, profileRole));
+            const response = await sharedApis.getUserProfile({ userId });
+            setProfile(mapUserProfileToEntityProfile(response.data, profileRole));
         } catch (error: unknown) {
-        console.error('Failed to load profile', error);
-        toast.error('Failed to load profile');
+            console.error('Failed to load profile', error);
+            toast.error('Failed to load profile');
         } finally {
-        setIsLoading(false);
+            setIsLoading(false);
         }
     };
 
@@ -708,7 +800,7 @@ const ProfilePage = () => {
                 : { firstName: values.firstName || '', middleName: values.middleName || '', lastName: values.lastName || '' };
 
             const payload: UpdateProfilePayload = {
-                subAccountId: profile.raw.subAccountId ?? 0, // TODO: source the real subAccountId once the GET response exposes it
+                subAccountId: profile.raw.subAccountId ?? 0,
                 userId: profile.userId,
                 subAccountType: profileRoleToSubAccountType[profile.role],
                 subAccountName: values.subAccountName,
@@ -740,9 +832,9 @@ const ProfilePage = () => {
         return (
             <div className="w-full p-4">
                 <div className="bg-white border border-[#e4e4e6] rounded-[16px] p-4">
-                <div className="flex items-center justify-center py-12">
-                    <div className="animate-spin rounded-full h-8 w-8 border-t-2 border-b-2 border-[#059669]" />
-                </div>
+                    <div className="flex items-center justify-center py-12">
+                        <div className="animate-spin rounded-full h-8 w-8 border-t-2 border-b-2 border-[#059669]" />
+                    </div>
                 </div>
             </div>
         );
@@ -760,6 +852,7 @@ const ProfilePage = () => {
         email: profile.raw.email ?? '',
         bvn: profile.raw.bvn ?? '',
         nin: profile.raw.nin ?? '',
+        membershipType: profile.raw.membershipType ?? '',
     };
 
     return (
@@ -767,7 +860,7 @@ const ProfilePage = () => {
             <div>
                 <h1 className="text-[#1e1e1e] text-[20px] font-semibold mb-1">Profile</h1>
                 <p className="text-[#686868] text-[13px]">
-                View and manage {roleDisplayLabel[effectiveRole] ?? 'your'} information and records.
+                    View and manage {roleDisplayLabel[effectiveRole] ?? 'your'} information and records.
                 </p>
             </div>
 
@@ -776,35 +869,35 @@ const ProfilePage = () => {
                 <div className="flex flex-col gap-4 lg:flex-row items-center justify-between pb-4">
                     <div className="flex items-center gap-6">
                         {profile.imageUrl ? (
-                        <img src={profile.imageUrl} alt={profile.name} className="w-16 h-16 rounded-full object-cover" />
+                            <img src={profile.imageUrl} alt={profile.name} className="w-16 h-16 rounded-full object-cover" />
                         ) : (
-                        <div className="h-16 w-16 rounded-full bg-[#f1f1f3] flex items-center justify-center">
-                            <span className="text-[#686868] text-[22px] font-medium">{getInitials(profile.name)}</span>
-                        </div>
+                            <div className="h-16 w-16 rounded-full bg-[#f1f1f3] flex items-center justify-center">
+                                <span className="text-[#686868] text-[22px] font-medium">{getInitials(profile.name)}</span>
+                            </div>
                         )}
                         <div>
-                        <p className="text-[#686868] text-[13px] mb-1">{profile.idLabel}</p>
-                        <h2 className="text-[#1e1e1e] text-[20px] font-semibold">{profile.name}</h2>
+                            <p className="text-[#686868] text-[13px] mb-1">{profile.idLabel}</p>
+                            <h2 className="text-[#1e1e1e] text-[20px] font-semibold">{profile.name}</h2>
                         </div>
                     </div>
 
                     {profile.canUploadLiveImage ? (
                         <button
-                        type="button"
-                        onClick={() => setIsUploadImageOpen(true)}
-                        className="flex lg:w-auto w-full items-center justify-center gap-2 px-4 py-[10px] bg-white border border-[#e4e4e6] rounded-[16px] text-[#686868] text-[13px] font-medium hover:bg-[#f1f1f3] transition-colors"
+                            type="button"
+                            onClick={() => setIsUploadImageOpen(true)}
+                            className="flex lg:w-auto w-full items-center justify-center gap-2 px-4 py-[10px] bg-white border border-[#e4e4e6] rounded-[16px] text-[#686868] text-[13px] font-medium hover:bg-[#f1f1f3] transition-colors"
                         >
-                        <Camera className="w-4 h-4" />
-                        Upload live image
+                            <Camera className="w-4 h-4" />
+                            Upload live image
                         </button>
                     ) : (
                         <button
-                        type="button"
-                        onClick={() => setIsEditOpen(true)}
-                        className="flex items-center gap-2 px-4 py-[10px] bg-white border border-[#e4e4e6] rounded-[16px] text-[#686868] text-[13px] font-medium hover:bg-[#f1f1f3] transition-colors"
+                            type="button"
+                            onClick={() => setIsEditOpen(true)}
+                            className="flex items-center gap-2 px-4 py-[10px] bg-white border border-[#e4e4e6] rounded-[16px] text-[#686868] text-[13px] font-medium hover:bg-[#f1f1f3] transition-colors"
                         >
-                        <Pencil className="w-4 h-4" />
-                        Edit details
+                            <Pencil className="w-4 h-4" />
+                            Edit details
                         </button>
                     )}
                 </div>
@@ -835,7 +928,7 @@ const ProfilePage = () => {
                 </div>
             </div>
 
-            {profile.stats && <StatsRow stats={profile.stats} />}
+            {profile.stats && <InfoCard title="Summary" fields={profile.stats} cols={3} />}
 
             <InfoCard
                 title={profile.primaryInfo.title}
@@ -867,15 +960,15 @@ const ProfilePage = () => {
 
             {profile.role === 'farmer' && businessCode && (
                 <UploadLiveImageModal
-                isOpen={isUploadImageOpen}
-                onClose={() => setIsUploadImageOpen(false)}
-                businessCode={businessCode}
-                farmerId={profile.idLabel}
-                onSuccess={() => {
-                    setIsUploadImageOpen(false);
-                    toast.success('Image uploaded successfully');
-                    void fetchProfile();
-                }}
+                    isOpen={isUploadImageOpen}
+                    onClose={() => setIsUploadImageOpen(false)}
+                    businessCode={businessCode}
+                    farmerId={profile.idLabel}
+                    onSuccess={() => {
+                        setIsUploadImageOpen(false);
+                        toast.success('Image uploaded successfully');
+                        void fetchProfile();
+                    }}
                 />
             )}
         </div>
