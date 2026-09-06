@@ -1,13 +1,10 @@
-import { Eye, Plus, Upload } from 'lucide-react';
+import { Eye } from 'lucide-react';
 import { useCallback, useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 
-import BulkUploadModal from '@/components/membership/BulkUploadModal';
 import TablePagination from '@/components/ui/TablePagination';
-import AddOrganizationFarmerDrawer from '@/features/Organization/FarmersManagement/AddOrganizationFarmerDrawer';
-import { OrganizationMembershipCreateFarmer, OrganizationMembershipFarmers } from '@/services/organization';
+import { OrganizationMembershipFarmers } from '@/services/organization';
 import type { GetOrganizationMembershipsResponse, OrganizationMembershipFarmersResponse } from '@/services/organization/type';
-import { UserType } from '@/utils/functions/Enums';
 
 interface MembershipFarmerRow {
   id: string;
@@ -33,8 +30,6 @@ const OrganizationMembershipFarmersTab = ({
   const [error, setError] = useState<string | null>(null);
   const [pageNumber, setPageNumber] = useState<number>(1);
   const [totalPages, setTotalPages] = useState<number>(1);
-  const [isBulkUploadOpen, setIsBulkUploadOpen] = useState<boolean>(false);
-  const [isAddFarmerOpen, setIsAddFarmerOpen] = useState<boolean>(false);
   const pageSize = 10;
 
   const fetchRows = useCallback(async (): Promise<void> => {
@@ -85,24 +80,6 @@ const OrganizationMembershipFarmersTab = ({
 
   return (
     <div className="space-y-4 p-4">
-      <div className="flex items-center justify-end gap-3">
-        <button
-          type="button"
-          onClick={() => setIsBulkUploadOpen(true)}
-          className="inline-flex items-center gap-2 rounded-[14px] border border-[#e4e4e6] bg-white px-4 py-2 text-[14px] text-[#686868] hover:bg-[#f9fafb]"
-        >
-          <Upload className="h-4 w-4" />
-          Bulk upload
-        </button>
-        <button
-          type="button"
-          onClick={() => setIsAddFarmerOpen(true)}
-          className="inline-flex items-center gap-2 rounded-[14px] border border-[#059669] bg-[#059669] px-4 py-2 text-[14px] text-white shadow-[0px_1px_2px_0px_rgba(12,156,111,0.48)] hover:bg-[#047857]"
-        >
-          <Plus className="h-4 w-4" />
-          Add farmer
-        </button>
-      </div>
       <div className="overflow-x-auto rounded-[12px] border border-[#efeff3] bg-white">
         <table className="min-w-full">
           <thead className="bg-[#fafafa]">
@@ -157,33 +134,6 @@ const OrganizationMembershipFarmersTab = ({
         onPageChange={setPageNumber}
         variant="simple"
         disabled={loading}
-      />
-
-      <BulkUploadModal
-        isOpen={isBulkUploadOpen}
-        onClose={() => setIsBulkUploadOpen(false)}
-        onSuccess={() => {
-          void fetchRows();
-        }}
-        businessCode={businessCode}
-        membershipIds={[String(membership.id)]}
-      />
-
-      <AddOrganizationFarmerDrawer
-        isOpen={isAddFarmerOpen}
-        onClose={() => setIsAddFarmerOpen(false)}
-        onSuccess={() => {
-          setIsAddFarmerOpen(false);
-          void fetchRows();
-        }}
-        businessCode={businessCode}
-        submitFarmer={(payload) =>
-          OrganizationMembershipCreateFarmer({
-            businessCode,
-            userType: UserType.FARMER,
-            userId: membership.userId,
-            payload,
-          })}
       />
     </div>
   );
