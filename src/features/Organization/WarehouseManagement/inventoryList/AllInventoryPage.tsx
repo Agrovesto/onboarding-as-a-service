@@ -29,6 +29,7 @@ import { formatWarehouseDetailDate } from '@/utils/warehouseLocationDetail';
 type InventoryRow = GetLocationInventoryResponse['data'][number];
 
 const PAGE_SIZE = 10;
+const SEARCH_FETCH_PAGE_SIZE = 1000;
 
 const AllInventoryPage = () => {
   const businessCode = useAppSelector(selectBusinessCode);
@@ -42,6 +43,10 @@ const AllInventoryPage = () => {
   const [deleteTarget, setDeleteTarget] = useState<InventoryRow | null>(null);
   const [isDeleting, setIsDeleting] = useState(false);
 
+  const useClientPaging = searchText.trim().length > 0;
+  const fetchPageNumber = useClientPaging ? 1 : pageNumber;
+  const fetchPageSize = useClientPaging ? SEARCH_FETCH_PAGE_SIZE : PAGE_SIZE;
+
   const load = useCallback(async (): Promise<void> => {
     if (!businessCode) {
       setRows([]);
@@ -53,8 +58,8 @@ const AllInventoryPage = () => {
     try {
       const response = await getAllOrganizationInventory({
         businessCode,
-        pageNumber,
-        pageSize: PAGE_SIZE,
+        pageNumber: fetchPageNumber,
+        pageSize: fetchPageSize,
       });
       if (!response.succeeded) {
         setError(response.message || 'Unable to load inventory.');
@@ -62,11 +67,13 @@ const AllInventoryPage = () => {
         return;
       }
       setRows(Array.isArray(response.data) ? response.data : []);
-      const pages =
-        typeof response.totalPages === 'number' && response.totalPages > 0
-          ? response.totalPages
-          : 1;
-      setTotalPages(pages);
+      if (!useClientPaging) {
+        const pages =
+          typeof response.totalPages === 'number' && response.totalPages > 0
+            ? response.totalPages
+            : 1;
+        setTotalPages(pages);
+      }
     } catch (loadError) {
       console.error('getAllOrganizationInventory failed', loadError);
       setError('Unable to load inventory.');
@@ -74,7 +81,7 @@ const AllInventoryPage = () => {
     } finally {
       setLoading(false);
     }
-  }, [businessCode, pageNumber]);
+  }, [businessCode, fetchPageNumber, fetchPageSize, useClientPaging]);
 
   useEffect(() => {
     void load();
@@ -84,7 +91,7 @@ const AllInventoryPage = () => {
     setPageNumber(1);
   }, [searchText]);
 
-  const filteredRows = useMemo(() => {
+  const filteredRowsAll = useMemo(() => {
     const query = searchText.trim().toLowerCase();
     if (!query) {
       return rows;
@@ -103,8 +110,17 @@ const AllInventoryPage = () => {
     });
   }, [rows, searchText]);
 
+  const filteredRows = useClientPaging
+    ? filteredRowsAll.slice((pageNumber - 1) * PAGE_SIZE, pageNumber * PAGE_SIZE)
+    : filteredRowsAll;
+
+  useEffect(() => {
+    if (!useClientPaging) return;
+    setTotalPages(Math.max(1, Math.ceil(filteredRowsAll.length / PAGE_SIZE)));
+  }, [useClientPaging, filteredRowsAll.length]);
+
   const handleExport = async (format: ClientTableExportFormat): Promise<void> => {
-    if (filteredRows.length === 0) {
+    if (filteredRowsAll.length === 0) {
       toast.error('Nothing to export.');
       return;
     }
@@ -113,7 +129,7 @@ const AllInventoryPage = () => {
       setExporting(true);
       try {
         const { exportInventoryRowsToPdf } = await import('@/utils/warehouseInventoryExport');
-        exportInventoryRowsToPdf(filteredRows, 'all-organization');
+        exportInventoryRowsToPdf(filteredRowsAll, 'all-organization');
         toast.success('Export downloaded.');
       } catch (exportError) {
         console.error('Failed to export inventory PDF', exportError);
@@ -124,7 +140,7 @@ const AllInventoryPage = () => {
       return;
     }
 
-    exportInventoryRowsToCsv(filteredRows, 'all-organization');
+    exportInventoryRowsToCsv(filteredRowsAll, 'all-organization');
     toast.success('Export downloaded.');
   };
 

@@ -152,7 +152,7 @@ const FarmersList = () => {
     return list;
   }, [farms, farmTabFilters, search]);
 
-  // Fetch farmers with server-side filtering
+  // Fetch farmers with server-side search + filters
   const getFarmers = useCallback(async () => {
     setIsLoading(true);
     try {
@@ -166,25 +166,14 @@ const FarmersList = () => {
         state: filters.state || '',
         mappingStatus: filters.mappingStatus || '',
         cooperativeStatus: filters.cooperativeStatus || '',
+        search: search.trim(),
       });
 
       let farmersData: Farmers[] = Array.isArray(response.data) ? response.data : [];
 
-      // Apply client-side filters (LGA and search) on the current API page only
+      // LGA is not a server param — filter the current (already search-scoped) page only
       if (filters.lga) {
         farmersData = farmersData.filter((farmer: Farmers) => farmer.lga === filters.lga);
-      }
-
-      if (search.trim()) {
-        const searchLower = search.toLowerCase().trim();
-        farmersData = farmersData.filter((farmer: Farmers) => {
-          return (
-            farmer.fullName.toLowerCase().includes(searchLower) ||
-            farmer.farmerUserId.toLowerCase().includes(searchLower) ||
-            farmer.state.toLowerCase().includes(searchLower) ||
-            farmer.lga.toLowerCase().includes(searchLower)
-          );
-        });
       }
 
       setTotalPages(
@@ -235,11 +224,11 @@ const FarmersList = () => {
     }
   }, [user?.id, businessCode]);
 
-  // Handle search input (client-side only)
+  // Handle search input (server-side via farmersByAgent search param)
   const handleSearch = (e: React.ChangeEvent<HTMLInputElement>) => {
     const { value } = e.target;
     setSearch(value);
-    // Page will reset in useEffect when search changes
+    setPageNumber(1);
   };
 
   // Handle filter change
@@ -317,20 +306,18 @@ const FarmersList = () => {
     }
   }, [activeTab, businessCode, fetchAllStates, user?.id]);
 
-  // Reset to page 1 when client-side filters change
+  // Reset to page 1 when client-side LGA filter changes
   useEffect(() => {
-    if (search.trim() || filters.lga) {
+    if (filters.lga) {
       setPageNumber(1);
     }
-  }, [search, filters.lga]);
+  }, [filters.lga]);
 
-  // Fetch farmers when filters, pagination, or dependencies change
+  // Fetch farmers when filters, pagination, search, or dependencies change
   useEffect(() => {
     if (activeTab === 'Farmers' && businessCode && user?.id) {
       void getFarmers();
     }
-    // Note: When search or filters.lga are active, we fetch all pages (1000) 
-    // and apply client-side filtering + pagination
   }, [pageNumber, filters.state, filters.cooperativeStatus, filters.mappingStatus, filters.lga, search, activeTab, businessCode, user?.id, getFarmers]);
 
   // Fetch farms when Farms tab is active

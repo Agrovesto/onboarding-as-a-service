@@ -1,8 +1,7 @@
 import { useSelector } from 'react-redux';
 
 import FarmDetailsPage from '@/components/farmer/FarmDetailsPage';
-import { getFarmDetails, getFarmerFarm } from '@/services/agent';
-import { FarmListItem } from '@/services/agent/type';
+import { getFarmDetails, getFarmerFarm, normalizeFarmerFarmList } from '@/services/agent';
 import { selectBusinessCode } from '@/states/slices/businessReducer';
 
 const ViewFarmDetails = () => {
@@ -12,12 +11,14 @@ const ViewFarmDetails = () => {
     <FarmDetailsPage
       basePath="/agent"
       loadFarmDetails={({ farmId }) =>
-        businessCode ? getFarmDetails({ businessCode, farmId }).then((response) => response.data ?? response) : Promise.resolve(null)
+        businessCode
+          ? getFarmDetails({ businessCode, farmId }).then((response) => response.data)
+          : Promise.resolve(null)
       }
       loadFarmerFarms={({ farmerId }) =>
         businessCode && farmerId
           ? getFarmerFarm({ businessCode, farmerId }).then((response) =>
-              Array.isArray(response.data) ? response.data : ((response.data as { data?: FarmListItem[] }).data ?? [])
+              normalizeFarmerFarmList(response),
             )
           : Promise.resolve([])
       }

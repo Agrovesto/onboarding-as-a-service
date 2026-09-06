@@ -93,6 +93,7 @@ const OrganizationFarmerManagement = () => {
         businessCode,
         pageNumber,
         pageSize,
+        search: searchText.trim() || undefined,
       });
       if (!response.succeeded) {
         setListError(response.message || 'Unable to load farmers.');
@@ -118,7 +119,7 @@ const OrganizationFarmerManagement = () => {
     } finally {
       setListLoading(false);
     }
-  }, [businessCode, pageNumber, pageSize]);
+  }, [businessCode, pageNumber, pageSize, searchText]);
 
   useEffect(() => {
     void fetchOverview();
@@ -133,23 +134,11 @@ const OrganizationFarmerManagement = () => {
   }, [searchText, statusFilter, dateFilter]);
 
   const displayFarmers = useMemo(() => {
-    const q = searchText.trim().toLowerCase();
     const filtered = farmers.filter((farmer) => {
       const levelText = String(farmer.level).toLowerCase();
       const statusValue = levelText === 'inactive' ? 'inactive' : 'active';
       const matchesStatus = statusFilter === 'all' ? true : statusValue === statusFilter;
-
-      const matchesSearch =
-        q.length === 0
-          ? true
-          : String(farmer.name).toLowerCase().includes(q) ||
-          String(farmer.userId).toLowerCase().includes(q) ||
-          String(farmer.phoneNumber).toLowerCase().includes(q) ||
-          String(farmer.state).toLowerCase().includes(q) ||
-          String(farmer.lga).toLowerCase().includes(q) ||
-          levelText.includes(q);
-
-      return matchesStatus && matchesSearch;
+      return matchesStatus;
     });
 
     if (dateFilter === 'none') return filtered;
@@ -159,7 +148,7 @@ const OrganizationFarmerManagement = () => {
       if (Number.isNaN(firstDate) || Number.isNaN(secondDate)) return 0;
       return dateFilter === 'newest' ? secondDate - firstDate : firstDate - secondDate;
     });
-  }, [farmers, searchText, statusFilter, dateFilter]);
+  }, [farmers, statusFilter, dateFilter]);
 
   const formatCount = (value: number | undefined): string => numberFormatter.format(value ?? 0);
 

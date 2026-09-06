@@ -6,11 +6,16 @@ import axios from 'axios';
 interface ApiErrorEnvelope {
   succeeded?: boolean;
   message?: string;
+  title?: string;
   code?: string;
   /** May be a payload object, or a role list for Agrovesto-003 multi-role errors. */
   data?: unknown;
   traceId?: string | null;
-  errors?: string | null;
+  /**
+   * Either a legacy string, or ASP.NET ValidationProblemDetails field map:
+   * `{ "InputTarget": ["Package Target is required"] }`.
+   */
+  errors?: string | Record<string, string[] | string> | null;
 }
 
 /**
@@ -27,11 +32,49 @@ const isMultiRoleSelectionEnvelope = (envelope: ApiErrorEnvelope): boolean => {
 };
 
 /**
+ * Flattens ASP.NET ValidationProblemDetails `errors` into a single user-facing string.
+ *
+ * @param errors - Field → message(s) map from a 400 validation response
+ * @returns Joined validation messages, or null when nothing usable is present
+ */
+const formatValidationProblemErrors = (
+  errors: Record<string, string[] | string> | null | undefined,
+): string | null => {
+  if (errors == null || typeof errors !== 'object' || Array.isArray(errors)) {
+    return null;
+  }
+
+  const messages: string[] = [];
+  for (const value of Object.values(errors)) {
+    if (typeof value === 'string') {
+      const trimmed = value.trim();
+      if (trimmed !== '') {
+        messages.push(trimmed);
+      }
+      continue;
+    }
+    if (Array.isArray(value)) {
+      for (const item of value) {
+        if (typeof item === 'string' && item.trim() !== '') {
+          messages.push(item.trim());
+        }
+      }
+    }
+  }
+
+  if (messages.length === 0) {
+    return null;
+  }
+  return messages.join(' ');
+};
+
+/**
  * Extracts a human-readable error message from a caught error.
  *
  * Prefers the backend's `message` field from the error response body (which is
- * only available for non-2xx responses that cause axios to throw), then falls
- * back to the axios error message, then to a caller-provided default.
+ * only available for non-2xx responses that cause axios to throw), then ASP.NET
+ * ValidationProblemDetails `errors` / `title`, then the axios error message,
+ * then a caller-provided default.
  * Handles Agrovesto-003 multi-role envelopes (`data` is a role name array).
  *
  * @param error - The unknown error caught in a try/catch block.
@@ -51,6 +94,23 @@ export const getApiErrorMessage = (error: unknown, fallbackMessage: string): str
       }
       return backendMessage;
     }
+
+    if (data?.errors != null && typeof data.errors === 'object' && !Array.isArray(data.errors)) {
+      const validationMessage = formatValidationProblemErrors(data.errors);
+      if (validationMessage != null) {
+        return validationMessage;
+      }
+    }
+
+    if (typeof data?.errors === 'string' && data.errors.trim() !== '') {
+      return data.errors.trim();
+    }
+
+    const title = data?.title?.trim();
+    if (title) {
+      return title;
+    }
+
     if (error.message.trim()) {
       return error.message;
     }
