@@ -30,20 +30,28 @@ export type CreatePackagePayload = {
     }[];
     additionalCosts: {
         name: string;
-        description: string;
+        description: string | null;
         amount: number;
     }[];
     totalPackageValue: number;
     commitmentRequired: boolean;
     repaymentRequired: boolean;
-    commitmentType: number;
-    commitmentValue: number;
-    paybackWalletId: number;
-    repaymentFrequency: number;
-    repaymentDuration: number;
-    repaymentGracePeriod: string;
-    repaymentModel: number;
-    repaymentValue: number;
+    /** Null when commitment is not required or type was not captured. */
+    commitmentType: number | null;
+    /** Null when commitment is not required or value was not captured. */
+    commitmentValue: number | null;
+    /** Null when repayment is not required. */
+    paybackWalletId: number | null;
+    /** Null when repayment is not required. */
+    repaymentFrequency: number | null;
+    /** Null when repayment is not required. */
+    repaymentDuration: number | null;
+    /** Null when repayment is not required. */
+    repaymentGracePeriod: string | null;
+    /** Null when repayment is not required. */
+    repaymentModel: number | null;
+    /** Null when repayment is not required. */
+    repaymentValue: number | null;
     riskCategory: number;
     totalFinancingValue: number;
 }
@@ -185,7 +193,7 @@ export type ChangePackageInputPayload = {
 export type ChangeAdditionalCostPayload = {
     amount: number;
     name: string;
-    description?: string;
+    description?: string | null;
     type?: number;
     id: number;
 }

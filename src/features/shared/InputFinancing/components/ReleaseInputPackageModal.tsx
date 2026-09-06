@@ -1,5 +1,5 @@
 import { Dialog, Transition } from '@headlessui/react';
-import { Camera, ChevronDown, Loader2, X } from 'lucide-react';
+import { Camera, ChevronDown, Loader2, RefreshCw, X } from 'lucide-react';
 import { Fragment, useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import toast from 'react-hot-toast';
 import Webcam from 'react-webcam';
@@ -10,7 +10,7 @@ import {
   getCurrentGeoLocation,
 } from '../utils/inputFinancingHelpers';
 
-import { useAppSelector } from '@/hooks';
+import { useAppSelector, useWebcamCameraSwitch } from '@/hooks';
 import { getLocationsByAgent } from '@/services/organization';
 import { disburseInputForInputFinancing } from '@/services/organization/input-financing/inputfinancing.service';
 import type { GetSubscriptionDetailForInputFinancingResponse } from '@/services/organization/input-financing/inputfinancing.service.types';
@@ -125,6 +125,18 @@ const ReleaseInputPackageModal: React.FC<ReleaseInputPackageModalProps> = ({
   const [warehouses, setWarehouses] = useState<LocationListItem[]>([]);
   const [warehousesLoading, setWarehousesLoading] = useState<boolean>(false);
   const [isSubmitting, setIsSubmitting] = useState<boolean>(false);
+
+  const {
+    videoConstraints,
+    webcamKey,
+    mirrored,
+    showCameraSwitch,
+    switchCamera,
+    onUserMedia,
+  } = useWebcamCameraSwitch({
+    defaultFacingMode: 'environment',
+    isActive: isOpen,
+  });
 
   const resolvedPackageName =
     packageName ?? packageData?.packageName ?? subscriber?.package ?? '—';
@@ -326,12 +338,14 @@ const ReleaseInputPackageModal: React.FC<ReleaseInputPackageModalProps> = ({
       return (
         <>
           <Webcam
+            key={webcamKey}
             ref={webcamRef}
             audio={false}
-            mirrored
+            mirrored={mirrored}
             screenshotFormat="image/png"
             className="h-[260px] w-full object-cover"
-            videoConstraints={{ facingMode: 'user' }}
+            videoConstraints={videoConstraints}
+            onUserMedia={onUserMedia}
             onUserMediaError={handleUserMediaError}
           />
           <button
@@ -342,6 +356,20 @@ const ReleaseInputPackageModal: React.FC<ReleaseInputPackageModalProps> = ({
             <Camera className="h-6 w-6 text-[#059669]" />
             <span className="text-[13px] font-medium text-[#059669]">Tap to capture</span>
           </button>
+          {showCameraSwitch ? (
+            <button
+              type="button"
+              onClick={(event) => {
+                event.stopPropagation();
+                switchCamera();
+              }}
+              className="absolute right-3 top-3 z-20 flex min-h-[44px] min-w-[44px] items-center justify-center rounded-full bg-white/90 shadow-lg transition-all duration-200 hover:bg-white active:scale-95"
+              title="Switch camera"
+              aria-label="Switch between front and back camera"
+            >
+              <RefreshCw className="h-5 w-5 text-gray-700" strokeWidth={2} />
+            </button>
+          ) : null}
         </>
       );
     }

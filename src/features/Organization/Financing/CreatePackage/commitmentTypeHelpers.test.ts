@@ -10,8 +10,12 @@ import {
 import { CommitmentType } from '@/utils/functions/Enums';
 
 describe('commitmentTypeHelpers', () => {
-  it('sends 0 when commitment is not required', () => {
-    expect(resolveCommitmentTypeForApi(false, CommitmentType.PERCENTAGE_OF_TOTAL_VALUE)).toBe(0);
+  it('sends null when commitment is not required', () => {
+    expect(resolveCommitmentTypeForApi(false, CommitmentType.PERCENTAGE_OF_TOTAL_VALUE)).toBeNull();
+  });
+
+  it('sends null when commitment type was not captured', () => {
+    expect(resolveCommitmentTypeForApi(true, 0)).toBeNull();
   });
 
   it('sends 1, 2, or 3 when commitment is required', () => {
