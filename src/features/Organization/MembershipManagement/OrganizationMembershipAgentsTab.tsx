@@ -1,10 +1,15 @@
-import { MoreHorizontal } from 'lucide-react';
-import { useCallback, useEffect, useState } from 'react';
+import { Menu, Transition } from '@headlessui/react';
+import { Ban, Eye, MoreHorizontal } from 'lucide-react';
+import { Fragment, useCallback, useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 
-import TablePagination from '@/components/ui/TablePagination';
+import AppTable, { AppTableColumn } from '@/components/ui/AppTable';
+import DeactivateUserModal from '@/features/Organization/MembershipManagement/DeactivateUserModal';
 import { getAgents } from '@/services/organization';
-import type { GetAgentsResponse, GetOrganizationMembershipsResponse } from '@/services/organization/type';
+import type {
+  GetAgentsResponse,
+  GetOrganizationMembershipsResponse,
+} from '@/services/organization/type';
 
 interface MembershipAgentRow {
   id: string;
@@ -30,7 +35,11 @@ const OrganizationMembershipAgentsTab = ({
   const [error, setError] = useState<string | null>(null);
   const [pageNumber, setPageNumber] = useState<number>(1);
   const [totalPages, setTotalPages] = useState<number>(1);
-  
+
+  // Deactivation Modal State
+  const [selectedAgent, setSelectedAgent] = useState<MembershipAgentRow | null>(null);
+  const [isDeactivateModalOpen, setIsDeactivateModalOpen] = useState(false);
+
   const pageSize = 10;
 
   const fetchRows = useCallback(async (): Promise<void> => {
@@ -54,10 +63,8 @@ const OrganizationMembershipAgentsTab = ({
           id: String(row.agentId),
           agentId: row.userId ?? '-',
           agentName: row.name,
-          // TODO: Update hubLocation once hub or location names are provided by API endpoint
           hubLocation: row.state && row.lga ? `${row.state}, ${row.lga}` : '-',
           farmersAssigned: row.subscribers ?? 0,
-          // TODO: Update status once agent status is provided by API endpoint
           status: '-',
         })),
       );
@@ -80,90 +87,153 @@ const OrganizationMembershipAgentsTab = ({
     void fetchRows();
   }, [fetchRows]);
 
-  return (
-    <div className="space-y-4 p-4">
-      <div className="overflow-x-auto rounded-[12px] border border-[#efeff3] bg-white">
-        <table className="min-w-full">
-          <thead className="bg-[#fafafa]">
-            <tr>
-              <th className="px-4 py-3 text-left text-[12px] text-[#686868]">S/n</th>
-              <th className="px-4 py-3 text-left text-[12px] text-[#686868]">Agent ID</th>
-              <th className="px-4 py-3 text-left text-[12px] text-[#686868]">Agent Name</th>
-              <th className="px-4 py-3 text-left text-[12px] text-[#686868]">Hub / Location</th>
-              <th className="px-4 py-3 text-left text-[12px] text-[#686868]">Farmers Assigned</th>
-              <th className="px-4 py-3 text-left text-[12px] text-[#686868]">Status</th>
-              <th className="px-4 py-3 text-left text-[12px] text-[#686868]">Action</th>
-            </tr>
-          </thead>
-          <tbody className="divide-y divide-[#efeff3]">
-            {loading && (
-              <tr>
-                <td colSpan={7} className="p-6 text-center text-[13px] text-[#686868]">
-                  Loading agents...
-                </td>
-              </tr>
-            )}
-            {!loading && error && (
-              <tr>
-                <td colSpan={7} className="p-6 text-center text-[13px] text-[#D14343]">
-                  {error}
-                </td>
-              </tr>
-            )}
-            {!loading && !error && rows.length === 0 && (
-              <tr>
-                <td colSpan={7} className="p-6 text-center text-[13px] text-[#686868]">
-                  No agents found.
-                </td>
-              </tr>
-            )}
-            {!loading &&
-              !error &&
-              rows.map((row, index) => (
-                <tr key={row.id}>
-                  <td className="px-4 py-3 text-[13px] text-[#686868]">
-                    {(pageNumber - 1) * pageSize + index + 1}
-                  </td>
-                  <td className="px-4 py-3 text-[13px] text-[#686868]">{row.agentId}</td>
-                  <td className="px-4 py-3 text-[13px] text-[#1e1e1e]">{row.agentName}</td>
-                  <td className="px-4 py-3 text-[13px] text-[#686868]">{row.hubLocation}</td>
-                  <td className="px-4 py-3 text-[13px] text-[#686868]">{row.farmersAssigned}</td>
-                  <td className="px-4 py-3 text-[13px] text-[#686868]">
-                    {row.status !== '-' ? (
-                      <span className="inline-flex items-center gap-1.5 rounded-full bg-[#ECFDF5] px-2.5 py-1 text-[12px] font-medium text-[#047857]">
-                        <span className="h-1.5 w-1.5 rounded-full bg-[#047857]" />
-                        {row.status}
-                      </span>
-                    ) : (
-                      '-'
-                    )}
-                  </td>
-                  <td className="px-4 py-3">
-                    <button
-                      type="button"
-                      onClick={() => {
-                        void navigate(
-                          `/organization/membership/${membership.userId}/agents/${row.agentId}`,
-                        );
-                      }}
-                      className="inline-flex items-center justify-center rounded-[8px] border border-[#e8e8e8] p-2 text-[#686868] hover:bg-[#f6f6f6]"
-                    >
-                      <MoreHorizontal className="h-4 w-4" />
-                    </button>
-                  </td>
-                </tr>
-              ))}
-          </tbody>
-        </table>
-      </div>
+  const handleOpenDeactivateModal = (agent: MembershipAgentRow) => {
+    setSelectedAgent(agent);
+    setIsDeactivateModalOpen(true);
+  };
 
-      <TablePagination
-        pageNumber={pageNumber}
-        totalPages={totalPages}
-        onPageChange={setPageNumber}
-        variant="simple"
-        disabled={loading}
+  const columns: AppTableColumn<MembershipAgentRow>[] = [
+    {
+      key: 'agentId',
+      header: 'Agent ID',
+      accessor: 'agentId',
+      cellClassName: 'text-[#686868]',
+    },
+    {
+      key: 'agentName',
+      header: 'Agent Name',
+      accessor: 'agentName',
+      cellClassName: 'text-[#1e1e1e]',
+    },
+    {
+      key: 'hubLocation',
+      header: 'Hub / Location',
+      accessor: 'hubLocation',
+      cellClassName: 'text-[#686868]',
+    },
+    {
+      key: 'farmersAssigned',
+      header: 'Farmers Assigned',
+      accessor: 'farmersAssigned',
+      cellClassName: 'text-[#686868]',
+    },
+    {
+      key: 'status',
+      header: 'Status',
+      cellClassName: 'text-[#686868]',
+      render: (row) =>
+        row.status !== '-' ? (
+          <span className="inline-flex items-center gap-1.5 rounded-full bg-[#ECFDF5] px-2.5 py-1 text-[12px] font-medium text-[#047857]">
+            <span className="h-1.5 w-1.5 rounded-full bg-[#047857]" />
+            {row.status}
+          </span>
+        ) : (
+          '-'
+        ),
+    },
+    {
+      key: 'action',
+      header: 'Action',
+      mobileHeaderAction: true,
+      render: (row) => (
+        <Menu as="div" className="relative inline-block text-left">
+          <Menu.Button
+            type="button"
+            onClick={(e) => e.stopPropagation()}
+            className="inline-flex items-center justify-center rounded-[8px] border border-[#e8e8e8] p-2 text-[#686868] transition-colors hover:bg-[#f6f6f6]"
+          >
+            <MoreHorizontal className="h-4 w-4" />
+          </Menu.Button>
+
+          <Transition
+            as={Fragment}
+            enter="transition ease-out duration-100"
+            enterFrom="transform opacity-0 scale-95"
+            enterTo="transform opacity-100 scale-100"
+            leave="transition ease-in duration-75"
+            leaveFrom="transform opacity-100 scale-100"
+            leaveTo="transform opacity-0 scale-95"
+          >
+            <Menu.Items className="absolute right-0 z-20 mt-1 w-40 origin-top-right rounded-[12px] border border-[#e4e4e6] bg-white p-1.5 shadow-lg ring-1 ring-black/5 focus:outline-none">
+              <Menu.Item>
+                {({ active }) => (
+                  <button
+                    type="button"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      void navigate(
+                        `/organization/membership/${membership.userId}/agents/${row.agentId}`,
+                      );
+                    }}
+                    className={`${
+                      active ? 'bg-[#fafafa]' : ''
+                    } flex w-full items-center gap-2.5 rounded-[8px] px-3 py-2 text-[13px] font-medium text-[#1e1e1e] transition-colors`}
+                  >
+                    <Eye className="h-4 w-4 text-[#686868]" />
+                    View Details
+                  </button>
+                )}
+              </Menu.Item>
+
+              <Menu.Item>
+                {({ active }) => (
+                  <button
+                    type="button"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      handleOpenDeactivateModal(row);
+                    }}
+                    className={`${
+                      active ? 'bg-[#fef2f2]' : ''
+                    } flex w-full items-center gap-2.5 rounded-[8px] px-3 py-2 text-[13px] font-medium text-[#ef4444] transition-colors`}
+                  >
+                    <Ban className="h-4 w-4 text-[#ef4444]" />
+                    Deactivate
+                  </button>
+                )}
+              </Menu.Item>
+            </Menu.Items>
+          </Transition>
+        </Menu>
+      ),
+    },
+  ];
+
+  return (
+    <div className="p-4">
+      <AppTable
+        columns={columns}
+        data={rows}
+        rowKey={(row) => row.id}
+        isLoading={loading}
+        loadingMessage="Loading agents..."
+        emptyMessage={error ?? 'No agents found.'}
+        showSerialNumber
+        serialNumberHeader="S/n"
+        serialNumberOffset={(pageNumber - 1) * pageSize}
+        pagination={{
+          pageNumber,
+          totalPages,
+          onPageChange: setPageNumber,
+          variant: 'simple',
+          disabled: loading,
+        }}
       />
+
+      {selectedAgent && (
+        <DeactivateUserModal
+          isOpen={isDeactivateModalOpen}
+          onClose={() => {
+            setIsDeactivateModalOpen(false);
+            setSelectedAgent(null);
+          }}
+          onSuccess={() => void fetchRows()}
+          userId={selectedAgent.agentId}
+          userName={selectedAgent.agentName}
+          userType="Agent"
+          businessCode={businessCode}
+        />
+      )}
     </div>
   );
 };
