@@ -154,7 +154,7 @@ const DefineAdditionaCostModal: React.FC<DefineAdditionaCostModalProps> = ({
                     const payload: ChangeAdditionalCostPayload = {
                         id: 0,
                         name: item.title.trim(),
-                        description: '',
+                        description: null,
                         amount: Number(item.cost),
                         type: AdditionalCostType.OTHER,
                     };
@@ -206,7 +206,7 @@ const DefineAdditionaCostModal: React.FC<DefineAdditionaCostModalProps> = ({
         const payload: ChangeAdditionalCostPayload = {
             id: costRow.id,
             name: title,
-            description: '',
+            description: null,
             amount: parsedCost,
             type: AdditionalCostType.OTHER,
         };

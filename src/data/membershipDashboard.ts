@@ -12,6 +12,7 @@ import MembershipDashboard from '@/features/Membership/overview/MembershipDashbo
 import MembershipWalletPage from '@/features/Membership/Wallet/MembershipWalletPage';
 import MembershipWarehouseManagement from '@/features/Membership/WarehouseManagement/MembershipWarehouseManagement';
 import ProfilePage from '@/features/shared/Profile/ProfilePage';
+import UserSettingsPage from '@/features/shared/Settings/UserSettingsPage';
 import WalletOverviewPage from '@/features/shared/Wallet/WalletOverviewPage';
 
 interface MembershipRoute {
@@ -105,5 +106,11 @@ export const membershipDashboardRoutes: MembershipRoute[] = [
     name: 'Profile',
     path: 'membership/profile',
     element: ProfilePage,
+  },
+  {
+    id: 12,
+    name: 'Settings',
+    path: 'membership/settings',
+    element: UserSettingsPage,
   },
 ];

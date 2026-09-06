@@ -9,6 +9,7 @@ import ViewMembership from "@/features/Agent/MembershipManagement/ViewMembership
 import Overview from "@/features/Agent/overview";
 import AgentWalletPage from "@/features/Agent/Wallet/AgentWalletPage";
 import ProfilePage from "@/features/shared/Profile/ProfilePage";
+import UserSettingsPage from "@/features/shared/Settings/UserSettingsPage";
 import WalletOverviewPage from "@/features/shared/Wallet/WalletOverviewPage";
 
 export const agentDashboardRoutes = [
@@ -91,5 +92,11 @@ export const agentDashboardRoutes = [
     name: 'Profile',
     path: 'agent/profile',
     element: ProfilePage,
-  }
+  },
+  {
+    id: 16,
+    name: 'Settings',
+    path: 'agent/settings',
+    element: UserSettingsPage,
+  },
 ];

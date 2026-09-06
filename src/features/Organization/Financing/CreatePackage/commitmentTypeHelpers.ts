@@ -33,16 +33,16 @@ export function isValidCommitmentType(value: number): value is CommitmentType {
  *
  * @param commitmentRequired - Whether the package requires a commitment
  * @param commitmentType - Selected CommitmentType enum value from the form
- * @returns 0 when commitment is not required; otherwise 1, 2, or 3
+ * @returns null when commitment is not required or type was not captured; otherwise 1, 2, or 3
  */
 export function resolveCommitmentTypeForApi(
   commitmentRequired: boolean,
   commitmentType: number,
-): CommitmentType | 0 {
+): CommitmentType | null {
   if (!commitmentRequired) {
-    return 0;
+    return null;
   }
-  return isValidCommitmentType(commitmentType) ? commitmentType : 0;
+  return isValidCommitmentType(commitmentType) ? commitmentType : null;
 }
 
 /**

@@ -10,6 +10,7 @@ import FarmerMembershipListPage from '@/features/Farmer/Membership/FarmerMembers
 import FarmerDashboard from '@/features/Farmer/overview';
 import FarmerWalletPage from '@/features/Farmer/Wallet/FarmerWalletPage';
 import ProfilePage from '@/features/shared/Profile/ProfilePage';
+import UserSettingsPage from '@/features/shared/Settings/UserSettingsPage';
 import WalletOverviewPage from '@/features/shared/Wallet/WalletOverviewPage';
 
 interface FarmerRoute {
@@ -85,5 +86,11 @@ export const farmerDashboardRoutes: FarmerRoute[] = [
     name: 'Profile',
     path: 'farmer/profile',
     element: ProfilePage,
-  }
+  },
+  {
+    id: 12,
+    name: 'Settings',
+    path: 'farmer/settings',
+    element: UserSettingsPage,
+  },
 ];
