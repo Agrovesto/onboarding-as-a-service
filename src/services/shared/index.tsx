@@ -704,4 +704,28 @@ export const sharedApis = {
     );
     return response.data;
   },
+
+  // Get Agent Notification Preference
+  getAgentNotificationPreference: async (env?: string, userId?: string) => {
+    const query = new URLSearchParams();
+    if (env) query.set('env', env);
+    if (userId) query.set('userId', userId);
+    const searchString = query.toString() ? `?${query.toString()}` : '';
+    const response = await API.get<ApiResponse<any>>(
+      `/api/v2/agent/notification-preference${searchString}`
+    );
+    return response.data;
+  },
+
+  // Update Agent Notification Preference
+  updateAgentNotificationPreference: async (payload: any, env?: string) => {
+    const query = new URLSearchParams();
+    if (env) query.set('env', env);
+    const searchString = query.toString() ? `?${query.toString()}` : '';
+    const response = await API.post<ApiResponse<any>>(
+      `/api/v2/agent/notification-preference${searchString}`,
+      payload
+    );
+    return response.data;
+  },
 };

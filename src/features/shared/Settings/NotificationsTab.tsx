@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import toast from 'react-hot-toast';
 
 import Switch from '@/components/common/Switch';
+import { sharedApis } from '@/services/shared';
 
 interface NotificationsTabProps {
   role?: string;
@@ -41,6 +42,11 @@ export const NotificationsTab: React.FC<NotificationsTabProps> = ({ role }) => {
   const [walletRepaymentDue, setWalletRepaymentDue] = useState(false);
   const [bulkUploadCompleted, setBulkUploadCompleted] = useState(false);
 
+  // Agent Delivery Channels
+  const [agentSms, setAgentSms] = useState(false);
+  const [agentEmail, setAgentEmail] = useState(false);
+  const [agentInApp, setAgentInApp] = useState(false);
+
   // Farmer preferences
   const [mappingStatusUpdates, setMappingStatusUpdates] = useState(false);
   const [membershipAnnouncements, setMembershipAnnouncements] = useState(false);
@@ -51,16 +57,28 @@ export const NotificationsTab: React.FC<NotificationsTabProps> = ({ role }) => {
   const [farmerEmail, setFarmerEmail] = useState(false);
   const [farmerInApp, setFarmerInApp] = useState(false);
 
-  // TODO: Fetch user notification preferences from backend on mount or role change
+  // Fetch notification preferences on mount or role change
   useEffect(() => {
     const fetchNotificationSettings = async () => {
       setIsLoading(true);
       try {
-        // TODO: Replace with actual API call (e.g., await userApis.getNotificationPreferences({ role }))
-        // TODO: Hydrate response data into state based on active role
+        if (role === 'agent') {
+          const response = await sharedApis.getAgentNotificationPreference();
+          if (response?.data) {
+            setNewFarmerAssigned(response.data.newFarmerAssigned ?? false);
+            setNewFarmCreated(response.data.newFarmCreated ?? false);
+            setWalletRepaymentDue(response.data.walletRepaymentDue ?? false);
+            setBulkUploadCompleted(response.data.bulkUploadCompleted ?? false);
+            setAgentSms(response.data.sms ?? false);
+            setAgentEmail(response.data.email ?? false);
+            setAgentInApp(response.data.inAppNotification ?? false);
+          }
+        } else {
+          // TODO: Implement GET notification preferences for organization, membership, and farmer roles when APIs become available
+        }
       } catch (error) {
-        // TODO: Handle error using getApiErrorMessage utility
         toast.error('Failed to load notification settings.');
+        console.error('Error fetching notification settings:', error);  
       } finally {
         setIsLoading(false);
       }
@@ -69,23 +87,38 @@ export const NotificationsTab: React.FC<NotificationsTabProps> = ({ role }) => {
     void fetchNotificationSettings();
   }, [role]);
 
-  // TODO: Implement save handler (either via debounced auto-save or manual save button)
+  // Handle toggle changes with optimistic UI updates and API integration
   const handleToggleChange = async (
     settingKey: string,
     newValue: boolean,
     setter: React.Dispatch<React.SetStateAction<boolean>>,
   ) => {
+    // If the active role is not implemented yet, trigger an error toast and abort state update
+    if (role !== 'agent') {
+      toast.error(`Notification preferences for ${role || 'this role'} are not available yet.`);
+      return;
+    }
+
     // Optimistic UI update
     setter(newValue);
-
     setIsSaving(true);
+
     try {
-      // TODO: Replace with actual API call (e.g., await userApis.updateNotificationPreferences({ [settingKey]: newValue }))
-      // TODO: Dispatch updated settings to global Redux state if applicable
+      const payload = {
+        newFarmerAssigned: settingKey === 'newFarmerAssigned' ? newValue : newFarmerAssigned,
+        newFarmCreated: settingKey === 'newFarmCreated' ? newValue : newFarmCreated,
+        walletRepaymentDue: settingKey === 'walletRepaymentDue' ? newValue : walletRepaymentDue,
+        bulkUploadCompleted: settingKey === 'bulkUploadCompleted' ? newValue : bulkUploadCompleted,
+        sms: settingKey === 'agentSms' ? newValue : agentSms,
+        email: settingKey === 'agentEmail' ? newValue : agentEmail,
+        inAppNotification: settingKey === 'agentInApp' ? newValue : agentInApp,
+      };
+
+      await sharedApis.updateAgentNotificationPreference(payload);
+      toast.success('Notification preference updated.');
     } catch (error) {
-      // Revert state on failure
+      // Revert state on network/API failure
       setter(!newValue);
-      // TODO: Handle API error message formatting
       toast.error(`Failed to update ${settingKey}.`);
     } finally {
       setIsSaving(false);
@@ -96,7 +129,6 @@ export const NotificationsTab: React.FC<NotificationsTabProps> = ({ role }) => {
     <div className="overflow-hidden rounded-[16px] border border-[#e4e4e6] bg-[#fefefe] shadow-[0px_1px_4px_2px_rgba(0,0,0,0.02)]">
       <div className="flex items-center justify-between border-b border-[#e8e8ec] bg-[#f8f8f8] px-6 py-3.5">
         <p className="text-[13px] font-medium leading-[1.2] text-[#989898]">Notifications</p>
-        {/* TODO: Remove status text once auto-save / API integration is active */}
         {isSaving && <span className="text-[12px] text-[#059669]">Saving changes...</span>}
       </div>
 
@@ -108,6 +140,7 @@ export const NotificationsTab: React.FC<NotificationsTabProps> = ({ role }) => {
               Choose how you want to receive updates.
             </p>
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+              {/* TODO: Integrate backend APIs for Organization & Membership when endpoint is available */}
               <NotificationCard
                 label="Push Notifications"
                 checked={pushNotifications}
@@ -136,43 +169,69 @@ export const NotificationsTab: React.FC<NotificationsTabProps> = ({ role }) => {
 
         {/* Agent Layout */}
         {role === 'agent' && (
-          <div className="flex flex-col gap-4">
-            <p className="text-[13px] leading-[1.2] text-[#686868]">
-              Choose which notifications you want to receive.
-            </p>
-            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-              <NotificationCard
-                label="New farmer assigned"
-                checked={newFarmerAssigned}
-                disabled={isLoading || isSaving}
-                onChange={(val) =>
-                  void handleToggleChange('newFarmerAssigned', val, setNewFarmerAssigned)
-                }
-              />
-              <NotificationCard
-                label="New farm created"
-                checked={newFarmCreated}
-                disabled={isLoading || isSaving}
-                onChange={(val) =>
-                  void handleToggleChange('newFarmCreated', val, setNewFarmCreated)
-                }
-              />
-              <NotificationCard
-                label="Wallet repayment due"
-                checked={walletRepaymentDue}
-                disabled={isLoading || isSaving}
-                onChange={(val) =>
-                  void handleToggleChange('walletRepaymentDue', val, setWalletRepaymentDue)
-                }
-              />
-              <NotificationCard
-                label="Bulk upload completed"
-                checked={bulkUploadCompleted}
-                disabled={isLoading || isSaving}
-                onChange={(val) =>
-                  void handleToggleChange('bulkUploadCompleted', val, setBulkUploadCompleted)
-                }
-              />
+          <div className="flex flex-col gap-6">
+            <div className="flex flex-col gap-4">
+              <p className="text-[13px] leading-[1.2] text-[#686868]">
+                Choose which notifications you want to receive.
+              </p>
+              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                <NotificationCard
+                  label="New farmer assigned"
+                  checked={newFarmerAssigned}
+                  disabled={isLoading || isSaving}
+                  onChange={(val) =>
+                    void handleToggleChange('newFarmerAssigned', val, setNewFarmerAssigned)
+                  }
+                />
+                <NotificationCard
+                  label="New farm created"
+                  checked={newFarmCreated}
+                  disabled={isLoading || isSaving}
+                  onChange={(val) =>
+                    void handleToggleChange('newFarmCreated', val, setNewFarmCreated)
+                  }
+                />
+                <NotificationCard
+                  label="Wallet repayment due"
+                  checked={walletRepaymentDue}
+                  disabled={isLoading || isSaving}
+                  onChange={(val) =>
+                    void handleToggleChange('walletRepaymentDue', val, setWalletRepaymentDue)
+                  }
+                />
+                <NotificationCard
+                  label="Bulk upload completed"
+                  checked={bulkUploadCompleted}
+                  disabled={isLoading || isSaving}
+                  onChange={(val) =>
+                    void handleToggleChange('bulkUploadCompleted', val, setBulkUploadCompleted)
+                  }
+                />
+              </div>
+            </div>
+
+            <div className="flex flex-col gap-3 pt-2">
+              <p className="text-[13px] font-medium leading-[1.2] text-[#1e1e1e]">Delivery Channels</p>
+              <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+                <NotificationCard
+                  label="SMS"
+                  checked={agentSms}
+                  disabled={isLoading || isSaving}
+                  onChange={(val) => void handleToggleChange('agentSms', val, setAgentSms)}
+                />
+                <NotificationCard
+                  label="Email"
+                  checked={agentEmail}
+                  disabled={isLoading || isSaving}
+                  onChange={(val) => void handleToggleChange('agentEmail', val, setAgentEmail)}
+                />
+                <NotificationCard
+                  label="In-App Notifications"
+                  checked={agentInApp}
+                  disabled={isLoading || isSaving}
+                  onChange={(val) => void handleToggleChange('agentInApp', val, setAgentInApp)}
+                />
+              </div>
             </div>
           </div>
         )}
@@ -185,6 +244,7 @@ export const NotificationsTab: React.FC<NotificationsTabProps> = ({ role }) => {
                 Choose how and when you receive updates.
               </p>
               <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                {/* TODO: Integrate backend APIs for Farmer role when endpoints are available */}
                 <NotificationCard
                   label="Mapping status updates"
                   checked={mappingStatusUpdates}

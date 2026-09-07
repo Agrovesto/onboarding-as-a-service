@@ -230,10 +230,6 @@ const LinkedMembershipsCard = ({ memberships }: { memberships: LinkedMembership[
                             <p className="text-[#1e1e1e] font-medium text-[14px]">{membership.statusLabel}</p>
                         </div>
                     </div>
-                    <button type="button" onClick={() => handleRemoveMembership(membership.id)} className='text-[#FF383C] flex gap-2 items-center text-sm'>
-                        <Trash2 color='#FF383C' width={16} height={16}/>
-                        Remove
-                    </button>
                 </div>
             ))}
         </div>

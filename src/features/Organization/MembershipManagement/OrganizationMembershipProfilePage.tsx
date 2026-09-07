@@ -141,7 +141,7 @@ const OrganizationMembershipProfilePage = () => {
               <User className="h-7 w-7 text-[#71717a]" />
             </div>
             <div>
-              <span className="text-[13px] text-[#71717a]">MEM-{membership.id}</span>
+              <span className="text-[13px] text-[#71717a]">{membership.userId}</span>
               <h1 className="text-[20px] font-semibold text-[#18181b]">{membership.name}</h1>
 
               <div className="mt-4 flex flex-wrap items-center gap-8">
