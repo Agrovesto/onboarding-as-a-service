@@ -3,7 +3,10 @@ import toast from 'react-hot-toast';
 import { useSelector } from 'react-redux';
 import { useSearchParams } from 'react-router-dom';
 
+import FarmInfoTab from './FarmInfoTab';
+import MembershipInfoTab from './MembershipInfoTab';
 import NotificationsTab from './NotificationsTab';
+import PaymentTab from './PaymentTab';
 import ProfileTab from './ProfileTab';
 
 import { Eye_Off_Icon, Eye_Open_Icon, Password_Icon } from '@/assets/images';
@@ -288,6 +291,15 @@ const UserSettingsPage = () => {
               case 'personal_info':
                 return <ProfileTab role="membership" />;
 
+              case 'membership_info':
+                return <MembershipInfoTab />;
+
+              case 'farm_info':
+                return <FarmInfoTab />;
+
+              case 'payment':
+                return <PaymentTab />;
+
               case 'notifications':
                 return <NotificationsTab role={activeRole?.toLowerCase() ?? 'farmer'} />;
 
@@ -400,10 +412,6 @@ const UserSettingsPage = () => {
                     </div>
                   </div>
                 );
-
-              case 'membership_info':
-              case 'farm_info':
-              case 'payment':
               default:
                 return (
                   <div className="rounded-[16px] border border-[#e4e4e6] bg-[#fefefe] p-6 text-[13px] text-[#686868]">
