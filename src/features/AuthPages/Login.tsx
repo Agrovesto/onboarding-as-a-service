@@ -407,10 +407,10 @@ const Login = () => {
           )}
           <div className="flex justify-end">
             <Link
-              to="/forgot-password"
+              to={selectedTab === "phone" ? "/forgot-password?t=pin" : "/forgot-password"}
               className="text-[16px] leading-[21.12px] font-regular text-[#059669]"
             >
-              Forgot Password?
+              Forgot {selectedTab === "phone" ? "PIN" : "Password"}?
             </Link>
           </div>
           <motion.button
