@@ -21,6 +21,7 @@ import OrganizationWarehouseManagement from "@/features/Organization/WarehouseMa
 import WarehouseProductDetailPage from "@/features/Organization/WarehouseManagement/productDetail/WarehouseProductDetailPage";
 import AllSubWarehousesPage from "@/features/Organization/WarehouseManagement/subWarehousesList/AllSubWarehousesPage";
 import ProfilePage from "@/features/shared/Profile/ProfilePage";
+import UserSettingsPage from "@/features/shared/Settings/UserSettingsPage";
 import WalletOverviewPage from "@/features/shared/Wallet/WalletOverviewPage";
 
 
@@ -162,7 +163,7 @@ export const organizationDashboardRoutes = [
     id: 18,
     name: 'Settings',
     path: 'organization/settings',
-    element: OrganizationSettings,
+    element: UserSettingsPage,
   },
   {
     id: 19,

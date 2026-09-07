@@ -3,28 +3,40 @@ import toast from 'react-hot-toast';
 import { useSelector } from 'react-redux';
 import { useSearchParams } from 'react-router-dom';
 
+import NotificationsTab from './NotificationsTab';
+
 import { Eye_Off_Icon, Eye_Open_Icon, Password_Icon } from '@/assets/images';
 import CredentialUpdatedModal, {
   type CredentialUpdatedVariant,
 } from '@/features/shared/Settings/CredentialUpdatedModal';
 import { useAppDispatch } from '@/hooks';
 import { authApis } from '@/services/auth/authApis';
-import { patchUser } from '@/states/slices/authReducer';
+import { patchUser, selectActiveRole } from '@/states/slices/authReducer';
 import { selectBusinessCode } from '@/states/slices/businessReducer';
 import { getApiErrorMessage } from '@/utils/getApiErrorMessage';
 
-type SettingsTabId = 'profile' | 'notifications' | 'security' | 'payment';
+
+type SettingsTabId =
+  | 'profile'
+  | 'personal_info'
+  | 'membership_info'
+  | 'farm_info'
+  | 'notifications'
+  | 'security'
+  | 'payment';
+
 type SecurityMode = 'pin' | 'password';
 
-const SETTINGS_TABS: ReadonlyArray<{ id: SettingsTabId; label: string }> = [
-  { id: 'profile', label: 'Profile' },
-  { id: 'notifications', label: 'Notifications' },
-  { id: 'security', label: 'Security' },
-  { id: 'payment', label: 'Payment Settings' },
-];
+interface TabOption {
+  id: SettingsTabId;
+  label: string;
+}
 
 const PLACEHOLDER_COPY: Record<Exclude<SettingsTabId, 'security'>, string> = {
   profile: 'Profile settings are coming soon.',
+  personal_info: 'Personal information settings are coming soon.',
+  membership_info: 'Membership information settings are coming soon.',
+  farm_info: 'Farm information preferences are coming soon.',
   notifications: 'Notification settings are coming soon.',
   payment: 'Payment settings are coming soon.',
 };
@@ -98,20 +110,49 @@ const SecretField = ({
 const UserSettingsPage = () => {
   const dispatch = useAppDispatch();
   const businessCode = useSelector(selectBusinessCode);
+  const activeRole = useSelector(selectActiveRole);
   const [searchParams, setSearchParams] = useSearchParams();
 
-  const tabFromQuery = searchParams.get('tab');
+  const settingsTabs = useMemo<ReadonlyArray<TabOption>>(() => {
+    switch (activeRole) {
+      case 'Organization':
+        return [
+          { id: 'notifications', label: 'Notification Preferences' },
+          { id: 'security', label: 'Security' },
+        ];
+      case 'Membership':
+        return [
+          { id: 'personal_info', label: 'Personal Information' },
+          { id: 'membership_info', label: 'Membership Information' },
+          { id: 'notifications', label: 'Notification Preferences' },
+          { id: 'security', label: 'Security' },
+        ];
+      case 'Farmer':
+        return [
+          { id: 'profile', label: 'Profile' },
+          { id: 'farm_info', label: 'Farm Information Preferences' },
+          { id: 'notifications', label: 'Notifications' },
+          { id: 'security', label: 'Security' },
+          { id: 'payment', label: 'Payment Settings' },
+        ];
+      case 'Agent':
+      default:
+        return [
+          { id: 'profile', label: 'Profile' },
+          { id: 'security', label: 'Security' },
+          { id: 'notifications', label: 'Notifications' },
+        ];
+    }
+  }, [activeRole]);
+
+  const tabFromQuery = searchParams.get('tab') as SettingsTabId | null;
   const activeTab: SettingsTabId = useMemo(() => {
-    if (
-      tabFromQuery === 'profile' ||
-      tabFromQuery === 'notifications' ||
-      tabFromQuery === 'security' ||
-      tabFromQuery === 'payment'
-    ) {
+    const isValidTab = settingsTabs.some((tab) => tab.id === tabFromQuery);
+    if (isValidTab && tabFromQuery) {
       return tabFromQuery;
     }
-    return 'security';
-  }, [tabFromQuery]);
+    return settingsTabs[0]?.id ?? 'security';
+  }, [tabFromQuery, settingsTabs]);
 
   const [securityMode, setSecurityMode] = useState<SecurityMode>('pin');
   const [currentValue, setCurrentValue] = useState('');
@@ -131,7 +172,7 @@ const UserSettingsPage = () => {
   }, [securityMode, resetForm]);
 
   const handleTabChange = (tab: SettingsTabId): void => {
-    setSearchParams(tab === 'security' ? { tab: 'security' } : { tab });
+    setSearchParams({ tab });
   };
 
   const handleSubmit = async (): Promise<void> => {
@@ -222,7 +263,7 @@ const UserSettingsPage = () => {
         </div>
 
         <div className="flex gap-0 overflow-x-auto border-b border-[#e4e4e6] px-2">
-          {SETTINGS_TABS.map((tab) => {
+          {settingsTabs.map((tab) => {
             const isActive = activeTab === tab.id;
             return (
               <button
@@ -242,118 +283,134 @@ const UserSettingsPage = () => {
         </div>
 
         <div className="p-4">
-          {activeTab !== 'security' ? (
-            <div className="rounded-[16px] border border-[#e4e4e6] bg-[#fefefe] p-6 text-[13px] text-[#686868]">
-              {PLACEHOLDER_COPY[activeTab]}
-            </div>
-          ) : (
-            <div className="overflow-hidden rounded-[16px] border border-[#e4e4e6] bg-[#fefefe] shadow-[0px_1px_4px_2px_rgba(0,0,0,0.02)]">
-              <div className="border-b border-[#e8e8ec] bg-[#f8f8f8] px-6 py-3.5">
-                <p className="text-[13px] font-medium leading-[1.2] text-[#989898]">Security</p>
-              </div>
+          {(() => {
+            switch (activeTab) {
+              case 'notifications':
+                return <NotificationsTab role={activeRole?.toLowerCase() ?? 'farmer'} />;
 
-              <div className="flex flex-col gap-4 px-4 pt-4">
-                <p className="text-[13px] leading-[1.2] text-[#686868]">
-                  Protect your account and personal information
-                </p>
+              case 'security':
+                return (
+                  <div className="overflow-hidden rounded-[16px] border border-[#e4e4e6] bg-[#fefefe] shadow-[0px_1px_4px_2px_rgba(0,0,0,0.02)]">
+                    <div className="border-b border-[#e8e8ec] bg-[#f8f8f8] px-6 py-3.5">
+                      <p className="text-[13px] font-medium leading-[1.2] text-[#989898]">Security</p>
+                    </div>
 
-                <div className="flex gap-2 rounded-[12px] border border-[#e9e9e9] bg-[#f7f7f7] p-1">
-                  <button
-                    type="button"
-                    onClick={() => setSecurityMode('pin')}
-                    className={`flex flex-1 items-center justify-center rounded-[10px] p-2 text-[13px] ${
-                      securityMode === 'pin'
-                        ? 'border border-[#ececf0] bg-white text-[#1e1e1e]'
-                        : 'text-[#686868]'
-                    }`}
-                  >
-                    Phone number
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setSecurityMode('password')}
-                    className={`flex flex-1 items-center justify-center rounded-[10px] p-2 text-[13px] ${
-                      securityMode === 'password'
-                        ? 'border border-[#ececf0] bg-white text-[#1e1e1e]'
-                        : 'text-[#686868]'
-                    }`}
-                  >
-                    Email address
-                  </button>
-                </div>
+                    <div className="flex flex-col gap-4 px-4 pt-4">
+                      <p className="text-[13px] leading-[1.2] text-[#686868]">
+                        Protect your account and personal information
+                      </p>
 
-                {securityMode === 'pin' ? (
-                  <>
-                    <SecretField
-                      id="current-pin"
-                      label="Current PIN"
-                      placeholder="Enter PIN"
-                      value={currentValue}
-                      onChange={setCurrentValue}
-                      inputMode="numeric"
-                      autoComplete="current-password"
-                    />
-                    <SecretField
-                      id="new-pin"
-                      label="New PIN"
-                      placeholder="Enter PIN"
-                      value={newValue}
-                      onChange={setNewValue}
-                      inputMode="numeric"
-                      autoComplete="new-password"
-                    />
-                    <SecretField
-                      id="confirm-pin"
-                      label="Confirm new PIN"
-                      placeholder="Enter PIN"
-                      value={confirmValue}
-                      onChange={setConfirmValue}
-                      inputMode="numeric"
-                      autoComplete="new-password"
-                    />
-                  </>
-                ) : (
-                  <>
-                    <SecretField
-                      id="current-password"
-                      label="Current password"
-                      placeholder="Enter password"
-                      value={currentValue}
-                      onChange={setCurrentValue}
-                      autoComplete="current-password"
-                    />
-                    <SecretField
-                      id="new-password"
-                      label="New password"
-                      placeholder="Enter password"
-                      value={newValue}
-                      onChange={setNewValue}
-                      autoComplete="new-password"
-                    />
-                    <SecretField
-                      id="confirm-password"
-                      label="Confirm new password"
-                      placeholder="Enter password"
-                      value={confirmValue}
-                      onChange={setConfirmValue}
-                      autoComplete="new-password"
-                    />
-                  </>
-                )}
-              </div>
+                      <div className="flex gap-2 rounded-[12px] border border-[#e9e9e9] bg-[#f7f7f7] p-1">
+                        <button
+                          type="button"
+                          onClick={() => setSecurityMode('pin')}
+                          className={`flex flex-1 items-center justify-center rounded-[10px] p-2 text-[13px] ${
+                            securityMode === 'pin'
+                              ? 'border border-[#ececf0] bg-white text-[#1e1e1e]'
+                              : 'text-[#686868]'
+                          }`}
+                        >
+                          Phone number
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setSecurityMode('password')}
+                          className={`flex flex-1 items-center justify-center rounded-[10px] p-2 text-[13px] ${
+                            securityMode === 'password'
+                              ? 'border border-[#ececf0] bg-white text-[#1e1e1e]'
+                              : 'text-[#686868]'
+                          }`}
+                        >
+                          Email address
+                        </button>
+                      </div>
 
-              <div className="flex items-center px-6 pb-6 pt-2">
-                <button
-                  type="button"
-                  onClick={() => void handleSubmit()}
-                  disabled={isSubmitting}
-                  className="rounded-[16px] bg-white px-4 py-2.5 text-[14px] font-medium text-[#686868] shadow-[0px_1px_2px_0px_rgba(229,229,229,0.58),0px_0px_0px_1px_#e5e5e5] hover:bg-[#f8f8f8] disabled:cursor-not-allowed disabled:opacity-50"
-                >
-                  {securitySubmitLabel}
-                </button>
-              </div>
-            </div>
-          )}
+                      {securityMode === 'pin' ? (
+                        <>
+                          <SecretField
+                            id="current-pin"
+                            label="Current PIN"
+                            placeholder="Enter PIN"
+                            value={currentValue}
+                            onChange={setCurrentValue}
+                            inputMode="numeric"
+                            autoComplete="current-password"
+                          />
+                          <SecretField
+                            id="new-pin"
+                            label="New PIN"
+                            placeholder="Enter PIN"
+                            value={newValue}
+                            onChange={setNewValue}
+                            inputMode="numeric"
+                            autoComplete="new-password"
+                          />
+                          <SecretField
+                            id="confirm-pin"
+                            label="Confirm new PIN"
+                            placeholder="Enter PIN"
+                            value={confirmValue}
+                            onChange={setConfirmValue}
+                            inputMode="numeric"
+                            autoComplete="new-password"
+                          />
+                        </>
+                      ) : (
+                        <>
+                          <SecretField
+                            id="current-password"
+                            label="Current password"
+                            placeholder="Enter password"
+                            value={currentValue}
+                            onChange={setCurrentValue}
+                            autoComplete="current-password"
+                          />
+                          <SecretField
+                            id="new-password"
+                            label="New password"
+                            placeholder="Enter password"
+                            value={newValue}
+                            onChange={setNewValue}
+                            autoComplete="new-password"
+                          />
+                          <SecretField
+                            id="confirm-password"
+                            label="Confirm new password"
+                            placeholder="Enter password"
+                            value={confirmValue}
+                            onChange={setConfirmValue}
+                            autoComplete="new-password"
+                          />
+                        </>
+                      )}
+                    </div>
+
+                    <div className="flex items-center px-6 pb-6 pt-2">
+                      <button
+                        type="button"
+                        onClick={() => void handleSubmit()}
+                        disabled={isSubmitting}
+                        className="rounded-[16px] bg-white px-4 py-2.5 text-[14px] font-medium text-[#686868] shadow-[0px_1px_2px_0px_rgba(229,229,229,0.58),0px_0px_0px_1px_#e5e5e5] hover:bg-[#f8f8f8] disabled:cursor-not-allowed disabled:opacity-50"
+                      >
+                        {securitySubmitLabel}
+                      </button>
+                    </div>
+                  </div>
+                );
+
+              case 'profile':
+              case 'personal_info':
+              case 'membership_info':
+              case 'farm_info':
+              case 'payment':
+              default:
+                return (
+                  <div className="rounded-[16px] border border-[#e4e4e6] bg-[#fefefe] p-6 text-[13px] text-[#686868]">
+                    {PLACEHOLDER_COPY[activeTab] ?? 'Settings coming soon.'}
+                  </div>
+                );
+            }
+          })()}
         </div>
       </div>
 
