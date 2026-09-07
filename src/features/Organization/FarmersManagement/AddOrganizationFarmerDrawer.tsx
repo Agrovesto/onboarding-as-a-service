@@ -729,8 +729,20 @@ const AddOrganizationFarmerDrawer = ({
             <input
               type="text"
               inputMode="numeric"
+              maxLength={2}
               value={yearsInAgric}
-              onChange={(e) => setYearsInAgric(e.target.value.replace(/\D/g, ''))}
+              onChange={(e) => {
+                const rawValue = e.target.value.replace(/\D/g, '');
+                if (rawValue === '') {
+                  setYearsInAgric('');
+                  return;
+                }
+                const numericValue = Number(rawValue);
+                // Cap maximum allowed years at 80
+                if (numericValue <= 80) {
+                  setYearsInAgric(rawValue);
+                }
+              }}
               className="w-full rounded-[12px] border border-[#E4E4E6] px-3 py-2.5 text-[14px] outline-none focus:border-transparent focus:ring-2 focus:ring-[#059669]"
               placeholder="e.g. 5"
             />
