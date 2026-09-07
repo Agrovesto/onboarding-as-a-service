@@ -4,6 +4,7 @@ import { useSelector } from 'react-redux';
 import { useSearchParams } from 'react-router-dom';
 
 import NotificationsTab from './NotificationsTab';
+import ProfileTab from './ProfileTab';
 
 import { Eye_Off_Icon, Eye_Open_Icon, Password_Icon } from '@/assets/images';
 import CredentialUpdatedModal, {
@@ -14,7 +15,6 @@ import { authApis } from '@/services/auth/authApis';
 import { patchUser, selectActiveRole } from '@/states/slices/authReducer';
 import { selectBusinessCode } from '@/states/slices/businessReducer';
 import { getApiErrorMessage } from '@/utils/getApiErrorMessage';
-
 
 type SettingsTabId =
   | 'profile'
@@ -32,12 +32,9 @@ interface TabOption {
   label: string;
 }
 
-const PLACEHOLDER_COPY: Record<Exclude<SettingsTabId, 'security'>, string> = {
-  profile: 'Profile settings are coming soon.',
-  personal_info: 'Personal information settings are coming soon.',
+const PLACEHOLDER_COPY: Record<Exclude<SettingsTabId, 'security' | 'profile' | 'personal_info' | 'notifications'>, string> = {
   membership_info: 'Membership information settings are coming soon.',
   farm_info: 'Farm information preferences are coming soon.',
-  notifications: 'Notification settings are coming soon.',
   payment: 'Payment settings are coming soon.',
 };
 
@@ -258,10 +255,6 @@ const UserSettingsPage = () => {
   return (
     <div className="w-full p-4">
       <div className="overflow-hidden rounded-[16px] border border-[#e4e4e6] bg-white">
-        <div className="border-b border-[#e4e4e6] px-4 py-2.5">
-          <h1 className="text-[16px] font-semibold leading-[1.2] text-[#1e1e1e]">Settings</h1>
-        </div>
-
         <div className="flex gap-0 overflow-x-auto border-b border-[#e4e4e6] px-2">
           {settingsTabs.map((tab) => {
             const isActive = activeTab === tab.id;
@@ -285,6 +278,16 @@ const UserSettingsPage = () => {
         <div className="p-4">
           {(() => {
             switch (activeTab) {
+              case 'profile':
+                return (
+                  <ProfileTab
+                    role={activeRole?.toLowerCase() === 'agent' ? 'agent' : 'farmer'}
+                  />
+                );
+
+              case 'personal_info':
+                return <ProfileTab role="membership" />;
+
               case 'notifications':
                 return <NotificationsTab role={activeRole?.toLowerCase() ?? 'farmer'} />;
 
@@ -398,8 +401,6 @@ const UserSettingsPage = () => {
                   </div>
                 );
 
-              case 'profile':
-              case 'personal_info':
               case 'membership_info':
               case 'farm_info':
               case 'payment':

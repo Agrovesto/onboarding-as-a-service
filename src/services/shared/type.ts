@@ -1092,7 +1092,7 @@ export interface UpdateProfileParams {
  * round-trip every value the endpoint accepts.
  */
 export interface UpdateProfilePayload {
-  subAccountId: number;
+  subAccountId?: number;
   userId: string;
   subAccountType: SubAccountType | number;
 

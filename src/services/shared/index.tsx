@@ -138,8 +138,8 @@ export const sharedApis = {
   },
 
   updateProfile :async (
-      params: UpdateProfileParams, 
-      payload: UpdateProfilePayload
+    params: UpdateProfileParams, 
+    payload: UpdateProfilePayload
   ) => {
     // 1. Resolve role segment from the incoming parameter
     const roleSegment = params.userType.toLowerCase();
@@ -151,8 +151,8 @@ export const sharedApis = {
 
     // 3. Construct dynamic route based on caller's userType
     const response = await API.post<ApiResponse<boolean>>(
-        `/api/v2/${roleSegment}/update-profile?${searchParams.toString()}`,
-        payload
+      `/api/v2/${roleSegment}/update-profile?${searchParams.toString()}`,
+      payload
     );
 
     return response.data;
