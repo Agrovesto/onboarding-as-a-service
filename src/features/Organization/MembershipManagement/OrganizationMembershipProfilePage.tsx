@@ -98,6 +98,7 @@ const OrganizationMembershipProfilePage = () => {
     if (activeTab === 'agents') {
       return <OrganizationMembershipAgentsTab businessCode={businessCode} membership={membership} />;
     }
+    // TODO: Implement the financing breakdown tab when the API is ready
     return <OrganizationMembershipFinancingBreakdownTab packages={[]} />;
   }, [activeTab, membership, overview, businessCode]);
 

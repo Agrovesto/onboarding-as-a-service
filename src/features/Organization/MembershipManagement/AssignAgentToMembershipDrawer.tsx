@@ -1,13 +1,12 @@
 /* eslint-disable jsx-a11y/no-static-element-interactions */
 /* eslint-disable jsx-a11y/click-events-have-key-events */
-import { ChevronDown, Loader2, Search, X } from 'lucide-react';
+import { Check, ChevronDown, Loader2, Search, X } from 'lucide-react';
 import { useCallback, useEffect, useState } from 'react';
 import toast from 'react-hot-toast';
 
 import Drawer from '@/components/ui/Drawer';
 import { getAgents } from '@/services/organization';
 import type { GetAgentsResponse } from '@/services/organization/type';
-
 
 interface SelectedAgent {
     agentId: number;
@@ -56,7 +55,7 @@ const AssignAgentToMembershipDrawer = ({
             try {
                 const response = await getAgents({ businessCode, pageSize: 100 });
                 if (response.succeeded && Array.isArray(response.data)) {
-                setAgentsList(response.data);
+                    setAgentsList(response.data);
                 }
             } catch (error) {
                 console.error('Failed to load agents:', error);
@@ -69,13 +68,14 @@ const AssignAgentToMembershipDrawer = ({
         void fetchAgents();
     }, [isOpen, businessCode]);
 
-    const handleSelectAgent = (agent: GetAgentsResponse['data'][number]) => {
-        if (!selectedAgents.some((a) => a.agentId === agent.agentId)) {
-            setSelectedAgents((prev) => [
-                ...prev,
-                { agentId: agent.agentId, name: agent.name },
-            ]);
-        }
+    const handleToggleAgent = (agent: GetAgentsResponse['data'][number]) => {
+        setSelectedAgents((prev) => {
+            const exists = prev.some((a) => a.agentId === agent.agentId);
+            if (exists) {
+                return prev.filter((a) => a.agentId !== agent.agentId);
+            }
+            return [...prev, { agentId: agent.agentId, name: agent.name }];
+        });
     };
 
     const handleRemoveAgent = (agentId: number) => {
@@ -94,14 +94,6 @@ const AssignAgentToMembershipDrawer = ({
 
         setIsSubmitting(true);
         try {
-            // TODO: Replace with the actual API integration when backend endpoint is ready
-            // Example payload structure:
-            // await assignAgentsToMembershipApi({
-            //   businessCode,
-            //   membershipId,
-            //   agentIds: selectedAgents.map((a) => a.agentId),
-            // });
-
             console.log('TODO: Submit Assign Agents Payload', {
                 businessCode,
                 membershipId,
@@ -119,6 +111,60 @@ const AssignAgentToMembershipDrawer = ({
         }
     };
 
+    // Helper to render dropdown list without nested ternaries
+    const renderDropdownContent = () => {
+        if (isLoadingAgents) {
+            return (
+                <div className="flex items-center justify-center p-6">
+                    <Loader2 className="h-5 w-5 animate-spin text-[#059669]" />
+                </div>
+            );
+        }
+
+        if (filteredAgents.length === 0) {
+            return (
+                <p className="p-4 text-center text-[13px] text-[#686868]">
+                    No agents found
+                </p>
+            );
+        }
+
+        return (
+            <div className="py-1">
+                {filteredAgents.map((agent) => {
+                    const isSelected = selectedAgents.some(
+                        (a) => a.agentId === agent.agentId,
+                    );
+                    return (
+                        <div
+                            key={agent.agentId}
+                            onClick={() => handleToggleAgent(agent)}
+                            className="flex cursor-pointer items-center gap-3.5 px-4 py-2.5 hover:bg-[#F9FAFB] transition-colors"
+                        >
+                            <div
+                                className={`flex h-5 w-5 shrink-0 items-center justify-center rounded-[6px] border transition-colors ${
+                                    isSelected
+                                        ? 'border-[#059669] bg-[#059669]'
+                                        : 'border-[#D0D5DD] bg-white'
+                                }`}
+                            >
+                                {isSelected && <Check className="h-3.5 w-3.5 text-white" strokeWidth={3} />}
+                            </div>
+
+                            <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[#059669] text-[13px] font-semibold text-white">
+                                {agent.name.charAt(0).toUpperCase()}
+                            </div>
+
+                            <span className="text-[15px] font-medium text-[#101828]">
+                                {agent.name}
+                            </span>
+                        </div>
+                    );
+                })}
+            </div>
+        );
+    };
+
     return (
         <Drawer isOpen={isOpen} onClose={onClose}>
             <div className="flex h-full flex-col px-6 pb-8">
@@ -126,17 +172,17 @@ const AssignAgentToMembershipDrawer = ({
                 <div className="mb-6 flex flex-col items-center gap-2 text-center">
                     <div className="flex h-12 w-12 items-center justify-center rounded-full bg-[#E6F4ED] text-[#059669]">
                         <svg
-                        className="h-6 w-6"
-                        fill="none"
-                        stroke="currentColor"
-                        viewBox="0 0 24 24"
+                            className="h-6 w-6"
+                            fill="none"
+                            stroke="currentColor"
+                            viewBox="0 0 24 24"
                         >
-                        <path
-                            strokeLinecap="round"
-                            strokeLinejoin="round"
-                            strokeWidth={1.8}
-                            d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z"
-                        />
+                            <path
+                                strokeLinecap="round"
+                                strokeLinejoin="round"
+                                strokeWidth={1.8}
+                                d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z"
+                            />
                         </svg>
                     </div>
                     <h2 className="text-[20px] font-semibold text-[#1e1e1e]">
@@ -154,61 +200,33 @@ const AssignAgentToMembershipDrawer = ({
                             Agents
                         </label>
                         <div
-                        className="flex w-full cursor-pointer items-center justify-between rounded-[12px] border border-[#E4E4E6] px-3 py-2.5 text-[14px]"
-                        onClick={() => setIsDropdownOpen((prev) => !prev)}
+                            className="flex w-full cursor-pointer items-center justify-between rounded-[12px] border border-[#E4E4E6] px-3 py-2.5 text-[14px]"
+                            onClick={() => setIsDropdownOpen((prev) => !prev)}
                         >
-                        <span className="text-[#989898]">Select</span>
-                        <ChevronDown className="h-4 w-4 text-[#686868]" />
+                            <span className="text-[#989898]">{selectedAgents.length > 0 ? `${selectedAgents.length} selected` : 'Select'}</span>
+                            <ChevronDown className="h-4 w-4 text-[#686868]" />
                         </div>
 
                         {/* Dropdown Menu */}
                         {isDropdownOpen && (
-                        <div className="absolute z-20 mt-2 w-full rounded-[12px] border border-[#E4E4E6] bg-white p-2 shadow-lg">
-                            <div className="mb-2 flex items-center gap-2 rounded-[8px] border border-[#E4E4E6] px-2.5 py-1.5">
-                                <Search className="h-4 w-4 shrink-0 text-[#686868]" />
-                                <input
-                                    type="text"
-                                    placeholder="Search..."
-                                    value={searchTerm}
-                                    onChange={(e) => setSearchTerm(e.target.value)}
-                                    className="w-full bg-transparent text-[13px] outline-none"
-                                />
-                            </div>
-
-                            <div className="max-h-48 overflow-y-auto">
-                                {isLoadingAgents ? (
-                                    <div className="flex items-center justify-center p-4">
-                                    <Loader2 className="h-5 w-5 animate-spin text-[#059669]" />
+                            <div className="absolute z-20 mt-2 w-full overflow-hidden rounded-[16px] border border-[#EAECF0] bg-white shadow-xl">
+                                <div className="p-3 pb-2 border-b border-[#F2F4F7]">
+                                    <div className="flex items-center gap-2.5 rounded-[12px] border border-[#D0D5DD] px-3.5 py-2.5">
+                                        <Search className="h-4 w-4 shrink-0 text-[#667085]" />
+                                        <input
+                                            type="text"
+                                            placeholder="Search"
+                                            value={searchTerm}
+                                            onChange={(e) => setSearchTerm(e.target.value)}
+                                            className="w-full bg-transparent text-[14px] text-[#101828] placeholder-[#667085] outline-none"
+                                        />
                                     </div>
-                                ) : filteredAgents.length === 0 ? (
-                                    <p className="p-3 text-center text-[13px] text-[#686868]">
-                                    No agents found
-                                    </p>
-                                ) : (
-                                    filteredAgents.map((agent) => {
-                                    const isSelected = selectedAgents.some(
-                                        (a) => a.agentId === agent.agentId,
-                                    );
-                                    return (
-                                        <div
-                                        key={agent.agentId}
-                                        onClick={() => handleSelectAgent(agent)}
-                                        className={`flex cursor-pointer items-center gap-3 rounded-[8px] px-3 py-2 hover:bg-[#F7F7F7] ${
-                                            isSelected ? 'bg-[#F1F1F3]' : ''
-                                        }`}
-                                        >
-                                        <div className="flex h-6 w-6 items-center justify-center rounded-full bg-[#059669] text-[11px] font-semibold text-white">
-                                            {agent.name.charAt(0).toUpperCase()}
-                                        </div>
-                                        <span className="text-[14px] text-[#1E1E1E]">
-                                            {agent.name}
-                                        </span>
-                                        </div>
-                                    );
-                                    })
-                                )}
+                                </div>
+
+                                <div className="max-h-56 overflow-y-auto">
+                                    {renderDropdownContent()}
+                                </div>
                             </div>
-                        </div>
                         )}
                     </div>
 
@@ -231,9 +249,9 @@ const AssignAgentToMembershipDrawer = ({
                                             {agent.name}
                                         </span>
                                         <button
-                                        type="button"
-                                        onClick={() => handleRemoveAgent(agent.agentId)}
-                                        className="ml-1 text-[#686868] hover:text-[#1E1E1E]"
+                                            type="button"
+                                            onClick={() => handleRemoveAgent(agent.agentId)}
+                                            className="ml-1 text-[#686868] hover:text-[#1E1E1E]"
                                         >
                                             <X className="h-3.5 w-3.5" />
                                         </button>
