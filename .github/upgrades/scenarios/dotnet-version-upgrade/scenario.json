@@ -1,0 +1,16 @@
+{
+  "scenarioId": "dotnet-version-upgrade",
+  "operationId": "674961dc-94c5-4d73-815a-bc93842f2e2e",
+  "description": "Upgrade .NET projects to newer .NET versions",
+  "startTime": "2026-09-16T15:48:16.8919953Z",
+  "lastUpdateTime": "2026-09-16T16:11:44.8619153Z",
+  "properties": {
+    "UpgradeTargetFramework": "net10.0",
+    "taskStates": {
+      "01-verify-targets-and-packages": "Completed",
+      "02-update-packages": "Completed",
+      "03-build-and-fix": "InProgress"
+    }
+  },
+  "folderPath": ""
+}
