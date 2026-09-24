@@ -11,12 +11,10 @@ using Microsoft.AspNetCore.Http.Features;
 using Microsoft.AspNetCore.HttpOverrides;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
-using Microsoft.Extensions.Diagnostics.HealthChecks;
 using Microsoft.IdentityModel.JsonWebTokens;
 using Microsoft.IdentityModel.Tokens;
 using Microsoft.OpenApi;
 using NomaOS.Onboarding.API.Extensions;
-using NomaOS.Onboarding.API.HealthChecks;
 using NomaOS.Onboarding.Core.Models.Common;
 using NomaOS.Onboarding.Infrastructure;
 using NomaOS.Onboarding.Infrastructure.DB;
@@ -25,6 +23,7 @@ using NomaOS.Onboarding.Infrastructure.ExternalServices.BGService;
 using NomaOS.Onboarding.Infrastructure.Utilities;
 using QuestPDF.Infrastructure;
 using Serilog;
+using Serilog.Formatting.Json;
 using System.Security.Claims;
 using System.Text;
 using VaultSharp.Extensions.Configuration;
@@ -32,10 +31,21 @@ using VaultSharp.V1.AuthMethods.AppRole;
 
 var builder = WebApplication.CreateBuilder(args);
 
+// Strip default providers first, then attach JSON console + Serilog.
+// ClearProviders MUST run before UseSerilog so Serilog is not removed.
+builder.Logging.ClearProviders();
+builder.Logging.AddJsonConsole(options =>
+{
+    options.IncludeScopes = true;
+    options.TimestampFormat = "yyyy-MM-ddTHH:mm:ssZ";
+});
 
+// Serilog: structured JSON on stdout (containers) + optional file + CloudWatch.
+// JsonFormatter → one JSON object per line for Alloy / Fluent Bit / awslogs.
 var logConfig = new LoggerConfiguration()
     .MinimumLevel.Information()
-    .WriteTo.Console();
+    .Enrich.FromLogContext()
+    .WriteTo.Console(new JsonFormatter(renderMessage: true));
 var logFilePath = Environment.GetEnvironmentVariable("LOG_FILE_PATH");
 if (!string.IsNullOrEmpty(logFilePath))
 {
@@ -49,9 +59,8 @@ Log.Logger = logConfig
     })
     .CreateLogger();
 
-builder.Host.UseSerilog();
-
-
+// writeToProviders: true keeps AddJsonConsole / OTel ILogger providers in the pipeline
+builder.Host.UseSerilog(writeToProviders: true);
 
 //var vaultUrl = "https://dev-vault.agrovesto.com"; //local
 
@@ -211,36 +220,11 @@ builder.Services.AddControllers().AddJsonOptions(opts =>
 });
 
 builder.Services.AddHttpClient();
-builder.Services.AddHealthChecks()
-    .AddDbContextCheck<DataContext>("Database", tags: new[] { "database", "critical" })
-    .AddSqlServer(
-        connectionString: builder.Configuration.GetConnectionString("DefaultConnection"),
-        name: "SQL Server Database",
-        healthQuery: "SELECT 1",
-        timeout: TimeSpan.FromSeconds(5),
-        tags: new[] { "database", "critical" })
 
-    .AddCheck<IdentityPassHealthCheck>("IdentityPass API", tags: new[] { "external" })
-    .AddCheck<TermiiSmsHealthCheck>("Termii SMS API", tags: new[] { "external" })
-    .AddCheck<CountryStateCityApiHealthCheck>("Country State City API", tags: new[] { "external" })
-    .AddCheck<SendGridHealthCheck>("SendGrid API", tags: new[] { "external" })
-    .AddS3(options =>
-    {
+// Liveness / Readiness / Status — see Extensions/HealthCheckExtensions.cs
+// Tags: "live" (self only), "ready" (SQL + Redis + Vault), "status" (externals)
+builder.Services.AddNomaOsHealthChecks(builder.Configuration);
 
-        options.BucketName = builder.Configuration["AWS:BucketName"];
-        options.AccessKey = builder.Configuration["AWS:AccessKey"];
-        options.SecretKey = builder.Configuration["AWS:SecretKey"];
-    }, name: "AWS S3", tags: new[] { "external", "storage" })
-
-    .AddCheck<ApiEndpointHealthCheck>("API Endpoints", tags: new[] { "api", "endpoints" })
-    .AddCheck<ApplicationComponentHealthCheck>("Application Components", tags: new[] { "components", "critical" });
-
-builder.Services.AddScoped<IdentityPassHealthCheck>();
-builder.Services.AddScoped<TermiiSmsHealthCheck>();
-builder.Services.AddScoped<CountryStateCityApiHealthCheck>();
-builder.Services.AddScoped<SendGridHealthCheck>();
-builder.Services.AddScoped<ApiEndpointHealthCheck>();
-builder.Services.AddScoped<ApplicationComponentHealthCheck>();
 builder.Services.AddEndpointsApiExplorer();
 builder.Services.AddSwaggerGen();
 builder.Services.AddSwaggerGen(option =>
@@ -276,10 +260,12 @@ builder.Services.Configure<ForwardedHeadersOptions>(options =>
     options.KnownNetworks.Clear();
     options.KnownProxies.Clear();
 });
-builder.Logging.ClearProviders();
-builder.Logging.AddConsole();
-
-builder.Services.AddHealthChecks();
+// OpenTelemetry: traces → Tempo, metrics → Prometheus, logs → Loki
+// via Grafana Alloy (OTEL_EXPORTER_OTLP_ENDPOINT). Fully env-driven (OTEL_*).
+// Must stay AFTER ClearProviders (above) so the OTel logging provider is retained.
+// See docs/observability/dotnet-otel.md and API/env.otel.example.
+// Health/status/live/ready paths are excluded from tracing (see OpenTelemetryExtensions).
+builder.AddOpenTelemetryObservability();
 
 var corsOrigins = builder.Configuration
     .GetValue<string>("CorsOrigins")?
@@ -328,35 +314,13 @@ app.UseMiddleware<GlobalExceptionMiddleware>();
 app.UseCors();
 app.UseRouting();
 
-var customHealthResponseWriter = async (HttpContext context, HealthReport report) =>
-{
-    context.Response.ContentType = "application/json";
-    var result = new
-    {
-        status = report.Status.ToString(),
-        checks = report.Entries.Select(e => new
-        {
-            name = e.Key,
-            status = e.Value.Status.ToString(),
-            description = e.Value.Description,
-            duration = e.Value.Duration.TotalMilliseconds,
-            data = e.Value.Data
-        })
-    };
+// /health/live  → ECS/Docker liveness (no dependencies)
+// /health/ready → ALB readiness (SQL + Redis + Vault)
+// /health       → legacy summary (live + ready)
+// /status       → detailed identity + component report
+// /health/status → back-compat alias for container HEALTHCHECK
+app.MapNomaOsHealthEndpoints();
 
-    await context.Response.WriteAsJsonAsync(result);
-};
-
-app.MapHealthChecks("/health", new Microsoft.AspNetCore.Diagnostics.HealthChecks.HealthCheckOptions
-{
-    ResponseWriter = async (ctx, report) => await customHealthResponseWriter(ctx, report)
-});
-
-app.MapHealthChecks("/health/ready", new Microsoft.AspNetCore.Diagnostics.HealthChecks.HealthCheckOptions
-{
-    Predicate = registration => registration.Tags.Contains("critical"),
-    ResponseWriter = async (ctx, report) => await customHealthResponseWriter(ctx, report)
-});
 app.UseHttpsRedirection();
 
 // Enable static files for health dashboard

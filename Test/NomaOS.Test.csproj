@@ -1,3 +1,7 @@
+<!--
+  Legacy net8 test project (NomaOS.* naming). Prefer Test/Test.csproj (solution default).
+  Kept for teams still on the net8 csproj graph. Same Coverlet 95% gate.
+-->
 <Project Sdk="Microsoft.NET.Sdk">
 
   <PropertyGroup>
@@ -5,31 +9,60 @@
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>
     <IsPackable>false</IsPackable>
+    <IsTestProject>true</IsTestProject>
+    <RootNamespace>NomaOS.Test</RootNamespace>
+    <CollectCoverage>true</CollectCoverage>
+    <CoverletOutputFormat>cobertura,json,lcov</CoverletOutputFormat>
+    <CoverletOutput>$(MSBuildThisFileDirectory)TestResults/coverage/</CoverletOutput>
+    <Threshold>95</Threshold>
+    <ThresholdType>line,branch</ThresholdType>
+    <ThresholdStat>total</ThresholdStat>
   </PropertyGroup>
 
   <ItemGroup>
-    <PackageReference Include="coverlet.collector" Version="8.0.0">
+    <PackageReference Include="coverlet.collector" Version="6.0.4">
       <PrivateAssets>all</PrivateAssets>
       <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
     </PackageReference>
-    <PackageReference Include="FluentAssertions" Version="8.10.0" />
+    <PackageReference Include="coverlet.msbuild" Version="6.0.4">
+      <PrivateAssets>all</PrivateAssets>
+      <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
+    </PackageReference>
+    <PackageReference Include="FluentAssertions" Version="7.2.0" />
     <PackageReference Include="Microsoft.AspNetCore.Mvc.Testing" Version="8.0.11" />
     <PackageReference Include="Microsoft.EntityFrameworkCore.InMemory" Version="8.0.4" />
     <PackageReference Include="Microsoft.NET.Test.Sdk" Version="17.14.1" />
     <PackageReference Include="Moq" Version="4.20.72" />
-    <PackageReference Include="Testcontainers" Version="4.13.0" />
     <PackageReference Include="xunit" Version="2.9.3" />
     <PackageReference Include="xunit.runner.visualstudio" Version="3.1.4" />
   </ItemGroup>
 
   <ItemGroup>
-    <ProjectReference Include="..\NomaOS.Onboarding.API\NomaOS.Onboarding.API.csproj" />
-    <ProjectReference Include="..\NomaOS.Onboarding.Core\NomaOS.Onboarding.Core.csproj" />
-    <ProjectReference Include="..\NomaOS.Onboarding.Infrastructure\NomaOS.Onboarding.Infrastructure.csproj" />
+    <Using Include="Xunit" />
+    <Using Include="FluentAssertions" />
+  </ItemGroup>
+
+  <!-- Compile only the new active suites (legacy top-level *Tests.cs remain commented). -->
+  <ItemGroup>
+    <Compile Remove="Agent*.cs" />
+    <Compile Remove="Authentication*.cs" />
+    <Compile Remove="Bank*.cs" />
+    <Compile Remove="Cafe*.cs" />
+    <Compile Remove="Change*.cs" />
+    <Compile Remove="ConfigurationValidatorTests.cs" />
+    <Compile Remove="GetUser*.cs" />
+    <Compile Remove="Momo*.cs" />
+    <Compile Remove="Notification*.cs" />
+    <Compile Remove="Repayment*.cs" />
+    <Compile Remove="UserProfile*.cs" />
+    <Compile Remove="UtilitiesTests.cs" />
+    <Compile Remove="Validate*.cs" />
+    <Compile Remove="Wallet*.cs" />
   </ItemGroup>
 
   <ItemGroup>
-    <Using Include="Xunit" />
+    <ProjectReference Include="..\API\NomaOS.Onboarding.API.csproj" Condition="Exists('..\API\NomaOS.Onboarding.API.csproj')" />
+    <ProjectReference Include="..\API\API.csproj" Condition="!Exists('..\API\NomaOS.Onboarding.API.csproj')" />
   </ItemGroup>
 
 </Project>
