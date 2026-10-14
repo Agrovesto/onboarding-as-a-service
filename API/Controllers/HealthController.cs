@@ -22,7 +22,9 @@ namespace NomaOS.Onboarding.API.Controllers;
 /// under /health/detailed, /health/database, etc., so they do not collide.
 /// </summary>
 [ApiController]
-[AllowAnonymous]
+[ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
+[Authorize(Policy = "OperationsRead")]
+[Microsoft.AspNetCore.RateLimiting.EnableRateLimiting("operations")]
 public class HealthController : ControllerBase
 {
     private readonly HealthCheckService _healthCheckService;
@@ -73,8 +75,8 @@ public class HealthController : ControllerBase
                     name = entry.Key,
                     status = HealthCheckJsonResponseWriter.ToStatusString(entry.Value.Status),
                     durationMs = Math.Round(entry.Value.Duration.TotalMilliseconds, 2),
-                    description = entry.Value.Description,
-                    error = entry.Value.Exception?.Message,
+                    description = "See component status",
+                    error = entry.Value.Exception is null ? null : "Dependency check failed",
                 }).ToArray(),
                 system = new
                 {
@@ -96,7 +98,7 @@ public class HealthController : ControllerBase
                 status = "Unhealthy",
                 timestamp = DateTime.UtcNow.ToString("yyyy-MM-ddTHH:mm:ssZ"),
                 error = "Health check system error",
-                details = ex.Message,
+                details = "Dependency check failed",
             });
         }
     }
@@ -129,7 +131,7 @@ public class HealthController : ControllerBase
                     name = e.Key,
                     status = HealthCheckJsonResponseWriter.ToStatusString(e.Value.Status),
                     durationMs = Math.Round(e.Value.Duration.TotalMilliseconds, 2),
-                    description = e.Value.Description,
+                    description = "See component status",
                 }).ToArray(),
             };
 
@@ -171,7 +173,7 @@ public class HealthController : ControllerBase
                     status = HealthCheckJsonResponseWriter.ToStatusString(e.Value.Status),
                     available = e.Value.Status == HealthStatus.Healthy,
                     durationMs = Math.Round(e.Value.Duration.TotalMilliseconds, 2),
-                    description = e.Value.Description,
+                    description = "See component status",
                 }).ToArray(),
                 summary = new
                 {
@@ -214,8 +216,8 @@ public class HealthController : ControllerBase
                     status = HealthCheckJsonResponseWriter.ToStatusString(e.Value.Status),
                     healthy = e.Value.Status == HealthStatus.Healthy,
                     durationMs = Math.Round(e.Value.Duration.TotalMilliseconds, 2),
-                    description = e.Value.Description,
-                    error = e.Value.Exception?.Message,
+                    description = "See component status",
+                    error = e.Value.Exception is null ? null : "Dependency check failed",
                 }).ToArray(),
                 summary = new
                 {

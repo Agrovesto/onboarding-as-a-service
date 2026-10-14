@@ -25,7 +25,7 @@ namespace NomaOS.Onboarding.API.Extensions
             services.AddDataProtection();
 
 
-            services.AddLogging(config => config.AddConsole());
+            // Logging is owned by the startup Serilog pipeline.
 
             services.AddHttpContextAccessor();
 

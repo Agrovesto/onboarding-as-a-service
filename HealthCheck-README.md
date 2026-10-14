@@ -1,3 +1,5 @@
+> Historical documentation: use `docs/operations.md` and `docs/operational-parity.md` for the current operational contract and verification limits.
+
 # Comprehensive Health Check System for Agrovesto Backend API
 
 This document describes the complete health check system implemented for the Agrovesto Backend API, designed for EC2 deployment with web-accessible monitoring.

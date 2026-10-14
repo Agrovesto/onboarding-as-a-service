@@ -41,7 +41,7 @@ public sealed class VaultHealthCheck : IHealthCheck
                     data: new Dictionary<string, object> { ["configured"] = false, ["required"] = false });
             }
 
-            return HealthCheckResult.Degraded(
+            return HealthCheckResult.Unhealthy(
                 "VAULT_ADDR is not set",
                 data: new Dictionary<string, object> { ["configured"] = false, ["required"] = true });
         }
@@ -70,16 +70,17 @@ public sealed class VaultHealthCheck : IHealthCheck
 
             return code switch
             {
-                200 or 429 => HealthCheckResult.Healthy($"Vault reachable (HTTP {code})", data),
-                472 or 473 => HealthCheckResult.Degraded($"Vault sealed/DR secondary (HTTP {code})", data: data),
+                200 or 429 or 473 => HealthCheckResult.Healthy($"Vault reachable (HTTP {code})", data),
+                472 => HealthCheckResult.Unhealthy($"Vault sealed/DR secondary (HTTP {code})", data: data),
                 501 or 503 => HealthCheckResult.Unhealthy($"Vault not initialized/unavailable (HTTP {code})", data: data),
-                _ => HealthCheckResult.Degraded($"Vault unexpected status HTTP {code}", data: data),
+                _ => HealthCheckResult.Unhealthy($"Vault unexpected status HTTP {code}", data: data),
             };
         }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested) { throw; }
         catch (Exception ex)
         {
             sw.Stop();
-            _logger.LogWarning(ex, "Vault readiness check failed");
+            _logger.LogWarning("Operational: Vault probe failed {ExceptionType}", ex.GetType().Name);
             return HealthCheckResult.Unhealthy(
                 "Vault is unreachable",
                 exception: ex,

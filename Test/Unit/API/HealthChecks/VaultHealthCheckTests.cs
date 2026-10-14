@@ -69,7 +69,7 @@ public class VaultHealthCheckTests
     }
 
     [Fact]
-    public async Task CheckHealthAsync_ReturnsDegraded_InProduction_WhenVaultNotConfigured()
+    public async Task CheckHealthAsync_ReturnsUnhealthy_InProduction_WhenVaultNotConfigured()
     {
         var previous = Environment.GetEnvironmentVariable("VAULT_ADDR");
         try
@@ -83,7 +83,7 @@ public class VaultHealthCheckTests
             var sut = new VaultHealthCheck(factory.Object, env.Object, NullLogger<VaultHealthCheck>.Instance);
             var result = await sut.CheckHealthAsync(Ctx(sut));
 
-            result.Status.Should().Be(HealthStatus.Degraded);
+            result.Status.Should().Be(HealthStatus.Unhealthy);
             result.Description.Should().Contain("VAULT_ADDR");
         }
         finally
@@ -95,7 +95,7 @@ public class VaultHealthCheckTests
     [Theory]
     [InlineData(HttpStatusCode.OK, HealthStatus.Healthy)]                 // 200 active
     [InlineData((HttpStatusCode)429, HealthStatus.Healthy)]               // standby
-    [InlineData((HttpStatusCode)472, HealthStatus.Degraded)]              // sealed
+    [InlineData((HttpStatusCode)472, HealthStatus.Unhealthy)]              // sealed
     [InlineData(HttpStatusCode.ServiceUnavailable, HealthStatus.Unhealthy)] // 503
     public async Task CheckHealthAsync_MapsVaultHttpStatus(HttpStatusCode vaultCode, HealthStatus expected)
     {

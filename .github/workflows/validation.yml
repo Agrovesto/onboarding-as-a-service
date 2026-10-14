@@ -1,0 +1,81 @@
+name: Operational validation
+on:
+  pull_request:
+  push:
+    branches: [devops]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: validation-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  tests:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/setup-dotnet@67a3573c9a986a3f9c594539f4ab511d57bb3ce9 # v4
+        with:
+          global-json-file: global.json
+      - run: python3 -m pip install -r scripts/validation-requirements.txt
+      - run: python3 scripts/validate_syntax.py
+      - run: bash scripts/validate.sh --static
+      - run: dotnet restore NomaOS.Onboarding.slnx
+      - run: dotnet build NomaOS.Onboarding.slnx -c Release --no-restore
+      - run: bash Test/run-tests-with-coverage.sh
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        if: always()
+        with:
+          name: test-evidence
+          path: Test/TestResults/
+          retention-days: 14
+          if-no-files-found: error
+  security:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-dotnet@67a3573c9a986a3f9c594539f4ab511d57bb3ce9
+        with:
+          global-json-file: global.json
+      - run: dotnet restore NomaOS.Onboarding.slnx
+      - run: python3 scripts/dependency_gate.py
+      - run: python3 -m pip install checkov==3.2.396 semgrep==1.116.0
+      - run: bash scripts/security.sh
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: security-summary
+          path: ops-results/security-summary.json
+          retention-days: 14
+          if-no-files-found: error
+  container:
+    needs: [tests, security]
+    strategy:
+      matrix:
+        include:
+          - runner: ubuntu-24.04
+            platform: linux/amd64
+          - runner: ubuntu-24.04-arm
+            platform: linux/arm64
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+      - run: docker build --platform '${{ matrix.platform }}' -f API/Dockerfile --build-arg GIT_SHA="$GITHUB_SHA" --build-arg BUILD_TIME="$(date -u +%FT%TZ)" -t onboarding:test .
+      - run: docker run --rm -v /var/run/docker.sock:/var/run/docker.sock aquasec/trivy:0.61.1 image --exit-code 1 --severity HIGH,CRITICAL onboarding:test
+      - run: bash scripts/container-smoke.sh onboarding:test
+  required:
+    name: Operational gate
+    if: always()
+    needs: [tests, security, container]
+    runs-on: ubuntu-24.04
+    steps:
+      - env:
+          TESTS: ${{ needs.tests.result }}
+          SECURITY: ${{ needs.security.result }}
+          CONTAINER: ${{ needs.container.result }}
+        run: test "$TESTS" = success && test "$SECURITY" = success && test "$CONTAINER" = success

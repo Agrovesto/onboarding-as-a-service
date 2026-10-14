@@ -1,3 +1,4 @@
+using NomaOS.Onboarding.API.Operations;
 using System.Diagnostics;
 using System.Reflection;
 using System.Text.Json;
@@ -22,7 +23,7 @@ public static class HealthCheckJsonResponseWriter
 
     private static readonly string ServiceName =
         Environment.GetEnvironmentVariable("OTEL_SERVICE_NAME")
-        ?? "nomaos-onboarding-api";
+        ?? "onboarding-api";
 
     private static readonly string ServiceVersion = ResolveVersion();
     private static readonly string GitSha = ResolveGitSha();
@@ -35,15 +36,19 @@ public static class HealthCheckJsonResponseWriter
     public static async Task WriteCompactAsync(HttpContext context, HealthReport report)
     {
         context.Response.ContentType = "application/json; charset=utf-8";
-        context.Response.StatusCode = report.Status == HealthStatus.Healthy
+        context.Response.Headers.CacheControl = "no-store, no-cache";
+        context.Response.Headers.Pragma = "no-cache";
+        context.Response.StatusCode = report.Entries.Count > 0 && report.Status != HealthStatus.Unhealthy
             ? StatusCodes.Status200OK
             : StatusCodes.Status503ServiceUnavailable;
 
         var payload = new
         {
-            status = ToStatusString(report.Status),
+            status = report.Entries.Count == 0 ? "Unhealthy" : ToStatusString(report.Status),
             timestamp = DateTime.UtcNow.ToString("yyyy-MM-ddTHH:mm:ssZ"),
-            service = ServiceName,
+            service = context.RequestServices?.GetService<BuildIdentity>()?.Name ?? ServiceName,
+            gitSha = context.RequestServices?.GetService<BuildIdentity>()?.Commit ?? GitSha,
+            slot = context.RequestServices?.GetService<BuildIdentity>()?.Slot ?? "standalone",
             totalDurationMs = Math.Round(report.TotalDuration.TotalMilliseconds, 2),
             checks = report.Entries.ToDictionary(
                 e => e.Key,
@@ -51,7 +56,7 @@ public static class HealthCheckJsonResponseWriter
                 {
                     status = ToStatusString(e.Value.Status),
                     durationMs = Math.Round(e.Value.Duration.TotalMilliseconds, 2),
-                    description = e.Value.Description,
+                    description = e.Value.Status == HealthStatus.Healthy ? "Check passed" : "Check requires attention",
                 }),
         };
 
@@ -68,28 +73,32 @@ public static class HealthCheckJsonResponseWriter
     public static async Task WriteReadinessAsync(HttpContext context, HealthReport report)
     {
         context.Response.ContentType = "application/json; charset=utf-8";
+        context.Response.Headers.CacheControl = "no-store, no-cache";
+        context.Response.Headers.Pragma = "no-cache";
 
         // Only Unhealthy withholds traffic. Degraded = soft warning (slow Redis, etc.).
-        var withholdTraffic = report.Status == HealthStatus.Unhealthy;
+        var withholdTraffic = report.Entries.Count == 0 || report.Status == HealthStatus.Unhealthy;
         context.Response.StatusCode = withholdTraffic
             ? StatusCodes.Status503ServiceUnavailable
             : StatusCodes.Status200OK;
 
         var payload = new
         {
-            status = ToStatusString(report.Status),
+            status = report.Entries.Count == 0 ? "Unhealthy" : ToStatusString(report.Status),
             ready = !withholdTraffic,
             timestamp = DateTime.UtcNow.ToString("yyyy-MM-ddTHH:mm:ssZ"),
-            service = ServiceName,
+            service = context.RequestServices?.GetService<BuildIdentity>()?.Name ?? ServiceName,
+            gitSha = context.RequestServices?.GetService<BuildIdentity>()?.Commit ?? GitSha,
+            slot = context.RequestServices?.GetService<BuildIdentity>()?.Slot ?? "standalone",
             totalDurationMs = Math.Round(report.TotalDuration.TotalMilliseconds, 2),
             checks = report.Entries.Select(e => new
             {
                 name = e.Key,
                 status = ToStatusString(e.Value.Status),
                 durationMs = Math.Round(e.Value.Duration.TotalMilliseconds, 2),
-                description = e.Value.Description,
-                error = e.Value.Exception?.Message,
-                data = e.Value.Data.Count == 0 ? null : e.Value.Data,
+                description = e.Value.Status == HealthStatus.Healthy ? "Check passed" : "Check requires attention",
+                error = e.Value.Exception is null ? null : "Dependency check failed",
+
             }).ToArray(),
         };
 
@@ -104,30 +113,37 @@ public static class HealthCheckJsonResponseWriter
     public static async Task WriteStatusAsync(HttpContext context, HealthReport report)
     {
         context.Response.ContentType = "application/json; charset=utf-8";
+        context.Response.Headers.CacheControl = "no-store, no-cache";
+        context.Response.Headers.Pragma = "no-cache";
         // /status is informational — always 200 so dashboards can read degraded state
         // without treating the probe itself as a hard failure. Operators should key off
         // the "status" field. Use /health/ready for traffic gating.
         context.Response.StatusCode = StatusCodes.Status200OK;
 
-        var process = Process.GetCurrentProcess();
+        using var process = Process.GetCurrentProcess();
+        var identity = context.RequestServices?.GetService<BuildIdentity>();
         var uptime = DateTime.UtcNow - ProcessStartUtc;
 
         var payload = new
         {
-            status = ToStatusString(report.Status),
+            status = report.Entries.Count == 0 ? "Unhealthy" : ToStatusString(report.Status),
             timestamp = DateTime.UtcNow.ToString("yyyy-MM-ddTHH:mm:ssZ"),
             service = new
             {
-                name = ServiceName,
-                version = ServiceVersion,
-                gitSha = GitSha,
-                environment = Environment.GetEnvironmentVariable("ASPNETCORE_ENVIRONMENT")
+                name = identity?.Name ?? ServiceName,
+                version = identity?.Version ?? ServiceVersion,
+                gitSha = identity?.Commit ?? GitSha,
+                slot = identity?.Slot ?? "standalone",
+                environment = identity?.Environment ?? Environment.GetEnvironmentVariable("ASPNETCORE_ENVIRONMENT")
                               ?? "Unknown",
                 host = Environment.MachineName,
                 framework = System.Runtime.InteropServices.RuntimeInformation.FrameworkDescription,
             },
+            ready = report.Entries.Values.Any(e => e.Tags.Contains("ready")) &&
+                report.Entries.Values.Where(e => e.Tags.Contains("ready")).All(e => e.Status != HealthStatus.Unhealthy),
             runtime = new
             {
+                processStartUtc = ProcessStartUtc,
                 uptime = FormatUptime(uptime),
                 uptimeSeconds = Math.Round(uptime.TotalSeconds, 1),
                 processId = Environment.ProcessId,
@@ -156,9 +172,9 @@ public static class HealthCheckJsonResponseWriter
                 name = e.Key,
                 status = ToStatusString(e.Value.Status),
                 durationMs = Math.Round(e.Value.Duration.TotalMilliseconds, 2),
-                description = e.Value.Description,
-                error = e.Value.Exception?.Message,
-                data = e.Value.Data.Count == 0 ? null : e.Value.Data,
+                description = e.Value.Status == HealthStatus.Healthy ? "Check passed" : "Check requires attention",
+                error = e.Value.Exception is null ? null : "Dependency check failed",
+
                 tags = Array.Empty<string>(), // tags not on HealthReportEntry; filled by endpoint if needed
             }).ToArray(),
         };

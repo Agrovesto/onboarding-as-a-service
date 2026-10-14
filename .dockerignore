@@ -45,7 +45,7 @@ Test/
 **/nupkg
 
 # SDK pin file — would force a host SDK version inside the build container
-**/global.json
+
 
 # Logs & caches
 **/*.log
@@ -54,3 +54,11 @@ Test/
 
 # Don't need the Dockerfile itself inside the context payload
 LICENSE
+
+# No checked-in environment payloads / credentials in the build context.
+**/appsettings*.json
+**/NomaOS.*.csproj
+**/*.lscache
+deploy/
+scripts/
+tests/
