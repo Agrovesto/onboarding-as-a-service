@@ -1,3 +1,5 @@
+> Historical documentation: use `docs/operations.md` and `docs/operational-parity.md` for the current operational contract and verification limits.
+
 # `dotnet-api.yml` — CI/CD setup guide
 
 > **Copy target:** place the workflow at  

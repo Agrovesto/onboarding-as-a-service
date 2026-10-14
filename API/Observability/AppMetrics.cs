@@ -38,29 +38,44 @@ public sealed class AppMetrics
     public AppMetrics(Meter meter)
     {
         OperationCounter = meter.CreateCounter<long>(
-            name: "nomaos.operations",
+            name: "onboarding.operations",
             unit: "{operation}",
             description: "Count of application business operations by type and result");
 
         OperationDurationMs = meter.CreateHistogram<double>(
-            name: "nomaos.operation.duration",
+            name: "onboarding.operation.duration",
             unit: "ms",
             description: "Duration of application business operations in milliseconds");
 
         BatchItemsProcessed = meter.CreateCounter<long>(
-            name: "nomaos.batch.items",
+            name: "onboarding.batch.items",
             unit: "{item}",
             description: "Number of items processed in batch/bulk operations");
 
         InFlightOperations = meter.CreateUpDownCounter<long>(
-            name: "nomaos.operations.in_flight",
+            name: "onboarding.operations.in_flight",
             unit: "{operation}",
             description: "Number of currently in-flight business operations");
+    }
+
+    public async Task<T> ObserveAsync<T>(string operation, Func<CancellationToken, Task<T>> work, CancellationToken cancellationToken)
+    {
+        var name = operation is "telemetry.demo" or "background.work" ? operation : "other";
+        using var span = OpenTelemetryExtensions.ActivitySource.StartActivity(name);
+        var started = System.Diagnostics.Stopwatch.StartNew();
+        var outcome = "success";
+        InFlightOperations.Add(1);
+        try { return await work(cancellationToken); }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested) { outcome = "cancelled"; throw; }
+        catch { outcome = "failure"; span?.SetStatus(System.Diagnostics.ActivityStatusCode.Error); throw; }
+        finally { RecordOperation(name, outcome, started.Elapsed.TotalMilliseconds); InFlightOperations.Add(-1); }
     }
 
     /// <summary>Convenience helper used by controllers / services.</summary>
     public void RecordOperation(string operation, string result, double durationMs)
     {
+        operation = operation is "telemetry.demo" or "background.work" ? operation : "other";
+        result = result is "success" or "failure" or "cancelled" ? result : "other";
         var tags = new KeyValuePair<string, object?>[]
         {
             new("operation", operation),

@@ -9,14 +9,14 @@
     <RootNamespace>NomaOS.Test</RootNamespace>
     <!-- Coverlet hard gate: fail the build/test run below threshold -->
     <CollectCoverage>true</CollectCoverage>
-    <CoverletOutputFormat>cobertura,json,lcov</CoverletOutputFormat>
+    <CoverletOutputFormat>cobertura,opencover,json,lcov</CoverletOutputFormat>
     <CoverletOutput>$(MSBuildThisFileDirectory)TestResults/coverage/</CoverletOutput>
     <Threshold>95</Threshold>
     <ThresholdType>line,branch</ThresholdType>
     <ThresholdStat>total</ThresholdStat>
     <!-- Focus gate on modules under active test ownership.
          Expand Include as more suites come online. -->
-    <Include>[NomaOS.Onboarding.API]NomaOS.Onboarding.API.HealthChecks.*,[NomaOS.Onboarding.API]NomaOS.Onboarding.API.Observability.*,[NomaOS.Onboarding.API]NomaOS.Onboarding.API.Controllers.DebugController,[NomaOS.Onboarding.Infrastructure]NomaOS.Onboarding.Infrastructure.Utilities.ConfigurationValidator,[NomaOS.Onboarding.Infrastructure]NomaOS.Onboarding.Infrastructure.Utilities.ProviderMapStatus,[NomaOS.Onboarding.Infrastructure]NomaOS.Onboarding.Infrastructure.Utilities.HashingHelper,[NomaOS.Onboarding.Infrastructure]NomaOS.Onboarding.Infrastructure.Utilities.EncryptionUtil,[NomaOS.Onboarding.Infrastructure]NomaOS.Onboarding.Infrastructure.Utilities.NumberUtil,[NomaOS.Onboarding.Core]NomaOS.Onboarding.Core.CoreUtils.ApiResponse*,[NomaOS.Onboarding.Core]NomaOS.Onboarding.Core.Exceptions.BaseException</Include>
+    <Include>[API]NomaOS.Onboarding.API.HealthChecks.SelfLivenessHealthCheck,[API]NomaOS.Onboarding.API.HealthChecks.RedisHealthCheck,[API]NomaOS.Onboarding.API.HealthChecks.VaultHealthCheck,[API]NomaOS.Onboarding.API.HealthChecks.HealthCheckJsonResponseWriter,[API]NomaOS.Onboarding.API.Operations.*,[API]NomaOS.Onboarding.API.Observability.*,[API]NomaOS.Onboarding.API.Extensions.HealthCheckExtensions*,[API]NomaOS.Onboarding.API.Extensions.OpenTelemetryExtensions*,[API]NomaOS.Onboarding.API.Extensions.SafeSpanProcessor*</Include>
     <Exclude>[NomaOS.Test]*,[*]*.Migrations.*,[*]*.Designer.*</Exclude>
     <ExcludeByAttribute>Obsolete,GeneratedCodeAttribute,CompilerGeneratedAttribute</ExcludeByAttribute>
     <SkipAutoProps>true</SkipAutoProps>

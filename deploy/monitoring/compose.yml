@@ -1,0 +1,43 @@
+# Local/disposable monitoring only. No public ingestion or administrative ports.
+services:
+  collector:
+    image: otel/opentelemetry-collector-contrib:0.123.0
+    command: ["--config=/etc/otelcol/config.yml"]
+    volumes:
+      - ./collector.yml:/etc/otelcol/config.yml:ro
+      - ${DOCKER_LOG_ROOT:-/var/lib/docker/containers}:/var/log/containers:ro
+      - collector:/var/lib/otelcol
+    ports: ["127.0.0.1:4317:4317", "127.0.0.1:4318:4318"]
+    mem_limit: 384m
+    restart: unless-stopped
+    depends_on: [tempo, loki, prometheus]
+  tempo:
+    image: grafana/tempo:2.7.2
+    command: ["-config.file=/etc/tempo.yml"]
+    volumes: ["./tempo.yml:/etc/tempo.yml:ro", "tempo:/var/tempo"]
+    mem_limit: 512m
+  loki:
+    image: grafana/loki:3.4.2
+    command: ["-config.file=/etc/loki.yml"]
+    volumes: ["./loki.yml:/etc/loki.yml:ro", "loki:/loki"]
+    mem_limit: 512m
+  prometheus:
+    image: prom/prometheus:v3.2.1
+    command: ["--config.file=/etc/prometheus/prometheus.yml", "--web.enable-remote-write-receiver", "--enable-feature=exemplar-storage", "--storage.tsdb.retention.time=7d"]
+    volumes: ["./prometheus.yml:/etc/prometheus/prometheus.yml:ro", "./alerts.yml:/etc/prometheus/alerts.yml:ro", "prometheus:/prometheus"]
+    mem_limit: 512m
+  grafana:
+    image: grafana/grafana:11.6.0
+    environment:
+      GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_ADMIN_PASSWORD:?set a disposable local password outside checkout}
+      GF_AUTH_ANONYMOUS_ENABLED: "false"
+      GF_USERS_ALLOW_SIGN_UP: "false"
+    ports: ["127.0.0.1:3000:3000"]
+    volumes: ["./grafana/provisioning:/etc/grafana/provisioning:ro", "./grafana/dashboard.json:/var/lib/grafana/dashboards/operations.json:ro", "grafana:/var/lib/grafana"]
+    mem_limit: 256m
+volumes:
+  collector: {}
+  tempo: {}
+  loki: {}
+  prometheus: {}
+  grafana: {}

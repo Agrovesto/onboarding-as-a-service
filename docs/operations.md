@@ -1,0 +1,353 @@
+# Onboarding operational runbook
+
+**State: implementation in progress; NOT approved for production deployment.** See
+[operational-parity.md](operational-parity.md) for evidence and release blockers. No cloud
+resources, deployments, migrations, restores or live data operations were performed.
+
+## Architecture and authoritative paths
+
+The active solution is `NomaOS.Onboarding.slnx`: `API/API.csproj`, `Core/Core.csproj`,
+`Infrastructure/Infrastructure.csproj`, `Test/Test.csproj`, all .NET 10. SDK is pinned by
+`global.json` (10.0.401); image SDK matches and runtime is 10.0.12. The older
+`NomaOS.Onboarding.*.csproj` files are not the build graph. `API/Dockerfile` is authoritative.
+There is no root Dockerfile. Root `dotnet-api.yml` is an inactive, historical workflow
+(outside `.github/workflows`); do not enable it. `API/deploy-staging.sh` now refuses execution.
+
+SQL Server and Redis are existing required dependencies, not additions. Vault is required
+outside explicit Development. Hangfire uses the existing SQL database; the existing
+`FarmerOrganizationSyncService` also writes data on startup. No business controller,
+entity/schema, integration or authentication policy was copied from Nomaos.
+
+Proposed delivery: immutable ECR candidate → isolated staging EC2 Docker Compose slots →
+exact digest promotion → ECS **rolling** service with circuit-breaker rollback. ECS is not
+called blue/green. The supplied files do not prove any AWS account, region, VPC, ALB,
+cluster, host, collector or registry exists. Actual infrastructure repository is unknown.
+
+Default identity: `onboarding-api` / `agrovesto.onboarding`. Operators must approve this
+namespace, port allocation (edge 18080, blue 18081, green 18082), architecture and private
+DNS before deployment. No actual customer-facing hostname is baked in.
+
+## Configuration and secrets
+
+Precedence: ASP.NET defaults (`appsettings.json`, environment-specific file, Development
+user secrets, process env, command line), then Vault in non-Development. **Vault wins**
+when the same key is present. Runtime telemetry settings are copied from effective
+`IConfiguration` to standard OTEL process settings before SDK construction, so a Vault
+endpoint is not merely used as an exporter enable flag. Providers reload every 60s;
+exporters, Redis connection, DB options and logging are startup snapshots: restart to
+apply changes. Credential renewal/lease behavior and bounded Vault startup require
+integration verification; do not assume reload implies AppRole secret renewal.
+
+No implicit fake production mode exists. Development must be explicitly selected and still
+requires SQL, Redis and JWT settings. Disposable tests turn workers off; they never use
+production data. Production missing Vault variables fails before host startup. After Vault
+loads, configuration validation checks SQL/Redis/JWT key presence without printing values.
+Checking Vault `/sys/health` alone does not demonstrate KV authorization: startup provider
+loading and required payload validation are necessary. Payload types/credentials, AppRole
+permission denial, renewal and timeout failures remain integration test blockers.
+
+| Setting | Contract |
+|---|---|
+| `ASPNETCORE_ENVIRONMENT` | Explicit Development only for local/CI. Staging/Production require Vault. |
+| `ASPNETCORE_HTTP_PORTS` | Single port, default image 8080, binds all interfaces in container. Slot Compose forces 8080. No `ASPNETCORE_URLS` override in the env file. |
+| `DEPLOYMENT_ENVIRONMENT`, `DEPLOYMENT_SLOT` | Signal/status identity. Image is built with `GIT_SHA` and `SERVICE_VERSION`. |
+| `GIT_SHA` / `COMMIT_SHA` | GIT_SHA wins. Never override the immutable image revision in host/Vault config. Probe admission checks it against release metadata. |
+| `SERVICE_VERSION` / `OTEL_SERVICE_VERSION` | Falls back to assembly informational version. |
+| `OTEL_SERVICE_NAME`, `OTEL_SERVICE_NAMESPACE`, `OTEL_SERVICE_INSTANCE_ID` | Defaults above; instance defaults to hostname. |
+| `OTEL_RESOURCE_ATTRIBUTES` | SDK standard additional resources. Explicit service identity overrides conflicting identity fields. Do not put secrets or user identifiers here. |
+| `OTEL_EXPORTER_OTLP_ENDPOINT` | Optional. No endpoint means NO exporter, rather than localhost. |
+| `OTEL_EXPORTER_OTLP_TRACES_ENDPOINT`, `OTEL_EXPORTER_OTLP_METRICS_ENDPOINT` | Signal overrides; HTTP/protobuf signal endpoints include `/v1/traces` or `/v1/metrics`. |
+| `OTEL_EXPORTER_OTLP_PROTOCOL`, `*_HEADERS`, `*_TIMEOUT` | SDK-native settings, including supported per-signal variants. HTTP/protobuf or gRPC; TLS/auth required outside local profile. Test effective exporter settings before admission. |
+| `OTEL_TRACES_SAMPLER`, `OTEL_TRACES_SAMPLER_ARG` | SDK-native; template parent-based ratio 0.1. |
+| `OTEL_BSP_MAX_QUEUE_SIZE`, `OTEL_BSP_MAX_EXPORT_BATCH_SIZE` | Template 2048 / 512; bound app export buffer; failure does not gate readiness. |
+| `OTEL_METRIC_EXPORT_INTERVAL` | Template 30s. |
+| `OTEL_SDK_DISABLED=true` | No SDK automatic instrumentation/export registration. Manual metrics/helpers remain safe. |
+| `OTEL_PROPAGATORS` | `tracecontext,baggage`, `tracecontext`, or `none`; other propagators rejected. Baggage allowlist is **empty** until safe finite values are approved; no incoming baggage is propagated. |
+| `LOG_LEVEL` | Serilog level (default Information); framework/HttpClient noise Warning. |
+| `LOG_FILE_PATH` | Opt-in JSON file mirror, 20MiB size limit, rolling daily/size, seven retained files. Requires approved writable mount. Do NOT scrape this mirror as well as stdout. |
+| `VAULT_ADDR`, `VAULT_ROLE_ID`, `VAULT_SECRET_ID` | TLS address and AppRole credentials injected from protected host file / task secret references. |
+| `VAULT_SECRET_PATH`, `VAULT_KV_MOUNT` | e.g. `onboarding/staging/appsettings`, `kv`; mandatory outside Development. |
+| `ConnectionStrings__DefaultConnection`, `Redis__ConnectionString` | Env representations of required application keys; normally supplied through Vault. |
+| `Jwt__Key`, `Jwt__Issuer`, `Jwt__Audience` | Existing business JWT configuration preserved; no values checked in by this work. |
+| `TRUSTED_PROXIES` | Comma-separated approved IPs. Existing loopback trust retained, no trust-all. Must match actual edge IP. |
+| `WORKERS_ENABLED` | Defaults true to retain normal app startup behavior. Slot release tooling requires explicit false. See worker blocker below. |
+| `OPERATIONS_RATE_LIMIT_PER_MINUTE` | Shared fixed-window budget, default 60, zero queue, 429 on operator endpoint rejection. Probes/business endpoints not put behind this limit. |
+
+Complete the **existing app's vendor configuration** in Vault; this work does not invent
+credentials or change integration contracts. Production images exclude checked-in
+`appsettings*.json`, Google credentials, local data dumps, stale projects, tests and source
+artifacts. Local `dotnet run` still follows the normal file-provider precedence: do not run
+against historical checked-in config without overriding it with disposable values.
+
+Store actual host settings at `/var/lib/onboarding/staging/secrets/app.env`, root-owned
+0600, parent 0700. `deploy/env/app.env.example` is placeholder-only. Compose `env_file`
+passes every variable through; Compose's explicit slot/port assignments win **until Vault**
+overrides matching keys. `docker compose config` can print secrets; use `config --quiet`,
+never publish expanded config/`docker inspect`/env dumps. Flat JSON env files are not
+supported (not needed for the selected env_file contract). No nested/flat JSON confusion.
+
+Vault policy must grant only read access to `kv/data/onboarding/<environment>/appsettings`
+and metadata needed by the selected configuration provider's reload implementation;
+verify that exact behavior in a disposable Vault. Do not grant wildcard access to other
+applications. Rotate AppRole secret IDs by issuing a new limited-use ID, replacing the
+protected host/task secret reference, restarting the candidate, verifying configuration
+access, then revoking the previous ID. Define token TTL/renewal explicitly in Vault.
+
+**Security incident follow-up:** existing tracked environment/service-account files and
+historical comments appear to contain credentials. No values are reproduced here. Owners
+must inventory and revoke/rotate affected values and coordinate repository-history cleanup.
+Removing a line or excluding it from an image is not credential rotation. The blocking
+secret/dependency scans may fail on this pre-existing debt; no exceptions are pre-approved.
+
+## Health, errors and admin access
+
+| Route | Policy | Semantics |
+|---|---|---|
+| `/health/live` | infrastructure anonymous | Nonempty self-only; no dependencies; 200/503. |
+| `/health/ready` | infrastructure anonymous | SQL `SELECT 1`, shared Redis ping, Vault; nonempty, 200 Healthy/Degraded, otherwise 503. |
+| `/health` | infrastructure anonymous | Combined live + ready; Degraded remains 200. |
+| `/health/status` | legacy compatibility | Liveness alias only. Do not use for release admission. |
+| `/status` | Development anonymous; hosted `OperationsRead` | 200 once authorized, even unhealthy. Build/runtime/check summaries; readiness uses ready-tag checks only. |
+| `/health/detailed`, `/health/database`, `/health/external`, `/health/critical` | `OperationsRead` | Legacy diagnostics sanitized and kept out of ingress. |
+| `/internal/telemetry/demo` | `OperationsRead`; edge denies | Parent/child spans, correlated log, counter/histogram, trace identity; no vendor calls or cache writes. |
+| `/__edge_health` | edge only | Nginx responsiveness, NOT application readiness. |
+
+`OperationsRead` requires the existing authenticated JWT plus claim `operations=read`.
+This is an additional operator-only policy, not a replacement for business authorization.
+Swagger and Hangfire UI are Development-only; the static health dashboard is denied outside
+Development. Detailed diagnostics/demo are blocked by the edge even for authenticated users;
+use a private operator connection. Probes bypass application HTTPS redirects; other traffic
+retains the original HTTPS behavior. Probe responses use no-store/no-cache headers and never
+include connection strings, raw exception messages or arbitrary health data.
+
+Missing required SQL/Redis config fails startup; missing Redis/Vault and failed required
+probes do not pass as Degraded. Slow but functioning Redis can degrade. Optional vendor
+probes were removed from registration: guessed URLs, paid calls, heavy queries and self-calls
+are not a safe diagnostic contract. Observe real vendor calls instead; optional health
+reporting for each vendor still needs an approved side-effect-free design.
+
+Generic unexpected exceptions retain `{succeeded,message,traceId}` and safe generic text;
+explicit business exception messages and existing SQL error mappings remain. Request aborts
+are rethrown. Review business-provided exception text separately for sensitive content.
+
+## Logging and telemetry verification
+
+Canonical path: JSON stdout → Docker json-file → collector filelog → Loki OTLP.
+Traces/metrics: app OTLP → collector → Tempo/Prometheus remote write. **No app OTLP log
+provider**, Elasticsearch logger, CloudWatch Serilog sink or duplicate console provider.
+An ECS awslogs subscription/collector bridge is an external requirement, not supplied here;
+never ingest the same stdout event through both that bridge and a second application log exporter.
+
+Logger schema is top-level `timestamp,severity,message,service,service_namespace,environment,
+version,commit,instance,slot,trace_id,span_id,exception_type,properties`. Unlike Serilog's
+standard formatter, structured fields are intentionally restricted to an allowlist.
+Arbitrary business/interpolated message payloads and exception messages/stacks are suppressed;
+operational templates use `Operational:` prefix. This is a deliberate diagnostic tradeoff
+until legacy logging call sites are reviewed. Legacy direct Console output is suppressed and
+replaced with a safe event. Do not put secrets into approved operation/outcome/type fields.
+Logs outside spans have null IDs, never invented identifiers. The collector first unwraps
+Docker JSON, then parses this schema; it does NOT assume Serilog `Properties` layout.
+
+Local profile (disposable host with Docker; not run in this sandbox):
+
+```sh
+# Set password securely in your session, never paste it into source/history.
+docker compose -f deploy/monitoring/compose.yml config --quiet
+docker compose -f deploy/monitoring/compose.yml up -d
+# Non-container app: explicit OTEL_EXPORTER_OTLP_ENDPOINT=http://127.0.0.1:4317
+# Container app: join approved private collector network and use collector DNS, not localhost.
+```
+
+Grafana binds loopback 3000; OTLP binds loopback 4317/4318. All storage is in named volumes.
+The filelog profile assumes rootful Linux Docker json-file paths; set `DOCKER_LOG_ROOT` for
+the host. On rootless/Desktop/ECS this needs an approved log source adaptation. The collector
+must be authorized to read container log files and write its offset storage; this is not
+verified. Only the configured `onboarding-api` service is selected; update the filter if the
+service name is changed. Images are version-pinned, not digest-reviewed yet.
+
+Verification procedure (save sanitized evidence):
+1. Generate an approved operator JWT through the existing auth flow; call demo over private
+   HTTPS with a known W3C `traceparent`. Confirm returned trace ID matches incoming context.
+2. Search Loki `{service_name="onboarding-api"} | json | trace_id="<trace>"`; ensure one
+   event, then follow Grafana's TraceID derived link and find parent/child spans in Tempo.
+3. Inspect `onboarding_operations_total`, `onboarding_operation_duration_milliseconds_bucket`,
+   HTTP/runtime/process series. Prometheus translation names depend on exporter versions;
+   validate dashboard queries against actual `/api/v1/metadata` before production.
+4. Check p50/p95/p99 and metrics exemplars link to a retained trace. Datasource files are
+   configuration, **not proof the links work**. SQL/Redis dependency timing comes from spans;
+   a trace-to-metrics generator and worker instrumentation are not yet provided.
+5. Stop collector; app probes/business calls must remain unaffected. Unset all signal/general
+   endpoints, then test SDK-disabled mode. Check no automatic localhost exporter flood.
+6. Fail SQL, Redis and Vault separately; readiness fails and liveness remains responsive.
+   Revoke AppRole KV permission to test startup validation. Capture durations/cancellation.
+7. Send sentinel secrets via exception messages, log payloads, query strings and SQL values;
+   assert none appear in logs, spans or response bodies. Unit tests cover a subset, not all
+   instrumentation internals/framework tag shapes.
+
+Production monitoring must supply TLS and authenticated receivers, private network policy,
+export queues/memory limits, backend object storage and retention, collector self-scraping,
+Alertmanager/contact routing, private readiness/liveness probes and node/worker metrics.
+Local retention: Tempo 24h, Prometheus/Loki 7d; approve production retention and storage limits.
+Bound Docker app logs 20MiB × five files; optional file mirror seven × 20MiB. Monitoring
+containers also require production log rotation and resource policy, not just these local defaults.
+
+Alert templates: readiness down 2m; 5xx >5% for 5m; p95 >2s for 10m; memory >850MB for 10m;
+collector export errors 5m/down 2m; backup age >25h for 15m. `team=onboarding` is a routing
+label, not an actual on-call contact. Configure receiver/contact ownership and verify a test
+page before release. External backup/worker/readiness series are prerequisites, not present
+just because rules mention them. Failed deployment alarms must ingest failed CI/SSM/ECS events.
+
+## Staging operator workflow (authorization required)
+
+**Do not use until worker/key-store/ingress approvals and container failure drills pass.**
+
+1. Install Docker Compose v2, Python 3, AWS CLI and approved CA/host tooling outside this kit.
+   Reserve all three loopback ports; capacity must hold two 1GiB apps plus edge/monitoring.
+   Configure application-specific VPC access to SQL/Redis/Vault; no container-localhost deps.
+2. Authorized bootstrap only prepares app state/network; no firewall/package changes/restarts:
+   `sudo VHOST=<approved-host> bash deploy/scripts/bootstrap.sh --execute`.
+3. Install 0600 env file; verify all variables without printing values. Keep slots workers-off.
+   Set `STATE_DIR=/var/lib/onboarding/staging`, `EDGE_NETWORK=onboarding-staging-edge`,
+   `EDGE_PORT=18080`; validate then explicitly start `deploy/compose/edge.yml`.
+4. Configure **TLS-only trusted local ingress** to loopback edge; the template stamps forwarded
+   scheme HTTPS. A remote ALB cannot reach a loopback port directly: approve/reconfigure a
+   private listener/SG or local proxy. Set `TRUSTED_PROXIES` to the actual edge container IP.
+   Dynamic IP trust and direct real external-vhost verification are not solved by host probes;
+   approve stable networking and run the external ingress verification before admission.
+5. Use a revision-bound validated ECR digest and explicitly authorize:
+
+```sh
+sudo python3 deploy/scripts/release.py deploy --execute \
+  --host <approved-host> --platform linux/amd64 \
+  --image <account>.dkr.ecr.<region>.amazonaws.com/onboarding@sha256:<digest> \
+  --commit <40-character-source-revision>
+# Same host/platform flags are required for the following:
+sudo python3 deploy/scripts/release.py status --host <approved-host> --platform linux/amd64
+sudo python3 deploy/scripts/release.py rollback --execute --host <approved-host> --platform linux/amd64
+sudo python3 deploy/scripts/release.py recover --execute --host <approved-host> --platform linux/amd64
+```
+
+The release uses flock; verifies image digest/revision/architecture; starts idle slot; admits
+nonempty SQL/Redis/Vault + self checks with expected commit/slot, both host and edge-container
+paths; atomically swaps one route; runs `nginx -t` then reload; checks actual vhost on host
+edge port. Failure restores route/state and validates previous identity. Durable pending
+journal blocks further releases after SIGKILL until `recover`. Failed recovery retains the
+journal and both slots, exits nonzero and requires operator investigation. Never delete
+pending state to bypass a failed recovery.
+
+Old slot stays running for drain/rollback; next release recreates only the idle slot with a
+60s graceful stop. No image prune. This consumes two-slot capacity. Rollback uses previous
+immutable image metadata, not mutable tags. Config/secret revisions are **not** snapshotted:
+retain compatible protected configuration versions separately. App-owned edge prevents an
+unrelated app's absent slot from preventing startup; a live shared-edge integration test is
+still required. The routing contract consistently uses a variable proxy_pass and Docker DNS.
+
+View logs/status with the exact per-slot Compose project and external env settings:
+`docker compose -p onboarding-staging-blue -f deploy/compose/slot.yml logs --tail 100 app`.
+Treat logs as access-controlled, even with sanitization. Compose `unless-stopped` restarts
+exited processes, **not unhealthy running containers**. Add an approved liveness watchdog or
+host supervisor before claiming automatic recovery. ALB/readiness controls traffic, not restarts.
+
+Missing staging automation: approved SSM target inventory/count, complete kit transport with
+checksum, bounded remote-command polling/exit propagation, disk/memory/port/network preflight,
+external ingress proof and deployment alerting. There is intentionally no live deploy CI job.
+
+## ECR / ECS / governance
+
+`Operational validation` is authoritative PR validation, with a single `Operational gate`
+required status. Tests, nonempty 95% line/branch operational coverage, secret scan, dependency
+audit, filesystem/image vulnerability scan, IaC scan and local SAST rules are blocking. Local
+SAST rules are a minimal initial ruleset, **not** an approved equivalent to full SonarQube/
+CodeQL security analysis; expand/approve before release. Existing credential/vulnerability/
+misconfiguration debt may fail gates. Raw scanner output may contain secrets; publish only
+sanitized exit summaries; test/coverage artifacts retain 14d.
+
+`Publish validated candidate` only responds to successful trusted `devops` push validation,
+checks out its exact revision, uses environment-scoped AWS OIDC, scans and smoke-tests the
+exact newly built image before pushing, and emits digest/revision/platform/validation-run
+manifest (30d). It does not accept untrusted PR artifacts and does not claim staging
+acceptance. Configure immutable SHA tags and an ECR lifecycle retaining current/previous and
+at least 30 days of rollback artifacts. Build runner must match `PRODUCTION_PLATFORM`.
+
+Set GitHub staging/production environments with independent required reviewers, no self-
+approval, approved deployment branch restrictions. Protect devops against direct unreviewed
+pushes; require `Operational gate`, app/platform reviews and conversation resolution. Replace
+commented CODEOWNERS placeholders with actual write-authorized teams/users. Action refs are
+resolved full commit SHAs; dependency/action review and update ownership remain required.
+OIDC trust: exact repo + staging/production environment subject, audience sts.amazonaws.com;
+separate publish, SSM and ECS roles scoped to the approved repository/resources. No static AWS keys.
+
+`deploy/ecs/task.template.json`/`service-contract.json` are **incomplete templates**, not
+provisioned services. Render every REPLACE field using approved nonsecret config and secret
+ARNs, preserve revision/version from the image, enforce ALB readiness and task liveness,
+private subnets/SGs and no public admin routes. awslogs must have bounded CloudWatch retention
+and exactly one approved forwarding path to Loki. Filesystem is writable in the template
+because worker/key-store/runtime writable paths have not been validated; harden after testing.
+
+After staging acceptance is independently recorded against a digest, `promote-image.sh`
+uses `skopeo copy --all --preserve-digests` and verifies identity. No production rebuild.
+Configure short-lived ECR authfiles via separate OIDC accounts; never pass passwords as build
+arguments. `ecs-release.sh` requires a rendered digest-pinned task, captures prior task,
+waits for stability, invokes an approved external verifier, and restores prior task on
+failure. AWS waiter bounds apply. This helper is **not tested against AWS** and requires
+additional prior-identity verification on rollback. No production workflow is enabled until
+artifact approval/provenance, workers, health, secrets and recovery acceptance are complete.
+
+## Workers, data, backups and recovery — release blockers
+
+- Hangfire automatic schema installation and schema-dependent auto-detection are disabled.
+  The DBA must install/upgrade the approved Hangfire schema out-of-band before workers start.
+- Preserve Hangfire SQL durability/retry semantics. Do not mix old/new jobs until compatibility,
+  idempotency and cancellation are proven. `FarmerOrganizationSyncService` performs startup
+  writes; merely sharing Hangfire storage does not serialize that worker.
+- A separate worker role/process plus distributed startup guard/lease and worker health/failure
+  telemetry is **not implemented**. Slots require workers-off rather than silently allowing
+  duplicate writes. Do not deploy the application this way without an approved replacement
+  worker service; that would change functionality. Worker cutover remains a release blocker.
+- Shared ASP.NET data-protection key persistence/encryption is not configured. Multiple slots
+  could invalidate Identity tokens/cookies. Approve a shared encrypted key repository (or
+  appropriate external provider), retention/access and dual-slot tests before rolling release.
+- No EF migration directory was found in the active checkout. Existing business migration
+  services are not an operational schema history. Do not generate/apply a new schema baseline
+  automatically. Identify the schema owner/tool, produce a reviewed out-of-band migration
+  artifact, demonstrate expand/contract old+new compatibility on a disposable SQL instance.
+- SQL backups/restores: database owner must approve FULL/COPY_ONLY and log-backup schedule,
+  use least-privilege backup identity, encrypted private storage/KMS, immutable retention,
+  `RESTORE VERIFYONLY` **plus actual isolated restore**, `DBCC CHECKDB`, critical-table counts,
+  schema version and orphan-user checks. Do not restore over a live database. Cut over only
+  after write quiescence, lag/integrity validation and explicit approval; retain untouched
+  old database until rollback deadline. No backup/restore helper or disposable drill is claimed.
+- Redis rebuild/persistence semantics must be classified from business usage, not assumed to
+  be disposable cache. Choose AOF/snapshot or rebuild policy accordingly; verify no auth/job/
+  idempotency state is lost during restore. Do not flush the cache to test recovery.
+- Proposed planning assumptions (not achieved SLAs): RPO 24h with daily backups, RTO 4h after
+  successful timed restore; SQL log backups/PITR may improve this. Owner must approve and test.
+  Staging single-host blue/green has a shared host/edge failure domain, not high availability.
+- Backup failures/overdue restore drills require a real scheduled owner, alert receiver and
+  external metric emitter. None is proven by the alert template.
+
+## Repeatable validation and troubleshooting
+
+```sh
+bash scripts/validate.sh --static      # Python transaction/coverage/source contracts + bash syntax
+# Optional repeatable YAML/JSON/C# syntax-only pass:
+python3 -m venv .venv
+.venv/bin/pip install -r scripts/validation-requirements.txt
+.venv/bin/python scripts/validate_syntax.py
+bash scripts/validate.sh               # requires SDK + Docker; tests/coverage then image build
+bash scripts/container-smoke.sh onboarding-ops:test
+```
+
+CI tests both amd64 and arm64 native runners. The smoke script uses disposable env settings,
+workers-off, SDK-off, a nondefault port and broken SQL/cache; verifies liveness independently,
+required readiness failure, non-root UID and JSON-only logs. Healthy standalone/both-slot,
+real proxy, collector, producer/outage, workers, dependency permission, restore and cloud
+failure drills remain required. Never call a mocked transaction test a real deployment test.
+
+Common issues: startup exits → check **key names**, Vault permission and missing environment
+without printing values; ready 503/live 200 → fix required dependency, don't restart-loop;
+301/307 on probes → ensure probe middleware/path exact and no upstream redirect; edge 502 →
+private DNS/alias/network/trusted proxy, never switch to a superficially healthy wrong build;
+no traces → SDK flag, explicit endpoints/protocol, sampler and private routing; no logs →
+Docker log path/permissions and service filter; failed coverage → active assembly must be
+`API`, missing reports are failures, never lower 95 or exclude new branches just to publish.

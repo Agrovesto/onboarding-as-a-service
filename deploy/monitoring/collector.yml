@@ -1,0 +1,104 @@
+extensions:
+  health_check:
+    endpoint: 0.0.0.0:13133
+  file_storage:
+    directory: /var/lib/otelcol
+receivers:
+  otlp:
+    protocols:
+      grpc:
+        endpoint: 0.0.0.0:4317
+      http:
+        endpoint: 0.0.0.0:4318
+  filelog:
+    include: [/var/log/containers/*/*-json.log]
+    start_at: end
+    storage: file_storage
+    operators:
+      - type: json_parser
+      - type: move
+        from: attributes.log
+        to: body
+      - type: filter
+        expr: 'body not matches "service_namespace"'
+      - type: json_parser
+        parse_to: attributes.app
+      - type: filter
+        expr: 'attributes.app.service != "onboarding-api"'
+      - type: trace_parser
+        if: 'attributes.app.trace_id != nil and attributes.app.span_id != nil'
+        trace_id:
+          parse_from: attributes.app.trace_id
+        span_id:
+          parse_from: attributes.app.span_id
+      - type: move
+        from: attributes.app.service
+        to: resource["service.name"]
+      - type: move
+        from: attributes.app.service_namespace
+        to: resource["service.namespace"]
+      - type: move
+        from: attributes.app.environment
+        to: resource["deployment.environment.name"]
+      - type: move
+        from: attributes.app.version
+        to: resource["service.version"]
+      - type: move
+        from: attributes.app.instance
+        to: resource["service.instance.id"]
+processors:
+  memory_limiter:
+    check_interval: 1s
+    limit_mib: 256
+    spike_limit_mib: 64
+  batch:
+    timeout: 5s
+    send_batch_size: 512
+    send_batch_max_size: 1024
+exporters:
+  otlp/tempo:
+    endpoint: tempo:4317
+    tls:
+      insecure: true
+    retry_on_failure:
+      max_elapsed_time: 60s
+    sending_queue:
+      queue_size: 1024
+      num_consumers: 2
+  prometheusremotewrite:
+    endpoint: http://prometheus:9090/api/v1/write
+    resource_to_telemetry_conversion:
+      enabled: false
+    remote_write_queue:
+      queue_size: 1024
+      num_consumers: 2
+  otlphttp/loki:
+    endpoint: http://loki:3100/otlp
+    retry_on_failure:
+      max_elapsed_time: 60s
+    sending_queue:
+      queue_size: 1024
+      num_consumers: 2
+service:
+  telemetry:
+    metrics:
+      readers:
+        - pull:
+            exporter:
+              prometheus:
+                host: 0.0.0.0
+                port: 8888
+  extensions: [health_check, file_storage]
+  pipelines:
+    traces:
+      receivers: [otlp]
+      processors: [memory_limiter, batch]
+      exporters: [otlp/tempo]
+    metrics:
+      receivers: [otlp]
+      processors: [memory_limiter, batch]
+      exporters: [prometheusremotewrite]
+    logs:
+      receivers: [filelog] # Canonical route: app stdout only. OTLP logs receiver NOT enabled.
+      processors: [memory_limiter, batch]
+      exporters: [otlphttp/loki]

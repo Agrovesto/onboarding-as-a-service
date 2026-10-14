@@ -1,3 +1,5 @@
+> Historical documentation: use `docs/operations.md` and `docs/operational-parity.md` for the current operational contract and verification limits.
+
 # .NET OpenTelemetry Instrumentation — NomaOS Onboarding API
 
 Production-ready OpenTelemetry (OTel) wiring for the Agrovesto ASP.NET Core API.

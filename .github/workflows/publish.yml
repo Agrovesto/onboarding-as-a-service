@@ -1,0 +1,64 @@
+name: Publish validated candidate
+on:
+  workflow_run:
+    workflows: [Operational validation]
+    types: [completed]
+    branches: [devops]
+permissions:
+  contents: read
+concurrency:
+  group: onboarding-staging-publish
+  cancel-in-progress: false
+jobs:
+  publish:
+    if: github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'push'
+    runs-on: ${{ vars.BUILD_RUNNER || 'ubuntu-24.04' }}
+    environment: staging
+    permissions:
+      contents: read
+      id-token: write
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          ref: ${{ github.event.workflow_run.head_sha }}
+      - uses: aws-actions/configure-aws-credentials@7474bc4690e29a8392af63c5b98e7449536d5c3a
+        with:
+          role-to-assume: ${{ vars.AWS_PUBLISH_ROLE_ARN }}
+          aws-region: ${{ vars.AWS_REGION }}
+      - uses: docker/setup-buildx-action@8d2750c68a42422c14e847fe6c8ac0403b4cbd6f
+      - name: Build and push immutable candidate (not a deployment)
+        env:
+          ECR_REPOSITORY: ${{ vars.ECR_REPOSITORY }}
+          PLATFORM: ${{ vars.PRODUCTION_PLATFORM }}
+          SOURCE_REVISION: ${{ github.event.workflow_run.head_sha }}
+          VALIDATION_RUN: ${{ github.event.workflow_run.id }}
+        run: |
+          set -euo pipefail
+          : "${ECR_REPOSITORY:?}" "${PLATFORM:?}"
+          [[ $PLATFORM == linux/amd64 || $PLATFORM == linux/arm64 ]]
+          registry="${ECR_REPOSITORY%%/*}"
+          aws ecr get-login-password | docker login --username AWS --password-stdin "$registry"
+          trap 'docker logout "$registry" >/dev/null' EXIT
+          docker buildx build --platform "$PLATFORM" -f API/Dockerfile \
+            --build-arg GIT_SHA="$SOURCE_REVISION" --build-arg BUILD_TIME="$(date -u +%FT%TZ)" \
+            --tag "$ECR_REPOSITORY:$SOURCE_REVISION" --provenance=false --load .
+          docker run --rm -v /var/run/docker.sock:/var/run/docker.sock aquasec/trivy:0.61.1 image --exit-code 1 --severity HIGH,CRITICAL "$ECR_REPOSITORY:$SOURCE_REVISION"
+          bash scripts/container-smoke.sh "$ECR_REPOSITORY:$SOURCE_REVISION"
+          docker push "$ECR_REPOSITORY:$SOURCE_REVISION"
+          docker image inspect "$ECR_REPOSITORY:$SOURCE_REVISION" > /tmp/image.json
+          python3 - <<'PY'
+          import json,os
+          metadata=json.load(open('/tmp/image.json'))
+          json.dump({'image':os.environ['ECR_REPOSITORY']+'@'+metadata[0]['RepoDigests'][0].split('@')[1],
+                     'commit':os.environ['SOURCE_REVISION'],'validation_run':os.environ['VALIDATION_RUN'],
+                     'platform':os.environ['PLATFORM'],'staging_accepted':False},open('release.json','w'))
+          PY
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: candidate-manifest
+          path: release.json
+          if-no-files-found: error
+          retention-days: 30
+# Deliberately no cloud deployment trigger until worker/key-store/SSM/approval prerequisites
+# in docs/operational-parity.md are fulfilled. Candidate publication is not staging acceptance.

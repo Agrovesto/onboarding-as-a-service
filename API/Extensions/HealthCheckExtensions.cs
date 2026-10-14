@@ -63,10 +63,6 @@ public static class HealthCheckExtensions
                 tags: new[] { Tags.Ready, Tags.Critical, Tags.Database },
                 timeout: TimeSpan.FromSeconds(3));
 
-            builder.AddDbContextCheck<DataContext>(
-                name: "efcore",
-                failureStatus: HealthStatus.Unhealthy,
-                tags: new[] { Tags.Ready, Tags.Critical, Tags.Database });
         }
         else
         {
@@ -76,48 +72,12 @@ public static class HealthCheckExtensions
                 tags: new[] { Tags.Ready, Tags.Critical, Tags.Database });
         }
 
-        builder
-            .AddCheck<RedisHealthCheck>(
-                name: "redis",
-                failureStatus: HealthStatus.Unhealthy,
-                tags: new[] { Tags.Ready, Tags.Critical })
-            .AddCheck<VaultHealthCheck>(
-                name: "vault",
-                failureStatus: HealthStatus.Unhealthy,
-                tags: new[] { Tags.Ready })
-
-            // ── Status-only (tag: status) — external / non-gating ───────────
-            .AddCheck<IdentityPassHealthCheck>(
-                "identitypass", tags: new[] { Tags.Status, Tags.External })
-            .AddCheck<TermiiSmsHealthCheck>(
-                "termii", tags: new[] { Tags.Status, Tags.External })
-            .AddCheck<CountryStateCityApiHealthCheck>(
-                "countrystatecity", tags: new[] { Tags.Status, Tags.External })
-            .AddCheck<SendGridHealthCheck>(
-                "sendgrid", tags: new[] { Tags.Status, Tags.External })
-            .AddCheck<ApplicationComponentHealthCheck>(
-                "components", tags: new[] { Tags.Status });
-
-        // S3 is optional — only register when bucket config is present
-        var s3Bucket = configuration["AWS:BucketName"];
-        if (!string.IsNullOrWhiteSpace(s3Bucket))
-        {
-            builder.AddS3(options =>
-            {
-                options.BucketName = s3Bucket;
-                options.AccessKey = configuration["AWS:AccessKey"];
-                options.SecretKey = configuration["AWS:SecretKey"];
-            }, name: "s3", tags: new[] { Tags.Status, Tags.External, "storage" });
-        }
-
-        // Keep existing typed checks resolvable (some are registered as scoped historically)
-        services.AddScoped<IdentityPassHealthCheck>();
-        services.AddScoped<TermiiSmsHealthCheck>();
-        services.AddScoped<CountryStateCityApiHealthCheck>();
-        services.AddScoped<SendGridHealthCheck>();
-        services.AddScoped<ApplicationComponentHealthCheck>();
-        // ApiEndpointHealthCheck self-calls the app — dangerous on readiness; status-only if needed
-        services.AddScoped<ApiEndpointHealthCheck>();
+        builder.AddCheck<RedisHealthCheck>("redis", failureStatus: HealthStatus.Unhealthy,
+                tags: new[] { Tags.Ready, Tags.Critical }, timeout: TimeSpan.FromSeconds(5))
+            .AddCheck<VaultHealthCheck>("vault", failureStatus: HealthStatus.Unhealthy,
+                tags: new[] { Tags.Ready }, timeout: TimeSpan.FromSeconds(5));
+        // No guessed vendor endpoints, expensive business queries or recursive self-probes.
+        // Optional vendor health is measured from real request failures, not active probes.
 
         return services;
     }
@@ -168,7 +128,7 @@ public static class HealthCheckExtensions
         }).AllowAnonymous();
 
         // Detailed status — full report for operators / dashboards
-        app.MapHealthChecks("/status", new HealthCheckOptions
+        var status = app.MapHealthChecks("/status", new HealthCheckOptions
         {
             Predicate = _ => true, // all registered checks
             ResponseWriter = HealthCheckJsonResponseWriter.WriteStatusAsync,
@@ -180,7 +140,9 @@ public static class HealthCheckExtensions
                 [HealthStatus.Unhealthy] = StatusCodes.Status200OK,
             },
             AllowCachingResponses = false,
-        }).AllowAnonymous();
+        });
+        if (app.Environment.IsDevelopment()) status.AllowAnonymous();
+        else status.RequireAuthorization("OperationsRead").RequireRateLimiting("operations");
 
         // Back-compat alias used by older HEALTHCHECK / docs (liveness-equivalent)
         app.MapHealthChecks("/health/status", new HealthCheckOptions

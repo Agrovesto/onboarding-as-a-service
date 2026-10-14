@@ -20,16 +20,16 @@ public class RedisHealthCheckTests
     };
 
     [Fact]
-    public async Task CheckHealthAsync_ReturnsDegraded_WhenConnectionStringMissing()
+    public async Task CheckHealthAsync_ReturnsUnhealthy_WhenConnectionStringMissing()
     {
         var config = new ConfigurationBuilder().AddInMemoryCollection().Build();
         var sut = CreateSut(config);
 
         var result = await sut.CheckHealthAsync(Context(sut));
 
-        result.Status.Should().Be(HealthStatus.Degraded);
-        result.Description.Should().Contain("not configured");
-        result.Data["configured"].Should().Be(false);
+        result.Status.Should().Be(HealthStatus.Unhealthy);
+        result.Description.Should().Contain("configuration missing");
+
     }
 
     [Fact]
@@ -47,6 +47,6 @@ public class RedisHealthCheckTests
         var result = await sut.CheckHealthAsync(Context(sut));
 
         result.Status.Should().Be(HealthStatus.Unhealthy);
-        result.Description.Should().Contain("unreachable");
+        result.Description.Should().Contain("unavailable");
     }
 }

@@ -3,19 +3,19 @@
   Coverlet DataCollector settings — used by:
     dotnet test --collect:"XPlat Code Coverage" --settings coverlet.runsettings
 
-  Hard gate: Threshold = 95 for line AND branch.
-  Exit code 1 when below threshold (CI fails the job).
+  Collector output only. The enforcing gate is Test/run-tests-with-coverage.sh;
+  collector Threshold elements alone are NOT an enforcing gate.
 -->
 <RunSettings>
   <DataCollectionRunSettings>
     <DataCollectors>
       <DataCollector friendlyName="XPlat Code Coverage">
         <Configuration>
-          <Format>cobertura,json,lcov</Format>
+          <Format>cobertura,opencover,json,lcov</Format>
           <Exclude>[NomaOS.Test]*,[*]*.Migrations.*,[*]*.Designer.*</Exclude>
           <ExcludeByAttribute>Obsolete,GeneratedCodeAttribute,CompilerGeneratedAttribute,ExcludeFromCodeCoverageAttribute</ExcludeByAttribute>
           <ExcludeByFile>**/Program.cs,**/Migrations/**,**/obj/**,**/bin/**</ExcludeByFile>
-          <Include>[NomaOS.Onboarding.API]NomaOS.Onboarding.API.HealthChecks.*,[NomaOS.Onboarding.API]NomaOS.Onboarding.API.Observability.*,[NomaOS.Onboarding.API]NomaOS.Onboarding.API.Controllers.DebugController,[NomaOS.Onboarding.Infrastructure]NomaOS.Onboarding.Infrastructure.Utilities.ConfigurationValidator,[NomaOS.Onboarding.Infrastructure]NomaOS.Onboarding.Infrastructure.Utilities.ProviderMapStatus,[NomaOS.Onboarding.Infrastructure]NomaOS.Onboarding.Infrastructure.Utilities.HashingHelper,[NomaOS.Onboarding.Infrastructure]NomaOS.Onboarding.Infrastructure.Utilities.EncryptionUtil,[NomaOS.Onboarding.Infrastructure]NomaOS.Onboarding.Infrastructure.Utilities.NumberUtil,[NomaOS.Onboarding.Core]NomaOS.Onboarding.Core.CoreUtils.ApiResponse*,[NomaOS.Onboarding.Core]NomaOS.Onboarding.Core.Exceptions.BaseException</Include>
+          <Include>[API]NomaOS.Onboarding.API.HealthChecks.SelfLivenessHealthCheck,[API]NomaOS.Onboarding.API.HealthChecks.RedisHealthCheck,[API]NomaOS.Onboarding.API.HealthChecks.VaultHealthCheck,[API]NomaOS.Onboarding.API.HealthChecks.HealthCheckJsonResponseWriter,[API]NomaOS.Onboarding.API.Operations.*,[API]NomaOS.Onboarding.API.Observability.*,[API]NomaOS.Onboarding.API.Extensions.HealthCheckExtensions*,[API]NomaOS.Onboarding.API.Extensions.OpenTelemetryExtensions*,[API]NomaOS.Onboarding.API.Extensions.SafeSpanProcessor*</Include>
           <IncludeDirectory>API/HealthChecks,API/Observability,Infrastructure/Utilities,Core/CoreUtils,Core/Exceptions</IncludeDirectory>
           <SkipAutoProps>true</SkipAutoProps>
           <SingleHit>false</SingleHit>
