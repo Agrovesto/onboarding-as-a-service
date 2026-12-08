@@ -610,9 +610,9 @@ public sealed class CommandTests
         var summary = DeployCommands.SummarizeProbe("readiness",
             """{"status":"Healthy","ready":true,"gitSha":"abc","slot":"ecs","service":{"name":"api"},
                 "checks":[{"name":"vault","status":"Healthy"}],"connectionString":"secret"}""");
-        summary!["gitSha"]!.GetValue<string>().Should().Be("abc");
-        summary!["slot"]!.GetValue<string>().Should().Be("ecs");
-        summary!["ready"]!.GetValue<bool>().Should().BeTrue();
+        summary!["gitSha"].Should().Be("abc");
+        summary!["slot"].Should().Be("ecs");
+        summary!["ready"].Should().Be(true);
         summary!.ContainsKey("checks").Should().BeFalse();
         System.Text.Json.JsonSerializer.Serialize(summary).Should().NotContain("secret");
     }
@@ -622,7 +622,7 @@ public sealed class CommandTests
     {
         var summary = DeployCommands.SummarizeProbe("status",
             """{"status":"Healthy","gitSha":"outer","service":{"gitSha":"inner","slot":"ecs"}}""");
-        summary!["gitSha"]!.GetValue<string>().Should().Be("inner");
+        summary!["gitSha"].Should().Be("inner");
     }
 
     [Fact]
