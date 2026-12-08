@@ -203,40 +203,64 @@ internal static class DeployCommands
         }
 
         var action = arguments.Required("action");
-        var plan = new SsmPlan
-        {
-            Action = action,
-            Region = Guard.Matching(Patterns.Region, arguments.Required("region"), "the region"),
-            InstanceId = Guard.Matching(Patterns.InstanceId, arguments.Required("instance-id"), "instance id"),
-            KitUri = Guard.Matching(Patterns.S3Uri, arguments.Required("kit-uri"), "kit URI"),
-            KitSha256 = Guard.Matching(Patterns.Sha256, arguments.Required("kit-sha256"), "kit checksum"),
-            Vhost = Guard.Matching(Patterns.Hostname, arguments.Required("vhost"), "vhost"),
-            Platform = Guard.Platform(arguments.Required("platform"), "platform"),
-            DocumentName = Guard.Matching(Patterns.SsmDocument,
-                arguments.Optional("document-name", "AWS-RunShellScript"), "SSM document name"),
-            BluePort = Guard.Port(arguments.Optional("blue-port", "5011"), "blue port"),
-            GreenPort = Guard.Port(arguments.Optional("green-port", "5012"), "green port"),
-            EdgePort = Guard.Port(arguments.Optional("edge-port", "18080"), "edge port"),
-            Timeout = timeout,
-            RemoteTimeout = remoteTimeout,
-            PollInterval = arguments.Integer("poll-interval", 5),
-            AwsTimeout = arguments.Integer("aws-timeout", 120),
-            Execute = arguments.Flag("execute"),
-        };
+
+        // Every member of the plan is init-only, so the whole thing is validated into locals and
+        // built once at the end. The sequence below is the sequence the object initializer used to
+        // evaluate in, which is also the order a caller meets these refusals; keeping it identical
+        // matters because the guards are what turn an unvalidated flag into a refusal.
+        var region = Guard.Matching(Patterns.Region, arguments.Required("region"), "the region");
+        var instanceId = Guard.Matching(Patterns.InstanceId, arguments.Required("instance-id"), "instance id");
+        var kitUri = Guard.Matching(Patterns.S3Uri, arguments.Required("kit-uri"), "kit URI");
+        var kitSha256 = Guard.Matching(Patterns.Sha256, arguments.Required("kit-sha256"), "kit checksum");
+        var vhost = Guard.Matching(Patterns.Hostname, arguments.Required("vhost"), "vhost");
+        var platform = Guard.Platform(arguments.Required("platform"), "platform");
+        var documentName = Guard.Matching(Patterns.SsmDocument,
+            arguments.Optional("document-name", "AWS-RunShellScript"), "SSM document name");
+        var bluePort = Guard.Port(arguments.Optional("blue-port", "5011"), "blue port");
+        var greenPort = Guard.Port(arguments.Optional("green-port", "5012"), "green port");
+        var edgePort = Guard.Port(arguments.Optional("edge-port", "18080"), "edge port");
+        var pollInterval = arguments.Integer("poll-interval", 5);
+        var awsTimeout = arguments.Integer("aws-timeout", 120);
+        var execute = arguments.Flag("execute");
 
         if (Array.IndexOf(Actions, action) < 0)
         {
             throw new RefusalException("unknown action");
         }
 
-        Guard.Distinct("blue, green and edge ports", plan.BluePort, plan.GreenPort, plan.EdgePort);
+        Guard.Distinct("blue, green and edge ports", bluePort, greenPort, edgePort);
+
+        // A deploy must name the exact artifact and the revision it was built from. Nothing else may:
+        // a rollback target is derived from the registry digest, never supplied by the caller.
+        string? image = null;
+        string? commit = null;
         if (action == "deploy")
         {
-            plan.Image = Guard.Matching(Patterns.DigestReference, arguments.Required("image"), "image");
-            plan.Commit = Guard.Matching(Patterns.Commit, arguments.Required("commit"), "commit");
+            image = Guard.Matching(Patterns.DigestReference, arguments.Required("image"), "image");
+            commit = Guard.Matching(Patterns.Commit, arguments.Required("commit"), "commit");
         }
 
-        return plan;
+        return new SsmPlan
+        {
+            Action = action,
+            Region = region,
+            InstanceId = instanceId,
+            KitUri = kitUri,
+            KitSha256 = kitSha256,
+            Vhost = vhost,
+            Platform = platform,
+            DocumentName = documentName,
+            Image = image,
+            Commit = commit,
+            BluePort = bluePort,
+            GreenPort = greenPort,
+            EdgePort = edgePort,
+            Timeout = timeout,
+            RemoteTimeout = remoteTimeout,
+            PollInterval = pollInterval,
+            AwsTimeout = awsTimeout,
+            Execute = execute,
+        };
     }
 
     /// <summary>Everything the SSM transport needs, already validated.</summary>

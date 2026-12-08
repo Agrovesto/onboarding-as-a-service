@@ -117,7 +117,10 @@ internal static class AtomicFile
                 stream.Flush(flushToDisk: true);
             }
 
-            if (UnixInterop.IsUnix)
+            // Written as a direct OperatingSystem call rather than UnixInterop.IsUnix, which is the
+            // same thing: CA1416 only recognises the framework guard, and SetUnixFileMode throws on
+            // Windows.
+            if (!OperatingSystem.IsWindows())
             {
                 File.SetUnixFileMode(temporary, mode);
             }
