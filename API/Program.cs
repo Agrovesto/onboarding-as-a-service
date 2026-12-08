@@ -351,7 +351,12 @@ try
 
     app.Run();
 }
-catch (Exception ex)
+// HostAbortedException is not a failure. WebApplicationFactory takes over a minimal host by
+// throwing it out of builder.Build(), and swallowing it here would leave the entry point returning
+// normally with no host ever handed over — the test then reports "the entry point exited without
+// ever building an IHost" instead of running the pipeline. The finally block still runs, so the
+// log is flushed and the console is restored on the way out.
+catch (Exception ex) when (ex is not Microsoft.Extensions.Hosting.HostAbortedException)
 {
     if (ex is NomaOS.Onboarding.API.Operations.OperationalConfigurationException configurationError)
         Log.Fatal("Operational: required configuration missing {ErrorCode}", string.Join(",", configurationError.Keys));

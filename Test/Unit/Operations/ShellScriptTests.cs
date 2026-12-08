@@ -111,10 +111,13 @@ public sealed class ShellScriptTests
             for ((i=1; i<=$#; i++)); do [[ ${!i} == --task-definition ]] && { j=$((i+1)); requested="${!j}"; }; done
             [[ $requested == arn:* ]] || requested="arn:aws:ecs:eu-west-1:123456789012:task-definition/$requested"
             q=$(query "$@")
-            if [[ $q == taskDefinition.* ]]; then
-              printf '["%s","%s","FARGATE"]\n' "${AWS_STUB_TARGET_ARN:-$requested}" "${AWS_STUB_TARGET_STATUS:-ACTIVE}"
-            else
+            # Both describe-task-definition queries begin with "taskDefinition.", so dispatch on the
+            # projected field instead: answering the image lookup with the revision array made every
+            # rollback past this point fail the digest check before the verifier was ever called.
+            if [[ $q == *containerDefinitions* ]]; then
               printf '%s\n' "${AWS_STUB_IMAGE}"
+            else
+              printf '["%s","%s","FARGATE"]\n' "${AWS_STUB_TARGET_ARN:-$requested}" "${AWS_STUB_TARGET_STATUS:-ACTIVE}"
             fi ;;
           "ecs update-service")
             [[ -n ${AWS_STUB_UPDATE_SERVICE_FAILS:-} ]] && fail 'An error occurred (InvalidParameterException)'

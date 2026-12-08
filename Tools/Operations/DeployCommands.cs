@@ -917,8 +917,10 @@ internal static class DeployCommands
             record["verified"] = false;
         }
 
-        // A release is accepted only when the host itself reported it verified.
-        record["staging_accepted"] = record["verified"] is true;
+        // A release is accepted only when the host itself reported it verified. A green invocation
+        // with no host report proves the command ran, not that a slot was released and probed, so
+        // the report's presence is part of the condition rather than a detail of the record.
+        record["staging_accepted"] = record["verified"] is true && record["host_report"] is not null;
         return record;
     }
 
@@ -980,8 +982,28 @@ internal static class DeployCommands
             return null;
         }
 
+        var text = raw.Replace("\r\n", "\n");
+
+        // As one document first. `aws --output json` pretty-prints a single object across many
+        // lines and no individual line of it parses, so a line scan reads that file as no result at
+        // all — and a release record then reports an unverified host it was actually handed.
+        if (text.TrimStart().StartsWith('{', StringComparison.Ordinal))
+        {
+            try
+            {
+                if (JsonText.Parse(text) is JsonObject whole)
+                {
+                    return whole;
+                }
+            }
+            catch (JsonException)
+            {
+                // Not one document. Fall through to the stream scan below.
+            }
+        }
+
         JsonObject? found = null;
-        foreach (var line in raw.Replace("\r\n", "\n").Split('\n'))
+        foreach (var line in text.Split('\n'))
         {
             var trimmed = line.Trim();
             if (!trimmed.StartsWith('{'))

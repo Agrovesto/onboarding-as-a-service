@@ -1019,6 +1019,13 @@ public sealed class CommandTests
     // equal the compiled ones, a re-run has to be safe, and a hand-edited tree has to be refused
     // rather than quietly overwritten.
 
+    /// <summary>
+    /// The bytes a definition ships as, which is what EmitTree writes. Compared in preference to the
+    /// raw constant because the shipped form is newline-terminated and the literal is not.
+    /// </summary>
+    private static string Shipped(string relative) =>
+        DeployDefinitions.All.Single(definition => definition.Relative == relative).Contents;
+
     [Fact]
     public void Emitting_the_deploy_tree_writes_every_definition_verbatim()
     {
@@ -1078,7 +1085,7 @@ public sealed class CommandTests
         using var directory = new TemporaryDirectory();
         directory.Write("compose/edge.yml", "services: {}\n");
         Run("emit-deploy-tree", "--output", directory.Path, "--force").Should().Be(ExitCodes.Ok);
-        File.ReadAllText(directory.File("compose/edge.yml")).Should().Be(DeployDefinitions.EdgeCompose);
+        File.ReadAllText(directory.File("compose/edge.yml")).Should().Be(Shipped("compose/edge.yml"));
     }
 
     [Fact]

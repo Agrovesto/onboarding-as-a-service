@@ -18,11 +18,20 @@ internal static class DeployDefinitions
     /// <summary>Where each definition lands inside an emitted tree, relative to its root.</summary>
     internal static readonly (string Name, string Relative, string Contents)[] All =
     {
-        ("SlotCompose", "compose/slot.yml", SlotCompose),
-        ("EdgeCompose", "compose/edge.yml", EdgeCompose),
-        ("NginxConfig", "nginx/nginx.conf", NginxConfig),
-        ("TaskTemplate", "ecs/task.template.json", TaskTemplate),
+        ("SlotCompose", "compose/slot.yml", Terminated(SlotCompose)),
+        ("EdgeCompose", "compose/edge.yml", Terminated(EdgeCompose)),
+        ("NginxConfig", "nginx/nginx.conf", Terminated(NginxConfig)),
+        ("TaskTemplate", "ecs/task.template.json", Terminated(TaskTemplate)),
     };
+
+    /// <summary>
+    /// A raw string literal does not carry the newline that precedes its closing delimiter, and
+    /// every one of these is written to disk as a complete text file: Compose and nginx both end
+    /// their input at a newline, and a file that does not is a diff waiting to happen. Applied here
+    /// rather than at each literal so a fifth definition cannot forget it.
+    /// </summary>
+    private static string Terminated(string contents) =>
+        contents.EndsWith('\n', StringComparison.Ordinal) ? contents : contents + "\n";
 
     /// <summary>
     /// One Compose project per slot. Every value arrives through the environment the release

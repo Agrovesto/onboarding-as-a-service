@@ -19,6 +19,8 @@
 #      before the last successful release. Use it when a release was verified but a
 #      defect is found afterwards.
 #   3. `recover` repairs an interrupted transaction (for example a timed-out command).
+#      The host writes a release journal before the route moves and deletes it last, so
+#      recover can finish or undo a half-applied release instead of guessing at it.
 #
 # Slot allocation is fixed and approved: blue 5011, green 5012, edge 18080.
 #

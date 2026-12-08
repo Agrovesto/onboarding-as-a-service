@@ -50,8 +50,13 @@ public sealed partial class WorkflowTests
     private static Map Job(string name, string job) =>
         Map.From(Jobs(name)[job], $"{name}: job {job}");
 
+    /// <summary>
+    /// Through <see cref="Job"/>, never by testing the indexer's result for <c>Map</c>: the indexer
+    /// returns the parsed node, so <c>is Map</c> is false for every job and the fallback null made
+    /// every script in every workflow read as empty rather than as missing.
+    /// </summary>
     private static List<Map> Steps(string name, string job) =>
-        Sequence(Jobs(name)[job] is Map map ? map["steps"] : null, $"{name}: {job} steps")
+        Sequence(Job(name, job)["steps"], $"{name}: {job} steps")
             .Select(step => Map.From(step, $"{name}: {job} step")).ToList();
 
     /// <summary>
@@ -382,10 +387,18 @@ public sealed partial class WorkflowTests
     [Fact]
     public void The_image_scan_fails_the_build_on_high_and_critical()
     {
-        var scripts = AllScripts("dev.yml");
-        scripts.Should().Contain("trivy");
-        scripts.Should().Contain("HIGH,CRITICAL");
-        scripts.Should().Contain("exit-code: 1");
+        // The scan runs the pinned trivy image directly rather than a marketplace action, so the
+        // severities are a workflow-level constant and the failing exit code is a flag on the run
+        // line. staging.yml builds no image, which is why it has no image scan to assert on.
+        foreach (var name in new[] { "dev.yml", "prod.yml" })
+        {
+            Text(name).Should().Contain("TRIVY_IMAGE: aquasec/trivy:", $"{name} must pin the scanner image");
+            Text(name).Should().Contain("TRIVY_SEVERITY: HIGH,CRITICAL", $"{name} must name the severities that fail it");
+            var scripts = AllScripts(name);
+            scripts.Should().Contain("$TRIVY_IMAGE", $"{name} must run the pinned image");
+            scripts.Should().Contain("--exit-code 1 --severity \"$TRIVY_SEVERITY\"",
+                $"{name} must fail the job on a finding rather than report it");
+        }
     }
 
     [Fact]

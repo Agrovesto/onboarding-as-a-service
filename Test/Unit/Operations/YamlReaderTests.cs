@@ -259,7 +259,7 @@ public sealed class YamlReaderTests
             parsed++;
         }
 
-        parsed.Should().BeGreaterThanOrEqualTo(14, "the deploy tree and the workflows must be present");
+        parsed.Should().BeGreaterThanOrEqualTo(5, "the three operational workflows, the retired root workflow and the scan rules must be present");
     }
 
     [Fact]
@@ -270,21 +270,42 @@ public sealed class YamlReaderTests
         jobs.Should().ContainKeys("meta", "tests", "sonarqube", "security", "container", "publish-image", "required");
     }
 
+    /// <summary>
+    /// Every YAML file this repository ships on disk. The deploy tree is gone: the Compose, nginx,
+    /// alerting and task-definition manifests it held are embedded in DeployDefinitions.cs and are
+    /// covered by <see cref="SourceContractTests"/>, so walking a directory that no longer exists
+    /// would only ever throw. No existence guard here either — a missing manifest is a broken
+    /// repository, not a smaller test.
+    /// </summary>
+    private static readonly string[] Shipped =
+    [
+        ".github/workflows/dev.yml",
+        ".github/workflows/staging.yml",
+        ".github/workflows/prod.yml",
+        "dotnet-api.yml",
+        "scripts/security-rules.yml",
+    ];
+
     private static IEnumerable<string> AllYaml()
     {
-        foreach (var path in Directory.EnumerateFiles(Repo.File("deploy"), "*.yml", SearchOption.AllDirectories))
+        foreach (var relative in Shipped)
         {
-            yield return path;
+            yield return Repo.File(relative);
         }
 
-        foreach (var path in Repo.Files(".github/workflows", "*.yml"))
+        // Any workflow added later is parsed too, without being listed twice. Compared by file name
+        // so the check does not depend on which separator Repo.File joined with.
+        const string workflows = ".github/workflows/";
+        var listed = Shipped
+            .Where(relative => relative.StartsWith(workflows, StringComparison.Ordinal))
+            .Select(relative => relative[workflows.Length..])
+            .ToHashSet(StringComparer.Ordinal);
+        foreach (var path in Repo.Files(workflows, "*.yml"))
         {
-            yield return path;
-        }
-
-        if (Repo.Exists("scripts/security-rules.yml"))
-        {
-            yield return Repo.File("scripts/security-rules.yml");
+            if (!listed.Contains(System.IO.Path.GetFileName(path)))
+            {
+                yield return path;
+            }
         }
     }
 }

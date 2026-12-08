@@ -91,9 +91,11 @@ internal static class BuildCommands
         var commit = ResolveCommit(eventName, Read("HEAD_SHA"), Read("PR_HEAD_SHA"));
         if (!Patterns.Commit.IsMatch(commit))
         {
-            // Only a prefix is quoted: a malformed value is not necessarily safe to echo.
+            // The value is never echoed, not even a prefix: what arrives here is whatever the
+            // environment held, which is not necessarily safe to print into a public log. The
+            // length is enough to tell a short variable from a mangled one.
             throw new RefusalException(
-                $"the resolved revision is not 40 lowercase hex characters: {Truncate(commit, 12)}");
+                $"the resolved revision is not 40 lowercase hex characters (received {commit.Length})");
         }
 
         var known = CommitIsInClone(commit);
@@ -204,9 +206,6 @@ internal static class BuildCommands
     }
 
     private static string? NullIfEmpty(string value) => value.Length > 0 ? value : null;
-
-    private static string Truncate(string value, int length) =>
-        value.Length <= length ? value : value.Substring(0, length) + "\u2026";
 
     /// <summary>
     /// The job outputs, in the fixed order the workflows read them. Multi-line values use a unique

@@ -209,12 +209,16 @@ public sealed class SourceContractTests
     public void The_tool_is_part_of_the_solution_and_has_no_package_dependencies()
     {
         Repo.Read("NomaOS.Onboarding.slnx").Should().Contain("Tools/Operations/Operations.csproj");
-        var project = Repo.Read("Tools/Operations/Operations.csproj");
+        var project = XDocument.Parse(Repo.Read("Tools/Operations/Operations.csproj"));
+        var elements = project.Descendants().Select(element => element.Name.LocalName).ToList();
         // It must restore and publish with no reachable feed: a GitHub runner and an EC2 host.
-        project.Should().NotContain("PackageReference");
-        project.Should().Contain("<AssemblyName>operations</AssemblyName>");
+        // Read as elements, not as text — the project file explains both rules in comments that
+        // name them, and a substring search fails on its own documentation.
+        elements.Should().NotContain("PackageReference");
         // A plain build stays framework-dependent so Test/ can reference it.
-        project.Should().NotContain("<RuntimeIdentifier>");
+        elements.Should().NotContain("RuntimeIdentifier");
+        project.Descendants().Single(element => element.Name.LocalName == "AssemblyName").Value
+            .Should().Be("operations", "scripts/operations.sh runs exactly this assembly name");
         Repo.Read("Test/Test.csproj").Should().Contain("Tools\\Operations\\Operations.csproj");
     }
 

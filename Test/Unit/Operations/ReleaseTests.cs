@@ -122,8 +122,10 @@ public sealed class ReleaseTests : IDisposable
         File.Exists(_directory.File("pending.json")).Should().BeFalse("the journal is deleted on success");
         File.ReadAllText(_directory.File("routes/onboarding.conf")).Should().Contain("onboarding-staging-green");
         File.ReadAllText(_directory.File("routes/unrelated.conf")).Should().Be("unrelated app");
+        // The reason is an argument, not a fifth expected stage: Equal(params string[]) happily
+        // takes it as data, and the assertion then can never pass.
         host.Calls.Select(call => call.Stage).Should()
-            .Equal("prepare", "admit", "reload", "verify", "the release order is the safety property");
+            .Equal(new[] { "prepare", "admit", "reload", "verify" }, "the release order is the safety property");
     }
 
     [Theory]

@@ -40,7 +40,8 @@ from collections import OrderedDict
 
 NS = '{http://microsoft.com/schemas/VisualStudio/TeamTest/2010}'
 CHUNK = 1250          # GitHub stores far more, but the UI shows only the first few annotations
-MAX_ANNOTATIONS = 4
+MAX_ANNOTATIONS = 6
+PER_CLASS = 40        # a class that breaks widely is when its names matter most; chunking absorbs the rest
 
 try:
     root = ET.parse(sys.argv[1]).getroot()
@@ -64,14 +65,15 @@ if not groups:
     raise SystemExit(0)
 total = sum(len(v) for v in groups.values())
 
+# One line per class, carrying its own first reason: chunking can then drop names without ever
+# dropping the diagnosis, which is the part that says whether a cause is shared or independent.
 lines = [f'{total} failed test(s) in {len(groups)} class(es):']
 for klass, items in groups.items():
-    names = ', '.join(m for m, _ in items[:5])
-    lines.append(f'{klass} ({len(items)}): {names}' + (' ...' if len(items) > 5 else ''))
-lines.append('--- first reason per class ---')
-for klass, items in groups.items():
-    if items[0][1]:
-        lines.append(f'{klass}: {items[0][1]}')
+    names = ', '.join(method for method, _ in items[:PER_CLASS])
+    if len(items) > PER_CLASS:
+        names += f' ... +{len(items) - PER_CLASS} more'
+    reason = next((text for _, text in items if text), '')
+    lines.append(f'{klass} ({len(items)}): {names}' + (f' | first: {reason}' if reason else ''))
 
 chunks, current = [], []
 size = 0
