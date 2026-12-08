@@ -26,38 +26,67 @@ run_phase() {
     if [[ -n ${GITHUB_ACTIONS:-} ]]; then
       # A 660-test run ends with a single stack trace, not with the list of what failed, and the
       # console tail is the least useful part of it. When the trx exists it is the authority, so the
-      # failed test names go out as their own annotation: names only, never values, capped to stay
-      # inside GitHub's annotation limit, and silent when nothing failed or nothing was written.
+      # failures go out as annotations grouped by test class, each with the first reason for that
+      # class: which classes broke is what decides whether the cause is shared. Theory arguments are
+      # kept, truncated, because a case name alone is often the whole diagnosis. The list is chunked
+      # to stay inside GitHub's annotation limit, and the reporter stays silent when nothing failed
+      # or when no trx was written, so a passing run and a host that died during discovery are both
+      # left to the phase annotation.
       if [[ -f Test/TestResults/tests.trx ]]; then
-        python3 - Test/TestResults/tests.trx <<'PY' || true
-import sys
-import xml.etree.ElementTree as ET
+        python3 - Test/TestResults/tests.trx <<'PY'
+          import sys
+          import xml.etree.ElementTree as ET
+          from collections import OrderedDict
 
-NS = '{http://microsoft.com/schemas/VisualStudio/TeamTest/2010}'
-try:
-    root = ET.parse(sys.argv[1]).getroot()
-except (OSError, ET.ParseError):
-    raise SystemExit(0)
-failed = [r.get('testName') or '?' for r in root.iter(f'{NS}UnitTestResult')
-          if r.get('outcome') == 'Failed']
-if not failed:
-    raise SystemExit(0)
-lines = [f'{len(failed)} failed test(s):']
-budget = 900 - len(lines[0]) - 4
-shown = 0
-for name in failed:
-    short = name.split('.')[-1] if len(name) > 60 else name
-    if budget - (len(short) + 4) < 0:
-        break
-    lines.append(f' - {short}')
-    budget -= len(short) + 4
-    shown += 1
-if shown < len(failed):
-    lines.append(f' ... {len(failed) - shown} more')
-# GitHub terminates a workflow command at a real newline, so the list travels as %0A escapes;
-# the percent escaping has to happen per line first or it would mangle the escapes themselves.
-body = '%0A'.join(line.replace('%', '%25') for line in lines)
-print('::error title=failed tests::' + body)
+          NS = '{http://microsoft.com/schemas/VisualStudio/TeamTest/2010}'
+          CHUNK = 1250          # GitHub stores far more, but the UI shows only the first few annotations
+          MAX_ANNOTATIONS = 4
+
+          try:
+              root = ET.parse(sys.argv[1]).getroot()
+          except (OSError, ET.ParseError):
+              raise SystemExit(0)
+
+          groups = OrderedDict()
+          for result in root.iter(f'{NS}UnitTestResult'):
+              if result.get('outcome') != 'Failed':
+                  continue
+              name = result.get('testName') or '?'
+              head, _, args = name.partition('(')
+              parts = head.split('.')
+              klass = parts[-2] if len(parts) > 1 else '?'
+              method = parts[-1] + (('(' + args[:40]) if args else '')
+              message = result.find(f'{NS}Output/{NS}ErrorInfo/{NS}Message')
+              reason = ' '.join((message.text or '').split())[:150] if message is not None else ''
+              groups.setdefault(klass, []).append((method, reason))
+
+          if not groups:
+              raise SystemExit(0)
+          total = sum(len(v) for v in groups.values())
+
+          lines = [f'{total} failed test(s) in {len(groups)} class(es):']
+          for klass, items in groups.items():
+              names = ', '.join(m for m, _ in items[:5])
+              lines.append(f'{klass} ({len(items)}): {names}' + (' ...' if len(items) > 5 else ''))
+          lines.append('--- first reason per class ---')
+          for klass, items in groups.items():
+              if items[0][1]:
+                  lines.append(f'{klass}: {items[0][1]}')
+
+          chunks, current = [], []
+          size = 0
+          for line in lines:
+              if size + len(line) + 4 > CHUNK and current:
+                  chunks.append(current); current = []; size = 0
+              current.append(line); size += len(line) + 4
+          if current:
+              chunks.append(current)
+          for index, chunk in enumerate(chunks[:MAX_ANNOTATIONS], 1):
+              title = 'failed tests' if len(chunks) == 1 else f'failed tests {index}/{len(chunks)}'
+              body = '%0A'.join(l.replace('%', '%25') for l in chunk)
+              print(f'::error title={title}::{body}')
+          if len(chunks) > MAX_ANNOTATIONS:
+              print(f'::error title=failed tests::report truncated at {MAX_ANNOTATIONS} annotations')
 PY
       fi
       local message
