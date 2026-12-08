@@ -184,13 +184,19 @@ public sealed partial class WorkflowTests
                         }
 
                         return;
-                    default:
-                        foreach (var (key, value) in Raw(node, _context))
+                    case Dictionary<string, object?> mapping:
+                        foreach (var (key, value) in mapping)
                         {
                             text.Append(key).Append('\n');
                             Walk(value);
                         }
 
+                        return;
+                    default:
+                        // Booleans and numbers are leaves. timeout-minutes, fetch-depth and
+                        // cancel-in-progress are part of the executable configuration a mechanism
+                        // scan has to read, and asking AsMap for them refuses the whole document.
+                        text.Append(YamlNavigation.AsText(node, _context)).Append('\n');
                         return;
                 }
             }
@@ -679,13 +685,18 @@ public sealed partial class WorkflowTests
 
         void Visit(string job)
         {
-            seen.Add(job).Should().BeFalse($"{name}: {job} is part of a needs cycle");
+            if (done.Contains(job))
+            {
+                return;
+            }
+
+            // Already on the path being walked: that is the cycle. Add() reports true on a first
+            // visit, so asserting BeFalse on it failed every workflow at its very first job.
+            seen.Contains(job).Should().BeFalse($"{name}: {job} is part of a needs cycle");
+            seen.Add(job);
             foreach (var need in Job(name, job).Strings("needs"))
             {
-                if (!done.Contains(need))
-                {
-                    Visit(need);
-                }
+                Visit(need);
             }
 
             seen.Remove(job);

@@ -91,8 +91,17 @@ if len(chunks) > MAX_ANNOTATIONS:
     print(f'::error title=failed tests::report truncated at {MAX_ANNOTATIONS} annotations')
 PY
       fi
+      # The application's own fatal markers, when the log carries any. A startup that dies inside
+      # Program.cs's catch block logs "Operational: ..." and then returns normally, which the test
+      # host can only report as "the entry point exited without ever building an IHost": the reason
+      # is in the log, and the log is the one channel this runner cannot be read back from.
+      if grep -q 'Operational: ' "$log" 2>/dev/null; then
+        operational=$(grep -o 'Operational: .*' "$log" | head -4 | tr '\n' '|' | cut -c1-900 | sed 's/%/%25/g')
+        printf '::error title=startup or operational failure::%s\n' "$operational"
+      fi
+
       local message
-      message=$(tail -c 1400 "$log" | tr '\n\r' '  ')
+      message=$(tail -c 1400 "$log" | tr '\n\r' '  ' | sed 's/%/%25/g')
       printf '::error title=%s (exit %s)::%s\n' "$title" "$status" "$message"
     fi
     exit "$status"

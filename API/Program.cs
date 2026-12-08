@@ -29,6 +29,8 @@ using VaultSharp.V1.AuthMethods.AppRole;
 
 var originalStdout = Console.Out;
 var originalStderr = Console.Error;
+// Set as soon as the builder exists, so the catch below knows which environment it is reporting for.
+var development = false;
 var bootstrapConfig = new ConfigurationBuilder().AddEnvironmentVariables()
     .AddInMemoryCollection(new Dictionary<string, string?> { ["LOG_FILE_PATH"] = null }).Build();
 Log.Logger = NomaOS.Onboarding.API.Operations.OperationalLogging.Create(
@@ -38,6 +40,7 @@ Console.SetError(new NomaOS.Onboarding.API.Operations.SuppressedConsoleWriter())
 try
 {
     var builder = WebApplication.CreateBuilder(args);
+    development = builder.Environment.IsDevelopment();
     builder.Logging.ClearProviders();
 
     // Vault. The KV location is declared in appsettings per environment as a single combined value,
@@ -363,6 +366,15 @@ catch (Exception ex) when (ex is not Microsoft.Extensions.Hosting.HostAbortedExc
     else
         Log.Fatal("Operational: startup or host failure {ExceptionType}", ex.GetType().FullName);
     Environment.ExitCode = 1;
+
+    // In Development the exception is the artifact worth having: `dotnet run` and the integration
+    // test host both need the real failure, and a swallowed one reaches the test host only as "the
+    // entry point exited without ever building an IHost", which names nothing. Hosted environments
+    // keep the quiet fatal log and a non-zero exit, because their logs are the operator's channel.
+    if (development)
+    {
+        throw;
+    }
 }
 finally { Log.CloseAndFlush(); Console.SetOut(originalStdout); Console.SetError(originalStderr); }
 
