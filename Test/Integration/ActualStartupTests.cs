@@ -6,6 +6,7 @@ using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Diagnostics.HealthChecks;
+using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Options;
 using Moq;
 using StackExchange.Redis;
@@ -18,22 +19,42 @@ public sealed class ActualStartupTests
 {
     private sealed class App : WebApplicationFactory<Program>
     {
+        /// <summary>
+        /// The disposable run's configuration. Everything here has to be in place before the entry
+        /// point builds its host, because Program.cs resolves Vault and validates the operational
+        /// configuration *before* Build() on purpose: a malformed declaration is meant to be a
+        /// fail-closed startup error rather than a runtime surprise.
+        /// </summary>
+        private static readonly Dictionary<string, string?> Overrides = new(StringComparer.Ordinal)
+        {
+            ["ConnectionStrings:DefaultConnection"] = "Server=127.0.0.1,1;Database=disposable;User Id=disposable;Password=example-not-a-real-password;Connect Timeout=1;TrustServerCertificate=True",
+            ["Redis:ConnectionString"] = "127.0.0.1:1,abortConnect=false",
+            ["Jwt:Key"] = "sentinel-test-only-key-with-at-least-32-characters",
+            ["Jwt:Issuer"] = "test",
+            ["Jwt:Audience"] = "test",
+            ["OTEL_SDK_DISABLED"] = "true",
+            ["WORKERS_ENABLED"] = "false",
+            // Vault is exercised by VaultSettingsTests; a disposable run has no server or AppRole.
+            // This is the only supported way to run without Vault, and it is rejected outside Development.
+            ["Vault:Enabled"] = "false",
+            ["GIT_SHA"] = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            ["DEPLOYMENT_ENVIRONMENT"] = "test",
+            ["DEPLOYMENT_SLOT"] = "blue",
+        };
+
+        /// <summary>
+        /// Not ConfigureAppConfiguration: that callback is deferred until the host is built, so
+        /// Vault:Enabled=false arrives after VaultSettings.Resolve has already refused the run for
+        /// want of an address and an AppRole. This hook is invoked from inside
+        /// WebApplication.CreateBuilder — a cross-assembly diagnostic event Mvc.Testing listens for —
+        /// which is the only point where a fixture can reach the configuration those reads see.
+        /// </summary>
+        protected override void ConfigureWebApplicationBuilder(IHostApplicationBuilder builder) =>
+            builder.Configuration.AddInMemoryCollection(Overrides);
+
         protected override void ConfigureWebHost(IWebHostBuilder builder)
         {
             builder.UseEnvironment("Development");
-            builder.ConfigureAppConfiguration((_, config) => config.AddInMemoryCollection(new Dictionary<string, string?>
-            {
-                ["ConnectionStrings:DefaultConnection"] = "Server=127.0.0.1,1;Database=disposable;User Id=disposable;Password=example-not-a-real-password;Connect Timeout=1;TrustServerCertificate=True",
-                ["Redis:ConnectionString"] = "127.0.0.1:1,abortConnect=false",
-                ["Jwt:Key"] = "sentinel-test-only-key-with-at-least-32-characters",
-                ["Jwt:Issuer"] = "test", ["Jwt:Audience"] = "test",
-                ["OTEL_SDK_DISABLED"] = "true", ["WORKERS_ENABLED"] = "false",
-                // Vault is exercised by VaultSettingsTests; a disposable run has no server or AppRole.
-                // This is the only supported way to run without Vault, and it is rejected outside Development.
-                ["Vault:Enabled"] = "false",
-                ["GIT_SHA"] = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
-                ["DEPLOYMENT_ENVIRONMENT"] = "test", ["DEPLOYMENT_SLOT"] = "blue"
-            }));
             builder.ConfigureServices(services =>
             {
                 services.RemoveAll<IConnectionMultiplexer>();
