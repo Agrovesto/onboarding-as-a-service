@@ -158,7 +158,26 @@ jobs:
         run: |
           set -euo pipefail
           dotnet restore "$SOLUTION"
-          dotnet build "$SOLUTION" -c Release --no-restore
+          # The build's own diagnostics are re-emitted as annotations on failure. A solution build
+          # produces thousands of warning lines, and GitHub surfaces only a handful of annotations
+          # per job, so the error that actually stopped the build can otherwise be unreadable
+          # without downloading the log.
+          log=$(mktemp)
+          trap 'rm -f "$log"' EXIT
+          set +e
+          dotnet build "$SOLUTION" -c Release --no-restore --nologo 2>&1 | tee "$log"
+          status=${PIPESTATUS[0]}
+          set -e
+          if [[ $status -ne 0 ]]; then
+            # `|| true` matters: grep exits non-zero when it matches nothing, and under
+            # pipefail that aborts this block through the assignment, dropping both the
+            # annotation and the build's real exit status.
+            errors=$(grep -E 'error [A-Z]+[0-9]+|: error|MSB[0-9]{3,}|NETSDK[0-9]{3,}|NU[0-9]{4}' "$log" \
+              | head -12 | tr '\n\r' '  ' || true)
+            if [[ -z $errors ]]; then errors=$(tail -c 1200 "$log" | tr '\n\r' '  '); fi
+            printf '::error title=solution build (exit %s)::%s\n' "$status" "$errors"
+            exit "$status"
+          fi
 
       - name: Unit tests with coverage gate
         run: bash Test/run-tests-with-coverage.sh
