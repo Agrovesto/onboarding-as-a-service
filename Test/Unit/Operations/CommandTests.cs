@@ -500,6 +500,35 @@ public sealed class CommandTests
               [{"id": "X", "vulnerabilities": [{"severity": "Critical"}]}]}]}]}
             """))).Message.Should().Contain("Vulnerable dependency detected");
 
+    /// <summary>
+    /// The refusal has to be actionable. Naming only the first flagged package would leave an
+    /// operator to rerun the audit to find the rest, and a package whose report entry omits a version
+    /// or a severity still has to be identifiable.
+    /// </summary>
+    [Fact]
+    public void Dependencies_name_every_flagged_package_with_its_version_and_severity()
+    {
+        var refusal = Assert.ThrowsAny<RefusalException>(() => BuildCommands.Audit(JsonNode.Parse(
+            """
+            {"projects": [{"path": "API/API.csproj", "frameworks": [{
+                "framework": "net10.0",
+                "topLevelPackages": [
+                  {"id": "OpenTelemetry.Api", "resolvedVersion": "1.11.2",
+                   "vulnerabilities": [{"severity": "Moderate"}]},
+                  {"id": "NoVersionOrSeverity", "vulnerabilities": [{}]},
+                  {"id": "Serilog", "resolvedVersion": "4.2.0", "vulnerabilities": []}],
+                "transitivePackages": [
+                  {"id": "System.Security.Cryptography.Pkcs", "requestedVersion": "9.0.11",
+                   "vulnerabilities": [{"severity": "High"}, {"severity": "Moderate"}]}]}]}]}
+            """)));
+
+        refusal.Message.Should().Contain("Vulnerable dependency detected");
+        refusal.Message.Should().Contain("OpenTelemetry.Api 1.11.2 (Moderate)");
+        refusal.Message.Should().Contain("System.Security.Cryptography.Pkcs 9.0.11 (High/Moderate)");
+        refusal.Message.Should().Contain("NoVersionOrSeverity unknown");
+        refusal.Message.Should().NotContain("Serilog");
+    }
+
     [Fact]
     public void Dependencies_refuse_an_empty_project_list_because_that_is_not_a_pass() =>
         Assert.ThrowsAny<RefusalException>(() => BuildCommands.Audit(JsonNode.Parse("""{"projects": []}""")))

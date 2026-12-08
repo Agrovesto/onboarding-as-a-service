@@ -541,6 +541,8 @@ internal static class BuildCommands
             throw new RefusalException("Missing dependency audit results");
         }
 
+        var vulnerable = new List<string>();
+
         foreach (var entry in projects)
         {
             if (entry?["frameworks"] is not JsonArray frameworks)
@@ -561,14 +563,50 @@ internal static class BuildCommands
                     {
                         if (package?["vulnerabilities"] is JsonArray vulnerabilities && vulnerabilities.Count > 0)
                         {
-                            throw new RefusalException(
-                                "Vulnerable dependency detected; review locally without publishing secrets");
+                            vulnerable.Add(DescribeVulnerability(package, vulnerabilities));
                         }
                     }
                 }
             }
         }
 
+        if (vulnerable.Count > 0)
+        {
+            // Every flagged package is named, not just the first: a refusal that does not say what it
+            // found cannot be acted on, and an operator should not have to run the audit again to see
+            // the second problem. Package identities, resolved versions and severities are public
+            // NuGet and advisory data. What stays unreported is the rest of the audit, which carries
+            // project paths and the whole resolved inventory.
+            throw new RefusalException("Vulnerable dependency detected: " + string.Join(", ",
+                vulnerable.Distinct().OrderBy(name => name, StringComparer.Ordinal)));
+        }
+
         return projects.Count;
+    }
+
+    /// <summary>
+    /// One flagged package as <c>id version (severity)</c>. Every field falls back to a placeholder
+    /// instead of throwing, because the point of the message is to name what the audit found even
+    /// when the report omits a detail.
+    /// </summary>
+    private static string DescribeVulnerability(JsonNode? package, JsonArray vulnerabilities)
+    {
+        var id = package?["id"]?.GetValue<string>() ?? "unknown";
+        var version = package?["resolvedVersion"]?.GetValue<string>()
+            ?? package?["requestedVersion"]?.GetValue<string>()
+            ?? "unknown";
+
+        var severities = new List<string>();
+        foreach (var vulnerability in vulnerabilities)
+        {
+            if ((vulnerability as JsonObject)?["severity"]?.GetValue<string>() is string severity)
+            {
+                severities.Add(severity);
+            }
+        }
+
+        return severities.Count == 0
+            ? id + " " + version
+            : id + " " + version + " (" + string.Join("/", severities.Distinct().OrderBy(s => s, StringComparer.Ordinal)) + ")";
     }
 }
