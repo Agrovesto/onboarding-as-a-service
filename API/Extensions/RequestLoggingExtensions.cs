@@ -50,8 +50,8 @@ public static class RequestLoggingExtensions
 
     public static void Enrich(IDiagnosticContext diagnosticContext, HttpContext httpContext)
     {
-        diagnosticContext.SetProperty("RequestRoute", RouteTemplateOf(httpContext));
-        diagnosticContext.SetProperty("Operation", OperationName);
+        diagnosticContext.Set("RequestRoute", RouteTemplateOf(httpContext));
+        diagnosticContext.Set("Operation", OperationName);
     }
 
     /// <summary>

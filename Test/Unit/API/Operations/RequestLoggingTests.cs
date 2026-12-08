@@ -20,8 +20,14 @@ public sealed class RequestLoggingTests
     {
         public Dictionary<string, object?> Properties { get; } = new();
 
-        public void SetProperty(string name, object? value, bool destructureObjects = false) =>
-            Properties[name] = value;
+        public Exception? Exception { get; private set; }
+
+        // IDiagnosticContext declares Set and SetException; there is no SetProperty. The exception is
+        // recorded apart from Properties so the property-count assertions stay about properties.
+        public void Set(string propertyName, object value, bool destructureObjects = false) =>
+            Properties[propertyName] = value;
+
+        public void SetException(Exception exception) => Exception = exception;
     }
 
     private static HttpContext ContextWithEndpoint(string? rawPattern)
