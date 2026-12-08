@@ -987,7 +987,7 @@ internal static class DeployCommands
         // As one document first. `aws --output json` pretty-prints a single object across many
         // lines and no individual line of it parses, so a line scan reads that file as no result at
         // all — and a release record then reports an unverified host it was actually handed.
-        if (text.TrimStart().StartsWith('{', StringComparison.Ordinal))
+        if (text.TrimStart().StartsWith("{", StringComparison.Ordinal))
         {
             try
             {

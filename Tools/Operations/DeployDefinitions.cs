@@ -31,7 +31,7 @@ internal static class DeployDefinitions
     /// rather than at each literal so a fifth definition cannot forget it.
     /// </summary>
     private static string Terminated(string contents) =>
-        contents.EndsWith('\n', StringComparison.Ordinal) ? contents : contents + "\n";
+        contents.EndsWith("\n", StringComparison.Ordinal) ? contents : contents + "\n";
 
     /// <summary>
     /// One Compose project per slot. Every value arrives through the environment the release
