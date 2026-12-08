@@ -30,6 +30,18 @@ public sealed class ShellScriptTests
 
     private static string Script(string relative) => Repo.File(relative);
 
+    /// <summary>
+    /// The PATH this process was given. The scripts under test call scripts/operations.sh, which runs
+    /// `dotnet`; on a runner the SDK reaches PATH through GITHUB_PATH and is not in /usr/bin, so a
+    /// test must prepend its stubs to the inherited PATH rather than replace it. Replacing it would
+    /// pass locally and fail only in CI.
+    /// </summary>
+    private static string InheritedPath =>
+        Environment.GetEnvironmentVariable("PATH") ?? "/usr/bin:/bin";
+
+    /// <summary>An absolute interpreter, so a test that narrows PATH can still start one.</summary>
+    private static string Interpreter => File.Exists("/bin/bash") ? "/bin/bash" : "bash";
+
     private sealed record BashResult(int ExitCode, string Stdout, string Stderr)
     {
         internal string[] JsonLines => Stdout.Split('\n')
@@ -44,7 +56,7 @@ public sealed class ShellScriptTests
     {
         var info = new ProcessStartInfo
         {
-            FileName = "bash",
+            FileName = Interpreter,
             UseShellExecute = false,
             RedirectStandardOutput = true,
             RedirectStandardError = true,
@@ -162,7 +174,7 @@ public sealed class ShellScriptTests
             Environment["EDGE_VERIFY_COMMAND"] = _work.File("verify.sh");
             Environment["VERIFY_LOG"] = _work.File("verify.log");
             Environment["VERIFIER_FAILS_FLAG"] = _work.File("verifier-fails");
-            Environment["PATH"] = _work.Path + Path.PathSeparator + "/usr/bin:/bin";
+            Environment["PATH"] = _work.Path + Path.PathSeparator + InheritedPath;
             return Bash(Script("deploy/scripts/ecs-rollback.sh"), arguments, Environment);
         }
 
@@ -251,7 +263,7 @@ public sealed class ShellScriptTests
             ["EDGE_VERIFY_COMMAND"] = rollback.Root + "/verify.sh",
             ["VERIFY_LOG"] = rollback.Root + "/verify.log",
             ["VERIFIER_FAILS_FLAG"] = rollback.Root + "/verifier-fails",
-            ["PATH"] = rollback.Root + Path.PathSeparator + "/usr/bin:/bin",
+            ["PATH"] = rollback.Root + Path.PathSeparator + InheritedPath,
         };
         configure(environment);
         return environment;
@@ -493,6 +505,8 @@ public sealed class ShellScriptTests
             Bash(_work.File("deploy/scripts/make_kit.sh"), [Output, platform],
                 new Dictionary<string, string?>(StringComparer.Ordinal)
                 {
+                    // Deliberately not the inherited PATH: this stub must shadow a real dotnet,
+                    // because the kit builder publishes and the test must not publish for real.
                     ["PATH"] = _work.Path + Path.PathSeparator + "/usr/bin:/bin",
                     ["DOTNET_STUB_SKIPS_BINARY"] = skipBinary,
                 });
@@ -732,7 +746,7 @@ public sealed class ShellScriptTests
     {
         var environment = new Dictionary<string, string?>(StringComparer.Ordinal)
         {
-            ["PATH"] = "/usr/bin:/bin",
+            ["PATH"] = InheritedPath,
             ["PUBLIC_READY_URL"] = $"{server.Base}/health/ready",
             ["EXPECTED_COMMIT"] = Commit,
             ["ATTEMPTS"] = "3",

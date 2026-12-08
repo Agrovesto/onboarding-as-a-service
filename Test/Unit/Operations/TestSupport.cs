@@ -9,8 +9,46 @@ namespace NomaOS.Test.Unit.Operations;
 /// all without spawning a binary that a test run cannot guarantee exists.
 /// </summary>
 [CollectionDefinition("Operations", DisableParallelization = true)]
-public sealed class OperationsCollection
+public sealed class OperationsCollection : ICollectionFixture<OperationsToolFixture>
 {
+}
+
+/// <summary>
+/// Points the shell scripts at the tool binary this test project was just built against.
+///
+/// Several tests run deploy/scripts/*.sh, and those call scripts/operations.sh, which builds the
+/// tool and then runs it. Test.csproj references the tool, so that binary is already beside the test
+/// assembly; reusing it keeps a nested `dotnet build` out of every spawned script, which is both
+/// slow and a chance for MSBuild to contend with the test host. If the binary is not there, the
+/// variables stay unset and operations.sh builds on demand exactly as it does in a workflow.
+/// </summary>
+public sealed class OperationsToolFixture : IDisposable
+{
+    private readonly string? _previousSkip;
+
+    private readonly string? _previousOutput;
+
+    public OperationsToolFixture()
+    {
+        _previousSkip = Environment.GetEnvironmentVariable("OPERATIONS_SKIP_BUILD");
+        _previousOutput = Environment.GetEnvironmentVariable("OPERATIONS_OUTPUT");
+        var directory = AppContext.BaseDirectory.TrimEnd(System.IO.Path.DirectorySeparatorChar);
+        if (File.Exists(System.IO.Path.Combine(directory, "operations.dll")))
+        {
+            Reused = true;
+            Environment.SetEnvironmentVariable("OPERATIONS_SKIP_BUILD", "1");
+            Environment.SetEnvironmentVariable("OPERATIONS_OUTPUT", directory);
+        }
+    }
+
+    /// <summary>True when the prebuilt tool was found, so the scripts did not rebuild it.</summary>
+    public bool Reused { get; }
+
+    public void Dispose()
+    {
+        Environment.SetEnvironmentVariable("OPERATIONS_SKIP_BUILD", _previousSkip);
+        Environment.SetEnvironmentVariable("OPERATIONS_OUTPUT", _previousOutput);
+    }
 }
 
 /// <summary>Locates the repository root and reads files from it.</summary>
