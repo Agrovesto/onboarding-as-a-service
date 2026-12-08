@@ -133,6 +133,17 @@ access, then revoking the previous ID. Define token TTL/renewal explicitly in Va
 **Security incident follow-up:** existing tracked environment/service-account files and
 historical comments appear to contain credentials. No values are reproduced here. Owners
 must inventory and revoke/rotate affected values and coordinate repository-history cleanup.
+
+**Google Drive service-account key:** `API/googledrive.json` was tracked in this repository and is
+now deleted, so the key it carried is in history and must be revoked and reissued. `GoogleDriveService`
+no longer reads a repository-relative path. It takes the credential inline from
+`GoogleDrive:CredentialsJson` — a Vault KV value under `kv/onboarding/<environment>/appsetting` or
+the environment variable `GoogleDrive__CredentialsJson` — and otherwise reads a mounted key file at
+`GoogleDrive:CredentialsPath`, which the appsettings files now point at
+`/var/secrets/onboarding/googledrive.json` (root-owned 0600, mounted into the task; an absolute path
+is used as given and a relative one resolves against the content root). With neither key present the
+service refuses to construct and names both. The service is registered scoped, so a missing
+credential surfaces on the first Drive-backed request rather than at startup.
 Removing a line or excluding it from an image is not credential rotation. The blocking
 secret/dependency scans may fail on this pre-existing debt; no exceptions are pre-approved.
 
@@ -371,6 +382,16 @@ to full SonarQube/CodeQL security analysis; expand/approve before release. Exist
 vulnerability/misconfiguration debt may fail gates. Raw scanner output may contain secrets; publish
 only sanitized exit summaries; test/coverage artifacts retain 14d, release records 90d.
 `Operational gate` is the single required status.
+
+The secret gate inside `scripts/security.sh` scans the **working tree**, not git history. A history
+scan cannot be cleared by deleting a file: a key committed once stays in every earlier commit, so the
+gate would fail forever on a leak nobody can act on any more. Coverage of history is knowingly
+dropped. The gate still refuses every leak in the tracked tree and in untracked files that are not
+gitignored, and it scans a copy of that tree rather than the checkout, so the runner's own
+`actions/checkout` token in `.git/config` cannot be reported as a finding and gitignored output such
+as `ops-results/` cannot be scanned back at the gate. A copy that comes up short is itself a refusal,
+because a gate that scans nothing passes silently. Anything committed before this change must be
+rotated rather than merely deleted.
 
 The SonarQube job is a hard gate when `SONAR_TOKEN`/`SONAR_HOST_URL` are configured and an
 explicit, warning-emitting skip when they are not. No step in these workflows may soft-fail:

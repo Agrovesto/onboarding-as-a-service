@@ -1,6 +1,12 @@
 using System.Text.Json.Nodes;
 using NomaOS.Operations;
 
+// API/Program.cs declares a public partial Program in the global namespace so that
+// WebApplicationFactory can reach the API's entry point. A type declared directly in an enclosing
+// namespace outranks one brought in by a using directive, so the bare name Program binds to the
+// API's empty class rather than to the tool's; the tool's entry point is spelled out here.
+using OperationsProgram = NomaOS.Operations.Program;
+
 namespace NomaOS.Test.Unit.Operations;
 
 /// <summary>
@@ -45,7 +51,7 @@ public sealed class CommandTests
 
     /// <summary>Drives a command the way a workflow does, through the dispatcher.</summary>
     private static int Run(string command, params string[] tokens) =>
-        Program.Invoke(new[] { command }.Concat(tokens).ToArray());
+        OperationsProgram.Invoke(new[] { command }.Concat(tokens).ToArray());
 
     private static List<KeyValuePair<string, string>> CompleteSets() => PublishCommands.ParseSets(new[]
     {

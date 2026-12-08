@@ -191,7 +191,9 @@ public sealed class SourceContractTests
         foreach (var workflow in Workflows)
         {
             var source = Repo.Read(".github/workflows/" + workflow);
-            foreach (var match in Regex.Matches(source, @"python3[^\n]*"))
+            // MatchCollection exposes its non-generic GetEnumerator publicly, so `var` here would
+            // be object and match.Value would not compile.
+            foreach (Match match in Regex.Matches(source, @"python3[^\n]*"))
             {
                 // Third-party IaC scanners are installed with pip; they are not this repository's
                 // scripts and have no .NET equivalent.

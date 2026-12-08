@@ -298,8 +298,11 @@ public sealed class ReleaseTests : IDisposable
         foreach (var text in hostile)
         {
             var node = JsonNode.Parse(text.Replace("__commit__", New.Commit))!;
-            Assert.ThrowsAny<ReleaseException>(() => DockerReleaseHost.RequireProbe(node, New, ready: true),
-                text).Message.Should().NotBeEmpty();
+            // RequireProbe returns void, and the ThrowsAny overload that accepts a user message
+            // expects Func<object?>, so the probe text travels with the assertion instead.
+            var refusal = Assert.ThrowsAny<ReleaseException>(
+                () => DockerReleaseHost.RequireProbe(node, New, ready: true));
+            refusal.Message.Should().NotBeEmpty("the probe {0} must be refused with a reason", text);
         }
     }
 

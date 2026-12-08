@@ -1,6 +1,12 @@
 using System.Text.Json.Nodes;
 using NomaOS.Operations;
 
+// API/Program.cs declares a public partial Program in the global namespace so that
+// WebApplicationFactory can reach the API's entry point. A type declared directly in an enclosing
+// namespace outranks one brought in by a using directive, so the bare name Program binds to the
+// API's empty class rather than to the tool's; the tool's entry point is spelled out here.
+using OperationsProgram = NomaOS.Operations.Program;
+
 namespace NomaOS.Test.Unit.Operations;
 
 /// <summary>
@@ -79,7 +85,7 @@ public sealed class DeployTests
         return tokens;
     }
 
-    private static int Ssm(params string[] tokens) => Program.Invoke(new[] { "ssm-deploy" }.Concat(tokens).ToArray());
+    private static int Ssm(params string[] tokens) => OperationsProgram.Invoke(new[] { "ssm-deploy" }.Concat(tokens).ToArray());
 
     private static DeployCommands.SsmPlan Plan(params string[] tokens) =>
         DeployCommands.Validate(new Arguments(tokens));
@@ -488,7 +494,7 @@ public sealed class DeployTests
         try
         {
             using var console = new ConsoleCapture();
-            Program.Invoke(new[]
+            OperationsProgram.Invoke(new[]
             {
                 "plan-release", "--event", "workflow_dispatch", "--action", "deploy",
                 "--requested-image", Fixtures.Image, "--instance-id", Fixtures.InstanceId,
@@ -515,7 +521,7 @@ public sealed class DeployTests
     {
         // A tag would rebuild whatever the tag points at; the digest published by dev is the contract.
         using var console = new ConsoleCapture();
-        Program.Invoke(new[]
+        OperationsProgram.Invoke(new[]
         {
             "plan-release", "--event", "workflow_dispatch", "--action", "deploy",
             "--instance-id", Fixtures.InstanceId, "--vhost", "staging.internal",
@@ -529,7 +535,7 @@ public sealed class DeployTests
     public void Planning_refuses_a_requested_image_that_is_not_a_digest()
     {
         using var console = new ConsoleCapture();
-        Program.Invoke(new[]
+        OperationsProgram.Invoke(new[]
         {
             "plan-release", "--action", "deploy", "--requested-image", "repo/onboarding:latest",
             "--instance-id", Fixtures.InstanceId, "--vhost", "staging.internal",
@@ -543,7 +549,7 @@ public sealed class DeployTests
     public void Planning_prefers_a_requested_instance_over_the_configured_one()
     {
         using var console = new ConsoleCapture();
-        Program.Invoke(new[]
+        OperationsProgram.Invoke(new[]
         {
             "plan-release", "--action", "status", "--requested-instance", "i-0aaa1111222233334",
             "--instance-id", Fixtures.InstanceId, "--vhost", "staging.internal",
@@ -557,7 +563,7 @@ public sealed class DeployTests
     public void Planning_refuses_a_revision_that_is_not_a_commit()
     {
         using var console = new ConsoleCapture();
-        Program.Invoke(new[]
+        OperationsProgram.Invoke(new[]
         {
             "plan-release", "--action", "status", "--instance-id", Fixtures.InstanceId,
             "--vhost", "staging.internal", "--kit-bucket", "staging-kit-bucket",
@@ -570,7 +576,7 @@ public sealed class DeployTests
     public void Planning_needs_the_ports_and_refuses_a_collision()
     {
         using var console = new ConsoleCapture();
-        Program.Invoke(new[]
+        OperationsProgram.Invoke(new[]
         {
             "plan-release", "--action", "status", "--instance-id", Fixtures.InstanceId,
             "--vhost", "staging.internal", "--kit-bucket", "staging-kit-bucket",
