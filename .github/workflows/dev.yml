@@ -1,0 +1,522 @@
+# =============================================================================
+# NomaOS Onboarding API — dev pipeline
+# -----------------------------------------------------------------------------
+# pull_request → dev : git metadata, unit tests, coverage gate, SonarQube quality
+#                      gate, Trivy dependency scan, Trivy image scan, container smoke.
+# push → dev         : the same gates, then build and push the image to ECR.
+#
+# The push build is the only thing that produces a deployable artifact, and it is
+# produced from the exact revision that passed the gates in the same run. The
+# digest is recorded in the `release` artifact, which is what staging.yml consumes.
+#
+# This file replaces the former `Operational validation` workflow and absorbs the
+# ECR publication that `Publish validated candidate` used to perform. Both of
+# those files are deleted; `Operational gate` below is the single required check.
+#
+# GitHub configuration
+#   Secrets:   SONAR_TOKEN                       (omit to skip the Sonar gate)
+#   Variables: SONAR_HOST_URL, SONAR_PROJECT_KEY
+#              AWS_REGION                        (default eu-west-1)
+#              ECR_REPOSITORY                    e.g. nomaos-onboarding-api
+#              DEV_ROLE_ARN                      OIDC role, push-only on the dev repo
+#              DEV_PLATFORM                      default linux/amd64
+#              BUILD_RUNNER                      repo-level; must match DEV_PLATFORM's
+#                                                architecture (ubuntu-24.04-arm for arm64)
+# =============================================================================
+name: Dev pipeline
+
+on:
+  pull_request:
+    branches: [dev]
+  push:
+    branches: [dev]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: dev-${{ github.event_name }}-${{ github.ref }}
+  # Cancelling a PR run is safe; cancelling a push run could abandon an ECR push.
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+env:
+  SOLUTION: NomaOS.Onboarding.slnx
+  DOCKERFILE: API/Dockerfile
+  TRIVY_IMAGE: aquasec/trivy:0.61.1
+  TRIVY_SEVERITY: HIGH,CRITICAL
+  COVERAGE_REPORT: Test/TestResults/coverage/coverage.cobertura.xml
+
+jobs:
+  # ---------------------------------------------------------------------------
+  # Git metadata. Every later job derives build identity from here rather than
+  # re-deriving it, so the tag, the OCI labels and the deployed digest all agree.
+  # ---------------------------------------------------------------------------
+  meta:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    outputs:
+      sha_full: ${{ steps.identity.outputs.sha_full }}
+      sha_short: ${{ steps.identity.outputs.sha_short }}
+      commit_verified: ${{ steps.identity.outputs.commit_verified }}
+      branch: ${{ steps.identity.outputs.branch }}
+      pr_number: ${{ steps.identity.outputs.pr_number }}
+      is_pr: ${{ steps.identity.outputs.is_pr }}
+      is_push: ${{ steps.identity.outputs.is_push }}
+      build_timestamp: ${{ steps.identity.outputs.build_timestamp }}
+      version_label: ${{ steps.identity.outputs.version_label }}
+      run_url: ${{ steps.identity.outputs.run_url }}
+      oci_labels: ${{ steps.identity.outputs.oci_labels }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          fetch-depth: 0
+
+      # scripts/build_metadata.py is the single derivation of build identity. It refuses a revision
+      # it cannot place in the checkout, and reports that fact as an output rather than hiding it.
+      - name: Derive build identity from git and the event payload
+        id: identity
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          HEAD_SHA: ${{ github.sha }}
+          PR_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          REF_NAME: ${{ github.ref_name }}
+          BASE_REF: ${{ github.base_ref }}
+          HEAD_REF: ${{ github.head_ref }}
+          REPOSITORY: ${{ github.repository }}
+          RUN_ID: ${{ github.run_id }}
+          SERVER_URL: ${{ github.server_url }}
+        run: python3 scripts/build_metadata.py --output-file build-metadata.json
+
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: build-metadata
+          path: build-metadata.json
+          if-no-files-found: error
+          retention-days: 30
+
+  # ---------------------------------------------------------------------------
+  # Unit tests and the 95% line+branch coverage gate.
+  # ---------------------------------------------------------------------------
+  tests:
+    needs: [meta]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          ref: ${{ needs.meta.outputs.sha_full }}
+
+      - uses: actions/setup-dotnet@67a3573c9a986a3f9c594539f4ab511d57bb3ce9 # v4
+        with:
+          global-json-file: global.json
+
+      - run: python3 -m pip install -r scripts/validation-requirements.txt
+
+      - name: Operational source contracts and YAML/JSON/C# syntax
+        run: |
+          set -euo pipefail
+          python3 scripts/validate_syntax.py
+          bash scripts/validate.sh --static
+
+      - name: Restore and build
+        run: |
+          set -euo pipefail
+          dotnet restore "$SOLUTION"
+          dotnet build "$SOLUTION" -c Release --no-restore
+
+      - name: Unit tests with coverage gate
+        run: bash Test/run-tests-with-coverage.sh
+
+      - name: Report coverage
+        run: |
+          set -euo pipefail
+          {
+            echo '## Coverage'
+            echo ''
+            echo '| metric | rate | threshold |'
+            echo '| --- | --- | --- |'
+            python3 - "$COVERAGE_REPORT" <<'PY'
+          import sys, xml.etree.ElementTree as ET
+          root = ET.parse(sys.argv[1]).getroot()
+          for name, key in (('line', 'line-rate'), ('branch', 'branch-rate')):
+              print(f'| {name} | {float(root.get(key, 0)) * 100:.2f}% | 95% |')
+          PY
+            echo ''
+            echo 'Enforced twice: coverlet `Threshold=95` fails the test run, and'
+            echo '`scripts/coverage_gate.py` re-checks the emitted report.'
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        if: always()
+        with:
+          name: test-evidence
+          path: Test/TestResults/
+          retention-days: 14
+          if-no-files-found: error
+
+  # ---------------------------------------------------------------------------
+  # SonarQube. Hard quality gate when credentials are configured; explicitly skipped (never
+  # silently passed) when they are not. The source contracts forbid any scan bypass in these
+  # workflows, so the skip is an explicit `if:` decision on configuration, not a soft failure.
+  # ---------------------------------------------------------------------------
+  sonarqube:
+    needs: [meta, tests]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          ref: ${{ needs.meta.outputs.sha_full }}
+          # Blame data is required for Sonar to attribute issues to authors.
+          fetch-depth: 0
+
+      - uses: actions/setup-dotnet@67a3573c9a986a3f9c594539f4ab511d57bb3ce9 # v4
+        with:
+          global-json-file: global.json
+
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          name: test-evidence
+          path: Test/TestResults
+
+      - uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
+        with:
+          path: ~/.sonar/cache
+          key: sonar-${{ runner.os }}-${{ hashFiles('**/*.csproj') }}
+          restore-keys: sonar-${{ runner.os }}-
+
+      - name: Decide whether Sonar is configured
+        id: sonar-config
+        env:
+          SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
+          SONAR_HOST_URL: ${{ vars.SONAR_HOST_URL }}
+        run: |
+          set -euo pipefail
+          if [[ -z ${SONAR_TOKEN} || -z ${SONAR_HOST_URL} ]]; then
+            echo 'configured=false' >> "$GITHUB_OUTPUT"
+            echo '::warning::SONAR_TOKEN / SONAR_HOST_URL not configured — SonarQube gate skipped, not passed.'
+          else
+            echo 'configured=true' >> "$GITHUB_OUTPUT"
+            dotnet tool install --global dotnet-sonarscanner --version 9.0.2
+            echo "$HOME/.dotnet/tools" >> "$GITHUB_PATH"
+          fi
+
+      # .NET analysis wraps the compiler: begin → build → end. Rebuilding here is deliberate;
+      # the scanner must observe this exact compilation to produce accurate analysis.
+      - name: Sonar begin → build → end
+        if: steps.sonar-config.outputs.configured == 'true'
+        env:
+          SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
+          SONAR_HOST_URL: ${{ vars.SONAR_HOST_URL }}
+          PROJECT_KEY: ${{ vars.SONAR_PROJECT_KEY }}
+          SHA_FULL: ${{ needs.meta.outputs.sha_full }}
+          PR_NUMBER: ${{ needs.meta.outputs.pr_number }}
+          VERSION_LABEL: ${{ needs.meta.outputs.version_label }}
+          EVENT_NAME: ${{ github.event_name }}
+          BASE_REF: ${{ github.base_ref }}
+          HEAD_REF: ${{ github.head_ref }}
+        run: |
+          set -euo pipefail
+          : "${PROJECT_KEY:?SONAR_PROJECT_KEY variable required when Sonar is configured}"
+          [[ -f $COVERAGE_REPORT ]] || { echo "missing coverage report: $COVERAGE_REPORT" >&2; exit 1; }
+
+          begin=(
+            "/k:${PROJECT_KEY}"
+            '/n:NomaOS Onboarding API'
+            "/v:${VERSION_LABEL}"
+            "/d:sonar.token=${SONAR_TOKEN}"
+            "/d:sonar.host.url=${SONAR_HOST_URL}"
+            /d:sonar.qualitygate.wait=true
+            /d:sonar.qualitygate.timeout=600
+            "/d:sonar.scm.revision=${SHA_FULL}"
+            "/d:sonar.cs.cobertura.reportsPaths=${COVERAGE_REPORT}"
+            '/d:sonar.exclusions=**/bin/**,**/obj/**,**/wwwroot/**'
+          )
+          if [[ $EVENT_NAME == pull_request && -n $PR_NUMBER ]]; then
+            begin+=(
+              "/d:sonar.pullrequest.key=${PR_NUMBER}"
+              "/d:sonar.pullrequest.branch=${HEAD_REF}"
+              "/d:sonar.pullrequest.base=${BASE_REF}"
+            )
+          else
+            begin+=("/d:sonar.branch.name=dev")
+          fi
+
+          dotnet sonarscanner begin "${begin[@]}"
+          dotnet build "$SOLUTION" -c Release --no-incremental
+          dotnet sonarscanner end "/d:sonar.token=${SONAR_TOKEN}"
+          echo "SonarQube quality gate passed for ${SHA_FULL}." >> "$GITHUB_STEP_SUMMARY"
+
+  # ---------------------------------------------------------------------------
+  # Dependency scanning: vulnerable NuGet packages (including transitive) plus
+  # Trivy filesystem scan, Checkov on deploy/ and the Dockerfile, semgrep and
+  # trufflehog. scripts/security.sh emits only a sanitized summary.
+  # ---------------------------------------------------------------------------
+  security:
+    needs: [meta]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          ref: ${{ needs.meta.outputs.sha_full }}
+          fetch-depth: 0
+
+      - uses: actions/setup-dotnet@67a3573c9a986a3f9c594539f4ab511d57bb3ce9 # v4
+        with:
+          global-json-file: global.json
+
+      - name: Restore (required before the package inventory can be read)
+        run: dotnet restore "$SOLUTION"
+
+      - name: Vulnerable dependency gate
+        run: python3 scripts/dependency_gate.py
+
+      - run: python3 -m pip install checkov==3.2.396 semgrep==1.116.0
+
+      - name: Trivy dependency/misconfiguration scan plus secret, IaC and SAST gates
+        run: bash scripts/security.sh
+
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        if: always()
+        with:
+          name: security-summary
+          path: ops-results/security-summary.json
+          retention-days: 14
+          if-no-files-found: error
+
+  # ---------------------------------------------------------------------------
+  # Build both architectures, scan the built image with Trivy, and prove it boots
+  # and answers its probes. Nothing is pushed from this job.
+  # ---------------------------------------------------------------------------
+  container:
+    needs: [meta, tests, security]
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - runner: ubuntu-24.04
+            platform: linux/amd64
+          - runner: ubuntu-24.04-arm
+            platform: linux/arm64
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          ref: ${{ needs.meta.outputs.sha_full }}
+
+      - name: Build
+        env:
+          SHA_FULL: ${{ needs.meta.outputs.sha_full }}
+          VERSION_LABEL: ${{ needs.meta.outputs.version_label }}
+          BUILD_TIME: ${{ needs.meta.outputs.build_timestamp }}
+          OCI_LABELS: ${{ needs.meta.outputs.oci_labels }}
+          PLATFORM: ${{ matrix.platform }}
+        run: |
+          set -euo pipefail
+          args=(--platform "$PLATFORM" -f "$DOCKERFILE"
+                --build-arg GIT_SHA="$SHA_FULL"
+                --build-arg SERVICE_VERSION="$VERSION_LABEL"
+                --build-arg BUILD_TIME="$BUILD_TIME"
+                -t "onboarding:${PLATFORM##*/}")
+          while IFS= read -r label; do
+            if [[ -n $label ]]; then args+=(--label "$label"); fi
+          done <<< "$OCI_LABELS"
+          docker build "${args[@]}" .
+
+      - name: Trivy image scan
+        run: |
+          set -euo pipefail
+          docker run --rm -v /var/run/docker.sock:/var/run/docker.sock "$TRIVY_IMAGE" \
+            image --exit-code 1 --severity "$TRIVY_SEVERITY" --ignore-unfixed \
+            "onboarding:${PLATFORM##*/}"
+        env:
+          PLATFORM: ${{ matrix.platform }}
+
+      - name: Disposable container smoke test
+        run: bash scripts/container-smoke.sh "onboarding:${PLATFORM##*/}"
+        env:
+          PLATFORM: ${{ matrix.platform }}
+
+      - name: Prove the image carries the revision it was built from
+        env:
+          SHA_FULL: ${{ needs.meta.outputs.sha_full }}
+          PLATFORM: ${{ matrix.platform }}
+        run: |
+          set -euo pipefail
+          # release.py refuses to deploy an image whose revision label does not match the
+          # commit being released, so a mismatch must fail here rather than at deploy time.
+          python3 - "$SHA_FULL" "${PLATFORM##*/}" <<'PY'
+          import json, subprocess, sys
+          sha, arch = sys.argv[1], sys.argv[2]
+          inspect = json.loads(subprocess.run(
+              ['docker', 'image', 'inspect', f'onboarding:{arch}'],
+              check=True, capture_output=True, text=True).stdout)[0]
+          labels = inspect['Config']['Labels'] or {}
+          problems = []
+          if labels.get('org.opencontainers.image.revision') != sha:
+              problems.append('org.opencontainers.image.revision does not match the built commit')
+          if labels.get('org.opencontainers.image.revision.verified') != 'true':
+              problems.append('the revision was not present in the checkout')
+          if inspect.get('Architecture') != arch:
+              problems.append(f"architecture is {inspect.get('Architecture')}, expected {arch}")
+          if problems:
+              print(json.dumps({'result': 'failed', 'problems': problems}))
+              raise SystemExit(1)
+          print(json.dumps({'result': 'passed', 'revision': sha, 'architecture': arch}))
+          PY
+
+  # ---------------------------------------------------------------------------
+  # Push to ECR. Only on a push to dev: a pull request must never publish.
+  # ---------------------------------------------------------------------------
+  publish-image:
+    name: Publish image to ECR
+    if: github.event_name == 'push' || github.event_name == 'workflow_dispatch'
+    needs: [meta, tests, security, container, sonarqube]
+    runs-on: ${{ vars.BUILD_RUNNER || 'ubuntu-24.04' }}
+    environment: dev
+    permissions:
+      contents: read
+      id-token: write
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          ref: ${{ needs.meta.outputs.sha_full }}
+
+      - uses: aws-actions/configure-aws-credentials@7474bc4690e29a8392af63c5b98e7449536d5c3a # v4
+        with:
+          role-to-assume: ${{ vars.DEV_ROLE_ARN }}
+          aws-region: ${{ vars.AWS_REGION || 'eu-west-1' }}
+
+      - uses: docker/setup-buildx-action@8d2750c68a42422c14e847fe6c8ac0403b4cbd6f # v3
+
+      - name: Build, scan, smoke and push the immutable image
+        env:
+          ECR_REPOSITORY: ${{ vars.ECR_REPOSITORY }}
+          PLATFORM: ${{ vars.DEV_PLATFORM || 'linux/amd64' }}
+          SHA_FULL: ${{ needs.meta.outputs.sha_full }}
+          VERSION_LABEL: ${{ needs.meta.outputs.version_label }}
+          BUILD_TIME: ${{ needs.meta.outputs.build_timestamp }}
+          OCI_LABELS: ${{ needs.meta.outputs.oci_labels }}
+          RUN_URL: ${{ needs.meta.outputs.run_url }}
+        run: |
+          set -euo pipefail
+          : "${ECR_REPOSITORY:?ECR_REPOSITORY variable required}"
+          [[ $PLATFORM == linux/amd64 || $PLATFORM == linux/arm64 ]]
+          registry=${ECR_REPOSITORY%%/*}
+
+          aws ecr get-login-password | docker login --username AWS --password-stdin "$registry"
+          trap 'docker logout "$registry" >/dev/null 2>&1 || true' EXIT
+
+          args=(--platform "$PLATFORM" -f "$DOCKERFILE"
+                --build-arg GIT_SHA="$SHA_FULL"
+                --build-arg SERVICE_VERSION="$VERSION_LABEL"
+                --build-arg BUILD_TIME="$BUILD_TIME"
+                --tag "$ECR_REPOSITORY:$SHA_FULL"
+                # No attestation manifest: release.py and ecs-release.sh pin a single image
+                # digest, and an attestation would make that digest a manifest list.
+                --provenance=false --load)
+          while IFS= read -r label; do
+            if [[ -n $label ]]; then args+=(--label "$label"); fi
+          done <<< "$OCI_LABELS"
+          docker buildx build "${args[@]}" .
+
+          # Scan and smoke the exact artifact that is about to be published.
+          docker run --rm -v /var/run/docker.sock:/var/run/docker.sock "$TRIVY_IMAGE" \
+            image --exit-code 1 --severity "$TRIVY_SEVERITY" --ignore-unfixed \
+            "$ECR_REPOSITORY:$SHA_FULL"
+          bash scripts/container-smoke.sh "$ECR_REPOSITORY:$SHA_FULL"
+
+          docker push "$ECR_REPOSITORY:$SHA_FULL"
+
+          python3 - <<'PY'
+          import json, os, subprocess
+          repository, sha = os.environ['ECR_REPOSITORY'], os.environ['SHA_FULL']
+          inspect = json.loads(subprocess.run(
+              ['docker', 'image', 'inspect', f'{repository}:{sha}'],
+              check=True, capture_output=True, text=True).stdout)[0]
+          digests = inspect.get('RepoDigests') or []
+          published = [d.split('@', 1)[1] for d in digests if d.startswith(repository + '@')]
+          if len(published) != 1:
+              raise SystemExit(f'expected exactly one published digest, found {digests}')
+          digest = published[0]
+          labels = inspect['Config']['Labels'] or {}
+          if labels.get('org.opencontainers.image.revision') != sha:
+              raise SystemExit('pushed image does not carry the revision it was built from')
+          manifest = {
+              'image': f'{repository}@{digest}',
+              'tag': f'{repository}:{sha}',
+              'digest': digest,
+              'commit': sha,
+              'platform': os.environ['PLATFORM'],
+              'version': os.environ['VERSION_LABEL'],
+              'build_timestamp': os.environ['BUILD_TIME'],
+              'validation_run': os.environ['RUN_URL'],
+              'environment': 'dev',
+              # Publishing a candidate is not acceptance. staging.yml deploys it; acceptance is
+              # recorded there, after the EC2 release has been externally verified.
+              'staging_accepted': False,
+          }
+          with open('release.json', 'w') as handle:
+              json.dump(manifest, handle, indent=2, sort_keys=True)
+              handle.write('\n')
+          print(json.dumps({'published': manifest['image'], 'commit': sha}))
+          with open(os.environ['GITHUB_STEP_SUMMARY'], 'a') as summary:
+              summary.write(f'## Published to ECR\n\n')
+              summary.write(f'- image: `{manifest["image"]}`\n')
+              summary.write(f'- commit: `{sha}`\n')
+              summary.write(f'- platform: `{manifest["platform"]}`\n\n')
+              summary.write('Deploy it with the **Staging release** workflow (EC2 blue/green).\n')
+          PY
+
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: release
+          path: release.json
+          if-no-files-found: error
+          retention-days: 90
+
+  # ---------------------------------------------------------------------------
+  # The single required status check. Push-only jobs may be legitimately skipped.
+  # ---------------------------------------------------------------------------
+  required:
+    name: Operational gate
+    if: always()
+    needs: [meta, tests, sonarqube, security, container, publish-image]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - env:
+          META: ${{ needs.meta.result }}
+          TESTS: ${{ needs.tests.result }}
+          SONAR: ${{ needs.sonarqube.result }}
+          SECURITY: ${{ needs.security.result }}
+          CONTAINER: ${{ needs.container.result }}
+          PUBLISH: ${{ needs.publish-image.result }}
+          EVENT: ${{ github.event_name }}
+        run: |
+          set -euo pipefail
+          for pair in "meta=$META" "tests=$TESTS" "sonarqube=$SONAR" \
+                      "security=$SECURITY" "container=$CONTAINER"; do
+            name=${pair%%=*}; result=${pair##*=}
+            if [[ $result != success ]]; then
+              echo "required job $name ended '$result'" >&2
+              exit 1
+            fi
+          done
+          # publish-image runs only on a push. A skip on a pull request is correct; a skip on a
+          # push means it never ran at all and must not be waved through.
+          if [[ $EVENT == push || $EVENT == workflow_dispatch ]]; then
+            if [[ $PUBLISH != success ]]; then
+              echo "required job publish-image ended '$PUBLISH' on a $EVENT event" >&2
+              exit 1
+            fi
+          elif [[ $PUBLISH != skipped ]]; then
+            echo "publish-image must not run for a $EVENT event (ended '$PUBLISH')" >&2
+            exit 1
+          fi
+          echo 'All required dev gates passed.'

@@ -10,8 +10,8 @@ spec = importlib.util.spec_from_file_location('release', ROOT / 'deploy/scripts/
 release = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(release)
 
-OLD = dict(slot='blue', image='registry/app@sha256:' + 'a'*64, commit='a'*40, port=18081)
-NEW = dict(slot='green', image='registry/app@sha256:' + 'b'*64, commit='b'*40, port=18082)
+OLD = dict(slot='blue', image='registry/app@sha256:' + 'a'*64, commit='a'*40, port=5011)
+NEW = dict(slot='green', image='registry/app@sha256:' + 'b'*64, commit='b'*40, port=5012)
 
 
 class Host:

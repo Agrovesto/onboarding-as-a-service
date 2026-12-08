@@ -205,8 +205,10 @@ def main():
     parser.add_argument('--platform', choices=['linux/amd64', 'linux/arm64'], required=True)
     parser.add_argument('--image')
     parser.add_argument('--commit')
-    parser.add_argument('--blue-port', type=int, default=18081)
-    parser.add_argument('--green-port', type=int, default=18082)
+    # Approved staging allocation: blue 5011, green 5012, edge 18080. Both slots stay live
+    # between releases so the previous one can drain and serve as the rollback target.
+    parser.add_argument('--blue-port', type=int, default=5011)
+    parser.add_argument('--green-port', type=int, default=5012)
     parser.add_argument('--edge-port', type=int, default=18080)
     parser.add_argument('--deadline', type=int, default=180)
     parser.add_argument('--execute', action='store_true')

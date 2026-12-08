@@ -304,34 +304,82 @@ Treat logs as access-controlled, even with sanitization. Compose `unless-stopped
 exited processes, **not unhealthy running containers**. Add an approved liveness watchdog or
 host supervisor before claiming automatic recovery. ALB/readiness controls traffic, not restarts.
 
-Missing staging automation: approved SSM target inventory/count, complete kit transport with
-checksum, bounded remote-command polling/exit propagation, disk/memory/port/network preflight,
-external ingress proof and deployment alerting. There is intentionally no live deploy CI job.
+Staging delivery is automated by `.github/workflows/staging.yml` through
+`deploy/scripts/ssm_deploy.py`. The runner builds `deploy/scripts/make_kit.sh`'s checksummed kit
+(the reviewed `deploy/` tree only), stages it in S3, and asks SSM Run Command to verify that
+checksum on the host, swap the kit into `/var/lib/onboarding/kit/deploy` and run `release.py`.
+The runner polls under a bounded deadline and treats a green invocation as a release only when
+`release.py` itself reported `result: verified`; remote stdout is echoed bounded and remote stderr
+is reported by length only, so a connection string in an error cannot reach the log. Exactly one
+instance id is accepted, and the protected state directory `/var/lib/onboarding/staging` is never
+part of a kit and never overwritten by shipping one.
+
+Still missing for staging: an approved SSM target inventory with a count assertion, disk/memory/
+port/network preflight on the host, deployment alerting, and a live end-to-end rehearsal against a
+real instance. `bootstrap.sh --execute` and the host's `secrets/app.env` remain one-off manual
+prerequisites.
 
 ## ECR / ECS / governance
 
-`Operational validation` is authoritative PR validation, with a single `Operational gate`
-required status. Tests, nonempty 95% line/branch operational coverage, secret scan, dependency
-audit, filesystem/image vulnerability scan, IaC scan and local SAST rules are blocking. Local
-SAST rules are a minimal initial ruleset, **not** an approved equivalent to full SonarQube/
-CodeQL security analysis; expand/approve before release. Existing credential/vulnerability/
-misconfiguration debt may fail gates. Raw scanner output may contain secrets; publish only
-sanitized exit summaries; test/coverage artifacts retain 14d.
+Three workflows replace the former `Operational validation` / `Publish validated candidate`
+pair, which are deleted. `tests/operations/test_workflows.py` asserts the contracts below against
+the parsed YAML, including that no rejected mechanism (mutable-tag force redeploy, the ECS deploy
+action, SSH key material, static AWS credentials) reappears, that every `run` block is valid bash
+and that every embedded Python block compiles.
 
-`Publish validated candidate` only responds to successful trusted `devops` push validation,
-checks out its exact revision, uses environment-scoped AWS OIDC, scans and smoke-tests the
-exact newly built image before pushing, and emits digest/revision/platform/validation-run
-manifest (30d). It does not accept untrusted PR artifacts and does not claim staging
-acceptance. Configure immutable SHA tags and an ECR lifecycle retaining current/previous and
-at least 30 days of rollback artifacts. Build runner must match `PRODUCTION_PLATFORM`.
+`Dev pipeline` (`dev.yml`) is authoritative for `dev`: a pull request runs git metadata
+(`scripts/build_metadata.py`), unit tests with the 95% line/branch operational coverage gate,
+SonarQube, dependency scanning (`dependency_gate.py` plus the Trivy filesystem scan inside
+`scripts/security.sh`) and Trivy image scanning of both architectures; a push runs the same gates
+and then publishes. Local SAST rules are a minimal initial ruleset, **not** an approved equivalent
+to full SonarQube/CodeQL security analysis; expand/approve before release. Existing credential/
+vulnerability/misconfiguration debt may fail gates. Raw scanner output may contain secrets; publish
+only sanitized exit summaries; test/coverage artifacts retain 14d, release records 90d.
+`Operational gate` is the single required status.
 
-Set GitHub staging/production environments with independent required reviewers, no self-
-approval, approved deployment branch restrictions. Protect devops against direct unreviewed
-pushes; require `Operational gate`, app/platform reviews and conversation resolution. Replace
+The SonarQube job is a hard gate when `SONAR_TOKEN`/`SONAR_HOST_URL` are configured and an
+explicit, warning-emitting skip when they are not. No step in these workflows may soft-fail:
+`continue-on-error` is forbidden by the source contracts, so an unconfigured gate is visible as a
+skip rather than being quietly absorbed.
+
+Publication happens in `dev.yml` itself: environment-scoped AWS OIDC, the exact revision checked
+out, Trivy scan and container smoke of the exact artifact about to be pushed, `--provenance=false`
+so the digest is a single image and never a manifest list, then a `release` artifact carrying
+image/digest/commit/platform/run. Publishing is not staging acceptance. Configure immutable SHA
+tags and an ECR lifecycle retaining current/previous and at least 90 days of rollback artifacts.
+`BUILD_RUNNER` must match `DEV_PLATFORM`'s architecture.
+
+`Production pipeline` (`prod.yml`) builds from `API/Dockerfile` and pushes to ECR for a pull
+request as well as for a push, and on a push continues into the ECS release: `render_task.py`
+fills `deploy/ecs/task.template.json` with the immutable digest, `ecs-release.sh` captures the
+revision currently deployed, registers the rendered one, updates the service and waits for
+stability, and `ecs-verify.sh` proves the release from outside the cluster — public readiness must
+answer **and** report the released commit. Any failure re-applies the captured revision. The
+rendered task holds the private Vault address, trusted proxy ranges and secret ARNs, so it is never
+uploaded as an artifact; only a sanitized confirmation is. `Production gate` is the required status.
+
+A production release that was verified and is later found defective is rolled back by an operator
+through `prod.yml`'s `rollback` action, which runs `deploy/scripts/ecs-rollback.sh`. It re-points
+the service at an earlier registered revision (the previous one by default, or `--target`
+family:revision), derives that revision's commit from its registry digest rather than accepting a
+guess, re-verifies externally, and re-applies the pre-rollback revision if the rollback itself
+fails. Rollback deliberately skips the build and quality jobs: an emergency rollback must not be
+blocked by whatever state the branch is in. `PRODUCTION_PLATFORM` must stay `linux/arm64` to match
+the FARGATE/ARM64 template, and `BUILD_RUNNER` must be an arm64 runner.
+
+Set GitHub `dev`, `staging` and `production` environments with independent required reviewers, no
+self-approval, approved deployment branch restrictions, and the variables each workflow header
+lists. Protect `dev`, `staging`, `master` and `main` against direct unreviewed pushes; require
+`Operational gate` on `dev`, `Staging gate` on `staging` and `Production gate` on `master`/`main`,
+plus app/platform reviews and conversation resolution. Replace
 commented CODEOWNERS placeholders with actual write-authorized teams/users. Action refs are
 resolved full commit SHAs; dependency/action review and update ownership remain required.
 OIDC trust: exact repo + staging/production environment subject, audience sts.amazonaws.com;
 separate publish, SSM and ECS roles scoped to the approved repository/resources. No static AWS keys.
+The SSM role needs `ssm:SendCommand` for one instance plus `ssm:GetCommandInvocation` and read
+access to the kit prefix; the ECS role needs ECR push/describe, `ecs:RegisterTaskDefinition`,
+`ecs:UpdateService`, `ecs:DescribeServices`, `ecs:DescribeTaskDefinition`, `ecs:ListTaskDefinitions`
+and `iam:PassRole` for the two task roles only.
 
 `deploy/ecs/task.template.json`/`service-contract.json` are **incomplete templates**, not
 provisioned services. Render every REPLACE field using approved nonsecret config and secret
@@ -340,14 +388,26 @@ private subnets/SGs and no public admin routes. awslogs must have bounded CloudW
 and exactly one approved forwarding path to Loki. Filesystem is writable in the template
 because worker/key-store/runtime writable paths have not been validated; harden after testing.
 
-After staging acceptance is independently recorded against a digest, `promote-image.sh`
-uses `skopeo copy --all --preserve-digests` and verifies identity. No production rebuild.
-Configure short-lived ECR authfiles via separate OIDC accounts; never pass passwords as build
-arguments. `ecs-release.sh` requires a rendered digest-pinned task, captures prior task,
-waits for stability, invokes an approved external verifier, and restores prior task on
-failure. AWS waiter bounds apply. This helper is **not tested against AWS** and requires
-additional prior-identity verification on rollback. No production workflow is enabled until
-artifact approval/provenance, workers, health, secrets and recovery acceptance are complete.
+`ecs-release.sh` requires a rendered digest-pinned task, captures the prior task, waits for
+stability, invokes an approved external verifier, and restores the prior task on failure. AWS
+waiter bounds apply. `ecs-verify.sh` is that verifier: it retries public readiness under a bounded
+attempt count, asserts `ready`, the released commit and the `ecs` slot, and — when `STATUS_URL` and
+`OPERATIONS_TOKEN` are configured — asserts the same identity through authenticated `/status` with
+the bearer token piped to curl on stdin so it never appears in a process listing or on disk. Set
+`PRODUCTION_STATUS_REQUIRED=true` once that token exists, otherwise the `/status` check is reported
+skipped rather than silently assumed. Neither helper has been exercised against AWS from this
+repository; both are covered by local tests with stubbed AWS and HTTP endpoints only.
+
+**Known artifact-provenance gap.** `prod.yml` rebuilds from `API/Dockerfile` and pushes, so the
+production digest is a *fresh build of the same commit*, not the byte-identical artifact that
+staging verified. Every gate runs against that build and the commit is asserted end to end, but
+build reproducibility is not proven. `promote-image.sh` is the stronger path: after staging
+acceptance is recorded against a digest, it copies that exact digest to the production repository
+with `skopeo copy --all --preserve-digests` and re-verifies identity, with no rebuild. Switch
+`prod.yml`'s `build-push` job to promotion once staging acceptance is being recorded
+independently. Configure short-lived ECR authfiles via separate OIDC accounts; never pass
+passwords as build arguments. Production deployment should stay disabled until artifact
+provenance, workers, health, secrets and recovery acceptance are complete.
 
 ## Workers, data, backups and recovery — release blockers
 
