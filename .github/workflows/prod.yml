@@ -154,12 +154,14 @@ jobs:
           # strictly stronger check than the grammar parse this step used to run.
           bash scripts/operations.sh validate-syntax
 
-      - name: Restore, build, test with the 95% coverage gate
+      - name: Restore and build
         run: |
           set -euo pipefail
           dotnet restore "$SOLUTION"
           dotnet build "$SOLUTION" -c Release --no-restore
-          bash Test/run-tests-with-coverage.sh
+
+      - name: Unit tests with coverage gate
+        run: bash Test/run-tests-with-coverage.sh
 
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         if: always()
@@ -273,7 +275,22 @@ jobs:
         run: dotnet restore "$SOLUTION"
 
       - name: Vulnerable dependency gate
-        run: bash scripts/operations.sh dependency-gate
+        run: |
+          set -euo pipefail
+          # The gate prints one JSON line naming what it refused and nothing else. That line is
+          # re-emitted as an annotation so the reason is readable from the job summary; the raw
+          # inventory can name packages and versions, so only the tool's own summary is surfaced.
+          log=$(mktemp)
+          trap 'rm -f "$log"' EXIT
+          set +e
+          bash scripts/operations.sh dependency-gate 2>&1 | tee "$log"
+          status=${PIPESTATUS[0]}
+          set -e
+          if [[ $status -ne 0 ]]; then
+            printf '::error title=dependency gate (exit %s)::%s\n' "$status" \
+              "$(tail -c 1400 "$log" | tr '\n\r' '  ')"
+            exit "$status"
+          fi
 
       - run: python3 -m pip install checkov==3.2.396 semgrep==1.116.0
 
