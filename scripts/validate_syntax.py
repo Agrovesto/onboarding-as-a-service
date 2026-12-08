@@ -16,9 +16,11 @@ for path in (root/'deploy').rglob('*.json'):
 parser = Parser(Language(tree_sitter_c_sharp.language()))
 # Scope syntax checks to operational source + tests; don't impose unrelated legacy parser constraints.
 paths = [root/'API/Program.cs', root/'Infrastructure/GlobalExceptionMiddleware.cs']
-for folder in ['API/Operations', 'API/Observability', 'API/HealthChecks', 'Test/Unit/API/Operations']:
+for folder in ['API/Operations', 'API/Observability', 'API/HealthChecks',
+               'Test/Unit/API/Operations', 'Test/Unit/API/HealthChecks']:
     paths += list((root/folder).glob('*.cs'))
 paths += [root/p for p in ['API/Extensions/HealthCheckExtensions.cs', 'API/Extensions/OpenTelemetryExtensions.cs',
+                           'API/Extensions/RequestLoggingExtensions.cs',
                            'API/Controllers/HealthController.cs', 'API/Controllers/ObservabilityDemoController.cs',
                            'Test/Integration/ActualStartupTests.cs']]
 errors = [str(p.relative_to(root)) for p in paths if parser.parse(p.read_bytes()).root_node.has_error]

@@ -9,8 +9,9 @@ def verify(path):
     root = ET.parse(path).getroot()
     classes = root.findall('.//class')
     names = {c.attrib['name'] for c in classes}
-    required = ['HealthCheckJsonResponseWriter', 'RedisHealthCheck', 'VaultHealthCheck', 'AppMetrics',
-                'OperationalConfiguration', 'SafeJsonFormatter', 'OpenTelemetryExtensions', 'HealthCheckExtensions']
+    required = ['HealthCheckJsonResponseWriter', 'RedisHealthCheck', 'VaultHealthCheck', 'UptimeHealthCheck',
+                'AppMetrics', 'OperationalConfiguration', 'VaultSettings', 'SafeJsonFormatter',
+                'OpenTelemetryExtensions', 'HealthCheckExtensions', 'RequestLoggingExtensions']
     if any(not any(name.endswith(suffix) for name in names) for suffix in required):
         raise ValueError('Coverage omits an operational module; check active assembly/filter names')
     for kind in ('line', 'branch'):

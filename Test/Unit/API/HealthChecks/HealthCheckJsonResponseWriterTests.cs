@@ -116,6 +116,83 @@ public class HealthCheckJsonResponseWriterTests
         json.RootElement.GetProperty("components").GetArrayLength().Should().Be(2);
     }
 
+    [Fact]
+    public async Task WriteCompactAsync_IncludesProcessUptimeFields()
+    {
+        var report = BuildReport(("self", HealthStatus.Healthy, 1));
+        var ctx = Http();
+
+        await HealthCheckJsonResponseWriter.WriteCompactAsync(ctx, report);
+        var json = await ReadJsonAsync(ctx);
+
+        json.RootElement.GetProperty("uptimeSeconds").GetDouble().Should().BeGreaterThanOrEqualTo(0);
+        DateTimeOffset.Parse(json.RootElement.GetProperty("processStartUtc").GetString()!)
+            .UtcDateTime.Should().BeCloseTo(UptimeHealthCheck.StartUtc, TimeSpan.FromSeconds(5));
+        // Liveness keeps a single check entry: uptime is reported as top-level fields, not as a check.
+        json.RootElement.GetProperty("checks").EnumerateObject().Should().ContainSingle();
+    }
+
+    [Fact]
+    public async Task WriteUptimeAsync_Returns200WithIdentityAndUptime()
+    {
+        var report = BuildReport(("uptime", HealthStatus.Healthy, 0.2));
+        var ctx = Http();
+
+        await HealthCheckJsonResponseWriter.WriteUptimeAsync(ctx, report);
+        var json = await ReadJsonAsync(ctx);
+
+        ctx.Response.StatusCode.Should().Be(StatusCodes.Status200OK);
+        ctx.Response.Headers.CacheControl.ToString().Should().Contain("no-store");
+        json.RootElement.GetProperty("status").GetString().Should().Be("Healthy");
+        json.RootElement.GetProperty("uptime").GetString().Should().EndWith("s");
+        json.RootElement.GetProperty("uptimeSeconds").GetDouble().Should().BeGreaterThanOrEqualTo(0);
+        json.RootElement.GetProperty("uptimeMilliseconds").GetDouble().Should().BeGreaterThanOrEqualTo(0);
+        json.RootElement.GetProperty("processId").GetInt32().Should().Be(Environment.ProcessId);
+        json.RootElement.GetProperty("host").GetString().Should().Be(Environment.MachineName);
+        foreach (var property in new[] { "service", "version", "gitSha", "slot", "environment", "host" })
+            json.RootElement.TryGetProperty(property, out _).Should().BeTrue($"because {property} is part of the uptime contract");
+    }
+
+    [Fact]
+    public async Task WriteUptimeAsync_Returns503_WhenNoCheckRan()
+    {
+        var ctx = Http();
+
+        await HealthCheckJsonResponseWriter.WriteUptimeAsync(
+            ctx, new HealthReport(new Dictionary<string, HealthReportEntry>(), TimeSpan.Zero));
+        var json = await ReadJsonAsync(ctx);
+
+        ctx.Response.StatusCode.Should().Be(StatusCodes.Status503ServiceUnavailable);
+        json.RootElement.GetProperty("status").GetString().Should().Be("Unhealthy");
+    }
+
+    [Fact]
+    public async Task WriteUptimeAsync_Returns503_WhenUnhealthy()
+    {
+        var report = BuildReport(("uptime", HealthStatus.Unhealthy, 1));
+        var ctx = Http();
+
+        await HealthCheckJsonResponseWriter.WriteUptimeAsync(ctx, report);
+
+        ctx.Response.StatusCode.Should().Be(StatusCodes.Status503ServiceUnavailable);
+    }
+
+    [Fact]
+    public async Task WriteUptimeAsync_NeverLeaksDependencyOrSecretMaterial()
+    {
+        var secret = "FAKE_SENTINEL_SECRET_ABC123";
+        var report = new HealthReport(new Dictionary<string, HealthReportEntry>
+        {
+            ["vault"] = new(HealthStatus.Healthy, secret, TimeSpan.Zero, null,
+                new Dictionary<string, object> { ["secret_id"] = secret }),
+        }, TimeSpan.Zero);
+        var ctx = Http();
+
+        await HealthCheckJsonResponseWriter.WriteUptimeAsync(ctx, report);
+
+        (await ReadJsonAsync(ctx)).RootElement.GetRawText().Should().NotContain(secret);
+    }
+
     [Theory]
     [InlineData(HealthStatus.Healthy, "Healthy")]
     [InlineData(HealthStatus.Degraded, "Degraded")]

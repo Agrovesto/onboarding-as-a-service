@@ -10,8 +10,9 @@ spec.loader.exec_module(gate)
 
 
 class CoverageGateTests(unittest.TestCase):
-    names = ['HealthCheckJsonResponseWriter', 'RedisHealthCheck', 'VaultHealthCheck', 'AppMetrics',
-             'OperationalConfiguration', 'SafeJsonFormatter', 'OpenTelemetryExtensions', 'HealthCheckExtensions']
+    names = ['HealthCheckJsonResponseWriter', 'RedisHealthCheck', 'VaultHealthCheck', 'UptimeHealthCheck',
+             'AppMetrics', 'OperationalConfiguration', 'VaultSettings', 'SafeJsonFormatter',
+             'OpenTelemetryExtensions', 'HealthCheckExtensions', 'RequestLoggingExtensions']
     def report(self, lines=95, branches=95, total=100, names=None):
         f = tempfile.NamedTemporaryFile(mode='w', delete=False)
         self.addCleanup(lambda: Path(f.name).unlink(missing_ok=True))

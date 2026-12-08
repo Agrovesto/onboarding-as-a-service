@@ -29,8 +29,30 @@ DNS before deployment. No actual customer-facing hostname is baked in.
 
 ## Configuration and secrets
 
+The Vault KV location is declared in `appsettings` per environment as one combined value,
+`"Vault": { "Path": "<mount>/<secret-path>" }`. The first segment is the KV mount and the
+remainder is the secret path, so `kv/onboarding/staging/appsetting` means mount `kv`, secret
+path `onboarding/staging/appsetting`. Declared values are
+`kv/onboarding/production/appsetting` (`appsettings.json`, the base/production file),
+`kv/onboarding/staging/appsetting` (`appsettings.Staging.json`) and
+`kv/onboarding/dev/appsetting` (`appsettings.Development.json`, `appsettings.dev.json`).
+Resolution is implemented in `API/Operations/VaultSettings.cs`; precedence is
+`Vault:Path`, then `Vault:Mount` + `Vault:SecretPath`, then the legacy
+`VAULT_KV_MOUNT` + `VAULT_SECRET_PATH` pair. Because the value is read from
+`IConfiguration`, an environment variable `Vault__Path` overrides appsettings through the
+normal provider order, so operators can retarget a slot without rebuilding the image. A
+malformed declaration is a fail-closed startup error naming the key; it never echoes the
+value, because that message reaches the fatal log line.
+
+AppRole credentials are **not** appsettings values. `VAULT_ADDR`, `VAULT_ROLE_ID` and
+`VAULT_SECRET_ID` are resolved from the protected environment first and from Development
+user-secrets second; committing them to an appsettings file is blocked by a source contract
+test. Once a location is declared, the address and both credentials are mandatory in
+**every** environment — Development included — so a path cannot be declared and then
+silently ignored.
+
 Precedence: ASP.NET defaults (`appsettings.json`, environment-specific file, Development
-user secrets, process env, command line), then Vault in non-Development. **Vault wins**
+user secrets, process env, command line), then Vault wherever it is connected. **Vault wins**
 when the same key is present. Runtime telemetry settings are copied from effective
 `IConfiguration` to standard OTEL process settings before SDK construction, so a Vault
 endpoint is not merely used as an exporter enable flag. Providers reload every 60s;
@@ -40,7 +62,16 @@ integration verification; do not assume reload implies AppRole secret renewal.
 
 No implicit fake production mode exists. Development must be explicitly selected and still
 requires SQL, Redis and JWT settings. Disposable tests turn workers off; they never use
-production data. Production missing Vault variables fails before host startup. After Vault
+production data. Production missing Vault variables fails before host startup.
+
+Vault now connects in every environment in which a location is declared, Development
+included. `"Vault": { "Enabled": false }` is the only supported way to run without Vault and
+is accepted **only** in Development; anywhere else it is a startup error, so no hosted
+environment can be switched into a no-secrets mode by configuration. Local `dotnet run` in
+Development therefore needs `VAULT_ADDR`, `VAULT_ROLE_ID` and `VAULT_SECRET_ID` (environment
+or user-secrets) or an explicit `Enabled: false`. `Test/Integration/ActualStartupTests` sets
+`Vault:Enabled=false` in-memory: it is a disposable run with no server or AppRole, and it is
+not a substitute for verifying KV authorization. After Vault
 loads, configuration validation checks SQL/Redis/JWT key presence without printing values.
 Checking Vault `/sys/health` alone does not demonstrate KV authorization: startup provider
 loading and required payload validation are necessary. Payload types/credentials, AppRole
@@ -66,7 +97,11 @@ permission denial, renewal and timeout failures remain integration test blockers
 | `LOG_LEVEL` | Serilog level (default Information); framework/HttpClient noise Warning. |
 | `LOG_FILE_PATH` | Opt-in JSON file mirror, 20MiB size limit, rolling daily/size, seven retained files. Requires approved writable mount. Do NOT scrape this mirror as well as stdout. |
 | `VAULT_ADDR`, `VAULT_ROLE_ID`, `VAULT_SECRET_ID` | TLS address and AppRole credentials injected from protected host file / task secret references. |
-| `VAULT_SECRET_PATH`, `VAULT_KV_MOUNT` | e.g. `onboarding/staging/appsettings`, `kv`; mandatory outside Development. |
+| `Vault:Path` (env form `Vault__Path`) | Declared in appsettings per environment as one combined `<mount>/<secret-path>`, e.g. `kv/onboarding/staging/appsetting`. Overridable by environment. Mandatory outside Development. |
+| `Vault:Mount` + `Vault:SecretPath` | Optional split form; used when `Vault:Path` is absent. |
+| `VAULT_SECRET_PATH`, `VAULT_KV_MOUNT` | Legacy pair, still honoured when neither form above is present. Prefer `Vault:Path`. |
+| `Vault:Enabled` | Optional. Only `false` disables Vault, and only in Development; rejected elsewhere. |
+| `Vault:ReloadOnChange`, `Vault:ReloadCheckIntervalSeconds` | Optional; default `true` and `60`. Startup snapshots still need a restart. |
 | `ConnectionStrings__DefaultConnection`, `Redis__ConnectionString` | Env representations of required application keys; normally supplied through Vault. |
 | `Jwt__Key`, `Jwt__Issuer`, `Jwt__Audience` | Existing business JWT configuration preserved; no values checked in by this work. |
 | `TRUSTED_PROXIES` | Comma-separated approved IPs. Existing loopback trust retained, no trust-all. Must match actual edge IP. |
@@ -86,7 +121,7 @@ overrides matching keys. `docker compose config` can print secrets; use `config 
 never publish expanded config/`docker inspect`/env dumps. Flat JSON env files are not
 supported (not needed for the selected env_file contract). No nested/flat JSON confusion.
 
-Vault policy must grant only read access to `kv/data/onboarding/<environment>/appsettings`
+Vault policy must grant only read access to `kv/data/onboarding/<environment>/appsetting`
 and metadata needed by the selected configuration provider's reload implementation;
 verify that exact behavior in a disposable Vault. Do not grant wildcard access to other
 applications. Rotate AppRole secret IDs by issuing a new limited-use ID, replacing the
@@ -103,7 +138,8 @@ secret/dependency scans may fail on this pre-existing debt; no exceptions are pr
 
 | Route | Policy | Semantics |
 |---|---|---|
-| `/health/live` | infrastructure anonymous | Nonempty self-only; no dependencies; 200/503. |
+| `/health/live` | infrastructure anonymous | Nonempty self-only; no dependencies; 200/503. Carries `uptimeSeconds` and `processStartUtc`. |
+| `/health/uptime` | infrastructure anonymous | Process uptime plus build identity; no dependency state; 200/503. Exempt from HTTPS redirection and tracing. |
 | `/health/ready` | infrastructure anonymous | SQL `SELECT 1`, shared Redis ping, Vault; nonempty, 200 Healthy/Degraded, otherwise 503. |
 | `/health` | infrastructure anonymous | Combined live + ready; Degraded remains 200. |
 | `/health/status` | legacy compatibility | Liveness alias only. Do not use for release admission. |
@@ -147,6 +183,26 @@ until legacy logging call sites are reviewed. Legacy direct Console output is su
 replaced with a safe event. Do not put secrets into approved operation/outcome/type fields.
 Logs outside spans have null IDs, never invented identifiers. The collector first unwraps
 Docker JSON, then parses this schema; it does NOT assume Serilog `Properties` layout.
+
+Request logging emits exactly one event per business request through
+`API/Extensions/RequestLoggingExtensions.cs`, registered after `UseRouting` so the matched
+endpoint is known. The allowlisted request fields are `RequestMethod`, `RequestRoute`,
+`StatusCode`, `Elapsed` and `Operation=http.request`. `RequestRoute` is the **route template**
+(`/api/user/{id}`), never the raw path, and Serilog's own `RequestPath` property is
+deliberately absent from the formatter allowlist so identifiers in URL segments cannot reach
+the event stream. This mirrors `SafeSpanProcessor`, which strips `url.path` from spans for the
+same reason. Headers, query strings, bodies and cookies are never read. Probes and operator
+surfaces (`/health*`, `/status`, `/swagger`, `/hangfire`) are excluded from the branch
+entirely, so orchestrator polling cannot flood Loki. Unmatched paths are reported as
+`unrouted` rather than echoed.
+
+Process uptime is reported three ways, all dependency-free: top-level `uptimeSeconds` and
+`processStartUtc` on the liveness payload, the dedicated `/health/uptime` endpoint, and the
+`onboarding.process.uptime` observable gauge (seconds). Elapsed time uses
+`Environment.TickCount64`, which is monotonic, so an NTP step or host clock change cannot
+produce a misleading value or a false restart signal. The gauge is deliberately **not** named
+`process.uptime`: OpenTelemetry process instrumentation already emits that name and a second
+instrument with it would be a duplicate-instrument conflict.
 
 Local profile (disposable host with Docker; not run in this sandbox):
 

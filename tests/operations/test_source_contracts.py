@@ -41,3 +41,52 @@ class SourceContracts(unittest.TestCase):
     def test_dashboard_is_valid_json(self):
         dashboard=json.loads((ROOT/'deploy/monitoring/grafana/dashboard.json').read_text())
         self.assertGreaterEqual(len(dashboard['panels']),10)
+    # ── Vault KV location is declared in appsettings, credentials never are ─────────────
+    def test_vault_location_declared_per_environment_without_credentials(self):
+        declared = {
+            'API/appsettings.json': 'kv/onboarding/production/appsetting',
+            'API/appsettings.Staging.json': 'kv/onboarding/staging/appsetting',
+        }
+        for name, expected in declared.items():
+            vault = json.loads((ROOT/name).read_text())['Vault']
+            self.assertEqual(vault['Path'], expected, name)
+            # A committed disable would silently turn a hosted environment into a no-secrets mode.
+            self.assertNotIn('Enabled', vault, name)
+            for credential in ('RoleId', 'SecretId', 'RoleID', 'SecretID', 'Token', 'Address'):
+                self.assertNotIn(credential, vault, f'{name} must not carry {credential}')
+        # Development files use // comments, which .NET's JSON provider accepts but json.loads does not.
+        for name in ('API/appsettings.Development.json', 'API/appsettings.dev.json'):
+            source = (ROOT/name).read_text()
+            self.assertIn('"Path": "kv/onboarding/dev/appsetting"', source)
+            self.assertNotIn('"RoleId"', source)
+            self.assertNotIn('"SecretId"', source)
+
+    def test_vault_resolved_from_configuration_not_hardcoded_environment(self):
+        source = (ROOT/'API/Program.cs').read_text()
+        self.assertIn('VaultSettings.Resolve(', source)
+        for legacy in ('VAULT_SECRET_PATH', 'VAULT_KV_MOUNT', 'VAULT_ROLE_ID', 'VAULT_SECRET_ID'):
+            self.assertNotIn(f'builder.Configuration["{legacy}"]', source, legacy)
+        # Credentials still come from the protected environment, never from a checked-in file.
+        self.assertIn('VAULT_ROLE_ID', (ROOT/'API/Operations/VaultSettings.cs').read_text())
+
+    # ── Uptime endpoint ─────────────────────────────────────────────────────────────────
+    def test_uptime_endpoint_is_mapped_and_treated_as_a_probe(self):
+        endpoints = (ROOT/'API/Extensions/HealthCheckExtensions.cs').read_text()
+        self.assertIn('"/health/uptime"', endpoints)
+        self.assertIn('WriteUptimeAsync', endpoints)
+        # Probes must be exempt from HTTPS redirection or orchestrators receive 307s.
+        operations = (ROOT/'API/Operations/OperationalConfiguration.cs').read_text()
+        self.assertIn('/health/uptime', operations)
+        self.assertIn('UptimeHealthCheck', endpoints)
+        self.assertTrue((ROOT/'API/HealthChecks/UptimeHealthCheck.cs').exists())
+
+    # ── Request logging privacy ─────────────────────────────────────────────────────────
+    def test_request_logging_emits_route_template_never_raw_path(self):
+        logging_extension = (ROOT/'API/Extensions/RequestLoggingExtensions.cs').read_text()
+        self.assertNotIn('{RequestPath}', logging_extension)
+        self.assertIn('{RequestRoute}', logging_extension)
+        self.assertIn('Operational:', logging_extension)
+        formatter = (ROOT/'API/Operations/OperationalLogging.cs').read_text()
+        self.assertIn('"RequestRoute"', formatter)
+        # The raw path Serilog captures must stay off the allowlist so it cannot reach the output.
+        self.assertNotIn('"RequestPath"', formatter)

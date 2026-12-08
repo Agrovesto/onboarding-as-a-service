@@ -39,19 +39,29 @@ try
 {
     var builder = WebApplication.CreateBuilder(args);
     builder.Logging.ClearProviders();
-    // Explicit development mode is the only mode that doesn't require live Vault.
-    if (!builder.Environment.IsDevelopment())
+
+    // Vault. The KV location is declared in appsettings per environment as a single combined value,
+    // e.g. "Vault": { "Path": "kv/onboarding/staging/appsetting" } — first segment is the KV mount, the
+    // remainder the secret path. AppRole credentials and the address come from the protected environment
+    // or Development user-secrets, never from a checked-in appsettings file.
+    //
+    // Resolution runs before the host is built so a malformed declaration or a missing credential is a
+    // fail-closed startup error naming the offending keys (never their values), and so the provider is
+    // registered before any setting is read from it. Outside Development a path is mandatory and
+    // "Vault:Enabled=false" is rejected: there is no implicit hosted mode that silently runs without
+    // secrets. See API/Operations/VaultSettings.cs for precedence and docs/operations.md for the contract.
+    var vault = NomaOS.Onboarding.API.Operations.VaultSettings.Resolve(
+        builder.Configuration, builder.Environment.IsDevelopment());
+    builder.Services.AddSingleton(vault);
+    if (vault.Connect)
     {
-        foreach (var key in new[] { "VAULT_ADDR", "VAULT_ROLE_ID", "VAULT_SECRET_ID", "VAULT_SECRET_PATH", "VAULT_KV_MOUNT" })
-            if (string.IsNullOrWhiteSpace(builder.Configuration[key]))
-                throw new NomaOS.Onboarding.API.Operations.OperationalConfigurationException([key]);
         ((IConfigurationBuilder)builder.Configuration).AddVaultConfiguration(
-            () => new VaultOptions(builder.Configuration["VAULT_ADDR"]!,
-                new AppRoleAuthMethodInfo(builder.Configuration["VAULT_ROLE_ID"]!, builder.Configuration["VAULT_SECRET_ID"]!),
-                reloadOnChange: true, reloadCheckIntervalSeconds: 60),
-            builder.Configuration["VAULT_SECRET_PATH"]!, builder.Configuration["VAULT_KV_MOUNT"]!);
+            () => new VaultOptions(vault.Address!,
+                new AppRoleAuthMethodInfo(vault.RoleId!, vault.SecretId!),
+                reloadOnChange: vault.ReloadOnChange, reloadCheckIntervalSeconds: vault.ReloadCheckIntervalSeconds),
+            vault.SecretPath!, vault.Mount!);
     }
-    NomaOS.Onboarding.API.Operations.OperationalConfiguration.Validate(builder.Configuration, builder.Environment.IsDevelopment());
+    NomaOS.Onboarding.API.Operations.OperationalConfiguration.Validate(builder.Configuration);
     var identity = NomaOS.Onboarding.API.Operations.BuildIdentity.From(builder.Configuration, builder.Environment.EnvironmentName);
     builder.Services.AddSingleton(identity);
     Log.CloseAndFlush();
@@ -304,6 +314,11 @@ try
     app.UseMiddleware<GlobalExceptionMiddleware>();
     app.UseCors();
     app.UseRouting();
+    // One structured JSON event per business request: method, matched route template, status, elapsed.
+    // Registered after UseRouting so the endpoint route pattern is known, and it excludes probes plus
+    // /status, /hangfire and /swagger so operator and orchestrator traffic cannot flood the event stream.
+    // The raw request path is never emitted (see API/Extensions/RequestLoggingExtensions.cs).
+    app.UseNomaOsRequestLogging();
     app.UseRateLimiter();
 
     // /health/live  → ECS/Docker liveness (no dependencies)

@@ -268,6 +268,28 @@
           "exemplar": true
         }
       ]
+    },
+    {
+      "id": 13,
+      "title": "Process uptime",
+      "type": "timeseries",
+      "datasource": {
+        "uid": "prometheus",
+        "type": "prometheus"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 48,
+        "w": 12,
+        "h": 8
+      },
+      "targets": [
+        {
+          "expr": "onboarding_process_uptime_seconds",
+          "refId": "A",
+          "exemplar": true
+        }
+      ]
     }
   ]
 }

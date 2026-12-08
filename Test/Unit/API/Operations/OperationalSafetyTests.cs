@@ -68,10 +68,53 @@ public sealed class OperationalSafetyTests
     }
 
     [Fact]
-    public void MissingProductionSettings_FailWithoutValues()
+    public void MissingApplicationSettings_FailWithoutEchoingValues()
     {
         var config = new ConfigurationBuilder().Build();
-        var action = () => OperationalConfiguration.Validate(config, false);
-        action.Should().Throw<InvalidOperationException>().WithMessage("*VAULT_SECRET_PATH*");
+
+        var action = () => OperationalConfiguration.Validate(config);
+
+        action.Should().Throw<InvalidOperationException>()
+            .WithMessage("*ConnectionStrings:DefaultConnection*")
+            .WithMessage("*Redis:ConnectionString*")
+            .WithMessage("*Jwt:Key*");
+    }
+
+    [Fact]
+    public void PresentApplicationSettings_PassValidation()
+    {
+        var config = new ConfigurationBuilder().AddInMemoryCollection(new Dictionary<string, string?>
+        {
+            ["ConnectionStrings:DefaultConnection"] = "sentinel",
+            ["Redis:ConnectionString"] = "sentinel",
+            ["Jwt:Key"] = "sentinel", ["Jwt:Issuer"] = "sentinel", ["Jwt:Audience"] = "sentinel",
+        }).Build();
+
+        var action = () => OperationalConfiguration.Validate(config);
+
+        action.Should().NotThrow();
+    }
+
+    [Theory]
+    [InlineData("/health/uptime", true)]
+    [InlineData("/health/live", true)]
+    [InlineData("/health/uptime-extended", false)]
+    [InlineData("/api/farmer", false)]
+    public void IsProbe_RecognisesTheUptimeEndpoint(string path, bool expected) =>
+        OperationalConfiguration.IsProbe(path).Should().Be(expected);
+
+    [Fact]
+    public void ExcludeTrace_CoversTheUptimeEndpoint() =>
+        OperationalConfiguration.ExcludeTrace("/health/uptime").Should().BeTrue();
+
+    [Fact]
+    public void ConfigurationException_NamesKeysOnly_ForBothFailureShapes()
+    {
+        new OperationalConfigurationException(["Redis:ConnectionString", "Jwt:Key"])
+            .Keys.Should().Equal("Redis:ConnectionString", "Jwt:Key");
+
+        var malformed = new OperationalConfigurationException("Vault:Path", "must not be empty");
+        malformed.Keys.Should().Equal("Vault:Path");
+        malformed.Message.Should().Contain("Vault:Path").And.Contain("must not be empty");
     }
 }
