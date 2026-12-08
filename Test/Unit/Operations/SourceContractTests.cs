@@ -217,6 +217,38 @@ public sealed class SourceContractTests
     }
 
     [Fact]
+    public void Every_project_file_is_well_formed_xml()
+    {
+        // MSBuild parses a project file before it compiles anything, so a malformed csproj fails the
+        // build in about a second and points at no line of C#. The trap here is specific: an XML
+        // comment may not contain two consecutive hyphens, which turns a double-dashed command line
+        // quoted in a comment into a build-blocking error rather than a cosmetic one. That happened
+        // once already, in the publish example in Tools/Operations/Operations.csproj.
+        var projects = Directory
+            .GetFiles(Repo.Path, "*.csproj", SearchOption.AllDirectories)
+            .Where(path => !path.Contains("/bin/") && !path.Contains("/obj/"))
+            .Concat(Directory.GetFiles(Repo.Path, "*.slnx", SearchOption.TopDirectoryOnly))
+            .OrderBy(path => path, StringComparer.Ordinal)
+            .ToList();
+
+        projects.Should().NotBeEmpty("the solution must have projects to build");
+        foreach (var path in projects)
+        {
+            var text = File.ReadAllText(path);
+            var relative = Path.GetRelativePath(Repo.Path, path);
+            var parse = () => XDocument.Parse(text);
+            parse.Should().NotThrow($"{relative} must be well-formed XML");
+
+            // A clearer message than the parser gives, for the case that actually bit.
+            foreach (Match comment in Regex.Matches(text, "<!--(.*?)-->", RegexOptions.Singleline))
+            {
+                comment.Groups[1].Value.Should().NotContain("--",
+                    $"{relative} has an XML comment containing two consecutive hyphens");
+            }
+        }
+    }
+
+    [Fact]
     public void The_release_script_audits_the_rendered_task_before_registering_it()
     {
         // prod.yml hands ecs-release.sh the file render-task wrote and then steps out of the way, so

@@ -45,12 +45,15 @@
   </ItemGroup>
 
   <!--
-    Host publish (run by staging.yml, never by a plain build):
-      dotnet publish Tools/Operations -c Release -r linux-arm64 --self-contained true \
-        -p:PublishSingleFile=true -p:EnableCompressionInSingleFile=true -o <kit>/host
+    Host publish is run by staging.yml through scripts/make_kit.sh, never by a plain build, and that
+    script is the single place the exact command line is written down. It publishes self-contained
+    for a target runtime identifier, as a compressed single file, into the kit's host directory.
 
-    RuntimeIdentifier is intentionally not set here: a plain `dotnet build` of the solution must
-    stay framework-dependent so Test/ can reference this project without pinning an architecture.
+    RuntimeIdentifier is intentionally not set here: a plain build of the solution must stay
+    framework-dependent so Test/ can reference this project without pinning an architecture.
+
+    Note for editors: an XML comment may not contain two consecutive hyphens, so a double-dashed
+    command line cannot be quoted here. MSBuild rejects the whole project file if one is.
   -->
 
 </Project>
