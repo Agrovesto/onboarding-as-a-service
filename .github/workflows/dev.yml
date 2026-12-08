@@ -138,19 +138,15 @@ jobs:
           status=${PIPESTATUS[0]}
           set -e
           if [[ $status -ne 0 ]]; then
-            # `|| true` matters: grep exits non-zero when it matches nothing, and under
-            # pipefail that aborts this block through the assignment, dropping both the
+            # Pattern-matching error codes is not enough: MSBuild repeats every warning in the
+            # summary before it lists the errors, so the NuGet notices alone outrun any fixed
+            # window. Strip the warning lines first and take what remains.
+            # The `|| true` guards matter: grep exits non-zero when it matches nothing, and under
+            # pipefail that status aborts this block through the assignment, dropping both the
             # annotation and the build's real exit status.
-              # The filter keys on ": error ", not on diagnostic codes: NuGet writes NU1603, NU1608,
-              # NU1701 and NU1902 as ": warning NU..", and a code-shaped pattern fills the annotation
-              # with those and hides the error that actually stopped the build.
-            errors=$(grep -E ': error [A-Z]+[0-9]+|: error MSB|: error NETSDK|: error NU' "$log" \
-              | head -12 | tr '\n\r' '  ' || true)
-            if [[ -z $errors ]]; then
-              # MSBuild repeats every error in the summary that follows Build FAILED.
-              errors=$(grep -A 24 'Build FAILED' "$log" | head -28 | tr '\n\r' '  ' || true)
-            fi
-            if [[ -z $errors ]]; then errors=$(tail -c 1200 "$log" | tr '\n\r' '  '); fi
+            nowarn=$(grep -viE ': warning ' "$log" || true)
+            errors=$(printf '%s\n' "$nowarn" | grep -iE 'error|build failed' | head -20 | tr '\n\r' '  ' || true)
+            if [[ -z $errors ]]; then errors=$(printf '%s\n' "$nowarn" | tail -c 1200 | tr '\n\r' '  '); fi
             printf '::error title=solution build (exit %s)::%s\n' "$status" "$errors"
             exit "$status"
           fi
