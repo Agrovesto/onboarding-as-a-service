@@ -273,16 +273,26 @@ public sealed class ReleaseTests : IDisposable
         var hostile = new[]
         {
             """{"gitSha":"__commit__","slot":"green","status":"Healthy","ready":true,"checks":[]}""",
-            $$"""{"gitSha":"{{Old.Commit}}","slot":"green","status":"Healthy","ready":true,
-                 "checks":[{"name":"sqlserver"},{"name":"redis"},{"name":"vault"}]}""",
-            $$"""{"gitSha":"{{New.Commit}}","slot":"blue","status":"Healthy","ready":true,
-                 "checks":[{"name":"sqlserver"},{"name":"redis"},{"name":"vault"}]}""",
-            $$"""{"gitSha":"{{New.Commit}}","slot":"green","status":"Healthy","ready":false,
-                 "checks":[{"name":"sqlserver"},{"name":"redis"},{"name":"vault"}]}""",
-            $$"""{"gitSha":"{{New.Commit}}","slot":"green","status":"Unhealthy","ready":true,
-                 "checks":[{"name":"sqlserver"},{"name":"redis"},{"name":"vault"}]}""",
-            $$"""{"gitSha":"{{New.Commit}}","slot":"green","status":"Healthy","ready":true,
-                 "checks":[{"name":"sqlserver"},{"name":"redis"}]}""",
+            $$"""
+            {"gitSha":"{{Old.Commit}}","slot":"green","status":"Healthy","ready":true,
+             "checks":[{"name":"sqlserver"},{"name":"redis"},{"name":"vault"}]}
+            """,
+            $$"""
+            {"gitSha":"{{New.Commit}}","slot":"blue","status":"Healthy","ready":true,
+             "checks":[{"name":"sqlserver"},{"name":"redis"},{"name":"vault"}]}
+            """,
+            $$"""
+            {"gitSha":"{{New.Commit}}","slot":"green","status":"Healthy","ready":false,
+             "checks":[{"name":"sqlserver"},{"name":"redis"},{"name":"vault"}]}
+            """,
+            $$"""
+            {"gitSha":"{{New.Commit}}","slot":"green","status":"Unhealthy","ready":true,
+             "checks":[{"name":"sqlserver"},{"name":"redis"},{"name":"vault"}]}
+            """,
+            $$"""
+            {"gitSha":"{{New.Commit}}","slot":"green","status":"Healthy","ready":true,
+             "checks":[{"name":"sqlserver"},{"name":"redis"}]}
+            """,
         };
         foreach (var text in hostile)
         {

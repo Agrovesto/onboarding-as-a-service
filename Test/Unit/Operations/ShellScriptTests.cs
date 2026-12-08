@@ -773,13 +773,19 @@ public sealed class ShellScriptTests
     }
 
     private static string ReadyBody(string commit, string slot = "ecs", bool ready = true) =>
-        $$"""{"status":"{{(ready ? "Healthy" : "Unhealthy")}}","ready":{{(ready ? "true" : "false")}},
-            "service":"onboarding-api","gitSha":"{{commit}}","slot":"{{slot}}",
-            "checks":[{"name":"sqlserver","status":"Healthy"}]}""";
+        $$"""
+        {"status":"{{(ready ? "Healthy" : "Unhealthy")}}","ready":{{(ready ? "true" : "false")}},
+         "service":"onboarding-api","gitSha":"{{commit}}","slot":"{{slot}}",
+         "checks":[{"name":"sqlserver","status":"Healthy"}]}
+        """;
 
     private static string StatusBody(string commit) =>
-        $$"""{"status":"Healthy","ready":true,
-            "service":{"name":"onboarding-api","gitSha":"{{commit}}","slot":"ecs"}}""";
+        $$"""
+        {
+          "status":"Healthy","ready":true,
+          "service":{"name":"onboarding-api","gitSha":"{{commit}}","slot":"ecs"}
+        }
+        """;
 
     private static BashResult Verify(ProbeServer server, Dictionary<string, string?>? overrides = null)
     {

@@ -517,9 +517,13 @@ public sealed class CommandTests
         bool verified = true) => $$"""
         [{"Architecture": "{{architecture}}", "Os": "linux",
           "RepoDigests": ["{{digestReference}}"],
-          "Config": {"Labels": {
-            "org.opencontainers.image.revision": "{{revision}}",
-            "org.opencontainers.image.revision.verified": "{{(verified ? "true" : "false")}}"}}}]
+          "Config": {
+            "Labels": {
+              "org.opencontainers.image.revision": "{{revision}}",
+              "org.opencontainers.image.revision.verified": "{{(verified ? "true" : "false")}}"
+            }
+          }
+        }]
         """;
 
     [Fact]
@@ -608,8 +612,10 @@ public sealed class CommandTests
     public void A_probe_summary_keeps_only_the_contracted_fields()
     {
         var summary = DeployCommands.SummarizeProbe("readiness",
-            """{"status":"Healthy","ready":true,"gitSha":"abc","slot":"ecs","service":{"name":"api"},
-                "checks":[{"name":"vault","status":"Healthy"}],"connectionString":"secret"}""");
+            """
+            {"status":"Healthy","ready":true,"gitSha":"abc","slot":"ecs","service":{"name":"api"},
+             "checks":[{"name":"vault","status":"Healthy"}],"connectionString":"secret"}
+            """);
         summary!["gitSha"].Should().Be("abc");
         summary!["slot"].Should().Be("ecs");
         summary!["ready"].Should().Be(true);
@@ -705,8 +711,10 @@ public sealed class CommandTests
         using var directory = new TemporaryDirectory();
         var live = directory.Write("live.json", """{"status":"Healthy","checks":[{"name":"self"}]}""");
         var ready = directory.Write("ready.json",
-            """{"status":"Unavailable","ready":false,"checks":[{"name":"sqlserver"},{"name":"redis"},
-               {"name":"vault"}]}""");
+            """
+            {"status":"Unavailable","ready":false,"checks":[{"name":"sqlserver"},{"name":"redis"},
+             {"name":"vault"}]}
+            """);
         using var console = new ConsoleCapture();
         DeployCommands.SmokeAssert(Args("--live", live, "--ready", ready)).Should().Be(ExitCodes.Ok);
         console.LastJson!["checks"]!.AsArray().Should().HaveCount(3);
@@ -867,8 +875,14 @@ public sealed class CommandTests
     {
         using var directory = new TemporaryDirectory();
         directory.Write("ssm-result.json",
-            $$"""{"result":"verified","action":"deploy","ssmStatus":"Success",
-                 "release":{"result":"verified","slot":"green","commit":"{{Fixtures.Commit}}"}}""");
+            $$"""
+            {
+              "result":"verified","action":"deploy","ssmStatus":"Success",
+              "release":{
+                "result":"verified","slot":"green","commit":"{{Fixtures.Commit}}"
+              }
+            }
+            """);
         var output = directory.File("staging-release.json");
         DeployCommands.ReleaseRecord(Args("--kind", "staging", "--output", output, "--action", "deploy",
                 "--commit", Fixtures.Commit, "--lookup-commit", Fixtures.OtherCommit, "--image", Fixtures.Image,
