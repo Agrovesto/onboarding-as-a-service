@@ -43,11 +43,11 @@
     <PackageReference Include="OpenTelemetry.Instrumentation.StackExchangeRedis" Version="1.11.0-beta.2" />
     <PackageReference Include="OpenTelemetry.Instrumentation.Runtime" Version="1.11.1" />
     <PackageReference Include="OpenTelemetry.Instrumentation.Process" Version="1.11.0-beta.2" />
-    <!-- ImageSharp 4.x fails the build unless a Six Labors commercial license key is supplied, which
-         this repository does not hold, so the reference stays on the 3.x line. 3.2.1 rather than the
-         3.1.11 the other project files pin: 3.1.11 carries six advisories, four of them high severity,
-         every one of which is fixed in 3.2.0. Nothing in the source calls ImageSharp. -->
-    <PackageReference Include="SixLabors.ImageSharp" Version="3.2.1" />
+    <!-- There is deliberately no SixLabors.ImageSharp reference here, and nothing in the source calls
+         it. The versions cannot satisfy both gates at once: 3.1.11 carries six advisories, four of
+         them high severity, while every release that fixes them (3.2.0 onward, and all of 4.x) ships a
+         build-time check that fails the build without a Six Labors commercial license key. Restoring
+         the reference therefore needs a license key, or a code path that actually uses the package. -->
     <PackageReference Include="Swashbuckle.AspNetCore.SwaggerGen" Version="10.2.3" />
     <PackageReference Include="Swashbuckle.AspNetCore.SwaggerUI" Version="10.2.3" />
     <PackageReference Include="VaultSharp" Version="1.17.5.1" />

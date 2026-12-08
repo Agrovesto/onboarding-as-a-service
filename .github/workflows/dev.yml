@@ -313,7 +313,17 @@ jobs:
       - run: python3 -m pip install checkov==3.2.396 semgrep==1.116.0
 
       - name: Trivy dependency/misconfiguration scan plus secret, IaC and SAST gates
-        run: bash scripts/security.sh
+        run: |
+          set -euo pipefail
+          status=0
+          bash scripts/security.sh || status=$?
+          # The summary is four exit codes and nothing else. The scanners' own output can contain
+          # pre-existing secrets, so it stays on the runner and only this summary is reported.
+          if [[ $status -ne 0 ]]; then
+            summary=$(cat ops-results/security-summary.json 2>/dev/null || echo 'no summary written')
+            printf '::error title=security gates (exit %s)::%s\n' "$status" "$summary"
+            exit "$status"
+          fi
 
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         if: always()
