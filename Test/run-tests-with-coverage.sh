@@ -54,7 +54,10 @@ for name in failed:
     shown += 1
 if shown < len(failed):
     lines.append(f' ... {len(failed) - shown} more')
-print('::error title=failed tests::%s' % '\n'.join(lines).replace('%', '%25'))
+# GitHub terminates a workflow command at a real newline, so the list travels as %0A escapes;
+# the percent escaping has to happen per line first or it would mangle the escapes themselves.
+body = '%0A'.join(line.replace('%', '%25') for line in lines)
+print('::error title=failed tests::' + body)
 PY
       fi
       local message
