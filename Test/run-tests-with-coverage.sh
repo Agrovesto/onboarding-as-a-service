@@ -33,60 +33,60 @@ run_phase() {
       # or when no trx was written, so a passing run and a host that died during discovery are both
       # left to the phase annotation.
       if [[ -f Test/TestResults/tests.trx ]]; then
-        python3 - Test/TestResults/tests.trx <<'PY'
-          import sys
-          import xml.etree.ElementTree as ET
-          from collections import OrderedDict
+        python3 - Test/TestResults/tests.trx <<'PY' || true
+import sys
+import xml.etree.ElementTree as ET
+from collections import OrderedDict
 
-          NS = '{http://microsoft.com/schemas/VisualStudio/TeamTest/2010}'
-          CHUNK = 1250          # GitHub stores far more, but the UI shows only the first few annotations
-          MAX_ANNOTATIONS = 4
+NS = '{http://microsoft.com/schemas/VisualStudio/TeamTest/2010}'
+CHUNK = 1250          # GitHub stores far more, but the UI shows only the first few annotations
+MAX_ANNOTATIONS = 4
 
-          try:
-              root = ET.parse(sys.argv[1]).getroot()
-          except (OSError, ET.ParseError):
-              raise SystemExit(0)
+try:
+    root = ET.parse(sys.argv[1]).getroot()
+except (OSError, ET.ParseError):
+    raise SystemExit(0)
 
-          groups = OrderedDict()
-          for result in root.iter(f'{NS}UnitTestResult'):
-              if result.get('outcome') != 'Failed':
-                  continue
-              name = result.get('testName') or '?'
-              head, _, args = name.partition('(')
-              parts = head.split('.')
-              klass = parts[-2] if len(parts) > 1 else '?'
-              method = parts[-1] + (('(' + args[:40]) if args else '')
-              message = result.find(f'{NS}Output/{NS}ErrorInfo/{NS}Message')
-              reason = ' '.join((message.text or '').split())[:150] if message is not None else ''
-              groups.setdefault(klass, []).append((method, reason))
+groups = OrderedDict()
+for result in root.iter(f'{NS}UnitTestResult'):
+    if result.get('outcome') != 'Failed':
+        continue
+    name = result.get('testName') or '?'
+    head, _, args = name.partition('(')
+    parts = head.split('.')
+    klass = parts[-2] if len(parts) > 1 else '?'
+    method = parts[-1] + (('(' + args[:40]) if args else '')
+    message = result.find(f'{NS}Output/{NS}ErrorInfo/{NS}Message')
+    reason = ' '.join((message.text or '').split())[:150] if message is not None else ''
+    groups.setdefault(klass, []).append((method, reason))
 
-          if not groups:
-              raise SystemExit(0)
-          total = sum(len(v) for v in groups.values())
+if not groups:
+    raise SystemExit(0)
+total = sum(len(v) for v in groups.values())
 
-          lines = [f'{total} failed test(s) in {len(groups)} class(es):']
-          for klass, items in groups.items():
-              names = ', '.join(m for m, _ in items[:5])
-              lines.append(f'{klass} ({len(items)}): {names}' + (' ...' if len(items) > 5 else ''))
-          lines.append('--- first reason per class ---')
-          for klass, items in groups.items():
-              if items[0][1]:
-                  lines.append(f'{klass}: {items[0][1]}')
+lines = [f'{total} failed test(s) in {len(groups)} class(es):']
+for klass, items in groups.items():
+    names = ', '.join(m for m, _ in items[:5])
+    lines.append(f'{klass} ({len(items)}): {names}' + (' ...' if len(items) > 5 else ''))
+lines.append('--- first reason per class ---')
+for klass, items in groups.items():
+    if items[0][1]:
+        lines.append(f'{klass}: {items[0][1]}')
 
-          chunks, current = [], []
-          size = 0
-          for line in lines:
-              if size + len(line) + 4 > CHUNK and current:
-                  chunks.append(current); current = []; size = 0
-              current.append(line); size += len(line) + 4
-          if current:
-              chunks.append(current)
-          for index, chunk in enumerate(chunks[:MAX_ANNOTATIONS], 1):
-              title = 'failed tests' if len(chunks) == 1 else f'failed tests {index}/{len(chunks)}'
-              body = '%0A'.join(l.replace('%', '%25') for l in chunk)
-              print(f'::error title={title}::{body}')
-          if len(chunks) > MAX_ANNOTATIONS:
-              print(f'::error title=failed tests::report truncated at {MAX_ANNOTATIONS} annotations')
+chunks, current = [], []
+size = 0
+for line in lines:
+    if size + len(line) + 4 > CHUNK and current:
+        chunks.append(current); current = []; size = 0
+    current.append(line); size += len(line) + 4
+if current:
+    chunks.append(current)
+for index, chunk in enumerate(chunks[:MAX_ANNOTATIONS], 1):
+    title = 'failed tests' if len(chunks) == 1 else f'failed tests {index}/{len(chunks)}'
+    body = '%0A'.join(l.replace('%', '%25') for l in chunk)
+    print(f'::error title={title}::{body}')
+if len(chunks) > MAX_ANNOTATIONS:
+    print(f'::error title=failed tests::report truncated at {MAX_ANNOTATIONS} annotations')
 PY
       fi
       local message
