@@ -238,19 +238,19 @@ internal static class PublishCommands
         }
 
         var path = Guard.FileExists(arguments.Positional[0], "the rendered task file");
-        AuditTask(File.ReadAllText(path), arguments.Maybe("image"));
         Report.Line(new SortedDictionary<string, object?>(StringComparer.Ordinal)
         {
-            ["containers"] = LastContainerNames,
+            ["containers"] = AuditTask(File.ReadAllText(path), arguments.Maybe("image")),
             ["result"] = "verified",
         });
         return ExitCodes.Ok;
     }
 
-    private static List<string> LastContainerNames = new();
-
-    /// <summary>The audit rules, callable from tests with a captured document.</summary>
-    internal static void AuditTask(string raw, string? expectedImage = null)
+    /// <summary>
+    /// The audit rules, callable from tests with a captured document. Returns the container names it
+    /// accepted, so the caller can report them without anything being held between calls.
+    /// </summary>
+    internal static IReadOnlyList<string> AuditTask(string raw, string? expectedImage = null)
     {
         if (raw.Contains("REPLACE_", StringComparison.Ordinal))
         {
@@ -285,7 +285,7 @@ internal static class PublishCommands
             }
         }
 
-        LastContainerNames = names;
+        return names;
     }
 
     /// <summary>

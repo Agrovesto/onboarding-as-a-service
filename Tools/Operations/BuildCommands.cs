@@ -354,20 +354,16 @@ internal static class BuildCommands
         }
 
         var path = Guard.FileExists(arguments.Positional[0], "the coverage report");
-        Verify(path);
+        var rates = Verify(path);
         Report.Line(new SortedDictionary<string, object?>(StringComparer.Ordinal)
         {
-            ["branchCoverage"] = LastBranchRate,
-            ["lineCoverage"] = LastLineRate,
+            ["branchCoverage"] = rates.Branch,
+            ["lineCoverage"] = rates.Line,
             ["result"] = "verified",
         });
         Console.Out.WriteLine("Operational line and branch coverage >=95%; nonempty scope verified");
         return ExitCodes.Ok;
     }
-
-    // The rates are surfaced for the step summary, and a single-threaded gate needs no locking.
-    private static double LastLineRate;
-    private static double LastBranchRate;
 
     /// <summary>The process environment as an ordinal-keyed map. Missing names read as empty.</summary>
     private static Dictionary<string, string> EnvironmentVariables()
@@ -384,8 +380,11 @@ internal static class BuildCommands
         return values;
     }
 
-    /// <summary>The gate itself, callable from tests without touching the console.</summary>
-    internal static void Verify(string path)
+    /// <summary>
+    /// The gate itself, callable from tests without touching the console. Returns the two rates so
+    /// the caller can report them; nothing is held between calls.
+    /// </summary>
+    internal static (double Line, double Branch) Verify(string path)
     {
         XDocument document;
         try
@@ -414,8 +413,7 @@ internal static class BuildCommands
             }
         }
 
-        LastLineRate = Rate(root, "lines", "line");
-        LastBranchRate = Rate(root, "branches", "branch");
+        return (Rate(root, "lines", "line"), Rate(root, "branches", "branch"));
     }
 
     private static double Rate(XElement root, string plural, string label)
@@ -474,20 +472,20 @@ internal static class BuildCommands
             }
         }
 
-        Audit(parsed);
         Report.Line(new SortedDictionary<string, object?>(StringComparer.Ordinal)
         {
-            ["projects"] = LastProjectCount,
+            ["projects"] = Audit(parsed),
             ["result"] = "verified",
         });
         Console.Out.WriteLine("Dependency vulnerability gate passed");
         return ExitCodes.Ok;
     }
 
-    private static int LastProjectCount;
-
-    /// <summary>The audit rules, callable from tests with a captured report.</summary>
-    internal static void Audit(JsonNode? node)
+    /// <summary>
+    /// The audit rules, callable from tests with a captured report. Returns the number of projects
+    /// examined, which is what makes an empty audit distinguishable from a clean one.
+    /// </summary>
+    internal static int Audit(JsonNode? node)
     {
         var report = node as JsonObject ?? throw new RefusalException("Dependency audit reported problems");
         if (report["problems"] is JsonArray problems && problems.Count > 0)
@@ -506,7 +504,6 @@ internal static class BuildCommands
             throw new RefusalException("Missing dependency audit results");
         }
 
-        LastProjectCount = projects.Count;
         foreach (var entry in projects)
         {
             if (entry?["frameworks"] is not JsonArray frameworks)
@@ -534,5 +531,7 @@ internal static class BuildCommands
                 }
             }
         }
+
+        return projects.Count;
     }
 }
