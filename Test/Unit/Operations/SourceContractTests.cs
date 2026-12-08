@@ -1,0 +1,258 @@
+using System.Text.Json;
+using System.Text.Json.Nodes;
+using System.Text.RegularExpressions;
+using System.Xml.Linq;
+using NomaOS.Operations;
+
+namespace NomaOS.Test.Unit.Operations;
+
+/// <summary>
+/// Repository-wide contracts. These are the assertions that used to live in
+/// tests/operations/test_source_contracts.py: they read source files rather than execute them, so
+/// they hold even where nothing can be built, and they are what stops a later change from quietly
+/// undoing an operational guarantee.
+/// </summary>
+[Collection("Operations")]
+public sealed class SourceContractTests
+{
+    private static readonly string[] Workflows = { "dev.yml", "prod.yml", "staging.yml" };
+
+    [Fact]
+    public void Active_project_and_sdk_match_the_image()
+    {
+        Repo.Read("API/API.csproj").Should().Contain("net10.0");
+        var sdk = JsonNode.Parse(Repo.Read("global.json"))!["sdk"]!["version"]!.GetValue<string>();
+        var dockerfile = Repo.Read("API/Dockerfile");
+        dockerfile.Should().Contain("sdk:" + sdk);
+        // The collector endpoint is configuration, never a build-time default baked into the image.
+        dockerfile.Should().NotContain("OTEL_EXPORTER_OTLP_ENDPOINT=");
+    }
+
+    [Fact]
+    public void Scoped_coverage_targets_the_actual_assembly()
+    {
+        var project = XDocument.Parse(Repo.Read("Test/Test.csproj"));
+        var scope = project.Descendants("Include").Select(element => element.Value)
+            .First(value => value.Contains("[API]", StringComparison.Ordinal));
+        scope.Should().Contain("[API]");
+        scope.Should().NotContain("[NomaOS.Onboarding.API]");
+        project.Descendants("Threshold").Select(element => element.Value).Should().Contain("95");
+    }
+
+    [Fact]
+    public void Startup_has_a_single_health_registration_and_mapper()
+    {
+        var source = Repo.Read("API/Program.cs");
+        Count(source, "AddNomaOsHealthChecks(").Should().Be(1);
+        Count(source, "MapNomaOsHealthEndpoints(").Should().Be(1);
+        source.Should().Contain("ConnectionMultiplexerFactory");
+        source.Should().NotContain("Console.WriteLine(");
+        source.Should().NotContain("KnownProxies.Clear");
+    }
+
+    [Fact]
+    public void Actions_are_pinned_and_no_scan_can_be_bypassed()
+    {
+        foreach (var workflow in Workflows)
+        {
+            var source = Repo.Read(".github/workflows/" + workflow);
+            foreach (var action in Regex.Matches(source, @"uses: ([^\s]+)")
+                         .Select(match => match.Groups[1].Value))
+            {
+                if (action.StartsWith("./", StringComparison.Ordinal))
+                {
+                    continue;
+                }
+
+                action.Should().MatchRegex("@[0-9a-f]{40}$",
+                    $"{workflow} references an unpinned action");
+            }
+
+            // A raw substring check, so even a comment mentioning it fails: a bypass that is
+            // documented but not used still tends to become used.
+            source.Should().NotContain("continue-on-error", $"{workflow} must not weaken a gate");
+        }
+    }
+
+    [Fact]
+    public void No_default_exporter_or_sql_statement_text()
+    {
+        var source = Repo.Read("API/Extensions/OpenTelemetryExtensions.cs");
+        source.Should().NotContain("UseOtlpExporter()");
+        source.Should().Contain("SetDbStatementForText = false");
+        source.Should().Contain("OTEL_SDK_DISABLED");
+    }
+
+    [Fact]
+    public void Dashboard_is_valid_json_with_the_operational_panels()
+    {
+        var dashboard = JsonNode.Parse(Repo.Read("deploy/monitoring/grafana/dashboard.json"))!;
+        (dashboard["panels"] as JsonArray)!.Count.Should().BeGreaterThanOrEqualTo(10);
+    }
+
+    [Fact]
+    public void Vault_location_is_declared_per_environment_without_credentials()
+    {
+        var declared = new Dictionary<string, string>
+        {
+            ["API/appsettings.json"] = "kv/onboarding/production/appsetting",
+            ["API/appsettings.Staging.json"] = "kv/onboarding/staging/appsetting",
+        };
+        foreach (var entry in declared)
+        {
+            var vault = JsonNode.Parse(Repo.Read(entry.Key))!["Vault"]!.AsObject();
+            vault["Path"]!.GetValue<string>().Should().Be(entry.Value, entry.Key);
+            // A committed disable would silently turn a hosted environment into a no-secrets mode.
+            vault.ContainsKey("Enabled").Should().BeFalse(entry.Key);
+            foreach (var credential in new[] { "RoleId", "SecretId", "RoleID", "SecretID", "Token", "Address" })
+            {
+                vault.ContainsKey(credential).Should().BeFalse($"{entry.Key} must not carry {credential}");
+            }
+        }
+
+        // Development files use // comments, which .NET's JSON provider accepts and a strict parser
+        // does not, so these are read as text.
+        foreach (var name in new[] { "API/appsettings.Development.json", "API/appsettings.dev.json" })
+        {
+            var source = Repo.Read(name);
+            source.Should().Contain("\"Path\": \"kv/onboarding/dev/appsetting\"");
+            source.Should().NotContain("\"RoleId\"");
+            source.Should().NotContain("\"SecretId\"");
+        }
+    }
+
+    [Fact]
+    public void Vault_is_resolved_from_configuration_not_a_hardcoded_environment()
+    {
+        var source = Repo.Read("API/Program.cs");
+        source.Should().Contain("VaultSettings.Resolve(");
+        foreach (var legacy in new[] { "VAULT_SECRET_PATH", "VAULT_KV_MOUNT", "VAULT_ROLE_ID", "VAULT_SECRET_ID" })
+        {
+            source.Should().NotContain($"builder.Configuration[\"{legacy}\"]", legacy);
+        }
+
+        // Credentials still come from the protected environment, never from a checked-in file.
+        Repo.Read("API/Operations/VaultSettings.cs").Should().Contain("VAULT_ROLE_ID");
+    }
+
+    [Fact]
+    public void Uptime_endpoint_is_mapped_and_treated_as_a_probe()
+    {
+        var endpoints = Repo.Read("API/Extensions/HealthCheckExtensions.cs");
+        endpoints.Should().Contain("\"/health/uptime\"");
+        endpoints.Should().Contain("WriteUptimeAsync");
+        endpoints.Should().Contain("UptimeHealthCheck");
+        // Probes must be exempt from HTTPS redirection or orchestrators receive 307s.
+        Repo.Read("API/Operations/OperationalConfiguration.cs").Should().Contain("/health/uptime");
+        Repo.Exists("API/HealthChecks/UptimeHealthCheck.cs").Should().BeTrue();
+    }
+
+    [Fact]
+    public void Request_logging_emits_the_route_template_never_the_raw_path()
+    {
+        var logging = Repo.Read("API/Extensions/RequestLoggingExtensions.cs");
+        logging.Should().NotContain("{RequestPath}");
+        logging.Should().Contain("{RequestRoute}");
+        logging.Should().Contain("Operational:");
+        var formatter = Repo.Read("API/Operations/OperationalLogging.cs");
+        formatter.Should().Contain("\"RequestRoute\"");
+        // The raw path Serilog captures must stay off the allowlist so it cannot reach the output.
+        formatter.Should().NotContain("\"RequestPath\"");
+    }
+
+    // ── The .NET toolchain itself ────────────────────────────────────────────────────────
+
+    [Fact]
+    public void No_python_survives_in_the_repository()
+    {
+        // Asked of git, not of the directory: what the repository contains is the tracked tree plus
+        // anything a developer has added and not ignored. A local virtualenv under an ignored path
+        // is not part of the repository and must not decide this contract.
+        var tracked = ProcessRunner.Require("git",
+            ["ls-files", "--cached", "--others", "--exclude-standard"], "git ls-files", Repo.Path);
+        tracked.StandardOutput.Split('\n')
+            .Where(line => line.EndsWith(".py", StringComparison.Ordinal))
+            .Should().BeEmpty("the operational toolchain is .NET");
+    }
+
+    [Fact]
+    public void Workflows_call_the_tool_never_an_interpreter()
+    {
+        foreach (var workflow in Workflows)
+        {
+            var source = Repo.Read(".github/workflows/" + workflow);
+            foreach (var match in Regex.Matches(source, @"python3[^\n]*"))
+            {
+                // Third-party IaC scanners are installed with pip; they are not this repository's
+                // scripts and have no .NET equivalent.
+                match.Value.Should().Contain("pip install",
+                    $"{workflow} still runs python directly: {match.Value}");
+            }
+
+            source.Should().NotContain("validation-requirements.txt");
+        }
+    }
+
+    [Fact]
+    public void The_tool_is_part_of_the_solution_and_has_no_package_dependencies()
+    {
+        Repo.Read("NomaOS.Onboarding.slnx").Should().Contain("Tools/Operations/Operations.csproj");
+        var project = Repo.Read("Tools/Operations/Operations.csproj");
+        // It must restore and publish with no reachable feed: a GitHub runner and an EC2 host.
+        project.Should().NotContain("PackageReference");
+        project.Should().Contain("<AssemblyName>operations</AssemblyName>");
+        // A plain build stays framework-dependent so Test/ can reference it.
+        project.Should().NotContain("<RuntimeIdentifier>");
+        Repo.Read("Test/Test.csproj").Should().Contain("Tools\\Operations\\Operations.csproj");
+    }
+
+    [Fact]
+    public void Every_shell_entry_point_is_executable()
+    {
+        foreach (var script in new[]
+                 {
+                     "scripts/operations.sh", "scripts/validate.sh", "scripts/container-smoke.sh",
+                     "scripts/security.sh", "deploy/scripts/bootstrap.sh", "deploy/scripts/make_kit.sh",
+                     "deploy/scripts/ecs-release.sh", "deploy/scripts/ecs-rollback.sh",
+                     "deploy/scripts/ecs-verify.sh", "deploy/scripts/promote-image.sh",
+                 })
+        {
+            var path = Repo.File(script);
+            System.IO.File.Exists(path).Should().BeTrue($"{script} is missing");
+            System.IO.File.GetUnixFileMode(path).HasFlag(UnixFileMode.UserExecute)
+                .Should().BeTrue($"{script} is not executable");
+        }
+    }
+
+    [Fact]
+    public void Production_triggers_on_the_branch_that_carries_the_operational_tree()
+    {
+        // master holds a different solution layout that these workflows cannot build, so the
+        // production pipeline fires on devops until master is reconciled.
+        var document = YamlNavigation.AsMap(YamlReader.Parse(Repo.Read(".github/workflows/prod.yml")), "prod.yml");
+        var on = YamlNavigation.AsMap(YamlNavigation.Child(document, "on", "prod.yml"), "prod.yml triggers");
+        foreach (var trigger in new[] { "pull_request", "push" })
+        {
+            var branches = YamlNavigation.AsSequence(
+                YamlNavigation.Child(YamlNavigation.Child(on, trigger, trigger), "branches", trigger),
+                trigger + " branches");
+            branches.Should().Equal("devops");
+        }
+    }
+
+    [Fact]
+    public void The_host_kit_ships_a_self_contained_binary_so_bootstrap_installs_nothing()
+    {
+        var kit = Repo.Read("deploy/scripts/make_kit.sh");
+        kit.Should().Contain("--self-contained true");
+        kit.Should().Contain("-p:PublishSingleFile=true");
+        kit.Should().Contain("deploy host", "the kit must archive both trees");
+        var bootstrap = Repo.Read("deploy/scripts/bootstrap.sh");
+        bootstrap.Should().Contain("host/operations");
+        bootstrap.Should().NotContain("apt-get");
+        bootstrap.Should().NotContain("dotnet-install");
+    }
+
+    private static int Count(string text, string needle) =>
+        Regex.Matches(text, Regex.Escape(needle)).Count;
+}

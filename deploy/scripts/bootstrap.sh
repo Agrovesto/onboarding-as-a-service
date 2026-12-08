@@ -8,16 +8,11 @@ state=/var/lib/onboarding/staging
 install -d -m 0700 "$state" "$state/secrets"
 # Nginx unprivileged process must traverse/read the route directory (contains no secrets).
 install -d -m 0755 "$state/routes"
-root=$(cd "$(dirname "$0")/../.." && pwd)
-if [[ ! -f "$state/routes/onboarding.conf" ]]; then
-  PYTHONPATH="$root/deploy/scripts" python3 - "$VHOST" "$state" <<'PY'
-import sys
-from pathlib import Path
-from release import route
-p = Path(sys.argv[2]) / 'routes/onboarding.conf'
-p.write_text(route(sys.argv[1], 'staging', 'unavailable'))
-p.chmod(0o644)
-PY
-fi
+# The kit root holds deploy/ and host/; host/operations is the self-contained tool, so nothing here
+# installs a runtime, a package or a language interpreter. The seeded route points at no slot, which
+# is what lets `nginx -t` pass before the first release.
+kit=$(cd "$(dirname "$0")/../.." && pwd)
+"$kit/host/operations" seed-route --vhost "$VHOST" --state "$state"
+
 docker network inspect onboarding-staging-edge >/dev/null 2>&1 || docker network create onboarding-staging-edge >/dev/null
 printf '%s\n' 'Prepared state/network only. Install env (0600); review ingress and explicitly start edge Compose.'

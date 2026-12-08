@@ -273,14 +273,15 @@ just because rules mention them. Failed deployment alarms must ingest failed CI/
 5. Use a revision-bound validated ECR digest and explicitly authorize:
 
 ```sh
-sudo python3 deploy/scripts/release.py deploy --execute \
+# On the host the tool is the kit's self-contained binary; in a checkout use scripts/operations.sh.
+sudo /var/lib/onboarding/kit/host/operations release deploy --execute \
   --host <approved-host> --platform linux/amd64 \
   --image <account>.dkr.ecr.<region>.amazonaws.com/onboarding@sha256:<digest> \
   --commit <40-character-source-revision>
 # Same host/platform flags are required for the following:
-sudo python3 deploy/scripts/release.py status --host <approved-host> --platform linux/amd64
-sudo python3 deploy/scripts/release.py rollback --execute --host <approved-host> --platform linux/amd64
-sudo python3 deploy/scripts/release.py recover --execute --host <approved-host> --platform linux/amd64
+sudo /var/lib/onboarding/kit/host/operations release status --host <approved-host> --platform linux/amd64
+sudo /var/lib/onboarding/kit/host/operations release rollback --execute --host <approved-host> --platform linux/amd64
+sudo /var/lib/onboarding/kit/host/operations release recover --execute --host <approved-host> --platform linux/amd64
 ```
 
 The release uses flock; verifies image digest/revision/architecture; starts idle slot; admits
@@ -305,11 +306,12 @@ exited processes, **not unhealthy running containers**. Add an approved liveness
 host supervisor before claiming automatic recovery. ALB/readiness controls traffic, not restarts.
 
 Staging delivery is automated by `.github/workflows/staging.yml` through
-`deploy/scripts/ssm_deploy.py`. The runner builds `deploy/scripts/make_kit.sh`'s checksummed kit
-(the reviewed `deploy/` tree only), stages it in S3, and asks SSM Run Command to verify that
-checksum on the host, swap the kit into `/var/lib/onboarding/kit/deploy` and run `release.py`.
-The runner polls under a bounded deadline and treats a green invocation as a release only when
-`release.py` itself reported `result: verified`; remote stdout is echoed bounded and remote stderr
+the `ssm-deploy` command of `Tools/Operations`. The runner builds `deploy/scripts/make_kit.sh`'s
+checksummed kit (the reviewed `deploy/` tree plus the self-contained host binary), stages it in S3,
+and asks SSM Run Command to verify that checksum on the host, swap the kit into
+`/var/lib/onboarding/kit` and run `./host/operations release`.
+The runner polls under a bounded deadline and treats a green invocation as a release only when the
+host binary itself reported `result: verified`; remote stdout is echoed bounded and remote stderr
 is reported by length only, so a connection string in an error cannot reach the log. Exactly one
 instance id is accepted, and the protected state directory `/var/lib/onboarding/staging` is never
 part of a kit and never overwritten by shipping one.
@@ -322,14 +324,27 @@ prerequisites.
 ## ECR / ECS / governance
 
 Three workflows replace the former `Operational validation` / `Publish validated candidate`
-pair, which are deleted. `tests/operations/test_workflows.py` asserts the contracts below against
+pair, which are deleted. `Test/Unit/Operations/WorkflowTests.cs` asserts the contracts below against
 the parsed YAML, including that no rejected mechanism (mutable-tag force redeploy, the ECS deploy
 action, SSH key material, static AWS credentials) reappears, that every `run` block is valid bash
-and that every embedded Python block compiles.
+and that no `run` block embeds an interpreted script.
+
+The three pipelines are a promotion chain over three distinct branches, and no branch fires two of
+them: `dev.yml` on `dev`, `staging.yml` on `staging`, `prod.yml` on `devops`. Each also accepts
+`workflow_dispatch`, so an operator can run any single stage by hand. Only `devops` exists today;
+creating `dev` and `staging` is part of the provisioning prerequisites above, and until they exist
+those two pipelines run on dispatch only.
+
+The kit that staging ships has two roots: `deploy/`, the reviewed deployment tree, and `host/`,
+containing exactly one file — the `operations` binary published self-contained for the target
+platform, so the host needs no .NET runtime and `bootstrap.sh` installs nothing. That publish needs
+a reachable package feed on the runner for the runtime pack, which is why it happens in CI and never
+on the host. Anything else the publish produces (a pdb, a native sidecar) is deleted before the
+archive is built, so the checksum depends on the reviewed source and not on build metadata.
 
 `Dev pipeline` (`dev.yml`) is authoritative for `dev`: a pull request runs git metadata
-(`scripts/build_metadata.py`), unit tests with the 95% line/branch operational coverage gate,
-SonarQube, dependency scanning (`dependency_gate.py` plus the Trivy filesystem scan inside
+(`operations metadata`), unit tests with the 95% line/branch operational coverage gate,
+SonarQube, dependency scanning (`operations dependency-gate` plus the Trivy filesystem scan inside
 `scripts/security.sh`) and Trivy image scanning of both architectures; a push runs the same gates
 and then publishes. Local SAST rules are a minimal initial ruleset, **not** an approved equivalent
 to full SonarQube/CodeQL security analysis; expand/approve before release. Existing credential/
@@ -350,7 +365,7 @@ tags and an ECR lifecycle retaining current/previous and at least 90 days of rol
 `BUILD_RUNNER` must match `DEV_PLATFORM`'s architecture.
 
 `Production pipeline` (`prod.yml`) builds from `API/Dockerfile` and pushes to ECR for a pull
-request as well as for a push, and on a push continues into the ECS release: `render_task.py`
+request as well as for a push, and on a push continues into the ECS release: `operations render-task`
 fills `deploy/ecs/task.template.json` with the immutable digest, `ecs-release.sh` captures the
 revision currently deployed, registers the rendered one, updates the service and waits for
 stability, and `ecs-verify.sh` proves the release from outside the cluster — public readiness must
@@ -445,11 +460,7 @@ provenance, workers, health, secrets and recovery acceptance are complete.
 ## Repeatable validation and troubleshooting
 
 ```sh
-bash scripts/validate.sh --static      # Python transaction/coverage/source contracts + bash syntax
-# Optional repeatable YAML/JSON/C# syntax-only pass:
-python3 -m venv .venv
-.venv/bin/pip install -r scripts/validation-requirements.txt
-.venv/bin/python scripts/validate_syntax.py
+bash scripts/validate.sh --static      # operational YAML/JSON syntax + bash syntax sweep
 bash scripts/validate.sh               # requires SDK + Docker; tests/coverage then image build
 bash scripts/container-smoke.sh onboarding-ops:test
 ```

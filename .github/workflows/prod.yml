@@ -8,7 +8,7 @@
 # The ECS release is a render-and-register flow, deliberately not
 # `amazon-ecs-deploy-task-definition` and deliberately not `--force-new-deployment`
 # against a mutable tag:
-#   1. deploy/scripts/render_task.py fills deploy/ecs/task.template.json with the
+#   1. `operations render-task` fills deploy/ecs/task.template.json with the
 #      immutable digest just pushed, refusing any unresolved or unknown token.
 #   2. deploy/scripts/ecs-release.sh captures the revision currently deployed,
 #      registers the rendered one, updates the service and waits for stability.
@@ -45,9 +45,9 @@ name: Production pipeline
 
 on:
   pull_request:
-    branches: [master, main]
+    branches: [devops]
   push:
-    branches: [master, main]
+    branches: [devops]
   workflow_dispatch:
     inputs:
       action:
@@ -80,7 +80,7 @@ env:
 
 jobs:
   # ---------------------------------------------------------------------------
-  # Git metadata. Same derivation as the dev pipeline: scripts/build_metadata.py.
+  # Git metadata. Same derivation as the dev pipeline: `operations metadata`.
   # ---------------------------------------------------------------------------
   meta:
     runs-on: ubuntu-24.04
@@ -102,6 +102,10 @@ jobs:
         with:
           fetch-depth: 0
 
+      - uses: actions/setup-dotnet@67a3573c9a986a3f9c594539f4ab511d57bb3ce9 # v4
+        with:
+          global-json-file: global.json
+
       - name: Derive build identity from git and the event payload
         id: identity
         env:
@@ -115,7 +119,7 @@ jobs:
           REPOSITORY: ${{ github.repository }}
           RUN_ID: ${{ github.run_id }}
           SERVER_URL: ${{ github.server_url }}
-        run: python3 scripts/build_metadata.py --output-file build-metadata.json
+        run: bash scripts/operations.sh metadata --output-file build-metadata.json
 
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
@@ -142,13 +146,12 @@ jobs:
         with:
           global-json-file: global.json
 
-      - run: python3 -m pip install -r scripts/validation-requirements.txt
-
-      - name: Operational source contracts and YAML/JSON/C# syntax
+      - name: Operational YAML and JSON syntax
         run: |
           set -euo pipefail
-          python3 scripts/validate_syntax.py
-          bash scripts/validate.sh --static
+          # C# syntax is not checked separately: the build below compiles the whole tree, which is a
+          # strictly stronger check than the grammar parse this step used to run.
+          bash scripts/operations.sh validate-syntax
 
       - name: Restore, build, test with the 95% coverage gate
         run: |
@@ -269,7 +272,7 @@ jobs:
         run: dotnet restore "$SOLUTION"
 
       - name: Vulnerable dependency gate
-        run: python3 scripts/dependency_gate.py
+        run: bash scripts/operations.sh dependency-gate
 
       - run: python3 -m pip install checkov==3.2.396 semgrep==1.116.0
 
@@ -411,41 +414,18 @@ jobs:
 
           docker push "$ECR_REPOSITORY:$SHA_FULL"
 
-          python3 - <<'PY'
-          import json, os, pathlib, subprocess
-          repository, sha = os.environ['ECR_REPOSITORY'], os.environ['SHA_FULL']
-          inspect = json.loads(subprocess.run(
-              ['docker', 'image', 'inspect', f'{repository}:{sha}'],
-              check=True, capture_output=True, text=True).stdout)[0]
-          published = [d.split('@', 1)[1] for d in (inspect.get('RepoDigests') or [])
-                       if d.startswith(repository + '@')]
-          if len(published) != 1:
-              raise SystemExit(f'expected exactly one published digest, found {published}')
-          digest = published[0]
-          if (inspect['Config'].get('Labels') or {}).get('org.opencontainers.image.revision') != sha:
-              raise SystemExit('the pushed image does not carry the revision it was built from')
-
-          image = f'{repository}@{digest}'
-          with open(os.environ['GITHUB_OUTPUT'], 'a') as outputs:
-              outputs.write(f'image={image}\n')
-              outputs.write(f'digest={digest}\n')
-              outputs.write(f'commit={sha}\n')
-
-          pathlib.Path('release.json').write_text(json.dumps({
-              'image': image,
-              'tag': f'{repository}:{sha}',
-              'digest': digest,
-              'commit': sha,
-              'platform': os.environ['PLATFORM'],
-              'version': os.environ['VERSION_LABEL'],
-              'build_timestamp': os.environ['BUILD_TIME'],
-              'validation_run': os.environ['RUN_URL'],
-              'environment': 'production',
-              # Set by the deploy job once the release has been externally verified.
-              'deployed': False,
-          }, indent=2, sort_keys=True) + '\n')
-          print(json.dumps({'published': image, 'commit': sha}))
-          PY
+          # Asserts the pushed image's identity, exports it for the deploy job and writes the
+          # manifest. `deployed` stays false here: the deploy job records the verified outcome.
+          bash scripts/operations.sh publish-manifest \
+            --repository "$ECR_REPOSITORY" \
+            --commit "$SHA_FULL" \
+            --platform "$PLATFORM" \
+            --version "$VERSION_LABEL" \
+            --build-timestamp "$BUILD_TIME" \
+            --run-url "$RUN_URL" \
+            --environment production \
+            --output release.json \
+            --write-outputs
 
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
@@ -494,7 +474,7 @@ jobs:
           set -euo pipefail
           # The renderer refuses an unresolved or unknown token, a mutable tag and anything that
           # would break the JSON, so a half-filled template can never be registered.
-          python3 deploy/scripts/render_task.py \
+          bash scripts/operations.sh render-task \
             --template "$TASK_TEMPLATE" \
             --image "$IMAGE" \
             --output rendered-task.json \
@@ -510,23 +490,10 @@ jobs:
 
           # The rendered file holds infrastructure identifiers and secret ARNs. It is never
           # uploaded as an artifact; only this sanitized confirmation is kept.
-          python3 - "$IMAGE" "$COMMIT" <<'PY'
-          import json, sys
-          image, commit = sys.argv[1], sys.argv[2]
-          task = json.load(open('rendered-task.json'))
-          containers = task['containerDefinitions']
-          assert all(c['image'] == image for c in containers), 'a container is not pinned to the digest'
-          assert 'REPLACE_' not in json.dumps(task), 'unresolved token survived rendering'
-          secrets = {s['name'] for c in containers for s in c.get('secrets', [])}
-          print(json.dumps({
-              'family': task.get('family'),
-              'containers': [c['name'] for c in containers],
-              'cpu': task.get('cpu'), 'memory': task.get('memory'),
-              'runtimePlatform': task.get('runtimePlatform'),
-              'secretNames': sorted(secrets),
-              'image': image, 'commit': commit,
-          }, indent=2, sort_keys=True))
-          PY
+          bash scripts/operations.sh task-summary \
+            --task rendered-task.json \
+            --image "$IMAGE" \
+            --commit "$COMMIT"
 
       # The service must already exist (deploy/ecs/service-contract.json describes the approved
       # shape). A first-ever deploy is provisioned deliberately, not by this pipeline.
@@ -580,32 +547,15 @@ jobs:
           RUN_URL: ${{ needs.meta.outputs.run_url }}
         run: |
           set -euo pipefail
-          python3 - <<'PY'
-          import json, os, pathlib
-          record = {
-              'environment': 'production',
-              'target': 'ecs',
-              'image': os.environ['IMAGE'] or None,
-              'commit': os.environ['COMMIT'] or None,
-              'previous_task_definition': os.environ['PREVIOUS_ARN'] or None,
-              'run': os.environ['RUN_URL'],
-              # True only when the service stabilized AND the external verifier confirmed the
-              # released commit is answering readiness in public.
-              'deployed': os.environ['DEPLOY_OUTCOME'] == 'success',
-              'externally_verified': os.environ['DEPLOY_OUTCOME'] == 'success',
-          }
-          pathlib.Path('deployment.json').write_text(json.dumps(record, indent=2, sort_keys=True) + '\n')
-          with open(os.environ['GITHUB_STEP_SUMMARY'], 'a') as summary:
-              summary.write('## Production ECS release\n\n')
-              summary.write(f"- image: `{record['image']}`\n")
-              summary.write(f"- commit: `{record['commit']}`\n")
-              summary.write(f"- verified: **{record['deployed']}**\n")
-              if not record['deployed']:
-                  summary.write('\nThe previous task definition was re-applied by the release '
-                                f"script: `{record['previous_task_definition']}`. Confirm the "
-                                'service identity before retrying.\n')
-          print(json.dumps({k: record[k] for k in ('deployed', 'commit')}))
-          PY
+          bash scripts/operations.sh release-record \
+            --kind production \
+            --output deployment.json \
+            --summary \
+            --image "$IMAGE" \
+            --commit "$COMMIT" \
+            --previous-arn "$PREVIOUS_ARN" \
+            --outcome "$DEPLOY_OUTCOME" \
+            --run-url "$RUN_URL"
 
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         if: always()
@@ -661,34 +611,14 @@ jobs:
           RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
         run: |
           set -euo pipefail
-          python3 - <<'PY'
-          import json, os, pathlib
-          detail = None
-          result = pathlib.Path('rollback-result.json')
-          if result.exists():
-              for line in result.read_text().splitlines():
-                  if line.startswith('{'):
-                      try:
-                          detail = json.loads(line)
-                      except json.JSONDecodeError:
-                          detail = {'unparseable': True}
-          record = {
-              'environment': 'production',
-              'action': 'rollback',
-              'requested_target': os.environ['TARGET'] or 'previous revision',
-              'rolled_back': os.environ['OUTCOME'] == 'success',
-              'revision': (detail or {}).get('revision'),
-              'commit': (detail or {}).get('commit'),
-              'digest': (detail or {}).get('digest'),
-              'run': os.environ['RUN_URL'],
-          }
-          pathlib.Path('rollback.json').write_text(json.dumps(record, indent=2, sort_keys=True) + '\n')
-          with open(os.environ['GITHUB_STEP_SUMMARY'], 'a') as summary:
-              summary.write('## Production rollback\n\n')
-              for key in ('requested_target', 'revision', 'commit', 'digest', 'rolled_back'):
-                  summary.write(f'- {key}: `{record[key]}`\n')
-          print(json.dumps({k: record[k] for k in ('rolled_back', 'revision', 'commit')}))
-          PY
+          bash scripts/operations.sh release-record \
+            --kind rollback \
+            --output rollback.json \
+            --summary \
+            --target "$TARGET" \
+            --outcome "$OUTCOME" \
+            --run-url "$RUN_URL" \
+            --result-file rollback-result.json
 
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         if: always()

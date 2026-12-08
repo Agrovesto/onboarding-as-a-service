@@ -1,0 +1,538 @@
+using System.Globalization;
+using System.Text.Json.Nodes;
+using System.Xml.Linq;
+
+namespace NomaOS.Operations;
+
+/// <summary>
+/// The four build-time gates: build identity, structural syntax, coverage and vulnerable
+/// dependencies. Each one is a decision a workflow acts on, so each one reports a single JSON line
+/// and an exit status rather than prose.
+/// </summary>
+internal static class BuildCommands
+{
+    // ── metadata ─────────────────────────────────────────────────────────────────────────
+
+    private const string LabelPrefix = "org.opencontainers.image.";
+
+    /// <summary>
+    /// Names read from the environment, and the GitHub expression each is fed from. The mapping lives
+    /// here so the contract is documented in code rather than buried in workflow YAML.
+    /// </summary>
+    private static readonly (string Name, string Source)[] WorkflowEnvironment =
+    {
+        ("EVENT_NAME", "${{ github.event_name }}"),
+        ("HEAD_SHA", "${{ github.sha }}"),
+        ("PR_HEAD_SHA", "${{ github.event.pull_request.head.sha }}"),
+        ("PR_NUMBER", "${{ github.event.pull_request.number }}"),
+        ("REF_NAME", "${{ github.ref_name }}"),
+        ("BASE_REF", "${{ github.base_ref }}"),
+        ("HEAD_REF", "${{ github.head_ref }}"),
+        ("REPOSITORY", "${{ github.repository }}"),
+        ("RUN_ID", "${{ github.run_id }}"),
+        ("SERVER_URL", "${{ github.server_url }}"),
+        ("VERSION_PREFIX", "literal, default '0.0.0'"),
+    };
+
+    private static readonly string[] AcceptedEvents =
+    {
+        "push", "workflow_dispatch", "workflow_call", "schedule", "merge_group",
+    };
+
+    /// <summary>
+    /// Derives the identity every later job uses, so the tag, the OCI labels, the manifest and the
+    /// deployed digest cannot drift apart. The revision must exist in the checkout, and that fact is
+    /// reported so a later job can refuse to publish an image labelled with a commit nobody can find.
+    /// </summary>
+    public static int Metadata(Arguments arguments)
+    {
+        arguments.Reject("output-file", "github-output", "print-env-contract", "root");
+        if (arguments.Flag("print-env-contract"))
+        {
+            foreach (var entry in WorkflowEnvironment)
+            {
+                Console.Out.WriteLine($"{entry.Name}={entry.Source}");
+            }
+
+            return ExitCodes.Ok;
+        }
+
+        var record = Build(EnvironmentVariables(), DateTime.UtcNow);
+        JsonText.WriteFile(arguments.Optional("output-file", "build-metadata.json"), record);
+
+        // Defaults to $GITHUB_OUTPUT; inert when neither is set, which is what makes this runnable
+        // on a workstation.
+        GitHubOutputs.AppendTo(arguments.Maybe("github-output") ?? GitHubOutputs.OutputPath, OutputLines(record));
+
+        // Console output is a summary only; the artifact is the durable record.
+        Report.Line(new JsonObject
+        {
+            ["event"] = (string)record["event"]!,
+            ["commit"] = (string)record["commit"]!,
+            ["commit_in_clone"] = (bool)record["commit_in_clone"]!,
+            ["branch"] = (string)record["branch"]!,
+            ["version"] = (string)record["version"]!,
+        });
+
+        if (!(bool)record["commit_in_clone"]!)
+        {
+            Report.Error("warning: the resolved revision is not present in this checkout");
+        }
+
+        return ExitCodes.Ok;
+    }
+
+    /// <summary>Pure derivation. Everything a test needs to pin down, with no process and no clock.</summary>
+    internal static SortedDictionary<string, object?> Build(IDictionary<string, string> environment, DateTime now)
+    {
+        string Read(string name) => environment.TryGetValue(name, out var value) ? value : string.Empty;
+
+        var eventName = Read("EVENT_NAME");
+        var commit = ResolveCommit(eventName, Read("HEAD_SHA"), Read("PR_HEAD_SHA"));
+        if (!Patterns.Commit.IsMatch(commit))
+        {
+            // Only a prefix is quoted: a malformed value is not necessarily safe to echo.
+            throw new RefusalException(
+                $"the resolved revision is not 40 lowercase hex characters: {Truncate(commit, 12)}");
+        }
+
+        var known = CommitIsInClone(commit);
+        var branch = BranchLabel(eventName, Read("REF_NAME"), Read("PR_NUMBER"));
+        var repository = Read("REPOSITORY");
+        var serverUrl = (Read("SERVER_URL").Length > 0 ? Read("SERVER_URL") : "https://github.com")
+            .TrimEnd('/');
+        var runId = Read("RUN_ID");
+        var prefix = Read("VERSION_PREFIX").Length > 0 ? Read("VERSION_PREFIX") : "0.0.0";
+        if (!Patterns.VersionPrefix.IsMatch(prefix))
+        {
+            throw new RefusalException("VERSION_PREFIX must look like 0.0.0");
+        }
+
+        var timestamp = now.ToString("yyyy-MM-ddTHH:mm:ssZ", CultureInfo.InvariantCulture);
+        var version = $"{prefix}-{Sanitize(branch)}.{commit.Substring(0, 8)}";
+        var runUrl = repository.Length > 0 && runId.Length > 0
+            ? $"{serverUrl}/{repository}/actions/runs/{runId}"
+            : string.Empty;
+
+        var labels = new SortedDictionary<string, object?>(StringComparer.Ordinal)
+        {
+            [LabelPrefix + "title"] = "onboarding-api",
+            [LabelPrefix + "revision"] = commit,
+            [LabelPrefix + "version"] = version,
+            [LabelPrefix + "created"] = timestamp,
+            [LabelPrefix + "source"] = repository.Length > 0 ? $"{serverUrl}/{repository}" : serverUrl,
+            [LabelPrefix + "revision.verified"] = known ? "true" : "false",
+        };
+        if (runUrl.Length > 0)
+        {
+            labels[LabelPrefix + "url"] = runUrl;
+        }
+
+        return new SortedDictionary<string, object?>(StringComparer.Ordinal)
+        {
+            ["event"] = eventName,
+            ["commit"] = commit,
+            ["commit_short"] = commit.Substring(0, 8),
+            ["commit_in_clone"] = known,
+            ["branch"] = branch,
+            ["branch_sanitized"] = Sanitize(branch),
+            ["pull_request"] = NullIfEmpty(Read("PR_NUMBER")),
+            ["base_ref"] = NullIfEmpty(Read("BASE_REF")),
+            ["head_ref"] = NullIfEmpty(Read("HEAD_REF")),
+            ["version"] = version,
+            ["build_timestamp"] = timestamp,
+            ["run_url"] = runUrl,
+            ["is_pull_request"] = eventName == "pull_request",
+            ["is_push"] = eventName == "push",
+            ["labels"] = labels,
+        };
+    }
+
+    /// <summary>The revision under review, not the synthetic merge commit GitHub checks out for a PR.</summary>
+    internal static string ResolveCommit(string eventName, string headSha, string prHeadSha)
+    {
+        if (eventName == "pull_request")
+        {
+            if (prHeadSha.Length == 0)
+            {
+                throw new RefusalException("a pull_request run needs the PR head SHA from the event payload");
+            }
+
+            return prHeadSha;
+        }
+
+        if (Array.IndexOf(AcceptedEvents, eventName) < 0)
+        {
+            throw new RefusalException($"unhandled triggering event: {eventName}");
+        }
+
+        if (headSha.Length == 0)
+        {
+            throw new RefusalException($"a {eventName} run needs a head SHA");
+        }
+
+        return headSha;
+    }
+
+    /// <summary>Confirms the revision exists in this checkout before anything is labelled with it.</summary>
+    internal static bool CommitIsInClone(string commit, string? root = null)
+    {
+        var probe = ProcessRunner.Run("git",
+            new[] { "cat-file", "-e", commit + "^{commit}" },
+            string.IsNullOrEmpty(root) ? null : root);
+        return probe.Succeeded;
+    }
+
+    internal static string BranchLabel(string eventName, string refName, string prNumber) =>
+        eventName == "pull_request" && prNumber.Length > 0
+            ? $"pr-{prNumber}"
+            : refName.Length > 0 ? refName : "unknown";
+
+    /// <summary>A form safe to embed in a tag or label: lowercase alphanumerics, dash and underscore.</summary>
+    internal static string Sanitize(string value)
+    {
+        var builder = new System.Text.StringBuilder(value.Length);
+        foreach (var character in value)
+        {
+            builder.Append(char.IsLetterOrDigit(character) || character == '-' || character == '_'
+                ? character
+                : '-');
+        }
+
+        var cleaned = builder.ToString().Trim('-').ToLowerInvariant();
+        return cleaned.Length > 0 ? cleaned : "unknown";
+    }
+
+    private static string? NullIfEmpty(string value) => value.Length > 0 ? value : null;
+
+    private static string Truncate(string value, int length) =>
+        value.Length <= length ? value : value.Substring(0, length) + "\u2026";
+
+    /// <summary>
+    /// The job outputs, in the fixed order the workflows read them. Multi-line values use a unique
+    /// heredoc delimiter so a label value can never terminate its own block.
+    /// </summary>
+    internal static string OutputLines(SortedDictionary<string, object?> record)
+    {
+        var labels = (SortedDictionary<string, object?>)record["labels"]!;
+        var scalars = new (string Name, string Value)[]
+        {
+            ("sha_full", (string)record["commit"]!),
+            ("sha_short", (string)record["commit_short"]!),
+            ("commit_verified", (bool)record["commit_in_clone"]! ? "true" : "false"),
+            ("branch", (string)record["branch"]!),
+            ("branch_sanitized", (string)record["branch_sanitized"]!),
+            ("pr_number", record["pull_request"] as string ?? string.Empty),
+            ("base_ref", record["base_ref"] as string ?? string.Empty),
+            ("head_ref", record["head_ref"] as string ?? string.Empty),
+            ("is_pr", (bool)record["is_pull_request"]! ? "true" : "false"),
+            ("is_push", (bool)record["is_push"]! ? "true" : "false"),
+            ("version_label", (string)record["version"]!),
+            ("build_timestamp", (string)record["build_timestamp"]!),
+            ("run_url", (string)record["run_url"]!),
+        };
+
+        var lines = new List<string>();
+        foreach (var scalar in scalars)
+        {
+            if (scalar.Value.IndexOf('\n') >= 0)
+            {
+                throw new RefusalException($"output {scalar.Name} must be a single line");
+            }
+
+            lines.Add($"{scalar.Name}={scalar.Value}");
+        }
+
+        lines.Add("oci_labels<<BUILD_METADATA_EOF");
+        foreach (var label in labels)
+        {
+            lines.Add($"{label.Key}={label.Value}");
+        }
+
+        lines.Add("BUILD_METADATA_EOF");
+        return string.Join("\n", lines) + "\n";
+    }
+
+    // ── validate-syntax ──────────────────────────────────────────────────────────────────
+
+    /// <summary>
+    /// Structural validation of every YAML and JSON file the deployment depends on.
+    ///
+    /// The Python original also ran a tree-sitter parse over a scoped list of C# files. That half is
+    /// gone on purpose: this command now runs inside a .NET build, and `dotnet build` is a strictly
+    /// stronger check than a grammar parse, over the whole tree rather than a hand-maintained subset.
+    ///
+    /// YAML is read by <see cref="YamlReader"/>, which refuses constructs it does not implement
+    /// rather than approximating them — a syntax gate that silently reinterprets a manifest is worse
+    /// than no gate at all.
+    /// </summary>
+    public static int ValidateSyntax(Arguments arguments)
+    {
+        arguments.Reject("root");
+        var root = Path.GetFullPath(arguments.Optional("root", "."));
+        if (!Directory.Exists(root))
+        {
+            throw new RefusalException($"the repository root does not exist: {root}");
+        }
+
+        var yaml = new List<string>();
+        yaml.AddRange(Directory.Exists(Path.Combine(root, "deploy"))
+            ? Directory.EnumerateFiles(Path.Combine(root, "deploy"), "*.yml", SearchOption.AllDirectories)
+            : Array.Empty<string>());
+        yaml.AddRange(Directory.Exists(Path.Combine(root, ".github/workflows"))
+            ? Directory.EnumerateFiles(Path.Combine(root, ".github/workflows"), "*.yml", SearchOption.TopDirectoryOnly)
+            : Array.Empty<string>());
+        var rules = Path.Combine(root, "scripts/security-rules.yml");
+        if (File.Exists(rules))
+        {
+            yaml.Add(rules);
+        }
+
+        foreach (var path in yaml.OrderBy(p => p, StringComparer.Ordinal))
+        {
+            YamlReader.ParseFile(path);
+        }
+
+        var json = Directory.Exists(Path.Combine(root, "deploy"))
+            ? Directory.EnumerateFiles(Path.Combine(root, "deploy"), "*.json", SearchOption.AllDirectories)
+                .OrderBy(p => p, StringComparer.Ordinal).ToList()
+            : new List<string>();
+        foreach (var path in json)
+        {
+            try
+            {
+                _ = JsonText.ParseFile(path);
+            }
+            catch (System.Text.Json.JsonException)
+            {
+                throw new RefusalException($"invalid JSON: {Relative(root, path)}");
+            }
+        }
+
+        Report.Line(new SortedDictionary<string, object?>(StringComparer.Ordinal)
+        {
+            ["csharp"] = "compiled by dotnet build",
+            ["jsonFiles"] = json.Count,
+            ["result"] = "verified",
+            ["yamlFiles"] = yaml.Count,
+        });
+        return ExitCodes.Ok;
+    }
+
+    private static string Relative(string root, string path) =>
+        Path.GetRelativePath(root, path).Replace('\\', '/');
+
+    // ── coverage-gate ────────────────────────────────────────────────────────────────────
+
+    /// <summary>
+    /// The operational modules that must appear in a coverage report. Their presence is what makes
+    /// the 95% rate meaningful: an empty or mis-scoped report can otherwise pass a threshold.
+    /// </summary>
+    internal static readonly string[] RequiredCoverageClasses =
+    {
+        "HealthCheckJsonResponseWriter",
+        "RedisHealthCheck",
+        "VaultHealthCheck",
+        "UptimeHealthCheck",
+        "AppMetrics",
+        "OperationalConfiguration",
+        "VaultSettings",
+        "SafeJsonFormatter",
+        "OpenTelemetryExtensions",
+        "HealthCheckExtensions",
+        "RequestLoggingExtensions",
+    };
+
+    internal const double CoverageThreshold = 0.95;
+
+    /// <summary>Rejects a missing, empty or wrongly scoped report as well as rates under 95%.</summary>
+    public static int CoverageGate(Arguments arguments)
+    {
+        if (arguments.Positional.Count != 1)
+        {
+            throw new RefusalException("exactly one cobertura report path is required");
+        }
+
+        var path = Guard.FileExists(arguments.Positional[0], "the coverage report");
+        Verify(path);
+        Report.Line(new SortedDictionary<string, object?>(StringComparer.Ordinal)
+        {
+            ["branchCoverage"] = LastBranchRate,
+            ["lineCoverage"] = LastLineRate,
+            ["result"] = "verified",
+        });
+        Console.Out.WriteLine("Operational line and branch coverage >=95%; nonempty scope verified");
+        return ExitCodes.Ok;
+    }
+
+    // The rates are surfaced for the step summary, and a single-threaded gate needs no locking.
+    private static double LastLineRate;
+    private static double LastBranchRate;
+
+    /// <summary>The process environment as an ordinal-keyed map. Missing names read as empty.</summary>
+    private static Dictionary<string, string> EnvironmentVariables()
+    {
+        var values = new Dictionary<string, string>(StringComparer.Ordinal);
+        foreach (System.Collections.DictionaryEntry entry in Environment.GetEnvironmentVariables())
+        {
+            if (entry.Key is string key && entry.Value is string value)
+            {
+                values[key] = value;
+            }
+        }
+
+        return values;
+    }
+
+    /// <summary>The gate itself, callable from tests without touching the console.</summary>
+    internal static void Verify(string path)
+    {
+        XDocument document;
+        try
+        {
+            document = XDocument.Load(path);
+        }
+        catch (System.Xml.XmlException)
+        {
+            throw new RefusalException("the coverage report is not valid XML");
+        }
+
+        var root = document.Root ?? throw new RefusalException("the coverage report has no root element");
+        var names = root.Descendants("class")
+            .Select(element => element.Attribute("name")?.Value ?? string.Empty)
+            .ToHashSet(StringComparer.Ordinal);
+        if (names.Count == 0)
+        {
+            throw new RefusalException("Coverage omits an operational module; check active assembly/filter names");
+        }
+
+        foreach (var suffix in RequiredCoverageClasses)
+        {
+            if (!names.Any(name => name.EndsWith(suffix, StringComparison.Ordinal)))
+            {
+                throw new RefusalException("Coverage omits an operational module; check active assembly/filter names");
+            }
+        }
+
+        LastLineRate = Rate(root, "lines", "line");
+        LastBranchRate = Rate(root, "branches", "branch");
+    }
+
+    private static double Rate(XElement root, string plural, string label)
+    {
+        var total = Attribute(root, plural + "-valid");
+        var covered = Attribute(root, plural + "-covered");
+        if (total <= 0 || covered / total < CoverageThreshold)
+        {
+            throw new RefusalException($"{label} coverage below 95% or empty");
+        }
+
+        return Math.Round(covered / total, 6);
+    }
+
+    private static double Attribute(XElement root, string name)
+    {
+        var raw = root.Attribute(name)?.Value;
+        if (raw is null || !double.TryParse(raw, NumberStyles.Float, CultureInfo.InvariantCulture, out var value))
+        {
+            throw new RefusalException($"the coverage report has no {name} attribute");
+        }
+
+        return value;
+    }
+
+    // ── dependency-gate ──────────────────────────────────────────────────────────────────
+
+    /// <summary>
+    /// Fails on any vulnerable NuGet package, transitive included. The audit itself is `dotnet list
+    /// package`, so this command adds only the refusal rules: an empty project list is a failure, not
+    /// a pass, because a silently mis-scoped audit would otherwise look clean.
+    /// </summary>
+    public static int DependencyGate(Arguments arguments)
+    {
+        arguments.Reject("root", "report");
+        var root = arguments.Optional("root", ".");
+        var report = arguments.Maybe("report");
+
+        JsonNode? parsed;
+        if (report is not null)
+        {
+            parsed = JsonText.ParseFile(Guard.FileExists(report, "the audit report"));
+        }
+        else
+        {
+            var audit = ProcessRunner.Require("dotnet",
+                new[] { "list", "NomaOS.Onboarding.slnx", "package", "--vulnerable", "--include-transitive", "--format", "json" },
+                "dotnet list package", root);
+            try
+            {
+                parsed = JsonText.Parse(audit.StandardOutput);
+            }
+            catch (System.Text.Json.JsonException)
+            {
+                throw new RefusalException("the dependency audit did not return JSON");
+            }
+        }
+
+        Audit(parsed);
+        Report.Line(new SortedDictionary<string, object?>(StringComparer.Ordinal)
+        {
+            ["projects"] = LastProjectCount,
+            ["result"] = "verified",
+        });
+        Console.Out.WriteLine("Dependency vulnerability gate passed");
+        return ExitCodes.Ok;
+    }
+
+    private static int LastProjectCount;
+
+    /// <summary>The audit rules, callable from tests with a captured report.</summary>
+    internal static void Audit(JsonNode? node)
+    {
+        var report = node as JsonObject ?? throw new RefusalException("Dependency audit reported problems");
+        if (report["problems"] is JsonArray problems && problems.Count > 0)
+        {
+            throw new RefusalException("Dependency audit reported problems");
+        }
+
+        if (report["problems"] is JsonValue)
+        {
+            throw new RefusalException("Dependency audit reported problems");
+        }
+
+        var projects = report["projects"] as JsonArray ?? new JsonArray();
+        if (projects.Count == 0)
+        {
+            throw new RefusalException("Missing dependency audit results");
+        }
+
+        LastProjectCount = projects.Count;
+        foreach (var entry in projects)
+        {
+            if (entry?["frameworks"] is not JsonArray frameworks)
+            {
+                continue;
+            }
+
+            foreach (var framework in frameworks)
+            {
+                foreach (var key in new[] { "topLevelPackages", "transitivePackages" })
+                {
+                    if (framework?[key] is not JsonArray packages)
+                    {
+                        continue;
+                    }
+
+                    foreach (var package in packages)
+                    {
+                        if (package?["vulnerabilities"] is JsonArray vulnerabilities && vulnerabilities.Count > 0)
+                        {
+                            throw new RefusalException(
+                                "Vulnerable dependency detected; review locally without publishing secrets");
+                        }
+                    }
+                }
+            }
+        }
+    }
+}

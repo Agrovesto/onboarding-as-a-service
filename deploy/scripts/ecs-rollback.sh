@@ -20,6 +20,7 @@ set -euo pipefail
 #
 # Nothing here prints secret values. Only identifiers, digests and a small JSON verdict are emitted.
 
+operations=${OPERATIONS_COMMAND:-$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)/scripts/operations.sh}
 [[ ${1:-} == --execute ]] || { echo 'Explicit --execute required' >&2; exit 2; }
 : "${ECS_CLUSTER:?ECS cluster name required}"
 : "${ECS_SERVICE:?ECS service name required}"
@@ -51,8 +52,10 @@ fi
 # Resolve the target to a concrete ARN. This also proves the revision exists and is ACTIVE.
 resolved=$(aws ecs describe-task-definition --task-definition "$target" --include TAGS \
   --query 'taskDefinition.[taskDefinitionArn,status,requiresCompatibilities[0]]' --output json)
-target_arn=$(printf '%s' "$resolved" | python3 -c 'import json,sys; print(json.load(sys.stdin)[0])')
-target_status=$(printf '%s' "$resolved" | python3 -c 'import json,sys; print(json.load(sys.stdin)[1])')
+# One call, one line per projected field: ARN, status, then the first compatibility.
+mapfile -t resolved_fields < <(printf '%s' "$resolved" | "$operations" json-array)
+target_arn=${resolved_fields[0]}
+target_status=${resolved_fields[1]}
 [[ $target_arn == arn:aws* ]] || { echo "resolved target is not an ARN: $target_arn" >&2; exit 1; }
 [[ $target_status == ACTIVE ]] || { echo "target revision is $target_status, not ACTIVE" >&2; exit 1; }
 [[ $target_arn != "$current" ]] || { echo 'target is the revision already deployed; nothing to roll back' >&2; exit 1; }

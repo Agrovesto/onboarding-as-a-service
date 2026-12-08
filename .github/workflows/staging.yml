@@ -11,7 +11,7 @@
 #   workflow_dispatch     deploy / rollback / recover / status, with an explicit digest
 #
 # Rollback is planned for at three levels:
-#   1. release.py is a transaction. It brings the idle slot up, probes /health/live
+#   1. `operations release` is a transaction. It brings the idle slot up, probes /health/live
 #      then /health/ready on it, and only then re-points the edge. Any failure calls
 #      recover(), which restores the previous route. The previous container is never
 #      stopped, so it stays available as the rollback target.
@@ -94,7 +94,6 @@ jobs:
           REQUESTED_ACTION: ${{ github.event.inputs.action }}
           REQUESTED_IMAGE: ${{ github.event.inputs.image }}
           REQUESTED_INSTANCE: ${{ github.event.inputs.instance_id }}
-          HEAD_SHA: ${{ github.sha }}
           INSTANCE_ID: ${{ vars.STAGING_INSTANCE_ID }}
           VHOST: ${{ vars.STAGING_VHOST }}
           KIT_BUCKET: ${{ vars.STAGING_KIT_BUCKET }}
@@ -102,71 +101,18 @@ jobs:
           EDGE_PORT: ${{ vars.STAGING_EDGE_PORT }}
         run: |
           set -euo pipefail
-          python3 - <<'PY'
-          import json, os, re, subprocess
-
-          def emit(name, value):
-              with open(os.environ['GITHUB_OUTPUT'], 'a') as handle:
-                  handle.write(f'{name}={value}\n')
-
-          def refuse(reason):
-              print(json.dumps({'result': 'refused', 'reason': reason}))
-              raise SystemExit(1)
-
-          event = os.environ['EVENT_NAME']
-          action = os.environ.get('REQUESTED_ACTION') or 'deploy'
-          if action not in {'deploy', 'rollback', 'recover', 'status'}:
-              refuse('unknown release action')
-
-          image = (os.environ.get('REQUESTED_IMAGE') or '').strip()
-          if image and not re.fullmatch(r'[a-z0-9][a-z0-9._/-]*/[a-z0-9._/-]+@sha256:[0-9a-f]{64}', image):
-              refuse('image must be repository@sha256:<64 lowercase hex characters>')
-          if action == 'deploy' and event == 'workflow_dispatch' and not image:
-              refuse('a dispatch deploy needs the image digest published by the dev pipeline')
-
-          # This is the lookup key for a pushed revision, not the released identity. The commit
-          # that is actually released is derived from the registry digest in the `release` job,
-          # because release.py asserts the image's revision label equals --commit.
-          commit = subprocess.run(['git', 'rev-parse', 'HEAD'], check=True,
-                                  capture_output=True, text=True).stdout.strip()
-          if not re.fullmatch(r'[0-9a-f]{40}', commit):
-              refuse('the checked-out revision is not a 40-character commit')
-
-          instance = (os.environ.get('REQUESTED_INSTANCE') or os.environ.get('INSTANCE_ID') or '').strip()
-          if not re.fullmatch(r'i-[0-9a-f]{8,17}', instance):
-              refuse('STAGING_INSTANCE_ID must be a single EC2 instance id (i-...)')
-
-          vhost = (os.environ.get('VHOST') or '').strip()
-          if not re.fullmatch(r'[a-z0-9.-]+', vhost):
-              refuse('STAGING_VHOST must be a lowercase hostname')
-
-          bucket = (os.environ.get('KIT_BUCKET') or '').strip()
-          if not re.fullmatch(r'[a-z0-9][a-z0-9.-]{1,61}[a-z0-9]', bucket):
-              refuse('STAGING_KIT_BUCKET must be a valid S3 bucket name')
-
-          platform = (os.environ.get('PLATFORM') or 'linux/amd64').strip()
-          if platform not in {'linux/amd64', 'linux/arm64'}:
-              refuse('STAGING_PLATFORM must be linux/amd64 or linux/arm64')
-
-          edge = (os.environ.get('EDGE_PORT') or '18080').strip()
-          ports = {'blue': os.environ['BLUE_PORT'], 'green': os.environ['GREEN_PORT'], 'edge': edge}
-          for name, value in ports.items():
-              if not value.isdigit() or not 1024 <= int(value) <= 65535:
-                  refuse(f'the {name} port must be an unprivileged port number')
-          if len(set(ports.values())) != 3:
-              refuse('the blue, green and edge ports must be distinct')
-
-          emit('action', action)
-          emit('commit', commit)
-          emit('image_input', image)
-          emit('platform', platform)
-          emit('instance_id', instance)
-          emit('vhost', vhost)
-          emit('edge_port', edge)
-          emit('kit_bucket', bucket)
-          print(json.dumps({'action': action, 'commit': commit, 'instance': instance,
-                            'platform': platform, 'image_supplied': bool(image), 'ports': ports}))
-          PY
+          bash scripts/operations.sh plan-release \
+            --event "$EVENT_NAME" \
+            --action "${REQUESTED_ACTION:-deploy}" \
+            --requested-image "$REQUESTED_IMAGE" \
+            --requested-instance "$REQUESTED_INSTANCE" \
+            --instance-id "$INSTANCE_ID" \
+            --vhost "$VHOST" \
+            --kit-bucket "$KIT_BUCKET" \
+            --platform "${PLATFORM:-linux/amd64}" \
+            --blue-port "$BLUE_PORT" \
+            --green-port "$GREEN_PORT" \
+            --edge-port "${EDGE_PORT:-18080}"
 
   # ---------------------------------------------------------------------------
   # Build the deploy kit: the reviewed deploy/ tree, checksummed. The host refuses
@@ -184,9 +130,15 @@ jobs:
 
       - name: Build the release kit
         id: build
+        env:
+          PLATFORM: ${{ needs.plan.outputs.platform }}
         run: |
           set -euo pipefail
-          sha=$(bash deploy/scripts/make_kit.sh kit.tar.gz)
+          : "${PLATFORM:?platform resolved by the plan required}"
+          # The kit publishes host/operations self-contained for this platform, so the EC2 host needs
+          # no .NET runtime and bootstrap.sh still installs nothing. That publish needs a package
+          # feed for the runtime pack, which is why it happens here and never on the host.
+          sha=$(bash deploy/scripts/make_kit.sh kit.tar.gz "$PLATFORM")
           [[ $sha =~ ^[0-9a-f]{64}$ ]] || { echo 'kit builder did not print a checksum' >&2; exit 1; }
           echo "sha256=$sha" >> "$GITHUB_OUTPUT"
           echo "kit sha256: $sha"
@@ -263,7 +215,7 @@ jobs:
           fi
 
           # Derive the released commit from the digest rather than from this checkout: a dispatch
-          # can target a digest built from an older commit, and release.py refuses to deploy an
+          # can target a digest built from an older commit, and the host refuses to deploy an
           # image whose revision label does not equal --commit.
           digest=${reference#*@}
           commit=$(aws ecr describe-images --repository-name "$repository" \
@@ -320,7 +272,7 @@ jobs:
                 --document-name "$SSM_DOCUMENT"
                 --blue-port "$BLUE_PORT" --green-port "$GREEN_PORT" --edge-port "$EDGE_PORT"
                 # The host transaction may take a while to pull and probe; the runner deadline
-                # stays outside it so ssm_deploy.py reports a timeout rather than being killed.
+                # stays outside it so the transport reports a timeout rather than being killed.
                 --remote-timeout 1800 --timeout 2100 --poll-interval 10)
           if [[ $ACTION == deploy ]]; then
             args+=(--image "$IMAGE" --commit "$COMMIT" --kit-uri "$KIT_URI" --kit-sha256 "$KIT_SHA")
@@ -329,7 +281,7 @@ jobs:
             args+=(--kit-uri "$KIT_URI" --kit-sha256 "$KIT_SHA")
           fi
           # pipefail makes a refusal or a failed release fail this step even though tee succeeds.
-          python3 deploy/scripts/ssm_deploy.py "${args[@]}" | tee ssm-result.json
+          bash scripts/operations.sh ssm-deploy "${args[@]}" | tee ssm-result.json
 
       - name: Record the release
         if: always()
@@ -345,53 +297,20 @@ jobs:
           SSM_RESULT: ${{ steps.ssm.outcome }}
         run: |
           set -euo pipefail
-          python3 - <<'PY'
-          import json, os, pathlib
-
-          report = {
-              'environment': 'staging',
-              'action': os.environ['ACTION'],
-              'instance_id': os.environ['INSTANCE_ID'],
-              'commit': os.environ['COMMIT'] or None,
-              'lookup_commit': os.environ['LOOKUP_COMMIT'],
-              'image': os.environ['IMAGE'] or None,
-              'digest_source': os.environ['DIGEST_SOURCE'] or None,
-              'kit_sha256': os.environ['KIT_SHA'],
-              'run': os.environ['RUN_URL'],
-              'invocation_result': os.environ['SSM_RESULT'],
-              'host_report': None,
-          }
-          result = pathlib.Path('ssm-result.json')
-          if result.exists():
-              try:
-                  payload = json.loads(result.read_text())
-              except json.JSONDecodeError:
-                  payload = {'unparseable': True}
-              report['host_report'] = payload.get('release')
-              report['verified'] = payload.get('result') == 'verified'
-              report['ssm_status'] = payload.get('ssmStatus')
-          else:
-              report['verified'] = False
-          # A release is accepted only when the host itself reported it verified.
-          report['staging_accepted'] = report['verified'] is True
-
-          pathlib.Path('staging-release.json').write_text(
-              json.dumps(report, indent=2, sort_keys=True) + '\n')
-          with open(os.environ['GITHUB_STEP_SUMMARY'], 'a') as summary:
-              summary.write('## Staging release\n\n')
-              summary.write(f"- action: `{report['action']}`\n")
-              summary.write(f"- instance: `{report['instance_id']}`\n")
-              if report['image']:
-                  summary.write(f"- image: `{report['image']}`\n")
-                  summary.write(f"- digest source: `{report['digest_source']}`\n")
-              summary.write(f"- kit sha256: `{report['kit_sha256']}`\n")
-              summary.write(f"- verified by host: **{report['verified']}**\n\n")
-              if not report['verified']:
-                  summary.write('The host did not report a verified release. Roll back with the '
-                                '`rollback` action of this workflow, or `recover` if the '
-                                'transaction was interrupted.\n')
-          print(json.dumps({k: report[k] for k in ('action', 'verified', 'staging_accepted')}))
-          PY
+          bash scripts/operations.sh release-record \
+            --kind staging \
+            --output staging-release.json \
+            --summary \
+            --action "$ACTION" \
+            --commit "$COMMIT" \
+            --lookup-commit "$LOOKUP_COMMIT" \
+            --image "$IMAGE" \
+            --digest-source "$DIGEST_SOURCE" \
+            --kit-sha256 "$KIT_SHA" \
+            --instance-id "$INSTANCE_ID" \
+            --run-url "$RUN_URL" \
+            --invocation-result "$SSM_RESULT" \
+            --result-file ssm-result.json
 
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         if: always()

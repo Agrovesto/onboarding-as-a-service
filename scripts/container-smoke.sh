@@ -21,14 +21,8 @@ for attempt in $(seq 1 90); do
 done
 [[ $(docker exec "$name" id -u) == 1654 ]]
 [[ $(curl -s -o /tmp/onboarding-ready.json -w '%{http_code}' "http://127.0.0.1:$port/health/ready") == 503 ]]
-python3 - <<'PY'
-import json
-live=json.load(open('/tmp/onboarding-live.json'))
-ready=json.load(open('/tmp/onboarding-ready.json'))
-assert 'self' in live['checks']
-assert ready['ready'] is False
-assert {'sqlserver','redis','vault'} <= {c['name'] for c in ready['checks']}
-PY
+operations=${OPERATIONS_COMMAND:-$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)/scripts/operations.sh}
+"$operations" smoke-assert --live /tmp/onboarding-live.json --ready /tmp/onboarding-ready.json
 docker exec "$name" sh -c 'curl -fsS "http://127.0.0.1:${ASPNETCORE_HTTP_PORTS}/health/live" >/dev/null'
 # Each line, including startup logs, must be valid JSON. No raw logs are printed.
-docker logs "$name" 2>&1 | python3 -c 'import sys,json; lines=list(sys.stdin); assert lines; [json.loads(line) for line in lines]'
+docker logs "$name" 2>&1 | "$operations" logs-assert

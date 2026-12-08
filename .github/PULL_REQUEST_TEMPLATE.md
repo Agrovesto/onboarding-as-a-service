@@ -5,7 +5,7 @@
 - [ ] Configuration/env delivery and log redaction tested
 - [ ] Candidate failure, post-switch failure and rollback evidence attached
 - [ ] Pipeline touched? `dev.yml` gates `dev`, `staging.yml` releases to EC2 over SSM,
-      `prod.yml` builds/pushes and releases to ECS; `tests/operations/test_workflows.py`
+      `prod.yml` builds/pushes and releases to ECS; `Test/Unit/Operations/WorkflowTests.cs`
       must stay green and no step may soft-fail
 - [ ] Worker coexistence and expand/contract plan approved
 - [ ] `docs/operational-parity.md` updated with verified vs blocked evidence

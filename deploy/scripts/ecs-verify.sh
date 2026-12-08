@@ -33,9 +33,10 @@ if [[ ! $PUBLIC_READY_URL =~ ^https://[a-zA-Z0-9._-]+(:[0-9]+)?/ \
   exit 2
 fi
 
-# The verification heredocs read these through os.environ, so they must be exported: EXPECTED_SLOT
-# may have been defaulted by this script rather than supplied by the caller.
+# EXPECTED_SLOT may have been defaulted by this script rather than supplied by the caller, so both
+# are exported for any command this script runs.
 export EXPECTED_COMMIT EXPECTED_SLOT
+operations=${OPERATIONS_COMMAND:-$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)/scripts/operations.sh}
 
 fetch() { # url [token]
   local url=$1 token=${2:-}
@@ -48,26 +49,10 @@ fetch() { # url [token]
   fi
 }
 
+# The tool reduces a raw health response to the fields this contract checks, so nothing else from
+# the body reaches a CI log. It exits nonzero when the response is not a JSON object.
 summarize() { # label json
-  python3 - "$1" "$2" <<'PY'
-import json, sys
-label, raw = sys.argv[1], sys.argv[2]
-try:
-    body = json.loads(raw)
-except json.JSONDecodeError:
-    body = None
-if not isinstance(body, dict):
-    print(json.dumps({'result': 'failed', 'reason': f'{label} did not return a JSON object'}))
-    raise SystemExit(1)
-service = body.get('service') if isinstance(body.get('service'), dict) else {'name': body.get('service')}
-print(json.dumps({
-    'probe': label,
-    'status': body.get('status'),
-    'ready': body.get('ready'),
-    'gitSha': service.get('gitSha') or body.get('gitSha'),
-    'slot': service.get('slot') or body.get('slot'),
-}))
-PY
+  "$operations" probe-summary --label "$1" --body "$2"
 }
 
 readiness=''
@@ -78,38 +63,15 @@ done
 [[ -n $readiness ]] || { printf '{"result":"failed","reason":"public readiness never answered"}\n'; exit 1; }
 
 verdict=$(summarize readiness "$readiness") || { echo "$verdict"; exit 1; }
-python3 - "$verdict" <<'PY' || exit 1
-import json, os, sys
-probe = json.loads(sys.argv[1])
-expected_commit, expected_slot = os.environ['EXPECTED_COMMIT'], os.environ['EXPECTED_SLOT']
-problems = []
-if probe.get('ready') is not True:
-    problems.append('readiness did not report ready')
-if probe.get('gitSha') != expected_commit:
-    problems.append('readiness commit does not match the released revision')
-if probe.get('slot') != expected_slot:
-    problems.append('readiness slot does not match the released slot')
-print(json.dumps({'result': 'failed' if problems else 'passed',
-                  'probe': 'readiness', 'problems': problems}))
-raise SystemExit(1 if problems else 0)
-PY
+"$operations" verify-verdict --probe readiness --summary "$verdict" \
+  --expected-commit "$EXPECTED_COMMIT" --expected-slot "$EXPECTED_SLOT" || exit 1
 
 if [[ -n ${STATUS_URL:-} && -n ${OPERATIONS_TOKEN:-} ]]; then
   status_body=$(fetch "$STATUS_URL" "$OPERATIONS_TOKEN") || {
     printf '{"result":"failed","reason":"authenticated /status did not answer"}\n'; exit 1; }
   verdict=$(summarize status "$status_body") || { echo "$verdict"; exit 1; }
-  python3 - "$verdict" <<'PY' || exit 1
-import json, os, sys
-probe = json.loads(sys.argv[1])
-problems = []
-if probe.get('gitSha') != os.environ['EXPECTED_COMMIT']:
-    problems.append('/status commit does not match the released revision')
-if probe.get('slot') != os.environ['EXPECTED_SLOT']:
-    problems.append('/status slot does not match the released slot')
-print(json.dumps({'result': 'failed' if problems else 'passed',
-                  'probe': 'status', 'problems': problems}))
-raise SystemExit(1 if problems else 0)
-PY
+  "$operations" verify-verdict --probe status --summary "$verdict" \
+    --expected-commit "$EXPECTED_COMMIT" --expected-slot "$EXPECTED_SLOT" || exit 1
 else
   # Not a silent pass: /status identity is part of the contract, so say it was not checked.
   printf '{"result":"skipped","probe":"status","reason":"STATUS_URL or OPERATIONS_TOKEN not configured"}\n'
