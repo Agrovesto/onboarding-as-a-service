@@ -9,7 +9,7 @@ trap 'docker rm -f "$name" >/dev/null 2>&1 || true' EXIT
 # Disabling is accepted only in Development, which is exactly what this disposable run is.
 docker run -d --name "$name" -p 127.0.0.1::9090 \
   -e ASPNETCORE_ENVIRONMENT=Development -e ASPNETCORE_HTTP_PORTS=9090 -e WORKERS_ENABLED=false \
-  -e OTEL_SDK_DISABLED=true -e 'ConnectionStrings__DefaultConnection=Server=127.0.0.1,1;Database=disposable;User Id=test;Password=not-a-real-password;Connect Timeout=1;TrustServerCertificate=True' \
+  -e OTEL_SDK_DISABLED=true -e 'ConnectionStrings__DefaultConnection=Server=127.0.0.1,1;Database=disposable;User Id=test;Password=example-not-a-real-password;Connect Timeout=1;TrustServerCertificate=True' \
   -e Redis__ConnectionString=127.0.0.1:1,abortConnect=false \
   -e Jwt__Key=disposable-test-only-signing-key-at-least-32-bytes -e Jwt__Issuer=test -e Jwt__Audience=test \
   -e Vault__Enabled=false "$image" >/dev/null

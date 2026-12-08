@@ -453,10 +453,10 @@ public sealed class DeployTests
     [Fact]
     public void Stderr_is_measured_but_never_echoed()
     {
-        const string sentinel = "Data Source=Server=secret-host;Password=SUPER-SENTINEL";
+        const string sentinel = "Data Source=example-server;Password=EXAMPLE-SENTINEL";
         var (_, report, _) = Send(["Success"], stdout: """{"result":"verified"}""", stderr: sentinel);
         report["stderrBytes"]!.GetValue<int>().Should().Be(sentinel.Length);
-        report.ToJsonString().Should().NotContain("SUPER-SENTINEL");
+        report.ToJsonString().Should().NotContain("EXAMPLE-SENTINEL");
     }
 
     [Fact]

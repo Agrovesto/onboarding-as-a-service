@@ -66,5 +66,50 @@ if tracked == 0 or len(scanned) * 10 < tracked * 9:
 PY
 fi
 docker run --rm -v "$PWD:/repo:ro" aquasec/trivy:0.61.1 fs --scanners vuln,misconfig --exit-code 1 --severity HIGH,CRITICAL /repo >"$work/fs.txt" 2>"$work/fs.err" || fs=$?
-printf '{"secret_exit":%s,"iac_exit":%s,"sast_exit":%s,"filesystem_exit":%s}\n' "$secret" "$iac" "$sast" "$fs" > ops-results/security-summary.json
+# The summary is the four exit codes plus, when the secret gate fires, where it fired: detector
+# name, file and line. A trufflehog record also carries Raw and Redacted, which is the secret
+# itself, so neither is ever copied out of the scanner's output. An operator needs the location to
+# rotate the value; publishing the value would turn the gate into the leak. If python3 is missing or
+# the scanner wrote nothing parseable, the plain four-code summary is used instead.
+if ! python3 - "$secret" "$iac" "$sast" "$fs" "$work/secrets.json" >"$work/summary.json" <<'PY'
+import json, sys
+
+codes = [int(code) for code in sys.argv[1:5]]
+findings = []
+try:
+    with open(sys.argv[5], encoding="utf-8", errors="replace") as handle:
+        for line in handle:
+            line = line.strip()
+            if not line:
+                continue
+            try:
+                record = json.loads(line)
+            except ValueError:
+                continue
+            data = (record.get("SourceMetadata") or {}).get("Data") or {}
+            source = next(iter(data.values()), {}) if isinstance(data, dict) else {}
+            if not isinstance(source, dict):
+                source = {}
+            findings.append({
+                "detector": record.get("DetectorName"),
+                "file": source.get("file") or source.get("path") or source.get("link"),
+                "line": source.get("line"),
+                "verified": bool(record.get("Verified")),
+            })
+except OSError:
+    pass
+print(json.dumps({
+    "secret_exit": codes[0],
+    "iac_exit": codes[1],
+    "sast_exit": codes[2],
+    "filesystem_exit": codes[3],
+    "secret_findings_total": len(findings),
+    "secret_findings": findings[:20],
+}))
+PY
+then
+  printf '{"secret_exit":%s,"iac_exit":%s,"sast_exit":%s,"filesystem_exit":%s}\n' \
+    "$secret" "$iac" "$sast" "$fs" >"$work/summary.json"
+fi
+cp "$work/summary.json" ops-results/security-summary.json
 [[ $secret == 0 && $iac == 0 && $sast == 0 && $fs == 0 ]]

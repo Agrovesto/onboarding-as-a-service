@@ -144,6 +144,37 @@ the environment variable `GoogleDrive__CredentialsJson` — and otherwise reads 
 is used as given and a relative one resolves against the content root). With neither key present the
 service refuses to construct and names both. The service is registered scoped, so a missing
 credential surfaces on the first Drive-backed request rather than at startup.
+
+**Tracked appsettings carry placeholders only.** `API/appsettings.Development.json`,
+`API/appsettings.Staging.json` and `API/appsettings.dev.json` used to hold live vendor credentials —
+AWS access/secret key pairs, SendGrid, Twilio SID and auth token, Termii and WhisperSMS keys,
+IdentityPass public/secret keys, AES key material, a JWT signing key and SQL connection strings with
+passwords — including second copies left in `//` comments beside the live values, which a text
+scanner reads just as readily. Every one of those values is now a placeholder. Most are empty
+strings; three keep a shape the code requires:
+
+* `AesOptions:Key` and `Jwt:Key` are runs of zeros, because `EncryptionService` does
+  `Array.Copy(Encoding.UTF8.GetBytes(Key), keyBytes, 32)` — and the same for a 16-byte `Iv` — so a
+  short value throws rather than degrades, and `Program.cs` feeds `Jwt:Key` to a
+  `SymmetricSecurityKey` that HS256 requires to be at least 32 bytes. `OperationalConfiguration.Validate`
+  also refuses to start the host when `Jwt:Key` is blank.
+* `ConnectionStrings:DefaultConnection` stays a syntactically valid connection string with an empty
+  password, for the same startup reason.
+
+A run of zeros is used deliberately: it satisfies the length requirement and it is one of
+trufflehog's `DefaultFalsePositives` (matched by substring), so a placeholder can never be reported
+as a finding and mask a real one.
+
+Supply real values from Vault — `kv/onboarding/<environment>/appsetting`, which
+`AddVaultConfiguration` appends after the file providers, so **Vault wins** — or from environment
+variables in `Section__Key` form: `AWS__AccessKey`, `AWS__SecretKey`, `SendGrid__key`,
+`Twilio__sid`, `Twilio__authToken`, `TermiSMS__livekey`, `WhisperSMS__apikey`, `Location__apiKey`,
+`AesOptions__Key`, `AesOptions__Iv`, `Jwt__Key`, `Receipt__HmacSecret`,
+`ConnectionStrings__DefaultConnection`, `GoogleDrive__CredentialsJson`. Every value that was ever
+committed remains in git history and **must be rotated**; deleting it only stops it being redeployed.
+A local `dotnet run` in Development therefore starts with placeholder credentials and any vendor
+call fails until the matching value is supplied. That is the intended trade: the alternative was a
+repository full of live keys.
 Removing a line or excluding it from an image is not credential rotation. The blocking
 secret/dependency scans may fail on this pre-existing debt; no exceptions are pre-approved.
 
@@ -390,8 +421,12 @@ dropped. The gate still refuses every leak in the tracked tree and in untracked 
 gitignored, and it scans a copy of that tree rather than the checkout, so the runner's own
 `actions/checkout` token in `.git/config` cannot be reported as a finding and gitignored output such
 as `ops-results/` cannot be scanned back at the gate. A copy that comes up short is itself a refusal,
-because a gate that scans nothing passes silently. Anything committed before this change must be
-rotated rather than merely deleted.
+because a gate that scans nothing passes silently. When the gate does fire, the summary it writes to
+`ops-results/security-summary.json` — and re-emits as a job annotation — lists the detector name,
+file and line for up to 20 findings plus a total count. It never copies trufflehog's `Raw` or
+`Redacted` fields, because those carry the secret itself; an operator needs the location to rotate
+the value, and publishing the value would turn the gate into the leak. Anything committed before this
+change must be rotated rather than merely deleted.
 
 The SonarQube job is a hard gate when `SONAR_TOKEN`/`SONAR_HOST_URL` are configured and an
 explicit, warning-emitting skip when they are not. No step in these workflows may soft-fail:

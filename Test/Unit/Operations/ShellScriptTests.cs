@@ -918,7 +918,11 @@ public sealed class ShellScriptTests
         server.ReadyPayload = ReadyBody(Commit);
         var result = Verify(server);
         result.ExitCode.Should().Be(0);
-        var skipped = result.JsonLines.Select(JsonNode.Parse)
+        // Not Select(JsonNode.Parse): JsonNode.Parse also has a generic overload constrained to
+        // IReadOnlyList<byte>, and a method group containing it stops Enumerable.Select from
+        // inferring its type arguments (CS0411). The explicit lambda resolves like every other
+        // Parse call in this file.
+        var skipped = result.JsonLines.Select(line => JsonNode.Parse(line))
             .FirstOrDefault(node => node?["probe"]?.GetValue<string>() == "status");
         skipped!["result"]!.GetValue<string>().Should().Be("skipped");
     }

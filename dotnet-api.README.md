@@ -77,7 +77,7 @@ Create GitHub Environments:
         "token.actions.githubusercontent.com:aud": "sts.amazonaws.com"
       },
       "StringLike": {
-        "token.actions.githubusercontent.com:sub": "repo:Agrovesto/onboarding-as-a-service:*"
+        "token.actions.githubusercontent.com:sub": "repo:<OWNER>/<REPOSITORY>:*"
       }
     }
   }]

@@ -23,7 +23,7 @@ public sealed class ActualStartupTests
             builder.UseEnvironment("Development");
             builder.ConfigureAppConfiguration((_, config) => config.AddInMemoryCollection(new Dictionary<string, string?>
             {
-                ["ConnectionStrings:DefaultConnection"] = "Server=127.0.0.1,1;Database=disposable;User Id=disposable;Password=sentinel-not-real;Connect Timeout=1;TrustServerCertificate=True",
+                ["ConnectionStrings:DefaultConnection"] = "Server=127.0.0.1,1;Database=disposable;User Id=disposable;Password=example-not-a-real-password;Connect Timeout=1;TrustServerCertificate=True",
                 ["Redis:ConnectionString"] = "127.0.0.1:1,abortConnect=false",
                 ["Jwt:Key"] = "sentinel-test-only-key-with-at-least-32-characters",
                 ["Jwt:Issuer"] = "test", ["Jwt:Audience"] = "test",
