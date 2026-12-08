@@ -24,6 +24,39 @@ run_phase() {
   set -e
   if [[ $status -ne 0 ]]; then
     if [[ -n ${GITHUB_ACTIONS:-} ]]; then
+      # A 660-test run ends with a single stack trace, not with the list of what failed, and the
+      # console tail is the least useful part of it. When the trx exists it is the authority, so the
+      # failed test names go out as their own annotation: names only, never values, capped to stay
+      # inside GitHub's annotation limit, and silent when nothing failed or nothing was written.
+      if [[ -f Test/TestResults/tests.trx ]]; then
+        python3 - Test/TestResults/tests.trx <<'PY' || true
+import sys
+import xml.etree.ElementTree as ET
+
+NS = '{http://microsoft.com/schemas/VisualStudio/TeamTest/2010}'
+try:
+    root = ET.parse(sys.argv[1]).getroot()
+except (OSError, ET.ParseError):
+    raise SystemExit(0)
+failed = [r.get('testName') or '?' for r in root.iter(f'{NS}UnitTestResult')
+          if r.get('outcome') == 'Failed']
+if not failed:
+    raise SystemExit(0)
+lines = [f'{len(failed)} failed test(s):']
+budget = 900 - len(lines[0]) - 4
+shown = 0
+for name in failed:
+    short = name.split('.')[-1] if len(name) > 60 else name
+    if budget - (len(short) + 4) < 0:
+        break
+    lines.append(f' - {short}')
+    budget -= len(short) + 4
+    shown += 1
+if shown < len(failed):
+    lines.append(f' ... {len(failed) - shown} more')
+print('::error title=failed tests::%s' % '\n'.join(lines).replace('%', '%25'))
+PY
+      fi
       local message
       message=$(tail -c 1400 "$log" | tr '\n\r' '  ')
       printf '::error title=%s (exit %s)::%s\n' "$title" "$status" "$message"

@@ -60,7 +60,10 @@ public class GoogleDriveServiceTests
     {
         var contentRoot = Path.Combine(
             Path.GetTempPath(), $"nomaos-google-{Guid.NewGuid():N}");
-        Directory.CreateDirectory(contentRoot);
+        // The mount directory has to exist and only the key file be absent: with the directory
+        // missing too, .NET reports DirectoryNotFoundException instead, and this test is about
+        // which path was joined, not about which ENOENT the runtime reports.
+        Directory.CreateDirectory(Path.Combine(contentRoot, "mounted"));
         try
         {
             var config = Config(
@@ -87,16 +90,24 @@ public class GoogleDriveServiceTests
         // The appsettings files point at /var/secrets/onboarding/googledrive.json. Path.Combine
         // leaves a rooted path untouched, so the mount is used exactly as configured rather than
         // being re-rooted under the content root where it could never exist.
-        var mounted = Path.Combine(
-            Path.GetTempPath(), $"nomaos-absent-{Guid.NewGuid():N}", "googledrive.json");
-        var config = Config(
-            (SharedDriveId, "shared-drive"),
-            ("GoogleDrive:CredentialsPath", mounted));
+        var mount = Path.Combine(Path.GetTempPath(), $"nomaos-absent-{Guid.NewGuid():N}");
+        var mounted = Path.Combine(mount, "googledrive.json");
+        Directory.CreateDirectory(mount);
+        try
+        {
+            var config = Config(
+                (SharedDriveId, "shared-drive"),
+                ("GoogleDrive:CredentialsPath", mounted));
 
-        var refusal = Assert.Throws<FileNotFoundException>(
-            () => new GoogleDriveService(config, Env(Path.Combine(Path.GetTempPath(), "elsewhere"))));
+            var refusal = Assert.Throws<FileNotFoundException>(
+                () => new GoogleDriveService(config, Env(Path.Combine(Path.GetTempPath(), "elsewhere"))));
 
-        refusal.Message.Should().Contain(mounted);
-        refusal.Message.Should().NotContain(Path.Combine("elsewhere", Path.GetFileName(mounted)));
+            refusal.Message.Should().Contain(mounted);
+            refusal.Message.Should().NotContain(Path.Combine("elsewhere", "googledrive.json"));
+        }
+        finally
+        {
+            Directory.Delete(mount, recursive: true);
+        }
     }
 }
