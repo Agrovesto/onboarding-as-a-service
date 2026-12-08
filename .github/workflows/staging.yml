@@ -118,9 +118,10 @@ jobs:
             --edge-port "${EDGE_PORT:-18080}"
 
   # ---------------------------------------------------------------------------
-  # Build the deploy kit: the reviewed deploy/ tree, checksummed. The host refuses
-  # to unpack a kit whose checksum does not match, so the code that performs the
-  # release is provably the code that was reviewed.
+  # Build the release kit: the self-contained host tool plus the deployment
+  # definitions compiled into it, checksummed. The host refuses to unpack a kit
+  # whose checksum does not match, so the code that performs the release is
+  # provably the code that was reviewed.
   # ---------------------------------------------------------------------------
   kit:
     needs: [plan]
@@ -144,7 +145,7 @@ jobs:
           # The kit publishes host/operations self-contained for this platform, so the EC2 host needs
           # no .NET runtime and bootstrap.sh still installs nothing. That publish needs a package
           # feed for the runtime pack, which is why it happens here and never on the host.
-          sha=$(bash deploy/scripts/make_kit.sh kit.tar.gz "$PLATFORM")
+          sha=$(bash scripts/make_kit.sh kit.tar.gz "$PLATFORM")
           [[ $sha =~ ^[0-9a-f]{64}$ ]] || { echo 'kit builder did not print a checksum' >&2; exit 1; }
           echo "sha256=$sha" >> "$GITHUB_OUTPUT"
           echo "kit sha256: $sha"

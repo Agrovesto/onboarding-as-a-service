@@ -278,8 +278,26 @@ public sealed class DeployTests
     public void The_script_refuses_a_kit_that_is_missing_either_half_of_its_layout()
     {
         var script = Script(Flags().ToArray());
-        script.Should().Contain("""[ -d "$work/deploy" ]""");
+        script.Should().Contain("""[ -d "$work/definitions" ]""");
         script.Should().Contain("""[ -f "$work/host/operations" ]""");
+    }
+
+    [Fact]
+    public void The_swap_keeps_the_previous_kit_beside_the_live_one()
+    {
+        // A release that goes wrong has to be recoverable from the host alone, so the outgoing
+        // definitions and binary are moved aside rather than deleted, and the incoming pair is
+        // staged under .incoming names first: a failure part-way through cannot leave the kit root
+        // holding half of one kit and half of another.
+        var script = Script(Flags().ToArray());
+        script.Should().Contain("mv \"$work/definitions\" \"$kit_root/definitions.incoming\"");
+        script.Should().Contain("mv \"$kit_root/definitions\" \"$kit_root/definitions.previous\"");
+        var promote = "mv \"$kit_root/definitions.incoming\" \"$kit_root/definitions\"";
+        script.Should().Contain(promote);
+        script.IndexOf("definitions.incoming", StringComparison.Ordinal)
+            .Should().BeLessThan(script.IndexOf(promote, StringComparison.Ordinal),
+                "the incoming tree must be staged before it is made live");
+        script.Should().NotContain("$work/deploy", "the kit no longer carries a deploy/ tree");
     }
 
     [Fact]

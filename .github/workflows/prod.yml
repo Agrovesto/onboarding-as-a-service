@@ -1,23 +1,25 @@
 # =============================================================================
 # NomaOS Onboarding API — production pipeline (ECS Fargate)
 # -----------------------------------------------------------------------------
-# pull_request → master/main : gates, then build from API/Dockerfile and push to ECR.
-# push         → master/main : the same build and push, then a rolling ECS release.
+# pull_request → devops      : gates, then build from API/Dockerfile and push to ECR.
+# push         → devops      : the same build and push, then a rolling ECS release.
 # workflow_dispatch          : deploy an explicit digest, or roll the service back.
 #
 # The ECS release is a render-and-register flow, deliberately not
 # `amazon-ecs-deploy-task-definition` and deliberately not `--force-new-deployment`
 # against a mutable tag:
-#   1. `operations render-task` fills deploy/ecs/task.template.json with the
-#      immutable digest just pushed, refusing any unresolved or unknown token.
-#   2. deploy/scripts/ecs-release.sh captures the revision currently deployed,
-#      registers the rendered one, updates the service and waits for stability.
-#   3. deploy/scripts/ecs-verify.sh proves the release from outside the cluster:
+#   1. `operations render-task` fills the task template compiled into the tool
+#      with the immutable digest just pushed, refusing any unresolved or unknown
+#      token. The template is not a repository file, so this release cannot pick
+#      up an unreviewed edit to it.
+#   2. scripts/ecs-release.sh captures the revision currently deployed, registers
+#      the rendered one, updates the service and waits for stability.
+#   3. scripts/ecs-verify.sh proves the release from outside the cluster:
 #      public readiness must be up AND report the commit being released.
 #   4. On any failure the ecs-release.sh trap re-applies the captured revision.
 #
 # A release that succeeded and is later found defective is rolled back by an
-# operator with `action: rollback`, which runs deploy/scripts/ecs-rollback.sh. It
+# operator with `action: rollback`, which runs scripts/ecs-rollback.sh. It
 # re-points the service at an earlier registered revision, deriving that revision's
 # commit from the registry digest instead of trusting a guess, and re-verifies.
 # Rollback skips the build and quality jobs on purpose: an emergency rollback must
@@ -76,7 +78,6 @@ env:
   TRIVY_IMAGE: aquasec/trivy:0.61.1
   TRIVY_SEVERITY: HIGH,CRITICAL
   COVERAGE_REPORT: Test/TestResults/coverage/coverage.cobertura.xml
-  TASK_TEMPLATE: deploy/ecs/task.template.json
 
 jobs:
   # ---------------------------------------------------------------------------
@@ -484,7 +485,6 @@ jobs:
           # The renderer refuses an unresolved or unknown token, a mutable tag and anything that
           # would break the JSON, so a half-filled template can never be registered.
           bash scripts/operations.sh render-task \
-            --template "$TASK_TEMPLATE" \
             --image "$IMAGE" \
             --output rendered-task.json \
             --set "REPLACE_REGION=$AWS_DEFAULT_REGION" \
@@ -504,7 +504,7 @@ jobs:
             --image "$IMAGE" \
             --commit "$COMMIT"
 
-      # The service must already exist (deploy/ecs/service-contract.json describes the approved
+      # The service must already exist (the approved cluster, service and container name are
       # shape). A first-ever deploy is provisioned deliberately, not by this pipeline.
       - name: Capture the revision deployed before this release
         id: previous
@@ -532,7 +532,7 @@ jobs:
           ECS_CLUSTER: ${{ vars.ECS_CLUSTER }}
           ECS_SERVICE: ${{ vars.ECS_SERVICE }}
           TASK_FILE: rendered-task.json
-          EDGE_VERIFY_COMMAND: deploy/scripts/ecs-verify.sh
+          EDGE_VERIFY_COMMAND: scripts/ecs-verify.sh
           PUBLIC_READY_URL: ${{ vars.PRODUCTION_READY_URL }}
           STATUS_URL: ${{ vars.PRODUCTION_STATUS_URL }}
           OPERATIONS_TOKEN: ${{ secrets.OPERATIONS_TOKEN }}
@@ -544,7 +544,7 @@ jobs:
           : "${PUBLIC_READY_URL:?PRODUCTION_READY_URL variable required for external verification}"
           # ecs-release.sh restores the captured revision through its ERR/INT/TERM trap if the
           # service does not stabilize or the external verification does not pass.
-          bash deploy/scripts/ecs-release.sh --execute
+          bash scripts/ecs-release.sh --execute
 
       - name: Record the deployment
         if: always()
@@ -601,7 +601,7 @@ jobs:
         env:
           ECS_CLUSTER: ${{ vars.ECS_CLUSTER }}
           ECS_SERVICE: ${{ vars.ECS_SERVICE }}
-          EDGE_VERIFY_COMMAND: deploy/scripts/ecs-verify.sh
+          EDGE_VERIFY_COMMAND: scripts/ecs-verify.sh
           PUBLIC_READY_URL: ${{ vars.PRODUCTION_READY_URL }}
           STATUS_URL: ${{ vars.PRODUCTION_STATUS_URL }}
           OPERATIONS_TOKEN: ${{ secrets.OPERATIONS_TOKEN }}
@@ -613,7 +613,7 @@ jobs:
           : "${PUBLIC_READY_URL:?PRODUCTION_READY_URL variable required for external verification}"
           # Without TARGET_TASK_DEFINITION the script rolls back one revision of the family that is
           # deployed now, deriving that revision's commit from its registry digest.
-          bash deploy/scripts/ecs-rollback.sh --execute | tee rollback-result.json
+          bash scripts/ecs-rollback.sh --execute | tee rollback-result.json
 
       - name: Record the rollback
         if: always()

@@ -249,7 +249,8 @@ jobs:
 
   # ---------------------------------------------------------------------------
   # Dependency scanning: vulnerable NuGet packages (including transitive) plus
-  # Trivy filesystem scan, Checkov on deploy/ and the Dockerfile, semgrep and
+  # Trivy filesystem scan, Checkov on the deployment definitions the tool emits plus the
+  # Dockerfile, semgrep and
   # trufflehog. scripts/security.sh emits only a sanitized summary.
   # ---------------------------------------------------------------------------
   security:

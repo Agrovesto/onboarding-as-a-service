@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 set -euo pipefail
-# External verification for the ECS rolling release. deploy/scripts/ecs-release.sh invokes this as
+# External verification for the ECS rolling release. scripts/ecs-release.sh invokes this as
 # EDGE_VERIFY_COMMAND once `aws ecs wait services-stable` has returned.
 #
 # Service stability is not proof of a correct release, so two independent things are checked:
@@ -36,7 +36,7 @@ fi
 # EXPECTED_SLOT may have been defaulted by this script rather than supplied by the caller, so both
 # are exported for any command this script runs.
 export EXPECTED_COMMIT EXPECTED_SLOT
-operations=${OPERATIONS_COMMAND:-$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)/scripts/operations.sh}
+operations=${OPERATIONS_COMMAND:-$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/operations.sh}
 
 fetch() { # url [token]
   local url=$1 token=${2:-}

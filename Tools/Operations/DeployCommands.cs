@@ -313,18 +313,18 @@ internal static class DeployCommands
             $"aws s3 cp '{plan.KitUri}' \"$work/kit.tar.gz\" >/dev/null",
             $"printf '%s  %s\\n' '{plan.KitSha256}' \"$work/kit.tar.gz\" | sha256sum -c - >/dev/null",
             "tar -xzf \"$work/kit.tar.gz\" -C \"$work\"",
-            "[ -d \"$work/deploy\" ] || { echo '{\"result\":\"failed\",\"errorType\":\"KitLayout\"}'; exit 1; }",
+            "[ -d \"$work/definitions\" ] || { echo '{\"result\":\"failed\",\"errorType\":\"KitLayout\"}'; exit 1; }",
             // The host binary is self-contained, so the host needs no .NET runtime of its own.
             "[ -f \"$work/host/operations\" ] || { echo '{\"result\":\"failed\",\"errorType\":\"KitLayout\"}'; exit 1; }",
             "install -d -m 0755 \"$kit_root\"",
             // Atomic-ish swap that always leaves a usable tree beside the protected state directory.
-            "rm -rf \"$kit_root/deploy.incoming\" \"$kit_root/host.incoming\"",
-            "mv \"$work/deploy\" \"$kit_root/deploy.incoming\"",
+            "rm -rf \"$kit_root/definitions.incoming\" \"$kit_root/host.incoming\"",
+            "mv \"$work/definitions\" \"$kit_root/definitions.incoming\"",
             "mv \"$work/host\" \"$kit_root/host.incoming\"",
-            "rm -rf \"$kit_root/deploy.previous\" \"$kit_root/host.previous\"",
-            "if [ -d \"$kit_root/deploy\" ]; then mv \"$kit_root/deploy\" \"$kit_root/deploy.previous\"; fi",
+            "rm -rf \"$kit_root/definitions.previous\" \"$kit_root/host.previous\"",
+            "if [ -d \"$kit_root/definitions\" ]; then mv \"$kit_root/definitions\" \"$kit_root/definitions.previous\"; fi",
             "if [ -d \"$kit_root/host\" ]; then mv \"$kit_root/host\" \"$kit_root/host.previous\"; fi",
-            "mv \"$kit_root/deploy.incoming\" \"$kit_root/deploy\"",
+            "mv \"$kit_root/definitions.incoming\" \"$kit_root/definitions\"",
             "mv \"$kit_root/host.incoming\" \"$kit_root/host\"",
             "chmod 0755 \"$kit_root/host/operations\"",
             "cd \"$kit_root\"",
@@ -794,7 +794,7 @@ internal static class DeployCommands
     }
 
     /// <summary>
-    /// Prints one line per element of a JSON array, as plain text. Used by deploy/scripts/
+    /// Prints one line per element of a JSON array, as plain text. Used by scripts/
     /// ecs-rollback.sh to split a `describe-task-definition --query` projection without depending on
     /// jq being installed.
     /// </summary>

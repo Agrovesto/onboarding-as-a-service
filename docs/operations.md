@@ -115,7 +115,9 @@ artifacts. Local `dotnet run` still follows the normal file-provider precedence:
 against historical checked-in config without overriding it with disposable values.
 
 Store actual host settings at `/var/lib/onboarding/staging/secrets/app.env`, root-owned
-0600, parent 0700. `deploy/env/app.env.example` is placeholder-only. Compose `env_file`
+0600, parent 0700. No example file ships: the slot Compose definition takes it through
+`env_file` and refuses to start when it is absent, so a missing or misnamed file is a hard
+failure at release time rather than a silent empty environment. Compose `env_file`
 passes every variable through; Compose's explicit slot/port assignments win **until Vault**
 overrides matching keys. `docker compose config` can print secrets; use `config --quiet`,
 never publish expanded config/`docker inspect`/env dumps. Flat JSON env files are not
@@ -206,10 +208,17 @@ instrument with it would be a duplicate-instrument conflict.
 
 Local profile (disposable host with Docker; not run in this sandbox):
 
+The collector, Loki, Tempo, Prometheus, alert-rule and Grafana provisioning files that used to sit
+under `deploy/monitoring/` were removed from the repository, and this toolchain does not reproduce
+them — nothing in a build, test or release reads them. Standing up the local stack therefore needs
+operator-supplied configuration. What is still enforced here, and what the procedure below verifies,
+is the **application side** of the contract: the exporter configuration, the sanitizing processors
+and the metric and span names the app emits.
+
 ```sh
 # Set password securely in your session, never paste it into source/history.
-docker compose -f deploy/monitoring/compose.yml config --quiet
-docker compose -f deploy/monitoring/compose.yml up -d
+docker compose -f <operator-supplied monitoring compose> config --quiet
+docker compose -f <operator-supplied monitoring compose> up -d
 # Non-container app: explicit OTEL_EXPORTER_OTLP_ENDPOINT=http://127.0.0.1:4317
 # Container app: join approved private collector network and use collector DNS, not localhost.
 ```
@@ -261,10 +270,13 @@ just because rules mention them. Failed deployment alarms must ingest failed CI/
    Reserve all three loopback ports; capacity must hold two 1GiB apps plus edge/monitoring.
    Configure application-specific VPC access to SQL/Redis/Vault; no container-localhost deps.
 2. Authorized bootstrap only prepares app state/network; no firewall/package changes/restarts:
-   `sudo VHOST=<approved-host> bash deploy/scripts/bootstrap.sh --execute`.
+   `sudo VHOST=<approved-host> bash /var/lib/onboarding/kit/host/bootstrap.sh --execute`.
+   The script ships inside the kit beside the tool it invokes, so a host needs no repository
+   checkout to prepare itself; `KIT_ROOT` overrides that path if the kit was unpacked elsewhere.
 3. Install 0600 env file; verify all variables without printing values. Keep slots workers-off.
    Set `STATE_DIR=/var/lib/onboarding/staging`, `EDGE_NETWORK=onboarding-staging-edge`,
-   `EDGE_PORT=18080`; validate then explicitly start `deploy/compose/edge.yml`.
+   `EDGE_PORT=18080`; validate then explicitly start the edge definition the kit carries at
+   `/var/lib/onboarding/kit/definitions/compose/edge.yml`.
 4. Configure **TLS-only trusted local ingress** to loopback edge; the template stamps forwarded
    scheme HTTPS. A remote ALB cannot reach a loopback port directly: approve/reconfigure a
    private listener/SG or local proxy. Set `TRUSTED_PROXIES` to the actual edge container IP.
@@ -300,14 +312,15 @@ unrelated app's absent slot from preventing startup; a live shared-edge integrat
 still required. The routing contract consistently uses a variable proxy_pass and Docker DNS.
 
 View logs/status with the exact per-slot Compose project and external env settings:
-`docker compose -p onboarding-staging-blue -f deploy/compose/slot.yml logs --tail 100 app`.
+`docker compose -p onboarding-staging-blue -f /var/lib/onboarding/kit/definitions/compose/slot.yml logs --tail 100 app`.
 Treat logs as access-controlled, even with sanitization. Compose `unless-stopped` restarts
 exited processes, **not unhealthy running containers**. Add an approved liveness watchdog or
 host supervisor before claiming automatic recovery. ALB/readiness controls traffic, not restarts.
 
 Staging delivery is automated by `.github/workflows/staging.yml` through
-the `ssm-deploy` command of `Tools/Operations`. The runner builds `deploy/scripts/make_kit.sh`'s
-checksummed kit (the reviewed `deploy/` tree plus the self-contained host binary), stages it in S3,
+the `ssm-deploy` command of `Tools/Operations`. The runner builds `scripts/make_kit.sh`'s
+checksummed kit (the self-contained host binary plus the deployment definitions that binary carries
+inside itself), stages it in S3,
 and asks SSM Run Command to verify that checksum on the host, swap the kit into
 `/var/lib/onboarding/kit` and run `./host/operations release`.
 The runner polls under a bounded deadline and treats a green invocation as a release only when the
@@ -335,12 +348,19 @@ them: `dev.yml` on `dev`, `staging.yml` on `staging`, `prod.yml` on `devops`. Ea
 creating `dev` and `staging` is part of the provisioning prerequisites above, and until they exist
 those two pipelines run on dispatch only.
 
-The kit that staging ships has two roots: `deploy/`, the reviewed deployment tree, and `host/`,
-containing exactly one file — the `operations` binary published self-contained for the target
-platform, so the host needs no .NET runtime and `bootstrap.sh` installs nothing. That publish needs
-a reachable package feed on the runner for the runtime pack, which is why it happens in CI and never
-on the host. Anything else the publish produces (a pdb, a native sidecar) is deleted before the
-archive is built, so the checksum depends on the reviewed source and not on build metadata.
+The kit that staging ships has two roots. `definitions/` holds the Compose, nginx and ECS task
+definitions, and `host/` holds exactly two files: the `operations` binary published self-contained
+for the target platform, and the `bootstrap.sh` that invokes it. The host therefore needs no .NET
+runtime and no repository checkout, and `bootstrap.sh` installs nothing.
+
+The definitions are not copied from a repository tree. `make_kit.sh` publishes the tool and then
+*runs* it — `operations emit-deploy-tree` — so the files in the kit are written by the same binary
+that will read them back on the host. They cannot disagree with it, and the checksum covers reviewed
+source rather than a copy of it. That publish needs a reachable package feed on the runner for the
+runtime pack, which is why it happens in CI and never on the host. Anything else the publish produces
+(a pdb, a stray sidecar) is deleted before the archive is built. `IncludeNativeLibrariesForSelfExtract`
+is what makes the single file genuinely standalone, so the runtime's own native libraries are inside
+it and survive that scrub.
 
 `Dev pipeline` (`dev.yml`) is authoritative for `dev`: a pull request runs git metadata
 (`operations metadata`), unit tests with the 95% line/branch operational coverage gate,
@@ -366,7 +386,7 @@ tags and an ECR lifecycle retaining current/previous and at least 90 days of rol
 
 `Production pipeline` (`prod.yml`) builds from `API/Dockerfile` and pushes to ECR for a pull
 request as well as for a push, and on a push continues into the ECS release: `operations render-task`
-fills `deploy/ecs/task.template.json` with the immutable digest, `ecs-release.sh` captures the
+fills the task template compiled into the tool with the immutable digest, `ecs-release.sh` captures the
 revision currently deployed, registers the rendered one, updates the service and waits for
 stability, and `ecs-verify.sh` proves the release from outside the cluster — public readiness must
 answer **and** report the released commit. Any failure re-applies the captured revision. The
@@ -374,7 +394,7 @@ rendered task holds the private Vault address, trusted proxy ranges and secret A
 uploaded as an artifact; only a sanitized confirmation is. `Production gate` is the required status.
 
 A production release that was verified and is later found defective is rolled back by an operator
-through `prod.yml`'s `rollback` action, which runs `deploy/scripts/ecs-rollback.sh`. It re-points
+through `prod.yml`'s `rollback` action, which runs `scripts/ecs-rollback.sh`. It re-points
 the service at an earlier registered revision (the previous one by default, or `--target`
 family:revision), derives that revision's commit from its registry digest rather than accepting a
 guess, re-verifies externally, and re-applies the pre-rollback revision if the rollback itself
@@ -396,8 +416,11 @@ access to the kit prefix; the ECS role needs ECR push/describe, `ecs:RegisterTas
 `ecs:UpdateService`, `ecs:DescribeServices`, `ecs:DescribeTaskDefinition`, `ecs:ListTaskDefinitions`
 and `iam:PassRole` for the two task roles only.
 
-`deploy/ecs/task.template.json`/`service-contract.json` are **incomplete templates**, not
-provisioned services. Render every REPLACE field using approved nonsecret config and secret
+The ECS task template — compiled into `Tools/Operations`, emitted into a kit as
+`definitions/ecs/task.template.json` — is an **incomplete template**, not a provisioned service. The
+service contract note that used to accompany it was removed with the rest of that tree; the approved
+cluster, service and container names live in the `production` environment's repository variables.
+Render every REPLACE field using approved nonsecret config and secret
 ARNs, preserve revision/version from the image, enforce ALB readiness and task liveness,
 private subnets/SGs and no public admin routes. awslogs must have bounded CloudWatch retention
 and exactly one approved forwarding path to Loki. Filesystem is writable in the template

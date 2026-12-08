@@ -256,7 +256,7 @@ internal static class BuildCommands
     // ── validate-syntax ──────────────────────────────────────────────────────────────────
 
     /// <summary>
-    /// Structural validation of every YAML and JSON file the deployment depends on.
+    /// Structural validation of every YAML and JSON document the deployment depends on.
     ///
     /// The Python original also ran a tree-sitter parse over a scoped list of C# files. That half is
     /// gone on purpose: this command now runs inside a .NET build, and `dotnet build` is a strictly
@@ -265,6 +265,11 @@ internal static class BuildCommands
     /// YAML is read by <see cref="YamlReader"/>, which refuses constructs it does not implement
     /// rather than approximating them — a syntax gate that silently reinterprets a manifest is worse
     /// than no gate at all.
+    ///
+    /// The deployment definitions are compiled into the tool, so they are validated from
+    /// <see cref="DeployDefinitions"/> directly instead of being globbed off disk. A directory glob
+    /// guarded by an existence check reports success over zero files once that directory is absent,
+    /// which is how a syntax gate goes quiet without anyone editing it.
     /// </summary>
     public static int ValidateSyntax(Arguments arguments)
     {
@@ -276,28 +281,48 @@ internal static class BuildCommands
         }
 
         var yaml = new List<string>();
-        yaml.AddRange(Directory.Exists(Path.Combine(root, "deploy"))
-            ? Directory.EnumerateFiles(Path.Combine(root, "deploy"), "*.yml", SearchOption.AllDirectories)
-            : Array.Empty<string>());
         yaml.AddRange(Directory.Exists(Path.Combine(root, ".github/workflows"))
             ? Directory.EnumerateFiles(Path.Combine(root, ".github/workflows"), "*.yml", SearchOption.TopDirectoryOnly)
             : Array.Empty<string>());
-        var rules = Path.Combine(root, "scripts/security-rules.yml");
-        if (File.Exists(rules))
-        {
-            yaml.Add(rules);
-        }
+        yaml.AddRange(Directory.Exists(Path.Combine(root, "scripts"))
+            ? Directory.EnumerateFiles(Path.Combine(root, "scripts"), "*.yml", SearchOption.TopDirectoryOnly)
+            : Array.Empty<string>());
 
-        foreach (var path in yaml.OrderBy(p => p, StringComparer.Ordinal))
+        foreach (var path in yaml.Distinct().OrderBy(p => p, StringComparer.Ordinal))
         {
             YamlReader.ParseFile(path);
         }
 
-        var json = Directory.Exists(Path.Combine(root, "deploy"))
-            ? Directory.EnumerateFiles(Path.Combine(root, "deploy"), "*.json", SearchOption.AllDirectories)
-                .OrderBy(p => p, StringComparer.Ordinal).ToList()
-            : new List<string>();
-        foreach (var path in json)
+        // The Compose files ship inside this assembly and are written to a kit verbatim, so a syntax
+        // error in one would only surface on the host, mid-release. Catch it here instead.
+        var embeddedYaml = 0;
+        foreach (var (_, relative, contents) in DeployDefinitions.All)
+        {
+            if (!relative.EndsWith(".yml", StringComparison.Ordinal))
+            {
+                continue;
+            }
+
+            try
+            {
+                _ = YamlReader.Parse(contents);
+            }
+            catch (YamlException failure)
+            {
+                throw new RefusalException($"invalid YAML in the embedded {relative}: {failure.Message}");
+            }
+
+            embeddedYaml++;
+        }
+
+        var json = new List<string>();
+        var sdk = Path.Combine(root, "global.json");
+        if (File.Exists(sdk))
+        {
+            json.Add(sdk);
+        }
+
+        foreach (var path in json.OrderBy(p => p, StringComparer.Ordinal))
         {
             try
             {
@@ -309,12 +334,24 @@ internal static class BuildCommands
             }
         }
 
+        // The ECS task template is registered with ECS verbatim, so it is parsed here rather than
+        // first discovered by render-task during a production release.
+        try
+        {
+            _ = JsonText.Parse(DeployDefinitions.TaskTemplate);
+        }
+        catch (System.Text.Json.JsonException failure)
+        {
+            throw new RefusalException($"invalid JSON in the embedded task template: {failure.Message}");
+        }
+
         Report.Line(new SortedDictionary<string, object?>(StringComparer.Ordinal)
         {
             ["csharp"] = "compiled by dotnet build",
-            ["jsonFiles"] = json.Count,
+            ["embeddedDefinitions"] = DeployDefinitions.All.Length,
+            ["jsonFiles"] = json.Count + 1,
             ["result"] = "verified",
-            ["yamlFiles"] = yaml.Count,
+            ["yamlFiles"] = yaml.Distinct().Count() + embeddedYaml,
         });
         return ExitCodes.Ok;
     }

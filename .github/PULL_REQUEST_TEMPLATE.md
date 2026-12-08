@@ -14,4 +14,4 @@
 Artifact digest, revision, pipeline run, approvers, rollback target and external verification.
 For staging: the kit SHA-256, the instance id and the host's `verified` report. For production:
 the task-definition revision deployed, the revision captured before it, and the readiness/commit
-assertion from `deploy/scripts/ecs-verify.sh`:
+assertion from `scripts/ecs-verify.sh`:

@@ -5,6 +5,22 @@ Date: 2026-10-14. Destination baseline: `Agrovesto/onboarding-as-a-service`,
 `arena/abaf0009-onboarding-as-a-service`. Requested reference:
 `Agrovesto/Nomaos@665bd1f4e5e924fcf6e289bd34a0bfcd1524c69f`.
 
+> **Addendum, 2026-12-08 — paths in this document.** The `deploy/` tree this audit inspected was
+> removed from the repository after the audit was written, so the `deploy/...` paths below no longer
+> resolve. They are left as written because they record what was actually inspected at the time;
+> rewriting them would falsify the evidence. Where those things live now:
+>
+> - `deploy/compose/{slot,edge}.yml`, `deploy/nginx/nginx.conf` and `deploy/ecs/task.template.json`
+>   are compiled into `Tools/Operations/DeployDefinitions.cs` and written out by
+>   `operations emit-deploy-tree`. A release kit carries them as `definitions/...`.
+> - `deploy/scripts/*.sh` moved to `scripts/*.sh`, unchanged in behaviour.
+> - `deploy/monitoring/*`, `deploy/env/app.env.example` and `deploy/ecs/service-contract.json` were
+>   not reproduced. Nothing in a build, test or release read them; `docs/operations.md` records what
+>   an operator now has to supply instead.
+>
+> The rows describing verification that was *not* performed still stand, and are not weakened by the
+> move: the relocation changed where definitions live, not whether they were executed.
+
 ## Executive status
 
 **Partial implementation, not production acceptance.** Destination source was inspected and

@@ -9,7 +9,8 @@ command -v dotnet >/dev/null || { echo 'BLOCKED: .NET SDK required' >&2; exit 1;
 # Runs every suite, including Test/Unit/Operations, and enforces the 95% coverlet threshold.
 bash Test/run-tests-with-coverage.sh
 
-find deploy/scripts scripts -name '*.sh' -exec bash -n {} \;
+# Every shell entry point in the repository, not just the ones under scripts/.
+find scripts Test API -name '*.sh' -exec bash -n {} \;
 # Structural YAML/JSON validation. C# syntax is no longer checked separately: the build above
 # compiled the whole tree, which is a strictly stronger check than a grammar parse.
 bash scripts/operations.sh validate-syntax

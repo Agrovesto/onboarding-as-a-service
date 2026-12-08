@@ -2,10 +2,10 @@
 set -euo pipefail
 # The single entry point for the .NET operational toolchain.
 #
-# Every workflow step and every shell script in deploy/scripts/ calls this instead of a language
+# Every workflow step and every shell script in scripts/ calls this instead of a language
 # runtime, so there is exactly one place that decides how the tool is built and invoked. On a GitHub
 # runner it builds framework-dependent and runs the assembly; on the staging EC2 host the kit ships a
-# self-contained binary and this script is not involved at all (see deploy/scripts/make_kit.sh).
+# self-contained binary and this script is not involved at all (see scripts/make_kit.sh).
 #
 # The build is incremental: a second call in the same job costs a no-op MSBuild evaluation, not a
 # rebuild. Set OPERATIONS_SKIP_BUILD=1 to run an already-built tool.

@@ -962,4 +962,108 @@ public sealed class CommandTests
         Assert.ThrowsAny<RefusalException>(() => DeployCommands.ReleaseRecord(
                 Args("--kind", "canary", "--output", "/tmp/x.json")))
             .Message.Should().Contain("staging, production or rollback");
+
+    // ── emit-deploy-tree ─────────────────────────────────────────────────────────────────
+    //
+    // The kit builder and scripts/security.sh both depend on this command, and the definitions it
+    // writes are what a host actually runs, so "wrote something" is not enough: the bytes have to
+    // equal the compiled ones, a re-run has to be safe, and a hand-edited tree has to be refused
+    // rather than quietly overwritten.
+
+    [Fact]
+    public void Emitting_the_deploy_tree_writes_every_definition_verbatim()
+    {
+        using var directory = new TemporaryDirectory();
+        using var console = new ConsoleCapture();
+        Run("emit-deploy-tree", "--output", directory.Path).Should().Be(ExitCodes.Ok);
+
+        foreach (var (_, relative, contents) in DeployDefinitions.All)
+        {
+            var path = directory.File(relative);
+            File.Exists(path).Should().BeTrue($"{relative} must be written");
+            File.ReadAllText(path).Should().Be(contents, $"{relative} must be byte-identical");
+        }
+
+        var report = console.LastJson!;
+        report["result"]!.GetValue<string>().Should().Be("emitted");
+        report["root"]!.GetValue<string>().Should().Be(Path.GetFullPath(directory.Path));
+        (report["files"] as JsonArray)!.Count.Should().Be(DeployDefinitions.All.Length);
+    }
+
+    [Fact]
+    public void Emitting_twice_over_an_unchanged_tree_is_idempotent()
+    {
+        using var directory = new TemporaryDirectory();
+        Run("emit-deploy-tree", "--output", directory.Path).Should().Be(ExitCodes.Ok);
+        var before = DeployDefinitions.All.ToDictionary(definition => definition.Relative,
+            definition => File.ReadAllText(directory.File(definition.Relative)));
+
+        // Bootstrap and the security scan both re-run this against a tree that already exists; a
+        // second run has to succeed and change nothing.
+        Run("emit-deploy-tree", "--output", directory.Path).Should().Be(ExitCodes.Ok);
+
+        foreach (var (relative, contents) in before)
+        {
+            File.ReadAllText(directory.File(relative)).Should().Be(contents);
+        }
+    }
+
+    [Fact]
+    public void A_definition_that_differs_is_refused_rather_than_silently_replaced()
+    {
+        using var directory = new TemporaryDirectory();
+        // A hand-edited kit is an operator decision. Overwriting it unasked would hide the fact that
+        // the host is no longer running the reviewed definition.
+        directory.Write("compose/edge.yml", "services: {}\n");
+        using var console = new ConsoleCapture();
+
+        Run("emit-deploy-tree", "--output", directory.Path).Should().Be(ExitCodes.Refused);
+        console.LastJson!["reason"]!.GetValue<string>().Should().Contain("compose/edge.yml");
+        File.ReadAllText(directory.File("compose/edge.yml")).Should().Be("services: {}\n",
+            "a refusal must not have changed anything");
+    }
+
+    [Fact]
+    public void Force_replaces_a_differing_definition()
+    {
+        using var directory = new TemporaryDirectory();
+        directory.Write("compose/edge.yml", "services: {}\n");
+        Run("emit-deploy-tree", "--output", directory.Path, "--force").Should().Be(ExitCodes.Ok);
+        File.ReadAllText(directory.File("compose/edge.yml")).Should().Be(DeployDefinitions.EdgeCompose);
+    }
+
+    [Fact]
+    public void Emitting_requires_an_output_directory() =>
+        Assert.ThrowsAny<RefusalException>(() => DeployDefinitions.EmitTree(Args()))
+            .Message.Should().Contain("--output");
+
+    [Fact]
+    public void Emitting_rejects_an_option_it_does_not_implement() =>
+        Assert.ThrowsAny<RefusalException>(() =>
+                DeployDefinitions.EmitTree(Args("--output", "/tmp/unused", "--root", ".")))
+            .Message.Should().Contain("--root");
+
+    [Fact]
+    public void The_nginx_config_is_world_readable_and_the_other_definitions_are_not()
+    {
+        if (OperatingSystem.IsWindows())
+        {
+            return; // Unix file modes are the whole point of this test.
+        }
+
+        using var directory = new TemporaryDirectory();
+        Run("emit-deploy-tree", "--output", directory.Path).Should().Be(ExitCodes.Ok);
+
+        // The edge container runs nginx unprivileged and mounts this file read-only, so "other" has
+        // to be able to read it. The Compose files and the task template are read by this tool alone.
+        File.GetUnixFileMode(directory.File("nginx/nginx.conf"))
+            .HasFlag(UnixFileMode.OtherRead)
+            .Should().BeTrue("the unprivileged edge must be able to read its config");
+        foreach (var relative in new[] { "compose/slot.yml", "compose/edge.yml", "ecs/task.template.json" })
+        {
+            File.GetUnixFileMode(directory.File(relative))
+                .HasFlag(UnixFileMode.OtherRead)
+                .Should().BeFalse($"{relative} is read only by the tool");
+        }
+    }
 }

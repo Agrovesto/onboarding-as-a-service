@@ -175,7 +175,7 @@ public sealed class ShellScriptTests
             Environment["VERIFY_LOG"] = _work.File("verify.log");
             Environment["VERIFIER_FAILS_FLAG"] = _work.File("verifier-fails");
             Environment["PATH"] = _work.Path + Path.PathSeparator + InheritedPath;
-            return Bash(Script("deploy/scripts/ecs-rollback.sh"), arguments, Environment);
+            return Bash(Script("scripts/ecs-rollback.sh"), arguments, Environment);
         }
 
         internal string[] Calls => File.ReadAllLines(_work.File("calls.log"))
@@ -238,7 +238,7 @@ public sealed class ShellScriptTests
         using var rollback = new Rollback();
         rollback.Environment["EDGE_VERIFY_COMMAND"] = rollback.Root + "/absent.sh";
         // Set after the helper assigns it, so run it directly.
-        var result = Bash(Script("deploy/scripts/ecs-rollback.sh"), ["--execute"],
+        var result = Bash(Script("scripts/ecs-rollback.sh"), ["--execute"],
             Prepared(rollback, environment => environment["EDGE_VERIFY_COMMAND"] = rollback.Root + "/absent.sh"));
         result.ExitCode.Should().Be(2);
         result.Stderr.Should().Contain("approved file");
@@ -248,7 +248,7 @@ public sealed class ShellScriptTests
     public void A_verifier_supplied_as_a_shell_string_is_refused()
     {
         using var rollback = new Rollback();
-        var result = Bash(Script("deploy/scripts/ecs-rollback.sh"), ["--execute"],
+        var result = Bash(Script("scripts/ecs-rollback.sh"), ["--execute"],
             Prepared(rollback, environment => environment["EDGE_VERIFY_COMMAND"] = "curl https://x/health/ready"));
         result.ExitCode.Should().Be(2);
     }
@@ -322,7 +322,7 @@ public sealed class ShellScriptTests
     public void A_malformed_explicit_target_is_refused(string target)
     {
         using var rollback = new Rollback();
-        var result = Bash(Script("deploy/scripts/ecs-rollback.sh"), ["--execute"],
+        var result = Bash(Script("scripts/ecs-rollback.sh"), ["--execute"],
             Prepared(rollback, environment => environment["TARGET_TASK_DEFINITION"] = target));
         result.ExitCode.Should().Be(2);
         rollback.Calls.Should().NotContain(line => line.Contains("update-service"));
@@ -452,9 +452,14 @@ public sealed class ShellScriptTests
     // ── make_kit.sh ──────────────────────────────────────────────────────────────────────
 
     /// <summary>
-    /// A dotnet stub. The real publish needs a package feed and a runtime pack; what the kit
-    /// builder must guarantee is the layout and the checksum, so the stub writes the binary the
-    /// script requires at the --output it was given.
+    /// A dotnet stub. The real publish needs a package feed and a runtime pack; what the kit builder
+    /// must guarantee is the layout and the checksum, so the stub writes the binary the script
+    /// requires at the --output it was given.
+    ///
+    /// That binary is a stub too, because make_kit.sh *executes* the published tool to emit the
+    /// deployment definitions rather than copying a tree. So the stub has to produce the four files
+    /// the real one does. Two knobs drive the failure modes the builder guards against: KIT_STUB_SKIPS
+    /// withholds one definition, and KIT_STUB_PLANT adds a file that must never ship.
     /// </summary>
     private const string DotnetStub = """
         #!/usr/bin/env bash
@@ -466,18 +471,53 @@ public sealed class ShellScriptTests
         done
         [[ -n $output ]] || { echo 'no --output' >&2; exit 1; }
         mkdir -p "$output"
-        printf '#!/bin/sh\necho stub\n' > "$output/operations"
+        cat > "$output/operations" <<'HOSTTOOL'
+        #!/bin/sh
+        # Stands in for the self-contained host tool. Only emit-deploy-tree is exercised here, and
+        # it writes the same four definitions the real binary carries inside itself.
+        command=${1:-none}
+        shift 2>/dev/null || true
+        out=
+        while [ $# -gt 0 ]; do
+          case $1 in
+            --output) out=${2:-}; shift 2 ;;
+            *) shift ;;
+          esac
+        done
+        if [ "$command" != emit-deploy-tree ]; then exit 0; fi
+        if [ -z "$out" ]; then echo 'no --output' >&2; exit 1; fi
+        emit() {
+          if [ "${KIT_STUB_SKIPS:-}" = "$1" ]; then return 0; fi
+          mkdir -p "$(dirname "$out/$1")"
+          printf 'stub content of %s\n' "$1" > "$out/$1"
+        }
+        emit compose/slot.yml
+        emit compose/edge.yml
+        emit nginx/nginx.conf
+        emit ecs/task.template.json
+        if [ -n "${KIT_STUB_PLANT:-}" ]; then
+          mkdir -p "$(dirname "$out/$KIT_STUB_PLANT")"
+          printf 'SENTINEL-MUST-NOT-SHIP\n' > "$out/$KIT_STUB_PLANT"
+        fi
+        exit 0
+        HOSTTOOL
+        chmod 0755 "$output/operations"
         printf 'stray build metadata\n' > "$output/operations.pdb"
         [[ -z ${DOTNET_STUB_SKIPS_BINARY:-} ]] || rm -f "$output/operations"
         """;
 
+    /// <summary>
+    /// What a kit must contain. These are the members the remote script in DeployCommands checks for
+    /// before it will run a release, so the list is the contract, not a description of one build.
+    /// </summary>
     private static readonly string[] RequiredMembers =
-    [
-        "deploy/compose/slot.yml",
-        "deploy/compose/edge.yml",
-        "deploy/nginx/nginx.conf",
-        "deploy/scripts/bootstrap.sh",
-    ];
+    {
+        "definitions/compose/slot.yml",
+        "definitions/compose/edge.yml",
+        "definitions/nginx/nginx.conf",
+        "definitions/ecs/task.template.json",
+        "host/bootstrap.sh",
+    };
 
     private sealed class KitBuilder : IDisposable
     {
@@ -485,13 +525,9 @@ public sealed class ShellScriptTests
 
         internal KitBuilder()
         {
-            foreach (var member in RequiredMembers.Concat(["deploy/env/app.env.example"]))
-            {
-                _work.Write(member, $"content of {member}\n");
-            }
-
-            // The builder checks for these two before it will publish anything.
-            _work.Write("deploy/scripts/make_kit.sh", File.ReadAllText(Script("deploy/scripts/make_kit.sh")));
+            // The builder checks for the project and the bootstrap script before it publishes.
+            _work.Write("scripts/make_kit.sh", File.ReadAllText(Script("scripts/make_kit.sh")));
+            _work.Write("scripts/bootstrap.sh", File.ReadAllText(Script("scripts/bootstrap.sh")));
             _work.Write("Tools/Operations/Operations.csproj", "<Project />");
             _work.Write("dotnet", DotnetStub);
             MakeExecutable(_work.File("dotnet"));
@@ -501,17 +537,18 @@ public sealed class ShellScriptTests
 
         internal string Output => _work.File("kit.tar.gz");
 
-        internal BashResult Build(string platform = "linux/arm64", string? skipBinary = null) =>
-            Bash(_work.File("deploy/scripts/make_kit.sh"), [Output, platform],
+        internal BashResult Build(string platform = "linux/arm64", string? skipBinary = null,
+            string? skips = null, string? plant = null) =>
+            Bash(_work.File("scripts/make_kit.sh"), [Output, platform],
                 new Dictionary<string, string?>(StringComparer.Ordinal)
                 {
                     // Deliberately not the inherited PATH: this stub must shadow a real dotnet,
                     // because the kit builder publishes and the test must not publish for real.
                     ["PATH"] = _work.Path + Path.PathSeparator + "/usr/bin:/bin",
                     ["DOTNET_STUB_SKIPS_BINARY"] = skipBinary,
+                    ["KIT_STUB_SKIPS"] = skips,
+                    ["KIT_STUB_PLANT"] = plant,
                 });
-
-        internal void Plant(string relative) => _work.Write(relative, "SENTINEL-MUST-NOT-SHIP\n");
 
         public void Dispose() => _work.Dispose();
     }
@@ -540,7 +577,7 @@ public sealed class ShellScriptTests
     }
 
     [Fact]
-    public void The_kit_is_gzip_compressed_and_rooted_at_deploy_and_host()
+    public void The_kit_is_gzip_compressed_and_rooted_at_definitions_and_host()
     {
         using var kit = new KitBuilder();
         kit.Build().ExitCode.Should().Be(0);
@@ -550,8 +587,8 @@ public sealed class ShellScriptTests
         listing.Should().NotBeEmpty();
         foreach (var name in listing)
         {
-            (name == "deploy" || name.StartsWith("deploy/") || name == "host" || name.StartsWith("host/"))
-                .Should().BeTrue($"{name} must be inside deploy/ or host/");
+            (name == "definitions" || name.StartsWith("definitions/") || name == "host" || name.StartsWith("host/"))
+                .Should().BeTrue($"{name} must be inside definitions/ or host/");
         }
 
         listing.Should().Contain("host/operations");
@@ -592,37 +629,39 @@ public sealed class ShellScriptTests
     }
 
     [Theory]
-    [InlineData("deploy/secrets/app.env")]
-    [InlineData("deploy/keys/host.key.pem")]
-    [InlineData("deploy/keys/id_rsa")]
-    [InlineData("deploy/state/current.json")]
-    [InlineData("deploy/state/previous.json")]
-    [InlineData("deploy/state/pending.json")]
-    [InlineData("deploy/state/release.lock")]
+    [InlineData("secrets/app.env")]
+    [InlineData("keys/host.key.pem")]
+    [InlineData("keys/id_rsa")]
+    [InlineData("state/current.json")]
+    [InlineData("state/previous.json")]
+    [InlineData("state/pending.json")]
+    [InlineData("state/release.lock")]
     public void Secrets_and_host_state_never_ship_inside_a_kit(string relative)
     {
         using var kit = new KitBuilder();
-        kit.Plant(relative);
-        kit.Build().ExitCode.Should().Be(0);
-        Tar(kit.Output).Should().NotContain(relative);
+        // Planted by the emitted-tool stub, because the definitions directory is created inside the
+        // builder's own scratch directory and is not reachable from the test any other way.
+        kit.Build(plant: relative).ExitCode.Should().Be(0);
+        Tar(kit.Output).Should().NotContain("definitions/" + relative);
     }
 
     [Fact]
-    public void A_placeholder_example_env_does_ship()
+    public void The_bootstrap_script_ships_beside_the_tool_it_invokes()
     {
         using var kit = new KitBuilder();
         kit.Build().ExitCode.Should().Be(0);
-        Tar(kit.Output).Should().Contain("deploy/env/app.env.example");
+        // A host must be able to prepare itself from the kit alone, with no repository checkout.
+        Tar(kit.Output).Should().Contain("host/bootstrap.sh");
     }
 
     [Fact]
-    public void An_incomplete_tree_is_refused_rather_than_published()
+    public void A_kit_missing_a_definition_is_refused_rather_than_shipped()
     {
         using var kit = new KitBuilder();
-        File.Delete(kit.Root + "/deploy/compose/edge.yml");
-        var result = kit.Build();
+        var result = kit.Build(skips: "compose/edge.yml");
         result.ExitCode.Should().Be(1);
         result.Stderr.Should().Contain("kit would be incomplete");
+        result.Stderr.Should().Contain("definitions/compose/edge.yml");
     }
 
     private static string[] Tar(string archive)
@@ -758,7 +797,7 @@ public sealed class ShellScriptTests
             environment[name] = value;
         }
 
-        return Bash(Script("deploy/scripts/ecs-verify.sh"), [], environment);
+        return Bash(Script("scripts/ecs-verify.sh"), [], environment);
     }
 
     [Fact]
@@ -922,6 +961,6 @@ public sealed class ShellScriptTests
 
     [Fact]
     public void Missing_required_environment_exits_nonzero() =>
-        Bash(Script("deploy/scripts/ecs-verify.sh"), [],
+        Bash(Script("scripts/ecs-verify.sh"), [],
             new Dictionary<string, string?> { ["PATH"] = "/usr/bin:/bin" }).ExitCode.Should().NotBe(0);
 }

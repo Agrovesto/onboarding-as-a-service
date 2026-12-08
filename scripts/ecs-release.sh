@@ -5,7 +5,7 @@ script_dir=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 : "${ECS_CLUSTER:?}" "${ECS_SERVICE:?}" "${TASK_FILE:?rendered and approved task JSON file}"
 : "${EDGE_VERIFY_COMMAND:?approved local script verifies authenticated /status commit plus public readiness}"
 # Refuses an unresolved REPLACE_ token or a container that is not pinned to a digest.
-"${OPERATIONS_COMMAND:-$script_dir/../../scripts/operations.sh}" task-audit "$TASK_FILE"
+"${OPERATIONS_COMMAND:-$script_dir/operations.sh}" task-audit "$TASK_FILE"
 previous=$(aws ecs describe-services --cluster "$ECS_CLUSTER" --services "$ECS_SERVICE" --query 'services[0].taskDefinition' --output text)
 [[ $previous == arn:* ]]
 new=$(aws ecs register-task-definition --cli-input-json "file://$TASK_FILE" --query 'taskDefinition.taskDefinitionArn' --output text)

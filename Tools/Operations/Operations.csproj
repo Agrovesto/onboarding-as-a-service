@@ -6,7 +6,7 @@
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>
     <RootNamespace>NomaOS.Operations</RootNamespace>
-    <!-- The published host binary is `operations`. deploy/scripts/make_kit.sh ships it under that
+    <!-- The published host binary is `operations`. scripts/make_kit.sh ships it under that
          name and the SSM command invokes it, so the assembly name is part of the deployment
          contract, not a build detail. -->
     <AssemblyName>operations</AssemblyName>

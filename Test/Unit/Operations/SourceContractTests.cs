@@ -84,10 +84,20 @@ public sealed class SourceContractTests
     }
 
     [Fact]
-    public void Dashboard_is_valid_json_with_the_operational_panels()
+    public void The_embedded_deployment_definitions_are_the_complete_set_the_release_reads()
     {
-        var dashboard = JsonNode.Parse(Repo.Read("deploy/monitoring/grafana/dashboard.json"))!;
-        (dashboard["panels"] as JsonArray)!.Count.Should().BeGreaterThanOrEqualTo(10);
+        // The release kit ships exactly these, the edge Compose file mounts the nginx config beside
+        // the compose directory, and render-task reads the task template. A missing entry is a broken
+        // release, not a missing convenience, so the set is pinned rather than merely non-empty.
+        DeployDefinitions.All.Select(definition => definition.Relative).Should().Equal(
+            "compose/slot.yml", "compose/edge.yml", "nginx/nginx.conf", "ecs/task.template.json");
+
+        foreach (var (_, relative, contents) in DeployDefinitions.All)
+        {
+            contents.Should().NotBeNullOrWhiteSpace($"{relative} must carry content");
+            contents.Should().EndWith("\n", $"{relative} must end in a newline");
+            contents.Should().NotContain("\t", $"{relative} must not contain a tab");
+        }
     }
 
     [Fact]
@@ -207,14 +217,34 @@ public sealed class SourceContractTests
     }
 
     [Fact]
+    public void The_release_script_audits_the_rendered_task_before_registering_it()
+    {
+        // prod.yml hands ecs-release.sh the file render-task wrote and then steps out of the way, so
+        // this ordering is the only thing standing between a half-filled template and a task
+        // definition registered with ECS. Audit first, capture the rollback target, then register.
+        var release = Repo.Read("scripts/ecs-release.sh");
+        var audit = release.IndexOf("task-audit", StringComparison.Ordinal);
+        var capture = release.IndexOf("describe-services", StringComparison.Ordinal);
+        var register = release.IndexOf("register-task-definition", StringComparison.Ordinal);
+
+        audit.Should().BeGreaterThan(-1, "the rendered task must be audited");
+        capture.Should().BeGreaterThan(-1, "the rollback target must be captured");
+        register.Should().BeGreaterThan(-1);
+        capture.Should().BeGreaterThan(audit, "audit before anything is changed");
+        register.Should().BeGreaterThan(capture, "the previous revision must exist before registering");
+        release.Should().Contain("trap restore ERR INT TERM",
+            "a failed release must re-apply the captured revision");
+    }
+
+    [Fact]
     public void Every_shell_entry_point_is_executable()
     {
         foreach (var script in new[]
                  {
                      "scripts/operations.sh", "scripts/validate.sh", "scripts/container-smoke.sh",
-                     "scripts/security.sh", "deploy/scripts/bootstrap.sh", "deploy/scripts/make_kit.sh",
-                     "deploy/scripts/ecs-release.sh", "deploy/scripts/ecs-rollback.sh",
-                     "deploy/scripts/ecs-verify.sh", "deploy/scripts/promote-image.sh",
+                     "scripts/security.sh", "scripts/bootstrap.sh", "scripts/make_kit.sh",
+                     "scripts/ecs-release.sh", "scripts/ecs-rollback.sh",
+                     "scripts/ecs-verify.sh", "scripts/promote-image.sh",
                  })
         {
             var path = Repo.File(script);
@@ -243,11 +273,17 @@ public sealed class SourceContractTests
     [Fact]
     public void The_host_kit_ships_a_self_contained_binary_so_bootstrap_installs_nothing()
     {
-        var kit = Repo.Read("deploy/scripts/make_kit.sh");
+        var kit = Repo.Read("scripts/make_kit.sh");
         kit.Should().Contain("--self-contained true");
         kit.Should().Contain("-p:PublishSingleFile=true");
-        kit.Should().Contain("deploy host", "the kit must archive both trees");
-        var bootstrap = Repo.Read("deploy/scripts/bootstrap.sh");
+        // Without this the runtime's native sidecars land beside the binary and the scrub below
+        // removes them, shipping a tool that cannot start on a host with no .NET installed.
+        kit.Should().Contain("-p:IncludeNativeLibrariesForSelfExtract=true");
+        kit.Should().Contain("definitions host", "the kit must archive both trees");
+        // The definitions come out of the binary that will execute them, so the checksum covers the
+        // reviewed source and the kit cannot disagree with the tool inside it.
+        kit.Should().Contain("emit-deploy-tree");
+        var bootstrap = Repo.Read("scripts/bootstrap.sh");
         bootstrap.Should().Contain("host/operations");
         bootstrap.Should().NotContain("apt-get");
         bootstrap.Should().NotContain("dotnet-install");

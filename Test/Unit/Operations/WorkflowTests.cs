@@ -520,10 +520,41 @@ public sealed partial class WorkflowTests
     [Fact]
     public void The_task_definition_is_rendered_from_the_approved_template()
     {
+        // The template is compiled into the tool, so the workflow must not point render-task at a
+        // file: an override is how an unreviewed definition would reach a production release.
         var scripts = AllScripts("prod.yml");
         scripts.Should().Contain("render-task");
-        scripts.Should().Contain("deploy/ecs/task.template.json");
-        scripts.Should().Contain("task-audit");
+        scripts.Should().NotContain("--template",
+            "the approved template is the one built into the tool, not a path a step can change");
+        // The audit itself runs inside ecs-release.sh, not in a workflow step. What the workflow must
+        // guarantee is that the file it renders is the file the release script is handed.
+        scripts.Should().Contain("--output rendered-task.json");
+        scripts.Should().Contain("TASK_FILE=rendered-task.json");
+    }
+
+    [Fact]
+    public void Production_supplies_every_token_the_embedded_task_template_declares()
+    {
+        // render-task refuses to emit a document with an unresolved REPLACE_ token, so a token the
+        // template declares and no step supplies would make production deployment impossible rather
+        // than merely incomplete. Two tokens are reserved: the renderer fills them from --image, which
+        // is an immutable digest reference, so a rollback reproduces the exact approved artifact.
+        var reserved = new[] { "REPLACE_ECR_REPOSITORY", "REPLACE_APPROVED_DIGEST" };
+        var scripts = AllScripts("prod.yml");
+        var tokens = PublishCommands.FindTokens(DeployDefinitions.TaskTemplate);
+
+        tokens.Should().NotBeEmpty("the embedded template must declare its placeholders");
+        foreach (var token in tokens.Where(token => !reserved.Contains(token)))
+        {
+            scripts.Should().Contain($"--set \"{token}=", $"prod.yml must supply {token}");
+        }
+
+        foreach (var token in reserved)
+        {
+            scripts.Should().NotContain($"--set \"{token}=", $"{token} arrives only through --image");
+        }
+
+        scripts.Should().Contain("--image", "the digest reference is what fills the reserved tokens");
     }
 
     [Fact]
@@ -580,8 +611,9 @@ public sealed partial class WorkflowTests
     [Fact]
     public void The_production_platform_matches_the_task_template()
     {
-        var template = Repo.Read("deploy/ecs/task.template.json");
-        template.Should().Contain("\"ARM64\"");
+        // Read from the compiled definition, not from a repository file: this is the document that
+        // will actually be registered with ECS.
+        DeployDefinitions.TaskTemplate.Should().Contain("\"ARM64\"");
         AllScripts("prod.yml").Should().Contain("linux/arm64");
     }
 

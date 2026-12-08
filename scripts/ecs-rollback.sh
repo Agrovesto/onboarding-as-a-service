@@ -4,14 +4,14 @@ set -euo pipefail
 # registered task-definition revision and prove it is serving again.
 #
 # This is the operator-initiated half of the rollback story. The automatic half lives in
-# deploy/scripts/ecs-release.sh, whose ERR/INT/TERM trap re-applies the revision that was deployed
+# scripts/ecs-release.sh, whose ERR/INT/TERM trap re-applies the revision that was deployed
 # before the release started. This script covers the case where the release *succeeded* and was
 # verified, and a defect is found afterwards: there is no trap to fire, so an operator runs this.
 #
 # Usage:
-#   ECS_CLUSTER=... ECS_SERVICE=... EDGE_VERIFY_COMMAND=deploy/scripts/ecs-verify.sh \
+#   ECS_CLUSTER=... ECS_SERVICE=... EDGE_VERIFY_COMMAND=scripts/ecs-verify.sh \
 #   PUBLIC_READY_URL=https://.../health/ready \
-#     bash deploy/scripts/ecs-rollback.sh --execute [--target family:revision|<arn>]
+#     bash scripts/ecs-rollback.sh --execute [--target family:revision|<arn>]
 #
 # Without --target the previous revision of the family currently deployed is used. The build
 # identity of the target is derived, never assumed: its container image digest is looked up in ECR
@@ -20,7 +20,7 @@ set -euo pipefail
 #
 # Nothing here prints secret values. Only identifiers, digests and a small JSON verdict are emitted.
 
-operations=${OPERATIONS_COMMAND:-$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)/scripts/operations.sh}
+operations=${OPERATIONS_COMMAND:-$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/operations.sh}
 [[ ${1:-} == --execute ]] || { echo 'Explicit --execute required' >&2; exit 2; }
 : "${ECS_CLUSTER:?ECS cluster name required}"
 : "${ECS_SERVICE:?ECS service name required}"

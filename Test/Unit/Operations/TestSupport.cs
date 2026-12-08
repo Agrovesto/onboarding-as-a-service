@@ -16,7 +16,7 @@ public sealed class OperationsCollection : ICollectionFixture<OperationsToolFixt
 /// <summary>
 /// Points the shell scripts at the tool binary this test project was just built against.
 ///
-/// Several tests run deploy/scripts/*.sh, and those call scripts/operations.sh, which builds the
+/// Several tests run the shell entry points in scripts/, and those call scripts/operations.sh, which builds the
 /// tool and then runs it. Test.csproj references the tool, so that binary is already beside the test
 /// assembly; reusing it keeps a nested `dotnet build` out of every spawned script, which is both
 /// slow and a chance for MSBuild to contend with the test host. If the binary is not there, the

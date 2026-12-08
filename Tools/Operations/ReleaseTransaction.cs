@@ -244,6 +244,7 @@ internal sealed class DockerReleaseHost : IReleaseHost
     private readonly Dictionary<string, string> _environment;
     private readonly HttpClient _probeClient;
     private readonly long _admissionDeadline;
+    private readonly string _composes;
 
     public DockerReleaseHost(ReleaseOptions options, long nowMilliseconds)
     {
@@ -269,7 +270,11 @@ internal sealed class DockerReleaseHost : IReleaseHost
             Timeout = TimeSpan.FromSeconds(6),
         };
         _admissionDeadline = nowMilliseconds + (options.DeadlineSeconds * 1000L);
+        _composes = Path.GetFullPath(options.ComposeDirectory);
     }
+
+    /// <summary>Absolute directory holding slot.yml and edge.yml, resolved once.</summary>
+    private string Composes => _composes;
 
     public string StateDirectory => _options.StateDirectory;
 
@@ -337,7 +342,7 @@ internal sealed class DockerReleaseHost : IReleaseHost
                 var throughEdge = Run(new[]
                 {
                     "docker", "compose", "-p", $"onboarding-{_options.Environment}-edge",
-                    "-f", Path.Combine(_options.RepositoryRoot, "deploy/compose/edge.yml"),
+                    "-f", Path.Combine(Composes, "edge.yml"),
                     "exec", "-T", "edge", "wget", "-q", "-O", "-",
                     $"http://onboarding-{_options.Environment}-{release.Slot}:8080/health/ready",
                 }, "edge exec", _environment);
@@ -476,7 +481,7 @@ internal sealed class DockerReleaseHost : IReleaseHost
         IDictionary<string, string> environment, string label)
     {
         var arguments = new List<string> { "compose", "-p", project, "-f",
-            Path.Combine(_options.RepositoryRoot, "deploy/compose/" + file) };
+            Path.Combine(Composes, file) };
         arguments.AddRange(command);
         Run(arguments.ToArray(), label, environment);
     }
@@ -562,7 +567,13 @@ internal sealed class ReleaseOptions
 
     public string Platform { get; init; } = "linux/amd64";
 
-    public string RepositoryRoot { get; init; } = ".";
+    /// <summary>
+    /// Where the Compose files the host runs live, relative to the working directory (which the
+    /// remote script sets to the kit root) or absolute. The kit carries the definitions the tool
+    /// itself emitted, so this is the one layout the tool and the kit agree on without a shared
+    /// repository tree.
+    /// </summary>
+    public string ComposeDirectory { get; init; } = "definitions/compose";
 
     public string? Image { get; init; }
 
@@ -618,7 +629,7 @@ internal static class ReleaseTransaction
             StateDirectory = arguments.Optional("state", "/var/lib/onboarding/staging"),
             Host = Guard.Matching(Patterns.Hostname, arguments.Required("host"), "host"),
             Platform = Guard.Platform(arguments.Required("platform"), "platform"),
-            RepositoryRoot = Path.GetFullPath(arguments.Optional("root", ".")),
+            ComposeDirectory = arguments.Optional("compose-directory", "definitions/compose"),
             Image = arguments.Maybe("image"),
             Commit = arguments.Maybe("commit"),
             BluePort = Guard.Port(arguments.Optional("blue-port", "5011"), "blue port"),

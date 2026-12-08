@@ -1,8 +1,9 @@
 namespace NomaOS.Operations;
 
 /// <summary>
-/// The operational toolchain: every script that used to be Python under scripts/ and deploy/scripts/,
-/// behind one command line.
+/// The operational toolchain: every script that used to be Python under scripts/, behind one command
+/// line. The deployment definitions it reads are embedded in DeployDefinitions rather than kept in a
+/// repository tree, so they cannot drift from the code that consumes them.
 ///
 /// Conventions shared by all subcommands:
 ///   • A rejection before any change is made exits 2 and prints {"result":"refused","reason":...}.
@@ -24,7 +25,7 @@ internal static class Program
         ("coverage-gate", "reject an empty, mis-scoped or sub-95% coverage report"),
         ("coverage-summary", "print the coverage rates as markdown table rows"),
         ("dependency-gate", "fail on any vulnerable NuGet package, including transitive"),
-        ("render-task", "render deploy/ecs/task.template.json with an immutable digest"),
+        ("render-task", "render the embedded ECS task template with an immutable digest"),
         ("task-audit", "prove a task definition is complete and digest-pinned"),
         ("task-summary", "print the sanitized shape of a rendered task definition"),
         ("verify-image", "prove a built image carries the revision it was built from"),
@@ -39,6 +40,7 @@ internal static class Program
         ("logs-assert", "assert every line of container output is one JSON object"),
         ("json-array", "print one line per element of a JSON array"),
         ("release-record", "write the sanitized record of a staging or production release"),
+        ("emit-deploy-tree", "write the embedded compose, nginx and task definitions to disk"),
     };
 
     /// <summary>
@@ -133,6 +135,7 @@ internal static class Program
         "logs-assert" => DeployCommands.LogsAssert(arguments),
         "json-array" => DeployCommands.JsonArray(arguments),
         "release-record" => DeployCommands.ReleaseRecord(arguments),
+        "emit-deploy-tree" => DeployDefinitions.EmitTree(arguments),
         _ => Unknown(name),
     };
 

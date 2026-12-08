@@ -35,7 +35,11 @@ internal static class PublishCommands
     // ── render-task ──────────────────────────────────────────────────────────────────────
 
     /// <summary>
-    /// Renders deploy/ecs/task.template.json into a registerable task definition.
+    /// Renders the embedded ECS task template into a registerable task definition.
+    ///
+    /// <c>--template</c> still overrides it from a file, for reproducing a historical revision or
+    /// trialling a change, but the default is compiled in so a release cannot pick up an unreviewed
+    /// edit to a tree file.
     ///
     /// Every REPLACE_* token must be supplied explicitly and no unknown token may be supplied: the
     /// output is registered with ECS verbatim, so a silently unresolved placeholder or an ignored
@@ -46,9 +50,10 @@ internal static class PublishCommands
     public static int RenderTask(Arguments arguments)
     {
         arguments.Reject("template", "image", "set", "output", "print-tokens");
-        var templatePath = Guard.FileExists(
-            arguments.Optional("template", "deploy/ecs/task.template.json"), "the task template");
-        var text = File.ReadAllText(templatePath);
+        var overrideTemplate = arguments.Maybe("template");
+        var text = overrideTemplate is null
+            ? DeployDefinitions.TaskTemplate
+            : File.ReadAllText(Guard.FileExists(overrideTemplate, "the task template"));
 
         if (arguments.Flag("print-tokens"))
         {
@@ -227,7 +232,7 @@ internal static class PublishCommands
 
     /// <summary>
     /// Proves a rendered task definition is complete and digest-pinned before it is registered.
-    /// Replaces the inline audit that used to sit in deploy/scripts/ecs-release.sh.
+    /// Replaces the inline audit that used to sit in scripts/ecs-release.sh.
     /// </summary>
     public static int TaskAudit(Arguments arguments)
     {
