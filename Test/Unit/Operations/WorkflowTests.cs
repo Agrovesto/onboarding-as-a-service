@@ -156,7 +156,8 @@ public sealed partial class WorkflowTests
             _ => Sequence(this[key], $"{_context}.{key}").Select(Scalar).ToList(),
         };
 
-        internal Map Map(string key) => From(this[key], $"{_context}.{key}");
+        // Not Map(key): a member cannot share the name of its enclosing type (CS0542).
+        internal Map Section(string key) => From(this[key], $"{_context}.{key}");
 
         /// <summary>Serializes the parsed structure, dropping comments, for a mechanism scan.</summary>
         internal string Structure()
@@ -229,7 +230,7 @@ public sealed partial class WorkflowTests
                 continue;
             }
 
-            var permissions = declared.Map("permissions");
+            var permissions = declared.Section("permissions");
             permissions.Keys.Should().BeEquivalentTo(["contents", "id-token"], $"{name}: {job}");
             permissions.Text("contents").Should().Be("read");
             permissions.Text("id-token").Should().Be("write");
@@ -279,7 +280,7 @@ public sealed partial class WorkflowTests
                 continue;
             }
 
-            var permissions = Job(name, job).Map("permissions");
+            var permissions = Job(name, job).Section("permissions");
             permissions.Text("id-token").Should().Be("write", $"{name}: {job} needs OIDC");
             permissions.Text("contents").Should().Be("read");
             source.Should().Contain("role-to-assume", $"{name}: {job} must assume a role");
@@ -304,13 +305,13 @@ public sealed partial class WorkflowTests
     public void Concurrency_never_cancels_a_run_that_can_deploy(string name) =>
         // Cancelling is allowed only while a pull request is being superseded. Anything that can
         // publish or deploy is serialized and runs to completion.
-        Load(name).Map("concurrency").Text("cancel-in-progress")
+        Load(name).Section("concurrency").Text("cancel-in-progress")
             .Should().Be("${{ github.event_name == 'pull_request' }}");
 
     [Fact]
     public void A_staging_release_is_never_cancelled_in_flight()
     {
-        var concurrency = Load("staging.yml").Map("concurrency");
+        var concurrency = Load("staging.yml").Section("concurrency");
         concurrency["cancel-in-progress"].Should().Be(false);
         concurrency.Text("group").Should().Be("onboarding-staging-release");
     }
@@ -323,8 +324,8 @@ public sealed partial class WorkflowTests
     [InlineData("prod.yml", "devops")]
     public void Each_pipeline_fires_on_its_own_branch_of_the_promotion_chain(string name, string branch)
     {
-        var triggers = Load(name).Map("on");
-        triggers.Map("push").Strings("branches").Should().Equal(branch);
+        var triggers = Load(name).Section("on");
+        triggers.Section("push").Strings("branches").Should().Equal(branch);
         // Every pipeline also accepts a dispatch, so an operator can run any stage by hand.
         triggers.Contains("workflow_dispatch").Should().BeTrue($"{name} must be dispatchable");
     }
@@ -334,7 +335,7 @@ public sealed partial class WorkflowTests
     {
         // A branch firing two pipelines would build the same commit twice and race two deployments.
         var branches = Expected
-            .Select(name => Load(name).Map("on").Map("push").Strings("branches"))
+            .Select(name => Load(name).Section("on").Section("push").Strings("branches"))
             .SelectMany(branch => branch)
             .ToList();
         branches.Should().OnlyHaveUniqueItems();
@@ -346,8 +347,8 @@ public sealed partial class WorkflowTests
     [InlineData("prod.yml")]
     public void A_pull_request_against_the_pipeline_branch_runs_the_gates(string name)
     {
-        var push = Load(name).Map("on").Map("push").Strings("branches");
-        Load(name).Map("on").Map("pull_request").Strings("branches").Should().BeEquivalentTo(push);
+        var push = Load(name).Section("on").Section("push").Strings("branches");
+        Load(name).Section("on").Section("pull_request").Strings("branches").Should().BeEquivalentTo(push);
     }
 
     [Fact]
@@ -473,7 +474,7 @@ public sealed partial class WorkflowTests
     public void Rollback_recover_and_status_are_available_to_an_operator()
     {
         var inputs = Map.From(
-            Load("staging.yml").Map("on").Map("workflow_dispatch")["inputs"], "staging inputs");
+            Load("staging.yml").Section("on").Section("workflow_dispatch")["inputs"], "staging inputs");
         inputs.Keys.Should().Contain(["action", "image", "instance_id"]);
         Map.From(inputs["action"], "action").Strings("options")
             .Should().BeEquivalentTo(["deploy", "rollback", "recover", "status"]);
@@ -512,7 +513,7 @@ public sealed partial class WorkflowTests
     [Fact]
     public void A_push_to_the_operational_branch_deploys_to_ecs()
     {
-        Load("prod.yml").Map("on").Map("push").Strings("branches").Should().Equal("devops");
+        Load("prod.yml").Section("on").Section("push").Strings("branches").Should().Equal("devops");
         AllScripts("prod.yml").Should().Contain("ecs-release.sh");
         Job("prod.yml", "deploy-ecs").Text("if").Should().Contain("github.event_name == 'push'");
     }
@@ -630,7 +631,7 @@ public sealed partial class WorkflowTests
     public void Every_dispatch_input_that_is_read_is_declared(string name)
     {
         var source = Text(name);
-        var declared = Load(name).Map("on").Map("workflow_dispatch").Mapping("inputs").Keys.ToHashSet();
+        var declared = Load(name).Section("on").Section("workflow_dispatch").Mapping("inputs").Keys.ToHashSet();
         var used = InputPattern().Matches(source)
             .Select(match => match.Groups[1].Value).ToHashSet();
         used.Except(declared).Should().BeEmpty("an input is read but never declared");

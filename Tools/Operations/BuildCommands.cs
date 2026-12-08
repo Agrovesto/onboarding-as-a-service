@@ -550,6 +550,10 @@ internal static class BuildCommands
                 continue;
             }
 
+            // A pin in one project does not reach another project's own dependency graph, so the
+            // refusal has to say which graph it is talking about or the fix lands in the wrong file.
+            var path = (entry as JsonObject)?["path"]?.GetValue<string>() ?? "unknown project";
+
             foreach (var framework in frameworks)
             {
                 foreach (var key in new[] { "topLevelPackages", "transitivePackages" })
@@ -563,7 +567,7 @@ internal static class BuildCommands
                     {
                         if (package?["vulnerabilities"] is JsonArray vulnerabilities && vulnerabilities.Count > 0)
                         {
-                            vulnerable.Add(DescribeVulnerability(package, vulnerabilities));
+                            vulnerable.Add(path + ": " + DescribeVulnerability(package, vulnerabilities));
                         }
                     }
                 }
@@ -574,9 +578,9 @@ internal static class BuildCommands
         {
             // Every flagged package is named, not just the first: a refusal that does not say what it
             // found cannot be acted on, and an operator should not have to run the audit again to see
-            // the second problem. Package identities, resolved versions and severities are public
-            // NuGet and advisory data. What stays unreported is the rest of the audit, which carries
-            // project paths and the whole resolved inventory.
+            // the second problem. Package identities, resolved versions, severities and the project
+            // that resolved them are all public NuGet and advisory data. What stays unreported is the
+            // rest of the audit, which lists the whole resolved inventory.
             throw new RefusalException("Vulnerable dependency detected: " + string.Join(", ",
                 vulnerable.Distinct().OrderBy(name => name, StringComparer.Ordinal)));
         }

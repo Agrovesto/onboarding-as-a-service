@@ -44,9 +44,10 @@
     <PackageReference Include="OpenTelemetry.Instrumentation.Runtime" Version="1.11.1" />
     <PackageReference Include="OpenTelemetry.Instrumentation.Process" Version="1.11.0-beta.2" />
     <!-- ImageSharp 4.x fails the build unless a Six Labors commercial license key is supplied, which
-         this repository does not hold. Nothing in the source calls ImageSharp, and the other project
-         files in this repository already pin the 3.1 line. -->
-    <PackageReference Include="SixLabors.ImageSharp" Version="3.1.11" />
+         this repository does not hold, so the reference stays on the 3.x line. 3.2.1 rather than the
+         3.1.11 the other project files pin: 3.1.11 carries six advisories, four of them high severity,
+         every one of which is fixed in 3.2.0. Nothing in the source calls ImageSharp. -->
+    <PackageReference Include="SixLabors.ImageSharp" Version="3.2.1" />
     <PackageReference Include="Swashbuckle.AspNetCore.SwaggerGen" Version="10.2.3" />
     <PackageReference Include="Swashbuckle.AspNetCore.SwaggerUI" Version="10.2.3" />
     <PackageReference Include="VaultSharp" Version="1.17.5.1" />

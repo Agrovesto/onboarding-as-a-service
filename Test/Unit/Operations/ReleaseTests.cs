@@ -41,7 +41,8 @@ public sealed class ReleaseTests : IDisposable
 
     private string State => _directory.Path;
 
-    private static ReleaseOptions Options(string state, bool execute = true) => new()
+    // OptionsFor, not Options: the property below cannot share a name with a method (CS0102).
+    private static ReleaseOptions OptionsFor(string state, bool execute = true) => new()
     {
         Command = "deploy",
         Environment = "staging",
@@ -50,7 +51,7 @@ public sealed class ReleaseTests : IDisposable
         Execute = execute,
     };
 
-    private ReleaseOptions Options => Options(State);
+    private ReleaseOptions Options => OptionsFor(State);
 
     /// <summary>A host that can be told to fail at one stage, and records the order it was called in.</summary>
     private sealed class FakeHost(string state, string? failure = null) : IReleaseHost
@@ -329,7 +330,7 @@ public sealed class ReleaseTests : IDisposable
     {
         var host = new FakeHost(State);
         Assert.ThrowsAny<ReleaseException>(() =>
-                ReleaseTransaction.Execute("deploy", Options(State, execute: false), host))
+                ReleaseTransaction.Execute("deploy", OptionsFor(State, execute: false), host))
             .Reason.Should().Contain("--execute");
         host.Calls.Should().BeEmpty();
     }

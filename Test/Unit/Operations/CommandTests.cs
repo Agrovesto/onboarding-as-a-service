@@ -523,9 +523,9 @@ public sealed class CommandTests
             """)));
 
         refusal.Message.Should().Contain("Vulnerable dependency detected");
-        refusal.Message.Should().Contain("OpenTelemetry.Api 1.11.2 (Moderate)");
+        refusal.Message.Should().Contain("API/API.csproj: OpenTelemetry.Api 1.11.2 (Moderate)");
         refusal.Message.Should().Contain("System.Security.Cryptography.Pkcs 9.0.11 (High/Moderate)");
-        refusal.Message.Should().Contain("NoVersionOrSeverity unknown");
+        refusal.Message.Should().Contain("API/API.csproj: NoVersionOrSeverity unknown");
         refusal.Message.Should().NotContain("Serilog");
     }
 
