@@ -535,6 +535,13 @@ provenance, workers, health, secrets and recovery acceptance are complete.
   Staging single-host blue/green has a shared host/edge failure domain, not high availability.
 - Backup failures/overdue restore drills require a real scheduled owner, alert receiver and
   external metric emitter. None is proven by the alert template.
+- PDF rendering (payment receipts and commitment forms) needs SkiaSharp's native library, and no
+  package in the graph supplies it for Linux: a plain build output has no `libSkiaSharp.so`. The
+  QuestPDF license declaration therefore moved out of API startup and into the two generators, so a
+  missing native library now fails the request that renders a PDF rather than stopping the host from
+  serving everything else. Before those endpoints are enabled in a container, add a
+  `SkiaSharp.NativeAssets.Linux` (or `.NoDependencies`) package matched to the SkiaSharp version
+  QuestPDF 2023.12.0 resolves, and prove one render end-to-end on the target image.
 
 ## Repeatable validation and troubleshooting
 

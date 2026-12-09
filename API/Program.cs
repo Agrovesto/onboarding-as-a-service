@@ -20,7 +20,6 @@ using NomaOS.Onboarding.Infrastructure.DB;
 using NomaOS.Onboarding.Infrastructure.Entities.Common;
 using NomaOS.Onboarding.Infrastructure.ExternalServices.BGService;
 using NomaOS.Onboarding.Infrastructure.Utilities;
-using QuestPDF.Infrastructure;
 using Serilog;
 using System.Security.Claims;
 using System.Text;
@@ -195,9 +194,6 @@ try
             }
         };
     });
-
-
-    QuestPDF.Settings.License = LicenseType.Community;
 
 
     builder.Services.AddRateLimiter(options =>
