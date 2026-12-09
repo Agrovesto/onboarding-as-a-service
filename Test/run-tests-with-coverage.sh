@@ -120,6 +120,7 @@ coverage_shortfall() {
   [[ -s $report ]] || return 0
   [[ -n ${GITHUB_ACTIONS:-} ]] || return 0
   python3 - "$report" <<'PY' || true
+import re
 import sys
 import xml.etree.ElementTree as ET
 
@@ -149,29 +150,31 @@ def numbers(values):
     return ','.join(out)
 
 
-def rate(element, kind):
+def counts(element, kind):
+    """The report's own covered/valid pair for lines or branches."""
     try:
-        covered = int(element.get(f'{kind}-covered') or 0)
-        valid = int(element.get(f'{kind}-valid') or 0)
+        return int(element.get(f'{kind}-covered') or 0), int(element.get(f'{kind}-valid') or 0)
     except ValueError:
-        return None, 0, 0
-    return (covered / valid if valid else None), covered, valid
+        return 0, 0
 
 
-def condition(element):
-    """The share of a branching line's conditions a run took, or None when it is not a branch."""
-    raw = (element.get('condition-coverage') or '').strip()
-    if (element.get('branch') or '') != 'true' or not raw.endswith(')'):
-        return None
+def share(element, kind):
+    """line-rate or branch-rate as coverlet computed it, which is the number the gate compares."""
+    raw = element.get(f'{kind}-rate')
     try:
-        return float(raw.split('%', 1)[0]) / 100.0
+        return float(raw) if raw is not None else 1.0
     except ValueError:
+        return 1.0
+
+
+def conditions(line):
+    """(taken, total) for a branching line, or None when the line carries no branch."""
+    if (line.get('branch') or '') != 'true':
         return None
+    match = re.search(r'\((\d+)\s*/\s*(\d+)\)', line.get('condition-coverage') or '')
+    return (int(match.group(1)), int(match.group(2))) if match else None
 
 
-lines = []
-total_line, line_covered, line_valid = rate(root, 'lines')
-total_branch, branch_covered, branch_valid = rate(root, 'branches')
 rows = []
 for klass in root.iter('class'):
     name = (klass.get('name') or '').split('/')[-1] or '(unnamed)'
@@ -179,34 +182,43 @@ for klass in root.iter('class'):
     reached = klass.findall('lines/line')
     missed = sorted({int(l.get('number')) for l in reached
                      if (l.get('hits') or '0') == '0' and (l.get('number') or '').isdigit()})
-    # A branch line is partial whenever the run took fewer than all of its conditions, whatever the
-    # number of arms: 50% of two is as untested as 66% of three.
-    partial = sorted({int(l.get('number')) for l in reached
-                      if (l.get('hits') or '0') != '0' and (condition(l) or 1.0) < 1.0
-                      and (l.get('number') or '').isdigit()})
-    if not missed and not partial:
+    taken = total = 0
+    partial = []
+    for line in reached:
+        found = conditions(line)
+        if found is None:
+            continue
+        taken += found[0]
+        total += found[1]
+        if found[0] < found[1] and (line.get('number') or '').isdigit():
+            partial.append((int(line.get('number')), found[0], found[1]))
+    line_rate, branch_rate = share(klass, 'line'), share(klass, 'branch')
+    # A class is short whenever the report says so, even when no single line explains it: coverlet
+    # counts branch points a line-level read can miss, and a gate that only trusts its own parse goes
+    # quiet exactly when it is needed. Both numbers are printed so a disagreement is visible.
+    if not missed and line_rate >= 1.0 and branch_rate >= 1.0 and taken == total:
         continue
-    # Coverlet rates each class with line-rate/branch-rate; the covered/valid counts are the report's.
-    def share(kind):
-        try:
-            return float(klass.get(kind) or 'nan')
-        except ValueError:
-            return float('nan')
-    rows.append((len(missed), len(partial), name, source,
-                 share('line-rate'), share('branch-rate'), len(reached), missed, partial))
+    partial.sort()
+    rows.append((total - taken, len(missed), name, source, line_rate, branch_rate,
+                 taken, total, missed, partial))
 
 rows.sort(key=lambda r: (-r[0], -r[1], r[2]))
-header = (f'{len(rows)} class(es) below the gate; '
-          f'total line {round((total_line or 0) * 100, 1)}% ({line_covered}/{line_valid}), '
-          f'branch {round((total_branch or 0) * 100, 1)}% ({branch_covered}/{branch_valid})')
-lines.append(header)
-for _, _, name, source, line_share, branch_share, reached, missed, partial in rows[:MAX_CLASSES]:
-    body = (f'{name} {source} line-rate {round(line_share * 100, 1)}%'
-            f' branch-rate {round(branch_share * 100, 1)}% of {reached} reached line(s)')
+line_covered, line_valid = counts(root, 'lines')
+branch_covered, branch_valid = counts(root, 'branches')
+percent = lambda covered, valid: round(100.0 * covered / valid, 1) if valid else 0
+lines = [f'{len(rows)} class(es) short of the gate; '
+         f'total line {percent(line_covered, line_valid)}% ({line_covered}/{line_valid}), '
+         f'branch {percent(branch_covered, branch_valid)}% ({branch_covered}/{branch_valid})']
+for short, _, name, source, line_rate, branch_rate, taken, total, missed, partial in rows[:MAX_CLASSES]:
+    body = (f'{name} {source} line-rate {round(line_rate * 100, 1)}%'
+            f' branch-rate {round(branch_rate * 100, 1)}%'
+            f' conditions {taken}/{total} short {short}')
     if missed:
         body += f' unreached: {numbers(missed)}'
     if partial:
-        body += f' partial-branch: {numbers(partial)}'
+        body += ' partial-branch: ' + ','.join(f'{n}:{a}/{b}' for n, a, b in partial[:12])
+        if len(partial) > 12:
+            body += f' +{len(partial) - 12} more'
     lines.append(body)
 if len(rows) > MAX_CLASSES:
     lines.append(f'+{len(rows) - MAX_CLASSES} more class(es)')
