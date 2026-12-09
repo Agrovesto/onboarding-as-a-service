@@ -438,15 +438,22 @@ internal static class BuildCommands
             .ToHashSet(StringComparer.Ordinal);
         if (names.Count == 0)
         {
-            throw new RefusalException("Coverage omits an operational module; check active assembly/filter names");
+            throw new RefusalException(
+                "Coverage omits an operational module: the report names no classes at all; " +
+                "check active assembly/filter names");
         }
 
-        foreach (var suffix in RequiredCoverageClasses)
+        // Saying which modules are absent is the whole value of this check. Eleven are required, so a
+        // bare refusal sends the reader off to compare the filter against the assembly by hand, and in
+        // a pipeline the only thing anyone sees is this message.
+        var missing = RequiredCoverageClasses
+            .Where(suffix => !names.Any(name => name.EndsWith(suffix, StringComparison.Ordinal)))
+            .ToArray();
+        if (missing.Length > 0)
         {
-            if (!names.Any(name => name.EndsWith(suffix, StringComparison.Ordinal)))
-            {
-                throw new RefusalException("Coverage omits an operational module; check active assembly/filter names");
-            }
+            throw new RefusalException(
+                $"Coverage omits an operational module: {string.Join(", ", missing)}; " +
+                $"the report names {names.Count} class(es); check active assembly/filter names");
         }
 
         return (Rate(root, "lines", "line"), Rate(root, "branches", "branch"));

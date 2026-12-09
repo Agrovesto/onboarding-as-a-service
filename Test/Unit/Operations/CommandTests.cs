@@ -455,6 +455,28 @@ public sealed class CommandTests
     }
 
     [Fact]
+    public void Coverage_names_the_operational_modules_it_cannot_find()
+    {
+        using var directory = new TemporaryDirectory();
+        var path = directory.Write("c.xml", Fixtures.Cobertura(100, 100, 10, 10,
+            new[]
+            {
+                "NomaOS.Onboarding.API.HealthChecks.RedisHealthCheck",
+                "NomaOS.Onboarding.API.Extensions.OpenTelemetryExtensions",
+            }));
+
+        var refusal = Assert.ThrowsAny<RefusalException>(() => BuildCommands.Verify(path));
+
+        // Eleven modules are required, so the refusal has to say which of them are absent, and how
+        // much of the assembly the report did cover, or the filter cannot be reconciled with it.
+        refusal.Message.Should().Contain("VaultSettings");
+        refusal.Message.Should().Contain("SafeJsonFormatter");
+        refusal.Message.Should().Contain("RequestLoggingExtensions");
+        refusal.Message.Should().Contain("2 class(es)");
+        refusal.Message.Should().NotContain("RedisHealthCheck", "that module is in the report");
+    }
+
+    [Fact]
     public void Coverage_refuses_a_report_with_no_classes_at_all()
     {
         using var directory = new TemporaryDirectory();

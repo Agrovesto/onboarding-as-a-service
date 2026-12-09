@@ -239,6 +239,18 @@ for index, chunk in enumerate(chunks[:MAX_ANNOTATIONS], 1):
     print(f'::error title={title}::{chunk.replace("%", "%25").replace("|", "%0A")}')
 if len(chunks) > MAX_ANNOTATIONS:
     print('::error title=coverage shortfall::report truncated')
+
+# What the report does contain is the other half of reconciling a filter against an assembly: a
+# required module can be absent because it was excluded, renamed, or folded into a generated type.
+inventory = sorted({(klass.get('name') or '?') for klass in root.iter('class')})
+listed = ','.join(inventory)
+if len(listed) > CHUNK:
+    kept = 0
+    while kept < len(inventory) and len(','.join(inventory[:kept + 1])) <= CHUNK:
+        kept += 1
+    listed = ','.join(inventory[:kept]) + f',+{len(inventory) - kept} more'
+print(f'::warning title=coverage report scope::{len(inventory)} class(es): '
+      f'{listed.replace("%", "%25")}')
 PY
 }
 
