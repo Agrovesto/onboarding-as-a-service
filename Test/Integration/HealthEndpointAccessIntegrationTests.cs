@@ -5,7 +5,6 @@ using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.AspNetCore.Routing;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Diagnostics.HealthChecks;
-using Microsoft.Extensions.Hosting;
 using NomaOS.Onboarding.API.Extensions;
 
 namespace NomaOS.Test.Integration;
@@ -23,6 +22,13 @@ public sealed class HealthEndpointAccessIntegrationTests
     {
         "/health/live", "/health/ready", "/health/uptime", "/health", "/health/status",
     };
+
+    // Microsoft.Extensions.Hosting.Environments.Development and its siblings are static readonly,
+    // not const, so they cannot be an attribute argument. These carry the same values and can be
+    // named in a theory.
+    private const string Development = "Development";
+    private const string Staging = "Staging";
+    private const string Production = "Production";
 
     /// <summary>Maps the production endpoints into a host for one environment, without starting it.</summary>
     private static WebApplication Map(string environment)
@@ -45,8 +51,8 @@ public sealed class HealthEndpointAccessIntegrationTests
             .Single(endpoint => endpoint.RoutePattern.RawText == pattern);
 
     [Theory]
-    [InlineData(Environments.Production)]
-    [InlineData(Environments.Staging)]
+    [InlineData(Production)]
+    [InlineData(Staging)]
     public void Status_IsPolicyProtectedAndRateLimited_OutsideDevelopment(string environment)
     {
         using var app = Map(environment);
@@ -61,7 +67,7 @@ public sealed class HealthEndpointAccessIntegrationTests
     [Fact]
     public void Status_IsAnonymous_InDevelopment()
     {
-        using var app = Map(Environments.Development);
+        using var app = Map(Development);
 
         var status = Endpoint(app, "/status");
         status.Metadata.GetMetadata<IAllowAnonymous>().Should().NotBeNull();
@@ -69,9 +75,9 @@ public sealed class HealthEndpointAccessIntegrationTests
     }
 
     [Theory]
-    [InlineData(Environments.Development)]
-    [InlineData(Environments.Staging)]
-    [InlineData(Environments.Production)]
+    [InlineData(Development)]
+    [InlineData(Staging)]
+    [InlineData(Production)]
     public void Probes_StayAnonymous_InEveryEnvironment(string environment)
     {
         using var app = Map(environment);
@@ -86,7 +92,7 @@ public sealed class HealthEndpointAccessIntegrationTests
     [Fact]
     public void EveryDocumentedEndpoint_IsMapped()
     {
-        using var app = Map(Environments.Production);
+        using var app = Map(Production);
 
         var mapped = app.DataSources.SelectMany(source => source.Endpoints).OfType<RouteEndpoint>()
             .Select(endpoint => endpoint.RoutePattern.RawText)
