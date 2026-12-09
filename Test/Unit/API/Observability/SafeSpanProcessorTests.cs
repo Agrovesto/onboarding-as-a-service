@@ -13,23 +13,37 @@ namespace NomaOS.Test.Unit.API.Observability;
 public sealed class SafeSpanProcessorTests
 {
     private static readonly SafeSpanProcessor Processor = new();
+    private static readonly ActivitySource Source = new("NomaOS.Test.SafeSpanProcessor");
 
-    /// <summary>A started span, configured before start because kind and id format cannot change after.</summary>
-    private static Activity Span(Action<Activity> configure)
+    static SafeSpanProcessorTests() => StartListening();
+
+    /// <summary>
+    /// <see cref="Activity.Kind"/> has no setter: the kind is fixed when the span is created, so a
+    /// client span can only come from a source that something listens to and samples. The listener is
+    /// scoped to this source, which keeps it away from the application's own telemetry under test.
+    /// </summary>
+    /// <remarks>ActivitySource holds the listener for the life of the process, which is what a static
+    /// test fixture wants: nothing here needs to unregister it again.</remarks>
+    private static void StartListening()
     {
-        var activity = new Activity("test.span");
-        activity.SetIdFormat(ActivityIdFormat.W3C);
-        configure(activity);
-        activity.Start();
-        return activity;
+        ActivitySource.AddActivityListener(new ActivityListener
+        {
+            ShouldListenTo = source => ReferenceEquals(source, Source),
+            Sample = (ref ActivityCreationOptions<ActivityContext> _) => ActivitySamplingResult.AllData,
+            SampleUsingParentId = (ref ActivityCreationOptions<string> _) => ActivitySamplingResult.AllData,
+        });
+    }
+
+    private static Activity Span(ActivityKind kind, Action<Activity>? configure = null)
+    {
+        var activity = Source.StartActivity("test.span", kind);
+        activity.Should().NotBeNull("the listener above samples every span this source offers");
+        configure?.Invoke(activity!);
+        return activity!;
     }
 
     private static Activity SpanWith(string tag, object? value, ActivityKind kind = ActivityKind.Server) =>
-        Span(activity =>
-        {
-            activity.Kind = kind;
-            activity.SetTag(tag, value);
-        });
+        Span(kind, activity => activity.SetTag(tag, value));
 
     [Theory]
     [InlineData("url.full")]
@@ -84,9 +98,8 @@ public sealed class SafeSpanProcessorTests
     [Fact]
     public void OnEnd_RedactsOnlyTheSensitiveTags_OfAMixedSpan()
     {
-        using var activity = Span(span =>
+        using var activity = Span(ActivityKind.Client, span =>
         {
-            span.Kind = ActivityKind.Client;
             span.SetTag("url.full", "https://partner.example/api/v1?token=00000");
             span.SetTag("db.statement", "SELECT * FROM farmers WHERE phone = '0803'");
             span.SetTag("http.request.header.authorization", "Bearer 00000");
@@ -108,7 +121,7 @@ public sealed class SafeSpanProcessorTests
     [Fact]
     public void OnEnd_LeavesASpanWithoutTagsAlone()
     {
-        using var activity = Span(span => span.Kind = ActivityKind.Internal);
+        using var activity = Span(ActivityKind.Internal);
 
         Processor.OnEnd(activity);
 

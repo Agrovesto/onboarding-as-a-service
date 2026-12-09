@@ -46,8 +46,10 @@ public sealed class HealthEndpointAccessIntegrationTests
         return app;
     }
 
+    // WebApplication keeps DataSources internal and exposes it only through IEndpointRouteBuilder,
+    // so the cast is how a test reads back what it just mapped.
     private static RouteEndpoint Endpoint(WebApplication app, string pattern) =>
-        app.DataSources.SelectMany(source => source.Endpoints).OfType<RouteEndpoint>()
+        ((IEndpointRouteBuilder)app).DataSources.SelectMany(source => source.Endpoints).OfType<RouteEndpoint>()
             .Single(endpoint => endpoint.RoutePattern.RawText == pattern);
 
     [Theory]
@@ -59,7 +61,7 @@ public sealed class HealthEndpointAccessIntegrationTests
 
         var status = Endpoint(app, "/status");
         status.Metadata.GetMetadata<IAuthorizeData>()?.Policy.Should().Be("OperationsRead");
-        status.Metadata.GetMetadata<EnableRateLimitingAttribute>()?.Policy.Should().Be("operations");
+        status.Metadata.GetMetadata<EnableRateLimitingAttribute>()?.PolicyName.Should().Be("operations");
         status.Metadata.GetMetadata<IAllowAnonymous>().Should()
             .BeNull("the detailed report is not an anonymous endpoint outside development");
     }
@@ -94,7 +96,8 @@ public sealed class HealthEndpointAccessIntegrationTests
     {
         using var app = Map(Production);
 
-        var mapped = app.DataSources.SelectMany(source => source.Endpoints).OfType<RouteEndpoint>()
+        var mapped = ((IEndpointRouteBuilder)app).DataSources.SelectMany(source => source.Endpoints)
+            .OfType<RouteEndpoint>()
             .Select(endpoint => endpoint.RoutePattern.RawText)
             .Where(pattern => pattern is not null)
             .ToList();
