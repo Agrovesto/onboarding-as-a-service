@@ -44,8 +44,9 @@ Test/
 **/*.key
 **/nupkg
 
-# SDK pin file — would force a host SDK version inside the build container
-
+# global.json is deliberately NOT excluded: API/Dockerfile copies it, and the build image is pinned
+# to the same SDK it names (10.0.401, rollForward disable). Excluding it would let the container
+# resolve a different SDK than the pipelines do.
 
 # Logs & caches
 **/*.log
@@ -59,6 +60,4 @@ LICENSE
 **/appsettings*.json
 **/NomaOS.*.csproj
 **/*.lscache
-deploy/
 scripts/
-tests/

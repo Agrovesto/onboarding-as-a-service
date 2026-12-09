@@ -16,7 +16,10 @@ RUN arch="$TARGETARCH"; if [ "$arch" = amd64 ]; then arch=x64; fi; test -n "$GIT
     -a "$arch" -o /publish /p:UseAppHost=false \
     /p:Version=$SERVICE_VERSION /p:SourceRevisionId=$GIT_SHA /p:DebugType=None
 
-FROM mcr.microsoft.com/dotnet/aspnet:10.0.12-noble AS runtime
+# 10.0.16 is the published ASP.NET Core runtime that carries no HIGH or CRITICAL advisory against its
+# runtime packs. The image scan reads the shared framework's own deps.json in the base layer, so the
+# runtime tag decides most of what it finds: at 10.0.12 it reported sixteen.
+FROM mcr.microsoft.com/dotnet/aspnet:10.0.16-noble AS runtime
 ARG GIT_SHA
 ARG SERVICE_VERSION=0.0.0
 ARG BUILD_TIME
@@ -25,7 +28,12 @@ LABEL org.opencontainers.image.title="onboarding-api" \
       org.opencontainers.image.version=$SERVICE_VERSION \
       org.opencontainers.image.created=$BUILD_TIME
 USER root
+# curl is for the HEALTHCHECK below; chiseled images have neither it nor a shell to run it in.
+# The upgrade is what keeps the scan honest about the operating system half: pinning the runtime tag
+# pins the framework, not the Ubuntu security updates inside the layer Microsoft built it from, and
+# the scan fails on every package that has a published fix.
 RUN apt-get update && apt-get install -y --no-install-recommends curl ca-certificates \
+    && apt-get upgrade -y --no-install-recommends \
     && rm -rf /var/lib/apt/lists/*
 WORKDIR /app
 COPY --from=build --chown=1654:1654 /publish/ ./

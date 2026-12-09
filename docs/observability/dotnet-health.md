@@ -8,6 +8,7 @@ Production probe surface for ECS Fargate (prod) and Docker on EC2 (dev).
 |------|---------|--------|------------|----------|
 | `GET /health/live` | **Liveness** — is the process alive? | `self` only (tag `live`) | 200 / 503 | ECS task health, Docker `HEALTHCHECK` |
 | `GET /health/ready` | **Readiness** — can it take traffic? | SQL, EF, Redis, Vault (tag `ready`) | 200 (Healthy/Degraded) / 503 (Unhealthy) | ALB target group |
+| `GET /health/uptime` | **Uptime** — how long has this process been up? | `uptime` only (tag `uptime`) | 200 / 503 | Dashboards, incident timelines |
 | `GET /health` | Legacy summary | `live` + `ready` | 200 / 503 | Back-compat scrapers |
 | `GET /status` | Detailed ops report | **all** checks | always 200 (read `status` field) | Dashboards, on-call |
 | `GET /health/status` | Alias of liveness | `self` | 200 / 503 | Older scripts |
@@ -20,9 +21,15 @@ Production probe surface for ECS Fargate (prod) and Docker on EC2 (dev).
 
 ```
 live     → SelfLivenessHealthCheck
+uptime   → UptimeHealthCheck          (never tagged live or ready)
 ready    → sqlserver, efcore, redis, vault
 status   → identitypass, termii, sendgrid, s3, components (non-gating)
 ```
+
+`uptime` is registered but tagged **only** `uptime`. It is not a readiness input — a long
+uptime says nothing about whether SQL or Redis are reachable — and it is not a second liveness
+check either, because liveness already reports uptime as top-level fields. Keeping it out of
+both tags means `/health/live` still runs exactly one dependency-free check.
 
 ## Example responses
 
@@ -33,12 +40,43 @@ status   → identitypass, termii, sendgrid, s3, components (non-gating)
   "status": "Healthy",
   "timestamp": "2026-09-24T12:00:00Z",
   "service": "nomaos-onboarding-api",
+  "processStartUtc": "2026-09-24T08:00:00.0000000Z",
+  "uptimeSeconds": 14400.512,
   "totalDurationMs": 0.4,
   "checks": {
     "self": { "status": "Healthy", "durationMs": 0.2, "description": "Process is alive and responsive" }
   }
 }
 ```
+
+### `GET /health/uptime`
+
+Anonymous, dependency-free, and exempt from HTTPS redirection and tracing like the other
+probes. Elapsed time is monotonic (`Environment.TickCount64`), so an NTP step or a host clock
+change cannot produce a misleading value or a false restart signal. It reports build identity
+and process lifetime only — no dependency state, so it stays useful during an outage.
+
+```json
+{
+  "status": "Healthy",
+  "timestamp": "2026-09-24T12:00:00Z",
+  "service": "onboarding-api",
+  "version": "1.4.0",
+  "gitSha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+  "slot": "blue",
+  "environment": "staging",
+  "host": "ip-10-0-1-23",
+  "processId": 1,
+  "processStartUtc": "2026-09-24T08:00:00.0000000Z",
+  "uptime": "0d 4h 0m 0s",
+  "uptimeSeconds": 14400.512,
+  "uptimeMilliseconds": 14400512.0
+}
+```
+
+The same uptime is exported as the `onboarding.process.uptime` observable gauge (seconds).
+It is deliberately not named `process.uptime`, which OpenTelemetry process instrumentation
+already emits; a second instrument with that name would be a duplicate-instrument conflict.
 
 ### `GET /health/ready`
 

@@ -9,6 +9,7 @@ namespace NomaOS.Onboarding.API.Extensions;
 /// Registers production health checks and maps:
 ///   GET /health/live   — liveness  (ECS / Docker; no dependencies)
 ///   GET /health/ready  — readiness (ALB; SQL + Redis + Vault)
+///   GET /health/uptime — process uptime + build identity (no dependencies)
 ///   GET /health        — legacy summary
 ///   GET /status        — detailed identity + component report
 /// </summary>
@@ -21,6 +22,9 @@ public static class HealthCheckExtensions
 
         /// <summary>Critical dependencies that must pass before receiving traffic.</summary>
         public const string Ready = "ready";
+
+        /// <summary>Process uptime only. Never a dependency check.</summary>
+        public const string Uptime = "uptime";
 
         /// <summary>Informational / external dependency checks (shown on /status only).</summary>
         public const string Status = "status";
@@ -38,6 +42,7 @@ public static class HealthCheckExtensions
         var sqlConnection = configuration.GetConnectionString("DefaultConnection");
 
         services.AddSingleton<SelfLivenessHealthCheck>();
+        services.AddSingleton<UptimeHealthCheck>();
         services.AddSingleton<RedisHealthCheck>();
         services.AddSingleton<VaultHealthCheck>();
 
@@ -50,7 +55,15 @@ public static class HealthCheckExtensions
             .AddCheck<SelfLivenessHealthCheck>(
                 name: "self",
                 failureStatus: HealthStatus.Unhealthy,
-                tags: new[] { Tags.Live });
+                tags: new[] { Tags.Live })
+
+            // ── Uptime (tag: uptime) — process lifetime, no dependencies ──────
+            // Not tagged "live": liveness already reports uptime as top-level fields, and keeping
+            // this out of the live tag means the /health/live "checks" map stays a single entry.
+            .AddCheck<UptimeHealthCheck>(
+                name: "uptime",
+                failureStatus: HealthStatus.Unhealthy,
+                tags: new[] { Tags.Uptime });
 
         // ── Readiness (tag: ready) — critical dependencies only ─────────
         if (!string.IsNullOrWhiteSpace(sqlConnection))
@@ -104,6 +117,20 @@ public static class HealthCheckExtensions
             Predicate = r => r.Tags.Contains(Tags.Ready),
             ResponseWriter = HealthCheckJsonResponseWriter.WriteReadinessAsync,
             // Degraded still 200 so ALB keeps traffic; Unhealthy → 503
+            ResultStatusCodes =
+            {
+                [HealthStatus.Healthy] = StatusCodes.Status200OK,
+                [HealthStatus.Degraded] = StatusCodes.Status200OK,
+                [HealthStatus.Unhealthy] = StatusCodes.Status503ServiceUnavailable,
+            },
+            AllowCachingResponses = false,
+        }).AllowAnonymous();
+
+        // Uptime — anonymous, dependency-free. Safe to poll from dashboards and incident tooling.
+        app.MapHealthChecks("/health/uptime", new HealthCheckOptions
+        {
+            Predicate = r => r.Tags.Contains(Tags.Uptime),
+            ResponseWriter = HealthCheckJsonResponseWriter.WriteUptimeAsync,
             ResultStatusCodes =
             {
                 [HealthStatus.Healthy] = StatusCodes.Status200OK,

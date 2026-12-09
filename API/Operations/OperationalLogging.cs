@@ -12,8 +12,15 @@ namespace NomaOS.Onboarding.API.Operations;
 // Only explicitly prefixed operational templates are retained; other raw/interpolated text is suppressed.
 public sealed class SafeJsonFormatter(BuildIdentity identity) : ITextFormatter
 {
+    // RequestMethod / RequestRoute / StatusCode / Elapsed come from Serilog request logging
+    // (see Extensions/RequestLoggingExtensions). RequestRoute is the matched route template, never the
+    // raw path; Serilog's own RequestPath property is deliberately NOT allowlisted so it cannot leak
+    // identifiers, and neither are headers, query strings or bodies.
     private static readonly HashSet<string> Safe = new(StringComparer.OrdinalIgnoreCase)
-        { "SourceContext", "EventId", "Operation", "Outcome", "DurationMs", "StatusCode", "ExceptionType", "ErrorCode" };
+    {
+        "SourceContext", "EventId", "Operation", "Outcome", "DurationMs", "StatusCode",
+        "ExceptionType", "ErrorCode", "RequestMethod", "RequestRoute", "Elapsed",
+    };
     public void Format(LogEvent e, TextWriter output)
     {
         var fields = e.Properties.Where(p => Safe.Contains(p.Key)).ToDictionary(p => p.Key,

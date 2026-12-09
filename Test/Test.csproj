@@ -16,7 +16,7 @@
     <ThresholdStat>total</ThresholdStat>
     <!-- Focus gate on modules under active test ownership.
          Expand Include as more suites come online. -->
-    <Include>[API]NomaOS.Onboarding.API.HealthChecks.SelfLivenessHealthCheck,[API]NomaOS.Onboarding.API.HealthChecks.RedisHealthCheck,[API]NomaOS.Onboarding.API.HealthChecks.VaultHealthCheck,[API]NomaOS.Onboarding.API.HealthChecks.HealthCheckJsonResponseWriter,[API]NomaOS.Onboarding.API.Operations.*,[API]NomaOS.Onboarding.API.Observability.*,[API]NomaOS.Onboarding.API.Extensions.HealthCheckExtensions*,[API]NomaOS.Onboarding.API.Extensions.OpenTelemetryExtensions*,[API]NomaOS.Onboarding.API.Extensions.SafeSpanProcessor*</Include>
+    <Include>[API]NomaOS.Onboarding.API.HealthChecks.SelfLivenessHealthCheck,[API]NomaOS.Onboarding.API.HealthChecks.RedisHealthCheck,[API]NomaOS.Onboarding.API.HealthChecks.VaultHealthCheck,[API]NomaOS.Onboarding.API.HealthChecks.HealthCheckJsonResponseWriter,[API]NomaOS.Onboarding.API.HealthChecks.UptimeHealthCheck,[API]NomaOS.Onboarding.API.Operations.*,[API]NomaOS.Onboarding.API.Observability.*,[API]NomaOS.Onboarding.API.Extensions.HealthCheckExtensions*,[API]NomaOS.Onboarding.API.Extensions.RequestLoggingExtensions*,[API]NomaOS.Onboarding.API.Extensions.OpenTelemetryExtensions*,[API]NomaOS.Onboarding.API.Extensions.SafeSpanProcessor*</Include>
     <Exclude>[NomaOS.Test]*,[*]*.Migrations.*,[*]*.Designer.*</Exclude>
     <ExcludeByAttribute>Obsolete,GeneratedCodeAttribute,CompilerGeneratedAttribute</ExcludeByAttribute>
     <SkipAutoProps>true</SkipAutoProps>
@@ -46,6 +46,9 @@
   <ItemGroup>
     <Using Include="Xunit" />
     <Using Include="FluentAssertions" />
+    <!-- The operational tool is internal and exposed by InternalsVisibleTo; every test file that
+         drives it needs this, so it is declared once rather than per file. -->
+    <Using Include="NomaOS.Operations" />
   </ItemGroup>
 
 
@@ -71,6 +74,17 @@
     <ProjectReference Include="..\API\API.csproj" />
     <ProjectReference Include="..\Core\Core.csproj" />
     <ProjectReference Include="..\Infrastructure\Infrastructure.csproj" />
+    <!--
+      The operational toolchain. Its own suite lives in Test/Unit/Operations and calls the commands
+      in-process.
+
+      The coverage Include list above is deliberately NOT widened to [operations]: the host-side
+      release transaction drives docker, nginx and loopback HTTP, none of which exist in a test run,
+      so measuring that assembly would either fail the 95% gate on untestable I/O or force the gate
+      down. The tool is covered by its own assertions instead, and the [API] scope keeps the
+      contract that Test/Unit/Operations/SourceContractTests.cs pins.
+    -->
+    <ProjectReference Include="..\Tools\Operations\Operations.csproj" />
   </ItemGroup>
 
   <ItemGroup>

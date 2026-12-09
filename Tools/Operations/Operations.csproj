@@ -1,0 +1,59 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net10.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <RootNamespace>NomaOS.Operations</RootNamespace>
+    <!-- The published host binary is `operations`. scripts/make_kit.sh ships it under that
+         name and the SSM command invokes it, so the assembly name is part of the deployment
+         contract, not a build detail. -->
+    <AssemblyName>operations</AssemblyName>
+    <InvariantGlobalization>true</InvariantGlobalization>
+    <DebugType>none</DebugType>
+  </PropertyGroup>
+
+  <!--
+    No PackageReference, deliberately.
+
+    This tool runs on GitHub runners and on the staging EC2 host. It has to restore and publish
+    with no reachable package feed, so everything in it is BCL: System.Text.Json, System.Xml,
+    System.Text.RegularExpressions and System.Diagnostics.Process. Adding a package would put the
+    whole solution's restore behind a third-party version and would make an offline host publish
+    impossible.
+
+    YAML is therefore read by YamlReader.cs, a fail-closed structural reader for the block subset
+    these repositories actually use, rather than by a third-party parser. It reports an error on any
+    construct it does not implement instead of guessing.
+
+    C# syntax checking is deliberately not done here either. The Python original used tree-sitter
+    because its author could not run a compiler; this project is compiled by `dotnet build` in the
+    same pipeline, which is a strictly stronger check. `operations validate-syntax` covers the
+    formats the compiler does not: YAML and JSON.
+  -->
+
+  <ItemGroup>
+    <!--
+      Every contract this tool enforces is internal. Test/ references the project and exercises those
+      internals directly, which is what makes the refusal paths testable without spawning a process.
+
+      Note the assembly name: it is `operations`, so the attribute has to name `Test`, the *test*
+      assembly, not this one.
+    -->
+    <InternalsVisibleTo Include="Test" />
+  </ItemGroup>
+
+  <!--
+    Host publish is run by staging.yml through scripts/make_kit.sh, never by a plain build, and that
+    script is the single place the exact command line is written down. It publishes self-contained
+    for a target runtime identifier, as a compressed single file, into the kit's host directory.
+
+    RuntimeIdentifier is intentionally not set here: a plain build of the solution must stay
+    framework-dependent so Test/ can reference this project without pinning an architecture.
+
+    Note for editors: an XML comment may not contain two consecutive hyphens, so a double-dashed
+    command line cannot be quoted here. MSBuild rejects the whole project file if one is.
+  -->
+
+</Project>

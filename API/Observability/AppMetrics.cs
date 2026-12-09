@@ -1,5 +1,6 @@
 using System.Diagnostics.Metrics;
 using NomaOS.Onboarding.API.Extensions;
+using NomaOS.Onboarding.API.HealthChecks;
 
 namespace NomaOS.Onboarding.API.Observability;
 
@@ -35,6 +36,15 @@ public sealed class AppMetrics
     /// </summary>
     public UpDownCounter<long> InFlightOperations { get; }
 
+    /// <summary>
+    /// Seconds since process start. Monotonic (Environment.TickCount64), so NTP steps and host clock
+    /// changes cannot produce a misleading value or a false restart signal.
+    /// Named under the application namespace on purpose: OpenTelemetry process instrumentation already
+    /// emits <c>process.uptime</c>, and registering a second instrument with that exact name would be a
+    /// duplicate-instrument conflict.
+    /// </summary>
+    public ObservableGauge<double> ProcessUptimeSeconds { get; }
+
     public AppMetrics(Meter meter)
     {
         OperationCounter = meter.CreateCounter<long>(
@@ -56,6 +66,12 @@ public sealed class AppMetrics
             name: "onboarding.operations.in_flight",
             unit: "{operation}",
             description: "Number of currently in-flight business operations");
+
+        ProcessUptimeSeconds = meter.CreateObservableGauge(
+            name: "onboarding.process.uptime",
+            observeValue: () => UptimeHealthCheck.Elapsed.TotalSeconds,
+            unit: "s",
+            description: "Seconds since the API process started");
     }
 
     public async Task<T> ObserveAsync<T>(string operation, Func<CancellationToken, Task<T>> work, CancellationToken cancellationToken)

@@ -5,6 +5,22 @@ Date: 2026-10-14. Destination baseline: `Agrovesto/onboarding-as-a-service`,
 `arena/abaf0009-onboarding-as-a-service`. Requested reference:
 `Agrovesto/Nomaos@665bd1f4e5e924fcf6e289bd34a0bfcd1524c69f`.
 
+> **Addendum, 2026-12-08 — paths in this document.** The `deploy/` tree this audit inspected was
+> removed from the repository after the audit was written, so the `deploy/...` paths below no longer
+> resolve. They are left as written because they record what was actually inspected at the time;
+> rewriting them would falsify the evidence. Where those things live now:
+>
+> - `deploy/compose/{slot,edge}.yml`, `deploy/nginx/nginx.conf` and `deploy/ecs/task.template.json`
+>   are compiled into `Tools/Operations/DeployDefinitions.cs` and written out by
+>   `operations emit-deploy-tree`. A release kit carries them as `definitions/...`.
+> - `deploy/scripts/*.sh` moved to `scripts/*.sh`, unchanged in behaviour.
+> - `deploy/monitoring/*`, `deploy/env/app.env.example` and `deploy/ecs/service-contract.json` were
+>   not reproduced. Nothing in a build, test or release read them; `docs/operations.md` records what
+>   an operator now has to supply instead.
+>
+> The rows describing verification that was *not* performed still stand, and are not weakened by the
+> move: the relocation changed where definitions live, not whether they were executed.
+
 ## Executive status
 
 **Partial implementation, not production acceptance.** Destination source was inspected and
@@ -79,7 +95,7 @@ blocker in addition to its specific blockers.
 | Redis instrumentation | Observability + client registrations unread | ? | DI multiplexer shared by distributed cache/checks/OTel | Remove extra telemetry-only connection | Source inspection + source contract test | Real cache profiling/disposal/shutdown |
 | OTel configuration | Options + Vault wiring unread | ? | Effective config copied to OTEL before SDK; conditional signal exporters; disabled SDK | No implicit localhost; log exporter omitted intentionally | Source test; endpoint C# tests NOT run | Effective protocol/headers/sampler/resource export capture |
 | Baggage/filtering | Trace enrichment/path helper unread | IW* | Boundary-matched inbound/outbound polling filters; W3C | Empty baggage allowlist; deny unsupported propagators | Boundary C# tests added | .NET request/dependency propagation test |
-| Telemetry backend path | Alloy/Loki/Tempo/Prometheus referenced; prompt says backend configs absent | EI* / M* | deploy/monitoring collector, local Compose, datasources/dashboard/alerts | Explicit new local stack; stdout filelog for logs | 13 YAML files + JSON parsed (syntax only) | Collector/backend container validation, access/TLS/ingress |
+| Telemetry backend path | Alloy/Loki/Tempo/Prometheus referenced; prompt says backend configs absent | EI* / M* | deploy/monitoring collector, local Compose, datasources/dashboard/alerts | Explicit new local stack; stdout filelog for logs | 14 YAML files + JSON parsed (syntax only) | Collector/backend container validation, access/TLS/ingress |
 | Trace links / exemplars | No reference datasource files per prompt | M* | Loki TraceID + Tempo, Prometheus exemplar mapping | Our JSON layout, not assumed Serilog Properties | Dashboard JSON parses | Links/exemplars not observed; metric names need actual confirmation |
 | Alerts / ownership | External backends/alert rules absent per prompt | EI* / M* | Alert templates + provisioning runbook | Explicit contact/series/retention prerequisites | YAML parse | Alertmanager/contact/probes/worker/backup series and delivery drill |
 | Live/ready startup | Health helpers, Program; prompt reports helper calls missing and SQL untagged | IU* | Actual Program calls existing helpers; self/SQL/shared Redis/Vault; no expensive EF duplicate | Required missing deps unhealthy; empty readiness 503; nonempty admission | Source test; actual Program factory test added | .NET healthy/failure/cancellation tests, real SQL/Redis/Vault |
@@ -94,9 +110,9 @@ blocker in addition to its specific blockers.
 | Host bootstrap / secrets | deploy/scripts/bootstrap; actual effects unread | IW* | Idempotent app-specific directories/network only, explicit execute | No host package/firewall/restart surprises | bash syntax only | Disposable host permissions/network bootstrap |
 | Blue/green transaction | deploy.sh defaults fail-open per prompt | IW* (unsafe) | flock, immutable admission, real checks/body, edge path, atomic route, journal, rollback | Fail closed; retain old running slot; no silent health bypass | **10 Python release tests pass with fake DockerHost** | Real Docker/Nginx failure matrix; resource preflight; outer ingress/drain |
 | Manual rollback / interrupted release | rollback/bootstrap static-upstream mismatch reported | IW* (inconsistent) | Same route contract + previous digest/state, pending recovery | Nonzero failures, never recreate live slot; protected state outside repo | Mock rollback/concurrency/interrupt tests pass | Real image/routing restore; versioned config snapshot |
-| ECS production | image promotion/ECS workflows mentioned | IW* / EI* | Task/service templates, digest promotion and ECS wait/restore helpers | Rolling service explicitly; private ALB ready/task live contract | JSON parsed, bash syntax | Rendered tasks/AWS/ALB, prior-identity rollback verifier, **no production CI job** |
-| ECR candidate pipeline | workflows unread; overlapping/report-only gates reported | IW* / L* | One validation workflow + gated OIDC candidate publication | Scan/smoke exact published build, revision/digest manifest | Full action SHA/source checks; YAML parse | CI execution, IAM/ECR/GitHub environment provisioning |
-| Staging SSM / promotion approvals | EC2 SSM + prod promotion workflows unread | IW* / EI* | Requirements/runbook, standalone promote helper; no automatic deploy | Do not enable live pipeline before worker/acceptance safety | Shell syntax only | **SSM delivery, evidence-bound promotion, production workflow not implemented** |
+| ECS production | image promotion/ECS workflows mentioned | IW* / EI* | Task/service templates, digest promotion, ECS wait/restore helpers, task renderer, external verifier, operator rollback script, `prod.yml` | Rolling service explicitly; private ALB ready/task live contract; render-and-register, not the ECS deploy action; rollback derives the target commit from its digest | Renderer/verifier/rollback tests pass with stubbed AWS and HTTP; YAML parsed; embedded scripts `bash -n` | Execution against real ECS/ALB/ECR; artifact provenance (prod rebuilds rather than promoting) |
+| ECR candidate pipeline | workflows unread; overlapping/report-only gates reported | IW* / L* | `dev.yml` (PR gates + push publication) and `prod.yml` (PR build+push), replacing the deleted validation/publish pair; no `workflow_run` chaining | Scan/smoke the exact published build; revision/digest manifest; `--provenance=false` so the digest is one image; publication is not acceptance | Full action SHA/source checks; 55 workflow contract tests; YAML parse | CI execution, IAM/ECR/GitHub environment provisioning, Sonar credentials |
+| Staging SSM / promotion approvals | EC2 SSM + prod promotion workflows unread | IW* / EI* | `staging.yml` + the `ssm-deploy` command + checksummed `make_kit.sh` kit transport; standalone promote helper retained | SSM instead of SSH; one instance id; host must report `verified`; kit excludes protected state; blue 5011 / green 5012 / edge 18080 | 27 SSM orchestration + 10 kit tests pass with a stubbed AWS CLI; injected shell metacharacters refused | Live SSM/EC2 rehearsal, approved target inventory, host preflight, evidence-bound promotion approvals |
 | Tests / scoped coverage | NomaOS.Test/Observability, Health, runsettings, scripts; reported 95% scope | IW* (isolated-host limitation) | API assembly filters include new operations/health/OTel wiring; independent nonempty gate | No unrelated business 95% requirement; no swallowed rerun/missing report | **5 Python coverage gate tests pass**; C# tests added | **95% achieved coverage unverified; tests not run** |
 | Security quality gates | workflows scans/tests commented/nonblocking per prompt | IW* (incomplete) | Blocking secret, audit, Trivy, Checkov, minimum local SAST; sanitized scan summary | No continue-on-error; missing artifacts fail | Source checks + YAML syntax | Scans not run; historical debt; full approved SAST/quality ruleset |
 | Governance / approvals | CODEOWNERS, PR template unread | ? / EI* | PR template + explicit owner placeholders; branch/environment requirements | Do not invent destination teams | Text/source inspection | Actual owners, branch protection, required reviewers, action review |
@@ -127,16 +143,21 @@ blocker in addition to its specific blockers.
 
 Executed successfully in this sandbox:
 
-- `bash scripts/validate.sh --static`: **21 tests passed** (10 release, 5 coverage gate,
-  6 source-contract tests); includes positive and negative branches described above.
-- `bash -n` across new operator/validation shell scripts; no scripts were deployed/executed
-  against a host. Python release logic uses a fake DockerHost in all transaction tests.
-- PyYAML 6.0.2 in an isolated ignored `.venv`: **13 YAML files parsed** (monitoring, Compose,
+- `bash scripts/validate.sh --static`: **201 tests passed** — 55 workflow contracts, 27 SSM
+  orchestration, 22 ECS rollback, 22 build metadata, 20 task rendering, 20 ECS external
+  verification, 10 release transaction, 10 kit build, 10 source contracts, 5 coverage gate.
+  Includes the positive and negative branches described above.
+- `bash -n` across new operator/validation shell scripts, and — because no `run` block in the
+  three workflows contains an inline `${{ }}` expression — across every embedded workflow script
+  and every embedded Python heredoc as well. No script was deployed or executed against a host:
+  the AWS CLI, the SSM command channel, ECR and the ECS API are stubbed in all of these tests,
+  and the release transaction uses a fake `IReleaseHost`.
+- PyYAML 6.0.2 in an isolated ignored `.venv`: **14 YAML files parsed** (monitoring, Compose,
   workflows, local SAST rules). JSON task/service/dashboard files parsed. Parsing alone
   does not validate Compose interpolation, Collector schema, Nginx syntax or AWS task validity.
 - C# syntax parsing: tree-sitter 0.25.2 / C# grammar 0.23.1, 20 changed/added C# files
   parsed without syntax errors. This is not type checking or package compatibility verification.
-  `scripts/validate_syntax.py` provides the repeatable operational-scope equivalent.
+  the `validate-syntax` command provides the repeatable operational-scope equivalent.
 - `git diff --check`: passed after removing two trailing-whitespace findings.
 - GitHub API resolution of action release refs to full SHAs; action internals/security review
   not claimed. No GitHub workflow run or branch-protection change performed.
@@ -171,9 +192,9 @@ Not executed / not achieved:
 | Healthy/failing/interrupted/concurrent deploy and drain | **Implemented but unverified** | Mock transaction failure matrix verified; real Docker/Nginx/drain not run |
 | Rollback real identity/routing/exit code/unrelated-app safety | **Implemented but unverified** | Mock identity/state/route isolation pass; actual image/network/exit execution pending |
 | Migration compatibility and backup/restore on disposable data | **Blocked** | Operational migration/backup automation not implemented; owner/tool/data needed |
-| CI enforces all gates; exact promotion artifact identity | **Implemented but unverified** | Validation + candidate workflow and digest helper; SSM/production CI/evidence approval missing |
+| CI enforces all gates; exact promotion artifact identity | **Implemented but unverified** | dev/staging/prod workflows and digest helpers implemented and contract-tested; no run has executed against GitHub, ECR, SSM or ECS, and production rebuilds instead of promoting the staging-verified digest |
 | Dashboards/alerts/runbooks or exact external requirements | **Implemented but unverified** | Provisioning/config and requirements provided; no live dashboards/notifications |
-| Transaction/coverage fail-closed unit logic | **Verified** | 21 deterministic local Python tests, not app/container verification |
+| Transaction/coverage fail-closed unit logic | **Verified** | 201 deterministic local Python tests, not app/container/cloud verification |
 | Copy Nomaos domain functionality/seeds/credentials | **Not applicable** | Explicitly excluded; none introduced |
 | Add reference-only SQL/Redis/Hangfire dependencies | **Not applicable** | All three already exist in destination; no additions needed |
 | Execute real provisioning/deployment/migration/restore | **Not applicable this turn** | Explicit authorization absent; none performed |
@@ -193,8 +214,14 @@ Not executed / not achieved:
 5. Observability owner: validate collector/backend schemas, permissions, ingestion/resource
    identity, all exported names, trace links/exemplars, outage behavior, contacts and alerts;
    implement ECS log bridge and missing health/worker/backup/deploy metric sources.
-6. Release owner: implement SSM kit transport + target-count/polling/failure contract and
-   environment-approved production artifact promotion with provenance/staging evidence.
-   Test ECS rollback prior identity and outer-ingress verification. Only then authorize release.
+6. Release owner: provision the GitHub environments/variables and the OIDC roles the three
+   workflows name, then run one supervised rehearsal of each pipeline. SSM kit transport,
+   single-target enforcement, bounded polling and the failure contract are implemented and
+   contract-tested against a stubbed AWS CLI; ECS rollback prior-identity derivation and
+   outer-ingress verification are implemented the same way. Neither has touched a real account.
+   Still to implement: environment-approved production artifact promotion with provenance and
+   staging evidence (today `prod.yml` rebuilds the commit instead of promoting the verified
+   digest), host disk/memory/port preflight, SSM target inventory alerting, and Sonar
+   credentials. Only then authorize release.
 
 No item is upgraded from implemented to verified merely because a file or workflow exists.

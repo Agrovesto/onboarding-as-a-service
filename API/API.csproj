@@ -32,15 +32,22 @@
     <PackageReference Include="Serilog.Sinks.File" Version="7.0.0" />
 
     <!-- OpenTelemetry (OTLP → Grafana Alloy → Tempo / Prometheus / Loki) -->
-    <PackageReference Include="OpenTelemetry.Extensions.Hosting" Version="1.11.2" />
-    <PackageReference Include="OpenTelemetry.Exporter.OpenTelemetryProtocol" Version="1.11.2" />
+    <!-- 1.15.3 is the first core release that fixes GHSA-4625-4j76-fww9, where the OTLP exporter's
+         disk retry wrote to a predictable temp path. The instrumentation packages below have no
+         advisory against them and stay where they are. -->
+    <PackageReference Include="OpenTelemetry.Extensions.Hosting" Version="1.15.3" />
+    <PackageReference Include="OpenTelemetry.Exporter.OpenTelemetryProtocol" Version="1.15.3" />
     <PackageReference Include="OpenTelemetry.Instrumentation.AspNetCore" Version="1.11.1" />
     <PackageReference Include="OpenTelemetry.Instrumentation.Http" Version="1.11.1" />
     <PackageReference Include="OpenTelemetry.Instrumentation.SqlClient" Version="1.11.0-beta.2" />
     <PackageReference Include="OpenTelemetry.Instrumentation.StackExchangeRedis" Version="1.11.0-beta.2" />
     <PackageReference Include="OpenTelemetry.Instrumentation.Runtime" Version="1.11.1" />
     <PackageReference Include="OpenTelemetry.Instrumentation.Process" Version="1.11.0-beta.2" />
-    <PackageReference Include="SixLabors.ImageSharp" Version="4.1.2" />
+    <!-- There is deliberately no SixLabors.ImageSharp reference here, and nothing in the source calls
+         it. The versions cannot satisfy both gates at once: 3.1.11 carries six advisories, four of
+         them high severity, while every release that fixes them (3.2.0 onward, and all of 4.x) ships a
+         build-time check that fails the build without a Six Labors commercial license key. Restoring
+         the reference therefore needs a license key, or a code path that actually uses the package. -->
     <PackageReference Include="Swashbuckle.AspNetCore.SwaggerGen" Version="10.2.3" />
     <PackageReference Include="Swashbuckle.AspNetCore.SwaggerUI" Version="10.2.3" />
     <PackageReference Include="VaultSharp" Version="1.17.5.1" />
@@ -54,9 +61,28 @@
   <ItemGroup>
     <!-- Align EF Core abstractions to resolve version conflicts introduced by Infrastructure dependencies -->
     <PackageReference Include="Microsoft.EntityFrameworkCore.Abstractions" Version="10.0.12" />
+    <!-- OpenTelemetry.Api otherwise arrives only transitively, yet the code calls its namespaces
+         directly: OpenTelemetry.Trace, OpenTelemetry.Metrics and OpenTelemetry.Context.Propagation.
+         Referencing it explicitly holds it at 1.15.3, which fixes GHSA-g94r-2vxg-569j, an unbounded
+         allocation while parsing propagation headers. A direct reference also wins over the exact
+         version constraints some packages declare, so NuGet reports NU1608 instead of failing
+         restore the way an exact constraint clash would. -->
+    <PackageReference Include="OpenTelemetry.Api" Version="1.15.3" />
+    <!-- 9.0.11 arrives transitively and carries GHSA-846f-f764-76mx (high) plus GHSA-2fmv-rv2c-59x7.
+         9.0.21 is the patched release in that same servicing line, so nothing has to move to a new
+         major version. -->
+    <PackageReference Include="System.Security.Cryptography.Pkcs" Version="9.0.21" />
   </ItemGroup>
   <ItemGroup>
     <Folder Include="Controllers\V2\Public\" />
+  </ItemGroup>
+  <ItemGroup>
+    <!-- Two things in this assembly are security controls rather than implementation detail, and both
+         are internal because nothing outside the API should reach for them: SafeSpanProcessor, whose
+         redaction list decides what a span may carry to an exporter, and the version/commit resolvers
+         behind the health payload, whose precedence runs once at type initialization. The test project
+         drives them directly instead of inferring their behaviour from a rendered response. -->
+    <InternalsVisibleTo Include="Test" />
   </ItemGroup>
 
 </Project>

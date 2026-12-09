@@ -20,7 +20,6 @@ using NomaOS.Onboarding.Infrastructure.DB;
 using NomaOS.Onboarding.Infrastructure.Entities.Common;
 using NomaOS.Onboarding.Infrastructure.ExternalServices.BGService;
 using NomaOS.Onboarding.Infrastructure.Utilities;
-using QuestPDF.Infrastructure;
 using Serilog;
 using System.Security.Claims;
 using System.Text;
@@ -29,6 +28,8 @@ using VaultSharp.V1.AuthMethods.AppRole;
 
 var originalStdout = Console.Out;
 var originalStderr = Console.Error;
+// Set as soon as the builder exists, so the catch below knows which environment it is reporting for.
+var development = false;
 var bootstrapConfig = new ConfigurationBuilder().AddEnvironmentVariables()
     .AddInMemoryCollection(new Dictionary<string, string?> { ["LOG_FILE_PATH"] = null }).Build();
 Log.Logger = NomaOS.Onboarding.API.Operations.OperationalLogging.Create(
@@ -38,20 +39,31 @@ Console.SetError(new NomaOS.Onboarding.API.Operations.SuppressedConsoleWriter())
 try
 {
     var builder = WebApplication.CreateBuilder(args);
+    development = builder.Environment.IsDevelopment();
     builder.Logging.ClearProviders();
-    // Explicit development mode is the only mode that doesn't require live Vault.
-    if (!builder.Environment.IsDevelopment())
+
+    // Vault. The KV location is declared in appsettings per environment as a single combined value,
+    // e.g. "Vault": { "Path": "kv/onboarding/staging/appsetting" } — first segment is the KV mount, the
+    // remainder the secret path. AppRole credentials and the address come from the protected environment
+    // or Development user-secrets, never from a checked-in appsettings file.
+    //
+    // Resolution runs before the host is built so a malformed declaration or a missing credential is a
+    // fail-closed startup error naming the offending keys (never their values), and so the provider is
+    // registered before any setting is read from it. Outside Development a path is mandatory and
+    // "Vault:Enabled=false" is rejected: there is no implicit hosted mode that silently runs without
+    // secrets. See API/Operations/VaultSettings.cs for precedence and docs/operations.md for the contract.
+    var vault = NomaOS.Onboarding.API.Operations.VaultSettings.Resolve(
+        builder.Configuration, builder.Environment.IsDevelopment());
+    builder.Services.AddSingleton(vault);
+    if (vault.Connect)
     {
-        foreach (var key in new[] { "VAULT_ADDR", "VAULT_ROLE_ID", "VAULT_SECRET_ID", "VAULT_SECRET_PATH", "VAULT_KV_MOUNT" })
-            if (string.IsNullOrWhiteSpace(builder.Configuration[key]))
-                throw new NomaOS.Onboarding.API.Operations.OperationalConfigurationException([key]);
         ((IConfigurationBuilder)builder.Configuration).AddVaultConfiguration(
-            () => new VaultOptions(builder.Configuration["VAULT_ADDR"]!,
-                new AppRoleAuthMethodInfo(builder.Configuration["VAULT_ROLE_ID"]!, builder.Configuration["VAULT_SECRET_ID"]!),
-                reloadOnChange: true, reloadCheckIntervalSeconds: 60),
-            builder.Configuration["VAULT_SECRET_PATH"]!, builder.Configuration["VAULT_KV_MOUNT"]!);
+            () => new VaultOptions(vault.Address!,
+                new AppRoleAuthMethodInfo(vault.RoleId!, vault.SecretId!),
+                reloadOnChange: vault.ReloadOnChange, reloadCheckIntervalSeconds: vault.ReloadCheckIntervalSeconds),
+            vault.SecretPath!, vault.Mount!);
     }
-    NomaOS.Onboarding.API.Operations.OperationalConfiguration.Validate(builder.Configuration, builder.Environment.IsDevelopment());
+    NomaOS.Onboarding.API.Operations.OperationalConfiguration.Validate(builder.Configuration);
     var identity = NomaOS.Onboarding.API.Operations.BuildIdentity.From(builder.Configuration, builder.Environment.EnvironmentName);
     builder.Services.AddSingleton(identity);
     Log.CloseAndFlush();
@@ -184,9 +196,6 @@ try
     });
 
 
-    QuestPDF.Settings.License = LicenseType.Community;
-
-
     builder.Services.AddRateLimiter(options =>
     {
         options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
@@ -304,6 +313,11 @@ try
     app.UseMiddleware<GlobalExceptionMiddleware>();
     app.UseCors();
     app.UseRouting();
+    // One structured JSON event per business request: method, matched route template, status, elapsed.
+    // Registered after UseRouting so the endpoint route pattern is known, and it excludes probes plus
+    // /status, /hangfire and /swagger so operator and orchestrator traffic cannot flood the event stream.
+    // The raw request path is never emitted (see API/Extensions/RequestLoggingExtensions.cs).
+    app.UseNomaOsRequestLogging();
     app.UseRateLimiter();
 
     // /health/live  → ECS/Docker liveness (no dependencies)
@@ -336,13 +350,27 @@ try
 
     app.Run();
 }
-catch (Exception ex)
+// HostAbortedException is not a failure. WebApplicationFactory takes over a minimal host by
+// throwing it out of builder.Build(), and swallowing it here would leave the entry point returning
+// normally with no host ever handed over — the test then reports "the entry point exited without
+// ever building an IHost" instead of running the pipeline. The finally block still runs, so the
+// log is flushed and the console is restored on the way out.
+catch (Exception ex) when (ex is not Microsoft.Extensions.Hosting.HostAbortedException)
 {
     if (ex is NomaOS.Onboarding.API.Operations.OperationalConfigurationException configurationError)
         Log.Fatal("Operational: required configuration missing {ErrorCode}", string.Join(",", configurationError.Keys));
     else
         Log.Fatal("Operational: startup or host failure {ExceptionType}", ex.GetType().FullName);
     Environment.ExitCode = 1;
+
+    // In Development the exception is the artifact worth having: `dotnet run` and the integration
+    // test host both need the real failure, and a swallowed one reaches the test host only as "the
+    // entry point exited without ever building an IHost", which names nothing. Hosted environments
+    // keep the quiet fatal log and a non-zero exit, because their logs are the operator's channel.
+    if (development)
+    {
+        throw;
+    }
 }
 finally { Log.CloseAndFlush(); Console.SetOut(originalStdout); Console.SetError(originalStderr); }
 
