@@ -976,4 +976,110 @@ public sealed class ShellScriptTests
     public void Missing_required_environment_exits_nonzero() =>
         Bash(Script("scripts/ecs-verify.sh"), [],
             new Dictionary<string, string?> { ["PATH"] = "/usr/bin:/bin" }).ExitCode.Should().NotBe(0);
+
+    // ── report-image-findings.sh ───────────────────────────────────────
+
+    /// <summary>
+    /// A trivy report in the shape <c>--format json</c> produces: an operating system result, an
+    /// application-package result and a secret result. The secret carries the text it matched, which
+    /// is exactly what the reporter must never repeat.
+    /// </summary>
+    private const string TrivyReport = """
+        {"SchemaVersion": 2, "ArtifactName": "onboarding:amd64", "ArtifactType": "container_image",
+         "Results": [
+           {"Target": "onboarding:amd64 (ubuntu 24.04)", "Class": "os-pkgs", "Type": "ubuntu",
+            "Vulnerabilities": [
+              {"VulnerabilityID": "CVE-2025-60001", "PkgName": "libssl3t64",
+               "InstalledVersion": "3.0.13-0ubuntu3.5", "FixedVersion": "3.0.13-0ubuntu3.6",
+               "Severity": "HIGH", "Title": "openssl: a stack overflow in %s handling"}]},
+           {"Target": "app/API.deps.json", "Class": "lang-pkgs", "Type": "dotnet-core",
+            "Vulnerabilities": [
+              {"VulnerabilityID": "GHSA-0000-0000-0000", "PkgName": "Microsoft.Data.SqlClient",
+               "InstalledVersion": "6.0.2", "FixedVersion": "6.0.3", "Severity": "CRITICAL",
+               "Title": "An encryption vulnerability"}]},
+           {"Target": "app/appsettings.json", "Class": "secret",
+            "Secrets": [{"RuleID": "generic-api-key", "Category": "secret", "Severity": "CRITICAL",
+                         "Title": "Generic API Key", "StartLine": 12,
+                         "Match": "SENTINEL-VALUE-THAT-MUST-NOT-BE-REPEATED"}]}]}
+        """;
+
+    private static BashResult Report(string report, string status, string? scannerLog = null)
+    {
+        using var work = new TemporaryDirectory();
+        var arguments = new List<string> { work.Write("trivy.json", report), status };
+        if (scannerLog is not null)
+        {
+            arguments.Add(work.Write("trivy.log", scannerLog));
+        }
+
+        return Bash(Script("scripts/report-image-findings.sh"), arguments,
+            new Dictionary<string, string?> { ["PATH"] = InheritedPath });
+    }
+
+    [Fact]
+    public void Findings_become_annotations_that_name_the_package_and_the_version_that_fixes_it()
+    {
+        var result = Report(TrivyReport, "1");
+
+        // The reporter explains a verdict it does not own: the workflow re-raises trivy's own status.
+        result.ExitCode.Should().Be(0, result.Stderr);
+        result.Stdout.Should().Contain("::error title=image scan findings::3 finding(s)");
+        result.Stdout.Should().Contain("CRITICAL 2, HIGH 1");
+        result.Stdout.Should().Contain(
+            "libssl3t64 3.0.13-0ubuntu3.5, fixed in 3.0.13-0ubuntu3.6, CVE-2025-60001");
+        result.Stdout.Should().Contain(
+            "Microsoft.Data.SqlClient 6.0.2, fixed in 6.0.3, GHSA-0000-0000-0000");
+        result.Stdout.Should().Contain("::notice title=image scan remedy::",
+            "the class of a finding decides what has to change, and os-pkgs is not a word an operator reads");
+        result.Stdout.Should().Contain("openssl: a stack overflow in %25s handling",
+            "a percent sign is GitHub's escape character and has to arrive escaped");
+    }
+
+    [Fact]
+    public void A_secret_finding_names_the_leak_without_repeating_the_value()
+    {
+        var result = Report(TrivyReport, "1");
+
+        result.Stdout.Should().Contain("generic-api-key");
+        result.Stdout.Should().Contain("rotate it");
+        result.Stdout.Should().NotContain("SENTINEL-VALUE-THAT-MUST-NOT-BE-REPEATED",
+            "an annotation is copied into the check run, its API response and every notification the run sends");
+        result.Stderr.Should().NotContain("SENTINEL-VALUE-THAT-MUST-NOT-BE-REPEATED");
+    }
+
+    [Fact]
+    public void A_scanner_that_wrote_no_report_is_reported_as_the_scanner_with_its_own_log()
+    {
+        // --exit-code 1 is also what trivy exits with when it cannot load its database, and the two
+        // call for opposite responses: one changes the image, the other changes nothing.
+        var result = Report("2025-12-08T10:00:00Z\tFATAL\tunable to initialize a scanner", "1",
+            "2025-12-08T10:00:09Z\tFATAL\tinit DB error: failed to download: 403 Forbidden");
+
+        result.ExitCode.Should().Be(0);
+        result.Stdout.Should().Contain("::error title=image scan produced no findings report::");
+        result.Stdout.Should().Contain("was not JSON");
+        result.Stdout.Should().Contain("403 Forbidden", "the scanner's own log is the only evidence left");
+    }
+
+    [Fact]
+    public void A_clean_scan_publishes_nothing() =>
+        Report("""
+            {"SchemaVersion": 2, "ArtifactName": "onboarding:amd64", "Results": []}
+            """, "0").Stdout.Should().BeEmpty("a passing scan has nothing to explain");
+
+    [Fact]
+    public void Findings_past_the_cap_are_counted_rather_than_dropped_silently()
+    {
+        var vulnerabilities = string.Join(",", Enumerable.Range(0, 23).Select(index => $$"""
+            {"VulnerabilityID": "CVE-2025-{{index}}", "PkgName": "pkg{{index:00}}",
+             "InstalledVersion": "1.0", "FixedVersion": "1.1", "Severity": "HIGH"}
+            """));
+        var result = Report($$"""
+            {"Results": [{"Target": "ubuntu 24.04", "Class": "os-pkgs",
+                          "Vulnerabilities": [{{vulnerabilities}}]}]}
+            """, "1");
+
+        result.Stdout.Should().Contain("23 finding(s)");
+        result.Stdout.Should().Contain("::warning title=image scan findings omitted::8 further finding(s)");
+    }
 }

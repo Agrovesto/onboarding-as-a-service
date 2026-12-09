@@ -379,14 +379,34 @@ jobs:
       - name: Trivy image scan
         run: |
           set -euo pipefail
+          # --format json moves the findings out of the console log, which a completed run does not
+          # expose through the API, and the reporter turns them into annotations instead. The scan
+          # itself is unchanged: same image, same severities, same --exit-code 1.
+          scan_report=$(mktemp)
+          scan_log=$(mktemp)
+          scan_status=0
           docker run --rm -v /var/run/docker.sock:/var/run/docker.sock "$TRIVY_IMAGE" \
             image --exit-code 1 --severity "$TRIVY_SEVERITY" --ignore-unfixed \
-            "onboarding:${PLATFORM##*/}"
+            --format json "onboarding:${PLATFORM##*/}" > "$scan_report" 2> "$scan_log" || scan_status=$?
+          bash scripts/report-image-findings.sh "$scan_report" "$scan_status" "$scan_log"
+          exit "$scan_status"
         env:
           PLATFORM: ${{ matrix.platform }}
 
       - name: Disposable container smoke test
-        run: bash scripts/container-smoke.sh "onboarding:${PLATFORM##*/}"
+        run: |
+          set -euo pipefail
+          out=$(mktemp)
+          status=0
+          bash scripts/container-smoke.sh "onboarding:${PLATFORM##*/}" > "$out" 2>&1 || status=$?
+          if [[ $status -ne 0 ]]; then
+            # The script's verdicts are JSON lines on stdout. A failed step reaches the check run as
+            # an exit code and nothing else, so the tail of them becomes the annotation. Percent
+            # first: GitHub reads %, a carriage return and a newline in a message as structure.
+            message=$(sed -e 's/%/%25/g' -e 's/$/%0A/' -e 's/\r//g' "$out" | tail -c 3000)
+            printf '::error title=container smoke test failed with exit %s::%s\n' "$status" "$message"
+          fi
+          exit "$status"
         env:
           PLATFORM: ${{ matrix.platform }}
 
@@ -463,9 +483,17 @@ jobs:
           docker buildx build "${args[@]}" .
 
           # Scan and smoke the exact artifact that is about to be published.
+          # --format json moves the findings out of the console log, which a completed run does not
+          # expose through the API, and the reporter turns them into annotations instead. The scan
+          # itself is unchanged: same image, same severities, same --exit-code 1.
+          scan_report=$(mktemp)
+          scan_log=$(mktemp)
+          scan_status=0
           docker run --rm -v /var/run/docker.sock:/var/run/docker.sock "$TRIVY_IMAGE" \
             image --exit-code 1 --severity "$TRIVY_SEVERITY" --ignore-unfixed \
-            "$ECR_REPOSITORY:$SHA_FULL"
+            --format json "$ECR_REPOSITORY:$SHA_FULL" > "$scan_report" 2> "$scan_log" || scan_status=$?
+          bash scripts/report-image-findings.sh "$scan_report" "$scan_status" "$scan_log"
+          if [[ $scan_status -ne 0 ]]; then exit "$scan_status"; fi
           bash scripts/container-smoke.sh "$ECR_REPOSITORY:$SHA_FULL"
 
           docker push "$ECR_REPOSITORY:$SHA_FULL"

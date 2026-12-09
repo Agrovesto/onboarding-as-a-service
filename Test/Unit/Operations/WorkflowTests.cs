@@ -404,6 +404,10 @@ public sealed partial class WorkflowTests
             scripts.Should().Contain("$TRIVY_IMAGE", $"{name} must run the pinned image");
             scripts.Should().Contain("--exit-code 1 --severity \"$TRIVY_SEVERITY\"",
                 $"{name} must fail the job on a finding rather than report it");
+            // A failed step reaches the check run as an exit code and nothing else, so the findings
+            // have to be published by the scan step itself or they are only in a log nobody can read.
+            scripts.Should().Contain("report-image-findings.sh",
+                $"{name} must publish what the scan found");
         }
     }
 
