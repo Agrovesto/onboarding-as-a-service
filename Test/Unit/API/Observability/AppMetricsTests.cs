@@ -65,6 +65,43 @@ public class AppMetricsTests
         act.Should().NotThrow();
     }
 
+    [Theory]
+    [InlineData("telemetry.demo", "success", "telemetry.demo", "success")]
+    [InlineData("background.work", "failure", "background.work", "failure")]
+    [InlineData("background.work", "cancelled", "background.work", "cancelled")]
+    [InlineData("wallet.transfer", "cancelled", "other", "cancelled")]
+    [InlineData("telemetry.demo", "timeout", "telemetry.demo", "other")]
+    [InlineData("wallet.transfer", "success", "other", "success")]
+    public void RecordOperation_LabelsOnlyTheApprovedOperationsAndResults(
+        string operation, string result, string expectedOperation, string expectedResult)
+    {
+        using var meter = new Meter("test.nomaos.metrics.labels", "1.0.0");
+        var metrics = new AppMetrics(meter);
+        string? observedOperation = null;
+        string? observedResult = null;
+        using var listener = new MeterListener();
+        listener.InstrumentPublished = (instrument, l) =>
+        {
+            if (instrument.Name == "onboarding.operations") l.EnableMeasurementEvents(instrument);
+        };
+        listener.SetMeasurementEventCallback<long>((_, _, tags, _) =>
+        {
+            foreach (var tag in tags)
+            {
+                if (tag.Key == "operation") observedOperation = tag.Value as string;
+                if (tag.Key == "result") observedResult = tag.Value as string;
+            }
+        });
+        listener.Start();
+
+        metrics.RecordOperation(operation, result, 12.5);
+
+        // Only a known vocabulary may reach Prometheus. A caller-supplied operation name that became
+        // its own series would let any request path create unbounded cardinality in the metric store.
+        observedOperation.Should().Be(expectedOperation);
+        observedResult.Should().Be(expectedResult);
+    }
+
     [Fact]
     public void InFlightOperations_CanIncrementAndDecrement()
     {

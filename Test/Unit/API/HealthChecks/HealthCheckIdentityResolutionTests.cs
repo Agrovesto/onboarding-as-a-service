@@ -67,6 +67,48 @@ public sealed class HealthCheckIdentityResolutionTests
         json.GetProperty("environment").GetString().Should().Be("staging");
     }
 
+    /// <summary>Dispatches to the writer under test; the switch keeps the theory readable.</summary>
+    private static Task Invoke(string writer, HttpContext context, HealthReport report) => writer switch
+    {
+        "compact" => HealthCheckJsonResponseWriter.WriteCompactAsync(context, report),
+        "readiness" => HealthCheckJsonResponseWriter.WriteReadinessAsync(context, report),
+        "status" => HealthCheckJsonResponseWriter.WriteStatusAsync(context, report),
+        "uptime" => HealthCheckJsonResponseWriter.WriteUptimeAsync(context, report),
+        _ => throw new ArgumentOutOfRangeException(nameof(writer), writer, "unknown writer"),
+    };
+
+    [Theory]
+    [InlineData("compact")]
+    [InlineData("readiness")]
+    [InlineData("status")]
+    [InlineData("uptime")]
+    public async Task EveryWriter_ReportsTheRegisteredBuildIdentity(string writer)
+    {
+        using var provider = new ServiceCollection().AddSingleton(Identity).BuildServiceProvider();
+        using var _ = new EnvironmentOverride(
+            ("ASPNETCORE_ENVIRONMENT", "production"),
+            ("GIT_SHA", "ffffffffffffffff"),
+            ("OTEL_SERVICE_NAME", "from-the-environment"));
+        var context = Http(provider);
+
+        await Invoke(writer, context, HealthyReport());
+
+        context.Response.Body.Seek(0, SeekOrigin.Begin);
+        using var document = await JsonDocument.ParseAsync(context.Response.Body);
+        var root = document.RootElement;
+        // /status nests the identity under "service"; the other writers put it at the top level.
+        var nested = writer == "status" ? root.GetProperty("service") : root;
+        nested.GetProperty(writer == "status" ? "name" : "service").GetString().Should().Be("onboarding-api");
+        nested.GetProperty("gitSha").GetString().Should().Be("abc123def456");
+        nested.GetProperty("slot").GetString().Should().Be("blue");
+        if (writer is "status" or "uptime")
+        {
+            nested.GetProperty("version").GetString().Should().Be("1.4.2");
+            nested.GetProperty("environment").GetString().Should()
+                .Be("staging", "a registered identity outranks the ambient environment");
+        }
+    }
+
     [Fact]
     public async Task Uptime_FallsBackToTheProcessIdentity_WhenNoBuildIdentityIsRegistered()
     {

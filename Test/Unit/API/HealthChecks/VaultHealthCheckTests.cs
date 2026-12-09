@@ -67,6 +67,18 @@ public class VaultHealthCheckTests
         return handler.Object;
     }
 
+    private static HttpMessageHandler HandlerThrowing(Exception exception)
+    {
+        var handler = new Mock<HttpMessageHandler>(MockBehavior.Strict);
+        handler.Protected()
+            .Setup<Task<HttpResponseMessage>>(
+                "SendAsync",
+                ItExpr.IsAny<HttpRequestMessage>(),
+                ItExpr.IsAny<CancellationToken>())
+            .ThrowsAsync(exception);
+        return handler.Object;
+    }
+
     private static HealthCheckContext Ctx(IHealthCheck check) => new()
     {
         Registration = new HealthCheckRegistration("vault", check, HealthStatus.Unhealthy, new[] { "ready" }),
@@ -188,6 +200,37 @@ public class VaultHealthCheckTests
         requested.Should().NotBeNull();
         requested!.AbsolutePath.Should().Be("/v1/sys/health");
         requested.Query.Should().Contain("standbyok=true").And.Contain("perfstandbyok=true");
+    }
+
+    [Fact]
+    public async Task ReportsUnhealthy_WhenTheProbeTimesOutWithoutTheCallerCancelling()
+    {
+        // The client's own timeout also surfaces as OperationCanceledException. Only a cancellation
+        // the caller asked for may propagate: a probe that timed out is a result, not a shutdown.
+        var sut = Sut(Connected(), Environments.Production,
+            HandlerThrowing(new OperationCanceledException("probe timed out")));
+
+        var result = await sut.CheckHealthAsync(Ctx(sut), CancellationToken.None);
+
+        result.Status.Should().Be(HealthStatus.Unhealthy);
+        result.Description.Should().Be("Vault is unreachable");
+        result.Exception.Should().BeOfType<OperationCanceledException>();
+        result.Data["configured"].Should().Be(true);
+        result.Data.Should().ContainKey("duration_ms");
+    }
+
+    [Fact]
+    public async Task ReportsAnEmptyMountAndPath_WhenNeitherIsConfigured()
+    {
+        var vault = new VaultSettings(true, Address, RoleId, SecretId, null, null, true, 60);
+        var sut = Sut(vault, Environments.Production, HandlerReturning(HttpStatusCode.OK));
+
+        var result = await sut.CheckHealthAsync(Ctx(sut));
+
+        result.Status.Should().Be(HealthStatus.Healthy);
+        result.Data["mount"].Should().Be(string.Empty);
+        result.Data["path"].Should().Be(string.Empty);
+        result.Data.Values.Select(v => v?.ToString()).Should().NotContain(RoleId);
     }
 
     // ── Credential hygiene ──────────────────────────────────────────────────────────────
