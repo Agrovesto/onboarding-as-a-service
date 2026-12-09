@@ -448,8 +448,9 @@ public sealed class CommandTests
     public void Coverage_refuses_a_report_that_omits_an_operational_module()
     {
         using var directory = new TemporaryDirectory();
+        // A report that only names one of the eleven says the filter or the assembly changed.
         var path = directory.Write("c.xml", Fixtures.Cobertura(100, 100, 10, 10,
-            new[] { "NomaOS.Onboarding.API.HealthChecks.RedisHealthCheck" }));
+            new[] { "NomaOS.Onboarding.API.HealthChecks.SelfLivenessHealthCheck" }));
         Assert.ThrowsAny<RefusalException>(() => BuildCommands.Verify(path))
             .Message.Should().Contain("omits an operational module");
     }
@@ -461,7 +462,7 @@ public sealed class CommandTests
         var path = directory.Write("c.xml", Fixtures.Cobertura(100, 100, 10, 10,
             new[]
             {
-                "NomaOS.Onboarding.API.HealthChecks.RedisHealthCheck",
+                "NomaOS.Onboarding.API.HealthChecks.SelfLivenessHealthCheck",
                 "NomaOS.Onboarding.API.Extensions.OpenTelemetryExtensions",
             }));
 
@@ -473,7 +474,7 @@ public sealed class CommandTests
         refusal.Message.Should().Contain("SafeJsonFormatter");
         refusal.Message.Should().Contain("RequestLoggingExtensions");
         refusal.Message.Should().Contain("2 class(es)");
-        refusal.Message.Should().NotContain("RedisHealthCheck", "that module is in the report");
+        refusal.Message.Should().NotContain("SelfLivenessHealthCheck", "that module is in the report");
     }
 
     [Fact]

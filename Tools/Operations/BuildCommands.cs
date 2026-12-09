@@ -364,10 +364,21 @@ internal static class BuildCommands
     /// The operational modules that must appear in a coverage report. Their presence is what makes
     /// the 95% rate meaningful: an empty or mis-scoped report can otherwise pass a threshold.
     /// </summary>
+    /// <remarks>
+    /// Every name here has to be one a cobertura report can contain. Test.csproj excludes
+    /// CompilerGeneratedAttribute, so the body of an async method is attributed to its generated state
+    /// machine and dropped, and a class whose only member is async and whose constructor is a primary
+    /// one contributes no sequence points at all: coverlet then emits no class element for it.
+    /// RedisHealthCheck is exactly that shape, and requiring it made the gate refuse every report that
+    /// could ever be produced. SelfLivenessHealthCheck stands in for it: same Include entry, same
+    /// assembly, and its CheckHealthAsync returns Task.FromResult, so its body is measurable. The
+    /// cache probe is still tested, in Test/Unit/API/HealthChecks/RedisHealthCheckTests.cs; it is only
+    /// unmeasurable under this project's own exclusion policy.
+    /// </remarks>
     internal static readonly string[] RequiredCoverageClasses =
     {
         "HealthCheckJsonResponseWriter",
-        "RedisHealthCheck",
+        "SelfLivenessHealthCheck",
         "VaultHealthCheck",
         "UptimeHealthCheck",
         "AppMetrics",

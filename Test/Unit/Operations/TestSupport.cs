@@ -218,7 +218,7 @@ public static class Fixtures
         var names = classes ?? new[]
         {
             "NomaOS.Onboarding.API.HealthChecks.HealthCheckJsonResponseWriter",
-            "NomaOS.Onboarding.API.HealthChecks.RedisHealthCheck",
+            "NomaOS.Onboarding.API.HealthChecks.SelfLivenessHealthCheck",
             "NomaOS.Onboarding.API.HealthChecks.VaultHealthCheck",
             "NomaOS.Onboarding.API.HealthChecks.UptimeHealthCheck",
             "NomaOS.Onboarding.API.Operations.AppMetrics",
