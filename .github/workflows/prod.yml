@@ -438,15 +438,47 @@ jobs:
         with:
           global-json-file: global.json
 
+      # On a pull request this job publishes a candidate image for review. That needs an OIDC role and
+      # a registry, and neither is a property of the code under review: with PRODUCTION_ROLE_ARN unset
+      # the credential action has no provider chain at all and fails on a missing variable, which says
+      # nothing about the image. The container job builds, scans and smoke tests the same image on both
+      # platforms with no condition on it, so nothing about the artifact goes unverified here.
+      #
+      # A push or a dispatch publishes for real, so the same absence still fails the job there: a skip
+      # recorded on the way to production would be a release nobody performed.
+      - name: Decide whether the registry is configured
+        id: registry
+        env:
+          EVENT: ${{ github.event_name }}
+          ROLE_ARN: ${{ vars.PRODUCTION_ROLE_ARN }}
+          REPOSITORY: ${{ vars.ECR_REPOSITORY }}
+        run: |
+          set -euo pipefail
+          missing=()
+          [[ -n $ROLE_ARN ]] || missing+=('PRODUCTION_ROLE_ARN')
+          [[ -n $REPOSITORY ]] || missing+=('ECR_REPOSITORY')
+          if [[ ${#missing[@]} -eq 0 ]]; then
+            echo 'configured=true' >> "$GITHUB_OUTPUT"
+          elif [[ $EVENT == pull_request ]]; then
+            echo 'configured=false' >> "$GITHUB_OUTPUT"
+            echo "::warning::${missing[*]} not configured - the ECR push is skipped for this pull request, not passed. The image is still built, scanned and smoke tested by the container job."
+          else
+            echo "a $EVENT event publishes for real; refusing to continue without ${missing[*]}" >&2
+            exit 1
+          fi
+
       - uses: aws-actions/configure-aws-credentials@7474bc4690e29a8392af63c5b98e7449536d5c3a # v4
+        if: steps.registry.outputs.configured == 'true'
         with:
           role-to-assume: ${{ vars.PRODUCTION_ROLE_ARN }}
           aws-region: ${{ vars.AWS_REGION || 'eu-west-1' }}
 
       - uses: docker/setup-buildx-action@8d2750c68a42422c14e847fe6c8ac0403b4cbd6f # v3
+        if: steps.registry.outputs.configured == 'true'
 
       - name: Build from the Dockerfile, scan, smoke and push
         id: push
+        if: steps.registry.outputs.configured == 'true'
         env:
           ECR_REPOSITORY: ${{ vars.ECR_REPOSITORY }}
           PLATFORM: ${{ vars.PRODUCTION_PLATFORM || 'linux/arm64' }}
@@ -512,6 +544,7 @@ jobs:
             --write-outputs
 
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        if: steps.registry.outputs.configured == 'true'
         with:
           name: release
           path: release.json

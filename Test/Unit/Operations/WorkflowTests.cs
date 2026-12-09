@@ -412,6 +412,40 @@ public sealed partial class WorkflowTests
     }
 
     [Fact]
+    public void A_pull_request_without_a_registry_skips_the_push_explicitly_and_a_release_never_does()
+    {
+        // With PRODUCTION_ROLE_ARN unset the credential action has no provider chain at all, so the job
+        // fails on a missing variable rather than on anything about the image. On a pull request that
+        // is recorded as a skip, the way the SonarQube gate records an unconfigured Sonar: the job still
+        // runs and still succeeds, which is what keeps the production gate's `require build-push` a
+        // statement about this artifact. On an event that publishes for real the same absence fails the
+        // job, because a skip on the way to production would be a release nobody performed.
+        var steps = Steps("prod.yml", "build-push");
+        var decision = steps.Single(step => step.Text("id") == "registry");
+        var run = decision.Text("run");
+        run.Should().Contain("PRODUCTION_ROLE_ARN").And.Contain("ECR_REPOSITORY",
+            "a skip has to name what is missing");
+        run.Should().Contain("::warning::", "a skip is a decision recorded in the log");
+        run.Should().Contain("pull_request").And.Contain("exit 1",
+            "only a pull request may skip; a push or a dispatch publishes for real");
+
+        var gate = "steps.registry.outputs.configured == 'true'";
+        steps.Where(step => step.Text("id") == "push"
+                            || step.Text("uses").Contains("configure-aws-credentials")
+                            || step.Text("uses").Contains("setup-buildx-action")
+                            || step.Text("uses").Contains("upload-artifact"))
+            .Should().NotBeEmpty("the job must still have something to gate")
+            .And.OnlyContain(step => step.Text("if") == gate,
+                "nothing may reach AWS, build an image or upload a manifest without a registry");
+
+        // And the artifact is still verified: the container job builds, scans and smoke tests the same
+        // image on both platforms, with no step of it conditional on the registry existing.
+        Steps("prod.yml", "container")
+            .Should().OnlyContain(step => !step.Text("if").Contains("registry"),
+                "the image is verified whether or not it can be published");
+    }
+
+    [Fact]
     public void The_ecr_push_happens_only_on_a_push()
     {
         var job = Job("dev.yml", "publish-image");
