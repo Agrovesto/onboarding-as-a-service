@@ -248,7 +248,12 @@ public static class HealthCheckJsonResponseWriter
         };
     }
 
-    private static string ResolveVersion()
+    /// <summary>
+    /// The version reported by the health payload. Internal rather than private because it runs once,
+    /// when this type is first touched, so a test can observe the precedence it applies only by
+    /// calling it; see Test/Unit/API/HealthChecks/HealthCheckIdentityResolutionTests.cs.
+    /// </summary>
+    internal static string ResolveVersion()
     {
         var fromEnv = Environment.GetEnvironmentVariable("OTEL_SERVICE_VERSION")
                       ?? Environment.GetEnvironmentVariable("SERVICE_VERSION");
@@ -264,7 +269,8 @@ public static class HealthCheckJsonResponseWriter
                ?? "0.0.0";
     }
 
-    private static string ResolveGitSha()
+    /// <summary>The commit reported by the health payload, resolved the same way as the version.</summary>
+    internal static string ResolveGitSha()
     {
         return Environment.GetEnvironmentVariable("GIT_SHA")
                ?? Environment.GetEnvironmentVariable("COMMIT_SHA")

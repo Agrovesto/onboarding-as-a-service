@@ -5,6 +5,9 @@ using NomaOS.Onboarding.API.HealthChecks;
 
 namespace NomaOS.Test.Unit.API.HealthChecks;
 
+// Sets GIT_SHA and OTEL_SERVICE_NAME to prove the payload's identity fields, so it runs in the
+// collection that owns process-wide environment state instead of racing whoever reads it next.
+[Collection("Environment")]
 public class HealthCheckJsonResponseWriterTests
 {
     private static HealthReport BuildReport(params (string name, HealthStatus status, double ms)[] entries)
@@ -200,5 +203,38 @@ public class HealthCheckJsonResponseWriterTests
     public void ToStatusString_MapsEnum(HealthStatus status, string expected)
     {
         HealthCheckJsonResponseWriter.ToStatusString(status).Should().Be(expected);
+    }
+
+    [Fact]
+    public async Task WriteStatusAsync_ReportsAFixedErrorText_WhenADependencyThrew()
+    {
+        const string secret = "FAKE_SENTINEL_SECRET_ABC123";
+        var report = new HealthReport(
+            new Dictionary<string, HealthReportEntry>
+            {
+                ["self"] = new(HealthStatus.Healthy, "up", TimeSpan.FromMilliseconds(1), null,
+                    new Dictionary<string, object>()),
+                ["redis"] = new(HealthStatus.Unhealthy, "cache down", TimeSpan.FromMilliseconds(4),
+                    new TimeoutException($"connect 10.0.0.5:6379 with {secret}"), new Dictionary<string, object>()),
+            },
+            TimeSpan.FromMilliseconds(5));
+        var ctx = Http();
+
+        await HealthCheckJsonResponseWriter.WriteStatusAsync(ctx, report);
+
+        var body = (await ReadJsonAsync(ctx)).RootElement;
+        var components = body.GetProperty("components").EnumerateArray()
+            .ToDictionary(c => c.GetProperty("name").GetString()!, c => c);
+        components["redis"].GetProperty("error").GetString().Should().Be("Dependency check failed");
+        components["redis"].GetProperty("description").GetString().Should().Be("Check requires attention");
+        components["self"].GetProperty("description").GetString().Should().Be("Check passed");
+        components["self"].TryGetProperty("error", out _).Should()
+            .BeFalse("a null error is omitted rather than written as null");
+        // The exception is the one object here that a dependency controls: its message carries the
+        // endpoint it failed against and, for some providers, the credential it was given.
+        body.GetRawText().Should().NotContain(secret);
+        body.GetRawText().Should().NotContain("10.0.0.5");
+        body.GetRawText().Should().NotContain("TimeoutException");
+        body.GetProperty("summary").GetProperty("unhealthy").GetInt32().Should().Be(1);
     }
 }

@@ -76,5 +76,13 @@
   <ItemGroup>
     <Folder Include="Controllers\V2\Public\" />
   </ItemGroup>
+  <ItemGroup>
+    <!-- Two things in this assembly are security controls rather than implementation detail, and both
+         are internal because nothing outside the API should reach for them: SafeSpanProcessor, whose
+         redaction list decides what a span may carry to an exporter, and the version/commit resolvers
+         behind the health payload, whose precedence runs once at type initialization. The test project
+         drives them directly instead of inferring their behaviour from a rendered response. -->
+    <InternalsVisibleTo Include="Test" />
+  </ItemGroup>
 
 </Project>
