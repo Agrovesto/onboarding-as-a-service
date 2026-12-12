@@ -29,12 +29,12 @@ jobs:
           dotnet-version: 10.0.x
 
       - name: Restore
-        run: dotnet restore NomaOS.Onboarding.sln
+        run: dotnet restore NomaOS.Onboarding.slnx
 
       - name: Build and test solution
         run: >-
           dotnet test
-          NomaOS.Onboarding.sln
+          NomaOS.Onboarding.slnx
           --configuration Release
           --no-restore
           --logger "trx;LogFileName=onboarding-tests.trx"
