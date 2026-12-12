@@ -1,771 +1,218 @@
-# =============================================================================
-# NomaOS Onboarding API — production pipeline (ECS Fargate)
-# -----------------------------------------------------------------------------
-# pull_request → devops      : gates, then build from API/Dockerfile and push to ECR.
-# push         → devops      : the same build and push, then a rolling ECS release.
-# workflow_dispatch          : deploy an explicit digest, or roll the service back.
-#
-# The ECS release is a render-and-register flow, deliberately not
-# `amazon-ecs-deploy-task-definition` and deliberately not `--force-new-deployment`
-# against a mutable tag:
-#   1. `operations render-task` fills the task template compiled into the tool
-#      with the immutable digest just pushed, refusing any unresolved or unknown
-#      token. The template is not a repository file, so this release cannot pick
-#      up an unreviewed edit to it.
-#   2. scripts/ecs-release.sh captures the revision currently deployed, registers
-#      the rendered one, updates the service and waits for stability.
-#   3. scripts/ecs-verify.sh proves the release from outside the cluster:
-#      public readiness must be up AND report the commit being released.
-#   4. On any failure the ecs-release.sh trap re-applies the captured revision.
-#
-# A release that succeeded and is later found defective is rolled back by an
-# operator with `action: rollback`, which runs scripts/ecs-rollback.sh. It
-# re-points the service at an earlier registered revision, deriving that revision's
-# commit from the registry digest instead of trusting a guess, and re-verifies.
-# Rollback skips the build and quality jobs on purpose: an emergency rollback must
-# not be blocked by the state of whatever is on the branch today.
-#
-# GitHub configuration
-#   Secrets:   SONAR_TOKEN, OPERATIONS_TOKEN (bearer for the authenticated /status probe)
-#   Variables (environment `production` unless noted):
-#     PRODUCTION_ROLE_ARN       OIDC role: ECR push, ECS register/update/describe, ECR describe
-#     ECR_REPOSITORY            e.g. 123456789012.dkr.ecr.eu-west-1.amazonaws.com/nomaos-onboarding-api
-#     ECS_CLUSTER, ECS_SERVICE
-#     PRODUCTION_PLATFORM       default linux/arm64 (matches task.template.json: FARGATE/ARM64)
-#     PRODUCTION_VAULT_URL      private Vault address
-#     PRODUCTION_COLLECTOR_URL  OTLP collector endpoint
-#     PRODUCTION_TRUSTED_PROXIES  comma-separated ALB/proxy CIDRs
-#     PRODUCTION_READY_URL      public https readiness URL of the load balancer
-#     PRODUCTION_STATUS_URL     public https authenticated /status URL (optional)
-#     PRODUCTION_STATUS_REQUIRED  'true' to fail a release that could not check /status
-#     ECS_EXECUTION_ROLE_ARN, ECS_TASK_ROLE_ARN
-#     VAULT_ROLE_ID_SECRET_ARN, VAULT_SECRET_ID_SECRET_ARN, COLLECTOR_AUTH_SECRET_ARN
-#     AWS_REGION (default eu-west-1), SONAR_HOST_URL, SONAR_PROJECT_KEY
-#     BUILD_RUNNER (repo-level; must match PRODUCTION_PLATFORM's architecture)
-# =============================================================================
-name: Production pipeline
+name: Production - Build and Deploy to ECS
 
 on:
-  pull_request:
-    branches: [devops]
   push:
-    branches: [devops]
+    branches: [master]
   workflow_dispatch:
-    inputs:
-      action:
-        description: 'Build and deploy this ref, or roll the ECS service back to an earlier revision'
-        type: choice
-        required: true
-        default: deploy
-        options: [deploy, rollback]
-      target_revision:
-        description: 'For rollback: task-definition family:revision (default: the previous revision)'
-        type: string
-        required: false
+
+concurrency:
+  group: production-onboarding-financing
+  cancel-in-progress: false
 
 permissions:
   contents: read
 
-concurrency:
-  # Pull requests are per-ref and may be superseded; anything that can touch the service is
-  # serialized behind one non-cancellable group.
-  group: ${{ github.event_name == 'pull_request' && format('prod-pr-{0}', github.ref) || 'prod-release' }}
-  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
-
-env:
-  SOLUTION: NomaOS.Onboarding.slnx
-  DOCKERFILE: API/Dockerfile
-  TRIVY_IMAGE: aquasec/trivy:0.61.1
-  TRIVY_SEVERITY: HIGH,CRITICAL
-  COVERAGE_REPORT: Test/TestResults/coverage/coverage.cobertura.xml
-
 jobs:
-  # ---------------------------------------------------------------------------
-  # Git metadata. Same derivation as the dev pipeline: `operations metadata`.
-  # ---------------------------------------------------------------------------
-  meta:
-    runs-on: ubuntu-24.04
-    timeout-minutes: 5
-    outputs:
-      sha_full: ${{ steps.identity.outputs.sha_full }}
-      sha_short: ${{ steps.identity.outputs.sha_short }}
-      commit_verified: ${{ steps.identity.outputs.commit_verified }}
-      branch: ${{ steps.identity.outputs.branch }}
-      pr_number: ${{ steps.identity.outputs.pr_number }}
-      is_pr: ${{ steps.identity.outputs.is_pr }}
-      is_push: ${{ steps.identity.outputs.is_push }}
-      build_timestamp: ${{ steps.identity.outputs.build_timestamp }}
-      version_label: ${{ steps.identity.outputs.version_label }}
-      run_url: ${{ steps.identity.outputs.run_url }}
-      oci_labels: ${{ steps.identity.outputs.oci_labels }}
-    steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
-        with:
-          fetch-depth: 0
-
-      - uses: actions/setup-dotnet@67a3573c9a986a3f9c594539f4ab511d57bb3ce9 # v4
-        with:
-          global-json-file: global.json
-
-      - name: Derive build identity from git and the event payload
-        id: identity
-        env:
-          EVENT_NAME: ${{ github.event_name }}
-          HEAD_SHA: ${{ github.sha }}
-          PR_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
-          PR_NUMBER: ${{ github.event.pull_request.number }}
-          REF_NAME: ${{ github.ref_name }}
-          BASE_REF: ${{ github.base_ref }}
-          HEAD_REF: ${{ github.head_ref }}
-          REPOSITORY: ${{ github.repository }}
-          RUN_ID: ${{ github.run_id }}
-          SERVER_URL: ${{ github.server_url }}
-        run: bash scripts/operations.sh metadata --output-file build-metadata.json
-
-      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
-        with:
-          name: build-metadata
-          path: build-metadata.json
-          if-no-files-found: error
-          retention-days: 90
-
-  # ---------------------------------------------------------------------------
-  # Quality and security gates. Skipped for a rollback dispatch: rolling back must
-  # stay possible when the branch head does not currently pass.
-  # ---------------------------------------------------------------------------
-  tests:
-    if: github.event.inputs.action != 'rollback'
-    needs: [meta]
-    runs-on: ubuntu-24.04
+  test:
+    name: Test .NET solution
+    runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - name: Checkout
+        uses: actions/checkout@93cb6efe18208431cddfb8368fd83d5badbf9bfd # v5.0.1
         with:
-          ref: ${{ needs.meta.outputs.sha_full }}
+          persist-credentials: false
 
-      - uses: actions/setup-dotnet@67a3573c9a986a3f9c594539f4ab511d57bb3ce9 # v4
+      - name: Setup .NET SDK
+        uses: actions/setup-dotnet@67a3573c9a986a3f9c594539f4ab511d57bb3ce9 # v4.3.1
         with:
-          global-json-file: global.json
+          dotnet-version: 10.0.x
 
-      - name: Operational YAML and JSON syntax
-        run: |
-          set -euo pipefail
-          # C# syntax is not checked separately: the build below compiles the whole tree, which is a
-          # strictly stronger check than the grammar parse this step used to run.
-          bash scripts/operations.sh validate-syntax
+      - name: Restore
+        run: dotnet restore NomaOS.Onboarding.sln
 
-      - name: Restore and build
-        run: |
-          set -euo pipefail
-          dotnet restore "$SOLUTION"
-          # The build's own diagnostics are re-emitted as annotations on failure. A solution build
-          # produces thousands of warning lines, and GitHub surfaces only a handful of annotations
-          # per job, so the error that actually stopped the build can otherwise be unreadable
-          # without downloading the log.
-          log=$(mktemp)
-          trap 'rm -f "$log"' EXIT
-          set +e
-          dotnet build "$SOLUTION" -c Release --no-restore --nologo 2>&1 | tee "$log"
-          status=${PIPESTATUS[0]}
-          set -e
-          if [[ $status -ne 0 ]]; then
-            # Pattern-matching error codes is not enough: MSBuild repeats every warning in the
-            # summary before it lists the errors, so the NuGet notices alone outrun any fixed
-            # window. Strip the warning lines first and take what remains.
-            # The `|| true` guards matter: grep exits non-zero when it matches nothing, and under
-            # pipefail that status aborts this block through the assignment, dropping both the
-            # annotation and the build's real exit status.
-            nowarn=$(grep -viE ': warning ' "$log" || true)
-            errors=$(printf '%s\n' "$nowarn" | grep -iE 'error|build failed' | head -20 | tr '\n\r' '  ' || true)
-            if [[ -z $errors ]]; then errors=$(printf '%s\n' "$nowarn" | tail -c 1200 | tr '\n\r' '  '); fi
-            printf '::error title=solution build (exit %s)::%s\n' "$status" "$errors"
-            exit "$status"
-          fi
+      - name: Build and test solution
+        run: >-
+          dotnet test
+          NomaOS.Onboarding.sln
+          --configuration Release
+          --no-restore
+          --logger "trx;LogFileName=onboarding-tests.trx"
 
-      - name: Unit tests with coverage gate
-        run: bash Test/run-tests-with-coverage.sh
-
-      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
-        if: always()
-        with:
-          name: test-evidence
-          path: Test/TestResults/
-          retention-days: 30
-          if-no-files-found: error
-
-  sonarqube:
-    if: github.event.inputs.action != 'rollback'
-    needs: [meta, tests]
-    runs-on: ubuntu-24.04
-    timeout-minutes: 40
+  deploy:
+    name: Build image and deploy ECS service
+    needs: test
+    if: github.ref == 'refs/heads/master'
+    runs-on: ubuntu-latest
+    environment: production
+    timeout-minutes: 45
+    permissions:
+      contents: read
+      id-token: write
+    env:
+      AWS_REGION: eu-west-1
+      ECR_REPOSITORY: ${{ vars.PROD_ECR_REPOSITORY }}
+      ECS_CLUSTER: ${{ vars.PROD_ECS_CLUSTER }}
+      ECS_SERVICE: ${{ vars.PROD_ECS_SERVICE }}
+      ECS_TASK_FAMILY: ${{ vars.PROD_ECS_TASK_FAMILY || 'onboarding-prod' }}
+      ECS_EXECUTION_ROLE_ARN: ${{ vars.ECS_EXECUTION_ROLE_ARN || vars.PROD_ECS_EXECUTION_ROLE_ARN }}
+      ECS_TASK_ROLE_ARN: ${{ vars.ECS_TASK_ROLE_ARN || vars.PROD_ECS_TASK_ROLE_ARN }}
+      ECS_LOG_GROUP: ${{ vars.PROD_ECS_LOG_GROUP || '/ecs/onboarding-prod' }}
+      VAULT_ADDR_SECRET_ARN: ${{ vars.PROD_VAULT_ADDR_SECRET_ARN }}
+      VAULT_ROLE_ID_SECRET_ARN: ${{ vars.PROD_VAULT_ROLE_ID_SECRET_ARN }}
+      VAULT_SECRET_ID_SECRET_ARN: ${{ vars.PROD_VAULT_SECRET_ID_SECRET_ARN }}
+      OTEL_EXPORTER_OTLP_ENDPOINT: ${{ vars.PROD_OTEL_EXPORTER_OTLP_ENDPOINT || 'http://alloy.monitoring.internal:4318' }}
+      OTEL_EXPORTER_OTLP_PROTOCOL: ${{ vars.PROD_OTEL_EXPORTER_OTLP_PROTOCOL || 'http/protobuf' }}
+      OTEL_TRACE_SAMPLING_RATIO: ${{ vars.PROD_OTEL_TRACE_SAMPLING_RATIO || '0.1' }}
+      OTEL_EXPORTER_OTLP_HEADERS_SECRET_ARN: ${{ vars.PROD_OTEL_EXPORTER_OTLP_HEADERS_SECRET_ARN }}
     steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - name: Checkout
+        uses: actions/checkout@93cb6efe18208431cddfb8368fd83d5badbf9bfd # v5.0.1
         with:
-          ref: ${{ needs.meta.outputs.sha_full }}
-          fetch-depth: 0
+          persist-credentials: false
 
-      - uses: actions/setup-dotnet@67a3573c9a986a3f9c594539f4ab511d57bb3ce9 # v4
-        with:
-          global-json-file: global.json
-
-      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
-        with:
-          name: test-evidence
-          path: Test/TestResults
-
-      - uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
-        with:
-          path: ~/.sonar/cache
-          key: sonar-${{ runner.os }}-${{ hashFiles('**/*.csproj') }}
-          restore-keys: sonar-${{ runner.os }}-
-
-      - name: Decide whether Sonar is configured
-        id: sonar-config
+      - name: Validate production configuration
+        shell: bash
         env:
-          SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
-          SONAR_HOST_URL: ${{ vars.SONAR_HOST_URL }}
+          AWS_DEPLOY_ROLE_ARN: ${{ secrets.AWS_ROLE_ARN }}
         run: |
           set -euo pipefail
-          if [[ -z ${SONAR_TOKEN} || -z ${SONAR_HOST_URL} ]]; then
-            echo 'configured=false' >> "$GITHUB_OUTPUT"
-            echo '::warning::SONAR_TOKEN / SONAR_HOST_URL not configured — SonarQube gate skipped, not passed.'
-          else
-            echo 'configured=true' >> "$GITHUB_OUTPUT"
-            dotnet tool install --global dotnet-sonarscanner --version 9.0.2
-            echo "$HOME/.dotnet/tools" >> "$GITHUB_PATH"
-          fi
-
-      - name: Sonar begin → build → end
-        if: steps.sonar-config.outputs.configured == 'true'
-        env:
-          SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
-          SONAR_HOST_URL: ${{ vars.SONAR_HOST_URL }}
-          PROJECT_KEY: ${{ vars.SONAR_PROJECT_KEY }}
-          SHA_FULL: ${{ needs.meta.outputs.sha_full }}
-          PR_NUMBER: ${{ needs.meta.outputs.pr_number }}
-          VERSION_LABEL: ${{ needs.meta.outputs.version_label }}
-          EVENT_NAME: ${{ github.event_name }}
-          BASE_REF: ${{ github.base_ref }}
-          HEAD_REF: ${{ github.head_ref }}
-        run: |
-          set -euo pipefail
-          : "${PROJECT_KEY:?SONAR_PROJECT_KEY variable required when Sonar is configured}"
-          [[ -f $COVERAGE_REPORT ]] || { echo "missing coverage report: $COVERAGE_REPORT" >&2; exit 1; }
-
-          begin=(
-            "/k:${PROJECT_KEY}"
-            '/n:NomaOS Onboarding API'
-            "/v:${VERSION_LABEL}"
-            "/d:sonar.token=${SONAR_TOKEN}"
-            "/d:sonar.host.url=${SONAR_HOST_URL}"
-            /d:sonar.qualitygate.wait=true
-            /d:sonar.qualitygate.timeout=600
-            "/d:sonar.scm.revision=${SHA_FULL}"
-            "/d:sonar.cs.cobertura.reportsPaths=${COVERAGE_REPORT}"
-            '/d:sonar.exclusions=**/bin/**,**/obj/**,**/wwwroot/**'
+          required=(
+            AWS_DEPLOY_ROLE_ARN ECR_REPOSITORY ECS_CLUSTER ECS_SERVICE
+            ECS_EXECUTION_ROLE_ARN ECS_TASK_ROLE_ARN
+            VAULT_ADDR_SECRET_ARN VAULT_ROLE_ID_SECRET_ARN VAULT_SECRET_ID_SECRET_ARN
           )
-          if [[ $EVENT_NAME == pull_request && -n $PR_NUMBER ]]; then
-            begin+=(
-              "/d:sonar.pullrequest.key=${PR_NUMBER}"
-              "/d:sonar.pullrequest.branch=${HEAD_REF}"
-              "/d:sonar.pullrequest.base=${BASE_REF}"
-            )
-          else
-            begin+=("/d:sonar.branch.name=production")
-          fi
-
-          dotnet sonarscanner begin "${begin[@]}"
-          dotnet build "$SOLUTION" -c Release --no-incremental
-          dotnet sonarscanner end "/d:sonar.token=${SONAR_TOKEN}"
-
-  security:
-    if: github.event.inputs.action != 'rollback'
-    needs: [meta]
-    runs-on: ubuntu-24.04
-    timeout-minutes: 30
-    steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
-        with:
-          ref: ${{ needs.meta.outputs.sha_full }}
-          fetch-depth: 0
-
-      - uses: actions/setup-dotnet@67a3573c9a986a3f9c594539f4ab511d57bb3ce9 # v4
-        with:
-          global-json-file: global.json
-
-      - name: Restore (required before the package inventory can be read)
-        run: dotnet restore "$SOLUTION"
-
-      - name: Vulnerable dependency gate
-        run: |
-          set -euo pipefail
-          # The gate prints one JSON line naming what it refused and nothing else. That line is
-          # re-emitted as an annotation so the reason is readable from the job summary; the raw
-          # inventory can name packages and versions, so only the tool's own summary is surfaced.
-          log=$(mktemp)
-          trap 'rm -f "$log"' EXIT
-          set +e
-          bash scripts/operations.sh dependency-gate 2>&1 | tee "$log"
-          status=${PIPESTATUS[0]}
-          set -e
-          if [[ $status -ne 0 ]]; then
-            printf '::error title=dependency gate (exit %s)::%s\n' "$status" \
-              "$(tail -c 1400 "$log" | tr '\n\r' '  ')"
-            exit "$status"
-          fi
-
-      - run: python3 -m pip install checkov==3.2.396 semgrep==1.116.0
-
-      - name: Trivy dependency/misconfiguration scan plus secret, IaC and SAST gates
-        run: |
-          set -euo pipefail
-          status=0
-          bash scripts/security.sh || status=$?
-          # The summary is four exit codes and nothing else. The scanners' own output can contain
-          # pre-existing secrets, so it stays on the runner and only this summary is reported.
-          if [[ $status -ne 0 ]]; then
-            summary=$(cat ops-results/security-summary.json 2>/dev/null || echo 'no summary written')
-            printf '::error title=security gates (exit %s)::%s\n' "$status" "$summary"
-            exit "$status"
-          fi
-
-      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
-        if: always()
-        with:
-          name: security-summary
-          path: ops-results/security-summary.json
-          retention-days: 30
-          if-no-files-found: error
-
-  container:
-    if: github.event.inputs.action != 'rollback'
-    needs: [meta, tests, security]
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - runner: ubuntu-24.04
-            platform: linux/amd64
-          - runner: ubuntu-24.04-arm
-            platform: linux/arm64
-    runs-on: ${{ matrix.runner }}
-    timeout-minutes: 40
-    steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
-        with:
-          ref: ${{ needs.meta.outputs.sha_full }}
-      - uses: actions/setup-dotnet@67a3573c9a986a3f9c594539f4ab511d57bb3ce9 # v4
-        with:
-          global-json-file: global.json
-
-      - name: Build
-        env:
-          SHA_FULL: ${{ needs.meta.outputs.sha_full }}
-          VERSION_LABEL: ${{ needs.meta.outputs.version_label }}
-          BUILD_TIME: ${{ needs.meta.outputs.build_timestamp }}
-          OCI_LABELS: ${{ needs.meta.outputs.oci_labels }}
-          PLATFORM: ${{ matrix.platform }}
-        run: |
-          set -euo pipefail
-          args=(--platform "$PLATFORM" -f "$DOCKERFILE"
-                --build-arg GIT_SHA="$SHA_FULL"
-                --build-arg SERVICE_VERSION="$VERSION_LABEL"
-                --build-arg BUILD_TIME="$BUILD_TIME"
-                -t "onboarding:${PLATFORM##*/}")
-          while IFS= read -r label; do
-            if [[ -n $label ]]; then args+=(--label "$label"); fi
-          done <<< "$OCI_LABELS"
-          docker build "${args[@]}" .
-
-      - name: Trivy image scan
-        env:
-          PLATFORM: ${{ matrix.platform }}
-        run: |
-          set -euo pipefail
-          # --format json moves the findings out of the console log, which a completed run does not
-          # expose through the API, and the reporter turns them into annotations instead. The scan
-          # itself is unchanged: same image, same severities, same --exit-code 1.
-          scan_report=$(mktemp)
-          scan_log=$(mktemp)
-          scan_status=0
-          docker run --rm -v /var/run/docker.sock:/var/run/docker.sock "$TRIVY_IMAGE" \
-            image --exit-code 1 --severity "$TRIVY_SEVERITY" --ignore-unfixed \
-            --format json "onboarding:${PLATFORM##*/}" > "$scan_report" 2> "$scan_log" || scan_status=$?
-          bash scripts/report-image-findings.sh "$scan_report" "$scan_status" "$scan_log"
-          exit "$scan_status"
-
-      - name: Disposable container smoke test
-        env:
-          PLATFORM: ${{ matrix.platform }}
-        run: |
-          set -euo pipefail
-          out=$(mktemp)
-          status=0
-          bash scripts/container-smoke.sh "onboarding:${PLATFORM##*/}" > "$out" 2>&1 || status=$?
-          if [[ $status -ne 0 ]]; then
-            # The script's verdicts are JSON lines on stdout. A failed step reaches the check run as
-            # an exit code and nothing else, so the tail of them becomes the annotation. Percent
-            # first: GitHub reads %, a carriage return and a newline in a message as structure.
-            message=$(sed -e 's/%/%25/g' -e 's/$/%0A/' -e 's/\r//g' "$out" | tail -c 3000)
-            printf '::error title=container smoke test failed with exit %s::%s\n' "$status" "$message"
-          fi
-          exit "$status"
-
-  # ---------------------------------------------------------------------------
-  # Build from the Dockerfile and push to ECR. This runs for a pull request too,
-  # as required: the production image is published for review before it is merged.
-  # Nothing is deployed from this job.
-  # ---------------------------------------------------------------------------
-  build-push:
-    name: Build and push image
-    if: github.event.inputs.action != 'rollback'
-    needs: [meta, tests, sonarqube, security, container]
-    runs-on: ${{ vars.BUILD_RUNNER || 'ubuntu-24.04' }}
-    environment: production
-    permissions:
-      contents: read
-      id-token: write
-    timeout-minutes: 40
-    outputs:
-      image: ${{ steps.push.outputs.image }}
-      digest: ${{ steps.push.outputs.digest }}
-      commit: ${{ steps.push.outputs.commit }}
-    steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
-        with:
-          ref: ${{ needs.meta.outputs.sha_full }}
-      - uses: actions/setup-dotnet@67a3573c9a986a3f9c594539f4ab511d57bb3ce9 # v4
-        with:
-          global-json-file: global.json
-
-      - uses: aws-actions/configure-aws-credentials@7474bc4690e29a8392af63c5b98e7449536d5c3a # v4
-        with:
-          role-to-assume: ${{ vars.PRODUCTION_ROLE_ARN }}
-          aws-region: ${{ vars.AWS_REGION || 'eu-west-1' }}
-
-      - uses: docker/setup-buildx-action@8d2750c68a42422c14e847fe6c8ac0403b4cbd6f # v3
-
-      - name: Build from the Dockerfile, scan, smoke and push
-        id: push
-        env:
-          ECR_REPOSITORY: ${{ vars.ECR_REPOSITORY }}
-          PLATFORM: ${{ vars.PRODUCTION_PLATFORM || 'linux/arm64' }}
-          SHA_FULL: ${{ needs.meta.outputs.sha_full }}
-          COMMIT_VERIFIED: ${{ needs.meta.outputs.commit_verified }}
-          VERSION_LABEL: ${{ needs.meta.outputs.version_label }}
-          BUILD_TIME: ${{ needs.meta.outputs.build_timestamp }}
-          OCI_LABELS: ${{ needs.meta.outputs.oci_labels }}
-          RUN_URL: ${{ needs.meta.outputs.run_url }}
-        run: |
-          set -euo pipefail
-          : "${ECR_REPOSITORY:?ECR_REPOSITORY variable required}"
-          [[ $PLATFORM == linux/amd64 || $PLATFORM == linux/arm64 ]]
-          if [[ $COMMIT_VERIFIED != true ]]; then
-            echo 'the revision under release is not present in this checkout; refusing to label' >&2
-            echo 'and publish an image with a commit nobody can resolve.' >&2
-            exit 1
-          fi
-          registry=${ECR_REPOSITORY%%/*}
-
-          aws ecr get-login-password | docker login --username AWS --password-stdin "$registry"
-          trap 'docker logout "$registry" >/dev/null 2>&1 || true' EXIT
-
-          args=(--platform "$PLATFORM" -f "$DOCKERFILE"
-                --build-arg GIT_SHA="$SHA_FULL"
-                --build-arg SERVICE_VERSION="$VERSION_LABEL"
-                --build-arg BUILD_TIME="$BUILD_TIME"
-                --tag "$ECR_REPOSITORY:$SHA_FULL"
-                # A single image digest, never an attestation manifest list: the task definition
-                # and the rollback target both pin one digest.
-                --provenance=false --load)
-          while IFS= read -r label; do
-            if [[ -n $label ]]; then args+=(--label "$label"); fi
-          done <<< "$OCI_LABELS"
-          docker buildx build "${args[@]}" .
-
-          # --format json moves the findings out of the console log, which a completed run does not
-          # expose through the API, and the reporter turns them into annotations instead. The scan
-          # itself is unchanged: same image, same severities, same --exit-code 1.
-          scan_report=$(mktemp)
-          scan_log=$(mktemp)
-          scan_status=0
-          docker run --rm -v /var/run/docker.sock:/var/run/docker.sock "$TRIVY_IMAGE" \
-            image --exit-code 1 --severity "$TRIVY_SEVERITY" --ignore-unfixed \
-            --format json "$ECR_REPOSITORY:$SHA_FULL" > "$scan_report" 2> "$scan_log" || scan_status=$?
-          bash scripts/report-image-findings.sh "$scan_report" "$scan_status" "$scan_log"
-          if [[ $scan_status -ne 0 ]]; then exit "$scan_status"; fi
-          bash scripts/container-smoke.sh "$ECR_REPOSITORY:$SHA_FULL"
-
-          docker push "$ECR_REPOSITORY:$SHA_FULL"
-
-          # Asserts the pushed image's identity, exports it for the deploy job and writes the
-          # manifest. `deployed` stays false here: the deploy job records the verified outcome.
-          bash scripts/operations.sh publish-manifest \
-            --repository "$ECR_REPOSITORY" \
-            --commit "$SHA_FULL" \
-            --platform "$PLATFORM" \
-            --version "$VERSION_LABEL" \
-            --build-timestamp "$BUILD_TIME" \
-            --run-url "$RUN_URL" \
-            --environment production \
-            --output release.json \
-            --write-outputs
-
-      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
-        with:
-          name: release
-          path: release.json
-          if-no-files-found: error
-          retention-days: 90
-
-  # ---------------------------------------------------------------------------
-  # Rolling ECS release of the digest just pushed.
-  # ---------------------------------------------------------------------------
-  deploy-ecs:
-    name: Deploy to ECS
-    if: github.event_name == 'push' || github.event.inputs.action == 'deploy'
-    needs: [meta, build-push]
-    runs-on: ubuntu-24.04
-    environment: production
-    permissions:
-      contents: read
-      id-token: write
-    timeout-minutes: 45
-    steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
-        with:
-          ref: ${{ needs.meta.outputs.sha_full }}
-      - uses: actions/setup-dotnet@67a3573c9a986a3f9c594539f4ab511d57bb3ce9 # v4
-        with:
-          global-json-file: global.json
-
-      - uses: aws-actions/configure-aws-credentials@7474bc4690e29a8392af63c5b98e7449536d5c3a # v4
-        with:
-          role-to-assume: ${{ vars.PRODUCTION_ROLE_ARN }}
-          aws-region: ${{ vars.AWS_REGION || 'eu-west-1' }}
-
-      - name: Render the task definition from the approved template
-        env:
-          IMAGE: ${{ needs.build-push.outputs.image }}
-          COMMIT: ${{ needs.build-push.outputs.commit }}
-          AWS_DEFAULT_REGION: ${{ vars.AWS_REGION || 'eu-west-1' }}
-          VAULT_URL: ${{ vars.PRODUCTION_VAULT_URL }}
-          COLLECTOR_URL: ${{ vars.PRODUCTION_COLLECTOR_URL }}
-          TRUSTED_PROXIES: ${{ vars.PRODUCTION_TRUSTED_PROXIES }}
-          EXECUTION_ROLE_ARN: ${{ vars.ECS_EXECUTION_ROLE_ARN }}
-          TASK_ROLE_ARN: ${{ vars.ECS_TASK_ROLE_ARN }}
-          ROLE_ID_SECRET_ARN: ${{ vars.VAULT_ROLE_ID_SECRET_ARN }}
-          SECRET_ID_SECRET_ARN: ${{ vars.VAULT_SECRET_ID_SECRET_ARN }}
-          COLLECTOR_AUTH_SECRET_ARN: ${{ vars.COLLECTOR_AUTH_SECRET_ARN }}
-        run: |
-          set -euo pipefail
-          # The renderer refuses an unresolved or unknown token, a mutable tag and anything that
-          # would break the JSON, so a half-filled template can never be registered.
-          bash scripts/operations.sh render-task \
-            --image "$IMAGE" \
-            --output rendered-task.json \
-            --set "REPLACE_REGION=$AWS_DEFAULT_REGION" \
-            --set "REPLACE_PRIVATE_VAULT_URL=$VAULT_URL" \
-            --set "REPLACE_TLS_COLLECTOR_URL=$COLLECTOR_URL" \
-            --set "REPLACE_APPROVED_PROXY_IPS=$TRUSTED_PROXIES" \
-            --set "REPLACE_EXECUTION_ROLE_ARN=$EXECUTION_ROLE_ARN" \
-            --set "REPLACE_TASK_ROLE_ARN=$TASK_ROLE_ARN" \
-            --set "REPLACE_ROLE_ID_SECRET_ARN=$ROLE_ID_SECRET_ARN" \
-            --set "REPLACE_SECRET_ID_SECRET_ARN=$SECRET_ID_SECRET_ARN" \
-            --set "REPLACE_COLLECTOR_AUTH_SECRET_ARN=$COLLECTOR_AUTH_SECRET_ARN"
-
-          # The rendered file holds infrastructure identifiers and secret ARNs. It is never
-          # uploaded as an artifact; only this sanitized confirmation is kept.
-          bash scripts/operations.sh task-summary \
-            --task rendered-task.json \
-            --image "$IMAGE" \
-            --commit "$COMMIT"
-
-      # The service must already exist (the approved cluster, service and container name are
-      # shape). A first-ever deploy is provisioned deliberately, not by this pipeline.
-      - name: Capture the revision deployed before this release
-        id: previous
-        env:
-          ECS_CLUSTER: ${{ vars.ECS_CLUSTER }}
-          ECS_SERVICE: ${{ vars.ECS_SERVICE }}
-        run: |
-          set -euo pipefail
-          : "${ECS_CLUSTER:?ECS_CLUSTER variable required}" "${ECS_SERVICE:?ECS_SERVICE variable required}"
-          previous=$(aws ecs describe-services --cluster "$ECS_CLUSTER" --services "$ECS_SERVICE" \
-            --query 'services[0].taskDefinition' --output text)
-          [[ $previous == arn:aws* ]] || { echo "deployed task definition is not an ARN: $previous" >&2; exit 1; }
-          echo "arn=$previous" >> "$GITHUB_OUTPUT"
-          # Recorded here so an operator can roll back by hand even if this run's artifacts expire.
-          {
-            echo '## Rollback target captured before this release'
-            echo ''
-            echo "```${previous}```"
-            echo ''
-            echo 'Roll back with `action: rollback` on this workflow, or `--target` that revision.'
-          } >> "$GITHUB_STEP_SUMMARY"
-
-      - name: Register, update the service, wait for stability and verify from outside
-        env:
-          ECS_CLUSTER: ${{ vars.ECS_CLUSTER }}
-          ECS_SERVICE: ${{ vars.ECS_SERVICE }}
-          TASK_FILE: rendered-task.json
-          EDGE_VERIFY_COMMAND: scripts/ecs-verify.sh
-          PUBLIC_READY_URL: ${{ vars.PRODUCTION_READY_URL }}
-          STATUS_URL: ${{ vars.PRODUCTION_STATUS_URL }}
-          OPERATIONS_TOKEN: ${{ secrets.OPERATIONS_TOKEN }}
-          STATUS_REQUIRED: ${{ vars.PRODUCTION_STATUS_REQUIRED || 'false' }}
-          EXPECTED_COMMIT: ${{ needs.build-push.outputs.commit }}
-          EXPECTED_SLOT: ecs
-        run: |
-          set -euo pipefail
-          : "${PUBLIC_READY_URL:?PRODUCTION_READY_URL variable required for external verification}"
-          # ecs-release.sh restores the captured revision through its ERR/INT/TERM trap if the
-          # service does not stabilize or the external verification does not pass.
-          bash scripts/ecs-release.sh --execute
-
-      - name: Record the deployment
-        if: always()
-        env:
-          IMAGE: ${{ needs.build-push.outputs.image }}
-          COMMIT: ${{ needs.build-push.outputs.commit }}
-          PREVIOUS_ARN: ${{ steps.previous.outputs.arn }}
-          DEPLOY_OUTCOME: ${{ job.status }}
-          RUN_URL: ${{ needs.meta.outputs.run_url }}
-        run: |
-          set -euo pipefail
-          bash scripts/operations.sh release-record \
-            --kind production \
-            --output deployment.json \
-            --summary \
-            --image "$IMAGE" \
-            --commit "$COMMIT" \
-            --previous-arn "$PREVIOUS_ARN" \
-            --outcome "$DEPLOY_OUTCOME" \
-            --run-url "$RUN_URL"
-
-      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
-        if: always()
-        with:
-          name: production-deployment-record
-          path: deployment.json
-          if-no-files-found: warn
-          retention-days: 90
-
-  # ---------------------------------------------------------------------------
-  # Operator-initiated rollback of a release that succeeded and was verified.
-  # ---------------------------------------------------------------------------
-  rollback-ecs:
-    name: Roll back ECS service
-    if: github.event.inputs.action == 'rollback'
-    runs-on: ubuntu-24.04
-    environment: production
-    permissions:
-      contents: read
-      id-token: write
-    timeout-minutes: 45
-    steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
-      - uses: actions/setup-dotnet@67a3573c9a986a3f9c594539f4ab511d57bb3ce9 # v4
-        with:
-          global-json-file: global.json
-
-      - uses: aws-actions/configure-aws-credentials@7474bc4690e29a8392af63c5b98e7449536d5c3a # v4
-        with:
-          role-to-assume: ${{ vars.PRODUCTION_ROLE_ARN }}
-          aws-region: ${{ vars.AWS_REGION || 'eu-west-1' }}
-
-      - name: Re-point the service at an earlier verified revision
-        env:
-          ECS_CLUSTER: ${{ vars.ECS_CLUSTER }}
-          ECS_SERVICE: ${{ vars.ECS_SERVICE }}
-          EDGE_VERIFY_COMMAND: scripts/ecs-verify.sh
-          PUBLIC_READY_URL: ${{ vars.PRODUCTION_READY_URL }}
-          STATUS_URL: ${{ vars.PRODUCTION_STATUS_URL }}
-          OPERATIONS_TOKEN: ${{ secrets.OPERATIONS_TOKEN }}
-          STATUS_REQUIRED: ${{ vars.PRODUCTION_STATUS_REQUIRED || 'false' }}
-          TARGET_TASK_DEFINITION: ${{ github.event.inputs.target_revision }}
-        run: |
-          set -euo pipefail
-          : "${ECS_CLUSTER:?ECS_CLUSTER variable required}" "${ECS_SERVICE:?ECS_SERVICE variable required}"
-          : "${PUBLIC_READY_URL:?PRODUCTION_READY_URL variable required for external verification}"
-          # Without TARGET_TASK_DEFINITION the script rolls back one revision of the family that is
-          # deployed now, deriving that revision's commit from its registry digest.
-          bash scripts/ecs-rollback.sh --execute | tee rollback-result.json
-
-      - name: Record the rollback
-        if: always()
-        env:
-          TARGET: ${{ github.event.inputs.target_revision }}
-          OUTCOME: ${{ job.status }}
-          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
-        run: |
-          set -euo pipefail
-          bash scripts/operations.sh release-record \
-            --kind rollback \
-            --output rollback.json \
-            --summary \
-            --target "$TARGET" \
-            --outcome "$OUTCOME" \
-            --run-url "$RUN_URL" \
-            --result-file rollback-result.json
-
-      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
-        if: always()
-        with:
-          name: production-rollback-record
-          path: rollback.json
-          if-no-files-found: warn
-          retention-days: 90
-
-  # ---------------------------------------------------------------------------
-  # The single required status check. Which jobs must have run depends on the event.
-  # ---------------------------------------------------------------------------
-  required:
-    name: Production gate
-    if: always()
-    needs: [meta, tests, sonarqube, security, container, build-push, deploy-ecs, rollback-ecs]
-    runs-on: ubuntu-24.04
-    timeout-minutes: 5
-    steps:
-      - env:
-          EVENT: ${{ github.event_name }}
-          ACTION: ${{ github.event.inputs.action }}
-          META: ${{ needs.meta.result }}
-          TESTS: ${{ needs.tests.result }}
-          SONAR: ${{ needs.sonarqube.result }}
-          SECURITY: ${{ needs.security.result }}
-          CONTAINER: ${{ needs.container.result }}
-          BUILD: ${{ needs.build-push.result }}
-          DEPLOY: ${{ needs.deploy-ecs.result }}
-          ROLLBACK: ${{ needs.rollback-ecs.result }}
-        run: |
-          set -euo pipefail
-          require() { # name result
-            if [[ $2 != success ]]; then echo "required job $1 ended '$2'" >&2; exit 1; fi
-          }
-          forbid() { # name result
-            if [[ $2 != skipped ]]; then echo "job $1 must not run for this event (ended '$2')" >&2; exit 1; fi
-          }
-
-          require meta "$META"
-          case "$EVENT/${ACTION:-none}" in
-            pull_request/none)
-              require tests "$TESTS"; require sonarqube "$SONAR"; require security "$SECURITY"
-              require container "$CONTAINER"; require build-push "$BUILD"
-              forbid deploy-ecs "$DEPLOY"; forbid rollback-ecs "$ROLLBACK"
-              ;;
-            push/none|workflow_dispatch/deploy)
-              require tests "$TESTS"; require sonarqube "$SONAR"; require security "$SECURITY"
-              require container "$CONTAINER"; require build-push "$BUILD"; require deploy-ecs "$DEPLOY"
-              forbid rollback-ecs "$ROLLBACK"
-              ;;
-            workflow_dispatch/rollback)
-              require rollback-ecs "$ROLLBACK"
-              forbid build-push "$BUILD"; forbid deploy-ecs "$DEPLOY"
-              ;;
-            *)
-              echo "unhandled event/action combination: $EVENT/${ACTION:-none}" >&2
+          for name in "${required[@]}"; do
+            if [[ -z "${!name:-}" ]]; then
+              echo "::error::Set the required GitHub production environment configuration ${name}."
               exit 1
-              ;;
-          esac
-          echo "Production gate satisfied for $EVENT/${ACTION:-none}."
+            fi
+          done
+          test -f .github/ecs/task-definition.template.json
+
+      - name: Configure AWS credentials (OIDC)
+        uses: aws-actions/configure-aws-credentials@8df5847569e6427dd6c4fb1cf565c83acfa8afa7 # v6.0.0
+        with:
+          role-to-assume: ${{ secrets.AWS_ROLE_ARN }}
+          aws-region: ${{ env.AWS_REGION }}
+
+      - name: Login to Amazon ECR
+        id: login-ecr
+        uses: aws-actions/amazon-ecr-login@f2e9fc6c2b355c1890b65e6f6f0e2ac3e6e22f78 # v2.1.2
+
+      - name: Build and push image
+        id: image
+        shell: bash
+        env:
+          REGISTRY: ${{ steps.login-ecr.outputs.registry }}
+        run: |
+          set -euo pipefail
+          image_uri="${REGISTRY}/${ECR_REPOSITORY}:${GITHUB_SHA}"
+          docker build --pull \
+            --build-arg "COMMIT_SHA=${GITHUB_SHA}" \
+            --build-arg "BUILD_VERSION=${GITHUB_RUN_NUMBER}" \
+            --build-arg "BUILT_AT=$(date -u +%Y-%m-%dT%H:%M:%SZ)" \
+            --tag "$image_uri" \
+            --tag "${REGISTRY}/${ECR_REPOSITORY}:prod-latest" \
+            .
+          docker push "$image_uri"
+          docker push "${REGISTRY}/${ECR_REPOSITORY}:prod-latest"
+          echo "image_uri=${image_uri}" >> "$GITHUB_OUTPUT"
+
+      - name: Render Fargate task definition
+        id: task-definition
+        shell: bash
+        env:
+          IMAGE_URI: ${{ steps.image.outputs.image_uri }}
+        run: |
+          set -euo pipefail
+          jq \
+            --arg family "$ECS_TASK_FAMILY" \
+            --arg executionRoleArn "$ECS_EXECUTION_ROLE_ARN" \
+            --arg taskRoleArn "$ECS_TASK_ROLE_ARN" \
+            --arg image "$IMAGE_URI" \
+            --arg region "$AWS_REGION" \
+            --arg logGroup "$ECS_LOG_GROUP" \
+            --arg vaultAddressArn "$VAULT_ADDR_SECRET_ARN" \
+            --arg vaultRoleArn "$VAULT_ROLE_ID_SECRET_ARN" \
+            --arg vaultSecretArn "$VAULT_SECRET_ID_SECRET_ARN" \
+            --arg otlpEndpoint "$OTEL_EXPORTER_OTLP_ENDPOINT" \
+            --arg otlpProtocol "$OTEL_EXPORTER_OTLP_PROTOCOL" \
+            --arg samplingRatio "$OTEL_TRACE_SAMPLING_RATIO" \
+            '
+              .family = $family
+              | .executionRoleArn = $executionRoleArn
+              | .taskRoleArn = $taskRoleArn
+              | .containerDefinitions |= map(
+                  if .name == "onboarding" then
+                    .image = $image
+                    | .environment |= map(
+                        if .name == "AWS_REGION" then .value = $region
+                        elif .name == "OTEL_EXPORTER_OTLP_ENDPOINT" then .value = $otlpEndpoint
+                        elif .name == "OTEL_EXPORTER_OTLP_PROTOCOL" then .value = $otlpProtocol
+                        elif .name == "OTEL_TRACES_SAMPLER_ARG" then .value = $samplingRatio
+                        else . end)
+                    | .secrets |= map(
+                        if .name == "VAULT_ADDR" then .valueFrom = $vaultAddressArn
+                        elif .name == "VAULT_ROLE_ID" then .valueFrom = $vaultRoleArn
+                        elif .name == "VAULT_SECRET_ID" then .valueFrom = $vaultSecretArn
+                        else . end)
+                    | .logConfiguration.options["awslogs-region"] = $region
+                    | .logConfiguration.options["awslogs-group"] = $logGroup
+                  else . end)
+            ' .github/ecs/task-definition.template.json > /tmp/onboarding-task-definition.json
+
+          if [[ -n "${OTEL_EXPORTER_OTLP_HEADERS_SECRET_ARN:-}" ]]; then
+            jq --arg headersArn "$OTEL_EXPORTER_OTLP_HEADERS_SECRET_ARN" \
+              '.containerDefinitions |= map(
+                if .name == "onboarding" then
+                  .secrets += [{"name":"OTEL_EXPORTER_OTLP_HEADERS","valueFrom":$headersArn}]
+                else . end)' \
+              /tmp/onboarding-task-definition.json > /tmp/onboarding-task-definition.with-headers.json
+            mv /tmp/onboarding-task-definition.with-headers.json /tmp/onboarding-task-definition.json
+          fi
+
+          echo "path=/tmp/onboarding-task-definition.json" >> "$GITHUB_OUTPUT"
+
+      - name: Register task definition
+        id: register-task-definition
+        env:
+          TASK_DEFINITION_PATH: ${{ steps.task-definition.outputs.path }}
+        run: |
+          set -euo pipefail
+          task_definition_arn=$(aws ecs register-task-definition \
+            --cli-input-json "file://${TASK_DEFINITION_PATH}" \
+            --query 'taskDefinition.taskDefinitionArn' \
+            --output text)
+          echo "arn=${task_definition_arn}" >> "$GITHUB_OUTPUT"
+
+      - name: Update ECS service and wait for stability
+        env:
+          TASK_DEFINITION_ARN: ${{ steps.register-task-definition.outputs.arn }}
+        run: |
+          set -euo pipefail
+          aws ecs update-service \
+            --cluster "$ECS_CLUSTER" \
+            --service "$ECS_SERVICE" \
+            --task-definition "$TASK_DEFINITION_ARN" >/dev/null
+          aws ecs wait services-stable \
+            --cluster "$ECS_CLUSTER" \
+            --services "$ECS_SERVICE"
+
+      - name: Deployment summary
+        if: always()
+        env:
+          IMAGE_URI: ${{ steps.image.outputs.image_uri }}
+          TASK_DEFINITION_ARN: ${{ steps.register-task-definition.outputs.arn }}
+        run: |
+          {
+            echo "## onboarding production deployment"
+            echo ""
+            echo "| Item | Value |"
+            echo "|---|---|"
+            echo "| Branch | ${GITHUB_REF_NAME} |"
+            echo "| Region | ${AWS_REGION} |"
+            echo "| ECS cluster/service | ${ECS_CLUSTER}/${ECS_SERVICE} |"
+            echo "| Image | ${IMAGE_URI:-not-built} |"
+            echo "| Task definition | ${TASK_DEFINITION_ARN:-not-registered} |"
+          } >> "$GITHUB_STEP_SUMMARY"

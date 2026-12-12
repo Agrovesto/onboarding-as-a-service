@@ -3,7 +3,7 @@
 ########################################
 # STAGE 1 — BUILD
 ########################################
-FROM mcr.microsoft.com/dotnet/sdk:8.0.425-jammy AS build
+FROM mcr.microsoft.com/dotnet/sdk:10.0 AS build
 
 WORKDIR /src
 
@@ -30,7 +30,7 @@ RUN --mount=type=cache,target=/root/.nuget/packages,sharing=locked \
     set -eux; \
     echo "=== RESTORE ==="; \
     dotnet restore \
-      Agrovesto.Backend.InputFinancing.API/Agrovesto.Backend.InputFinancing.API.csproj
+      API/NomaOS.Onboarding.API.csproj
 
 ########################################
 # PUBLISH
@@ -39,7 +39,7 @@ RUN --mount=type=cache,target=/root/.nuget/packages,sharing=locked \
     set -eux; \
     echo "=== PUBLISH ==="; \
     if dotnet publish \
-      Agrovesto.Backend.InputFinancing.API/Agrovesto.Backend.InputFinancing.API.csproj \
+      API/NomaOS.Onboarding.API.csproj \
       -c Release \
       -o /app/publish \
       --no-restore \
@@ -64,8 +64,7 @@ RUN --mount=type=cache,target=/root/.nuget/packages,sharing=locked \
 ########################################
 # STAGE 2 — RUNTIME
 ########################################
-FROM mcr.microsoft.com/dotnet/aspnet:8.0.31-jammy AS runtime
-
+FROM mcr.microsoft.com/dotnet/aspnet:10.0 AS runtime
 ARG COMMIT_SHA=unknown
 ARG BUILD_VERSION=0.0.0
 ARG BUILT_AT=unknown
@@ -82,10 +81,10 @@ LABEL org.opencontainers.image.title="input-api" \
 # RUNTIME DEPENDENCIES
 ########################################
 RUN apt-get update \
- && apt-get install -y --no-install-recommends \
+&& apt-get install -y --no-install-recommends \
       curl \
       ca-certificates \
- && rm -rf /var/lib/apt/lists/*
+&& rm -rf /var/lib/apt/lists/*
 
 WORKDIR /app
 
@@ -115,29 +114,28 @@ COPY --from=build /app/publish/ .
 # LOG DIRECTORY
 ########################################
 RUN mkdir -p /app/logs \
- && chown -R $APP_UID:$APP_UID /app/logs
+&& chown -R $APP_UID:$APP_UID /app/logs
 
 ########################################
 # PORT AND LIVENESS PROBE
 ########################################
 EXPOSE 8080
 
-HEALTHCHECK --interval=30s \
-  --timeout=5s \
-  --start-period=60s \
-  --retries=3 \
-  CMD port="$${ASPNETCORE_URLS:-}"; \
-      if [ -n "$$port" ]; then \
-        port="$${port%%;*}"; \
-        port="$${port##*:}"; \
-      else \
-        port="$${ASPNETCORE_HTTP_PORTS:-8080}"; \
-        port="$${port%%;*}"; \
+HEALTHCHECK --interval=30s --timeout=5s --start-period=60s --retries=3 \
+  CMD port="${HEALTHCHECK_PORT:-}"; \
+      if [ -z "$port" ]; then \
+        if [ -n "${ASPNETCORE_URLS:-}" ]; then \
+          endpoint="${ASPNETCORE_URLS%%;*}"; \
+          port="${endpoint##*:}"; \
+          port="${port%%/*}"; \
+        else \
+          port="${ASPNETCORE_HTTP_PORTS:-8080}"; \
+          port="${port%%;*}"; \
+        fi; \
       fi; \
-      port="$${port%%/*}"; \
-      case "$$port" in *[!0-9]*|'') port=8080 ;; esac; \
-      port="$${HEALTHCHECK_PORT:-$$port}"; \
-      curl --fail --silent --max-time 4 "http://127.0.0.1:$$port/health/live" || exit 1
+      case "$port" in ""|*[!0-9]*) port=8080 ;; esac; \
+      exec curl --fail --silent --show-error --max-time 4 \
+      "http://127.0.0.1:${port}/health/live"
 ########################################
 # NON-ROOT
 ########################################
@@ -146,4 +144,4 @@ USER $APP_UID
 ########################################
 # START APPLICATION
 ########################################
-ENTRYPOINT ["dotnet", "Agrovesto.Backend.InputFinancing.API.dll"]
+ENTRYPOINT ["dotnet", "NomaOS.Onboarding.API.dll"]
