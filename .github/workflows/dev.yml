@@ -22,7 +22,7 @@ env:
   ECR_REPOSITORY: agrovesto-dev-onboarding
   APP_NAME: onboarding-api
   DOTNET_VERSION: 10.0.x
-  DOTNET_SDK_VERSION: 10.0.100
+  DOTNET_SDK_VERSION: 10.0.401
   SOLUTION_PATH: NomaOS.Onboarding.sln
   TEST_PROJECT: Test/NomaOS.Test.csproj
   DOTNET_NOLOGO: true
