@@ -227,13 +227,12 @@ jobs:
           echo "SonarQube project configured."
 
       - name: SonarQube begin
+        id: sonar_begin
+        shell: bash
         run: |
           set -euo pipefail
 
-          VERSION="$(dotnet msbuild Shared/Agrovesto.Backend.API/Agrovesto.Backend.API.csproj \
-            -getProperty:Version 2>/dev/null || true)"
-
-          VERSION="${VERSION:-0.0.0}"
+          VERSION="0.0.${GITHUB_RUN_NUMBER}"
 
           echo "Using SonarQube project version: ${VERSION}"
 
@@ -273,6 +272,7 @@ jobs:
 
       - name: Check Sonar Quality Gate
         id: check_quality_gate
+        if: always() && steps.sonar_end.outcome == 'success'
         uses: sonarsource/sonarqube-quality-gate-action@cf038b0e0cdecfa9e56c198bbb7d21d751d62c3b # v1.2.0
         timeout-minutes: 5
         with:
