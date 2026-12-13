@@ -71,8 +71,8 @@ ARG BUILT_AT=unknown
 
 ENV COMMIT_SHA=$COMMIT_SHA
 
-LABEL org.opencontainers.image.title="input-api" \
-      org.opencontainers.image.source="https://github.com/Agrovesto/input-as-a-service" \
+LABEL org.opencontainers.image.title="onboarding-api" \
+      org.opencontainers.image.source="https://github.com/Agrovesto/onboarding-as-a-service" \
       org.opencontainers.image.revision="$COMMIT_SHA" \
       org.opencontainers.image.version="$BUILD_VERSION" \
       org.opencontainers.image.created="$BUILT_AT"
