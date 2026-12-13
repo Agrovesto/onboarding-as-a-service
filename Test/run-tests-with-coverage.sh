@@ -257,11 +257,11 @@ PY
 rm -rf Test/TestResults/coverage
 
 # MSBuild coverage settings in Test.csproj are the single authority. No swallowed collector rerun.
-# Note that Test.csproj sets Threshold=95, so coverlet itself fails this command when the rate is
+# Note that NomaOS.Test.csproj sets Threshold=95, so coverlet itself fails this command when the rate is
 # below the gate, and this phase therefore reports the shortfall; the explicit gate below re-checks
 # the report it produced, because a threshold over an empty or mis-scoped report proves nothing.
 run_phase "test run with coverage collection" \
-  dotnet test Test/Test.csproj -c Release --logger 'trx;LogFileName=tests.trx' \
+  dotnet test Test/NomaOS.Test.csproj -c Release --logger 'trx;LogFileName=tests.trx' \
     --results-directory Test/TestResults \
     /p:CollectCoverage=true
 

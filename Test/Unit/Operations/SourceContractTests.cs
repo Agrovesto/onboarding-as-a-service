@@ -20,9 +20,9 @@ public sealed class SourceContractTests
     [Fact]
     public void Active_project_and_sdk_match_the_image()
     {
-        Repo.Read("API/API.csproj").Should().Contain("net10.0");
+        Repo.Read("API/NomaOS.Onboarding.API.csproj").Should().Contain("net10.0");
         var sdk = JsonNode.Parse(Repo.Read("global.json"))!["sdk"]!["version"]!.GetValue<string>();
-        var dockerfile = Repo.Read("API/Dockerfile");
+        var dockerfile = Repo.Read("Dockerfile");
         dockerfile.Should().Contain("sdk:" + sdk);
         // The collector endpoint is configuration, never a build-time default baked into the image.
         dockerfile.Should().NotContain("OTEL_EXPORTER_OTLP_ENDPOINT=");
@@ -105,7 +105,7 @@ public sealed class SourceContractTests
     {
         var declared = new Dictionary<string, string>
         {
-            ["API/appsettings.json"] = "kv/onboarding/production/appsetting",
+            ["API/appsettings.Production.json"] = "kv/onboarding/production/appsetting",
             ["API/appsettings.Staging.json"] = "kv/onboarding/staging/appsetting",
         };
         foreach (var entry in declared)
@@ -125,7 +125,7 @@ public sealed class SourceContractTests
         foreach (var name in new[] { "API/appsettings.Development.json", "API/appsettings.dev.json" })
         {
             var source = Repo.Read(name);
-            source.Should().Contain("\"Path\": \"kv/onboarding/dev/appsetting\"");
+            source.Should().Contain("\"Path\": \"kv/onboarding/staging/appsetting\"");
             source.Should().NotContain("\"RoleId\"");
             source.Should().NotContain("\"SecretId\"");
         }
@@ -219,7 +219,7 @@ public sealed class SourceContractTests
         elements.Should().NotContain("RuntimeIdentifier");
         project.Descendants().Single(element => element.Name.LocalName == "AssemblyName").Value
             .Should().Be("operations", "scripts/operations.sh runs exactly this assembly name");
-        Repo.Read("Test/Test.csproj").Should().Contain("Tools\\Operations\\Operations.csproj");
+        Repo.Read("Test/NomaOS.Test.csproj").Should().Contain("Tools\\Operations\\Operations.csproj");
     }
 
     [Fact]

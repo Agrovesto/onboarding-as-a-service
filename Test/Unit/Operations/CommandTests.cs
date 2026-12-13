@@ -509,7 +509,7 @@ public sealed class CommandTests
     [Fact]
     public void Dependencies_accept_a_clean_audit() =>
         BuildCommands.Audit(JsonNode.Parse("""
-            {"problems": [], "projects": [{"path": "API/API.csproj",
+            {"problems": [], "projects": [{"path": "API/NomaOS.Onboarding.API.csproj",
               "frameworks": [{"framework": "net10.0",
                 "topLevelPackages": [{"id": "Serilog", "resolvedVersion": "4.0.0", "vulnerabilities": []}],
                 "transitivePackages": []}]}]}
@@ -539,7 +539,7 @@ public sealed class CommandTests
     {
         var refusal = Assert.ThrowsAny<RefusalException>(() => BuildCommands.Audit(JsonNode.Parse(
             """
-            {"projects": [{"path": "API/API.csproj", "frameworks": [{
+            {"projects": [{"path": "API/NomaOS.Onboarding.API.csproj", "frameworks": [{
                 "framework": "net10.0",
                 "topLevelPackages": [
                   {"id": "OpenTelemetry.Api", "resolvedVersion": "1.11.2",
@@ -552,9 +552,9 @@ public sealed class CommandTests
             """)));
 
         refusal.Message.Should().Contain("Vulnerable dependency detected");
-        refusal.Message.Should().Contain("API/API.csproj: OpenTelemetry.Api 1.11.2 (Moderate)");
+        refusal.Message.Should().Contain("API/NomaOS.Onboarding.API.csproj: OpenTelemetry.Api 1.11.2 (Moderate)");
         refusal.Message.Should().Contain("System.Security.Cryptography.Pkcs 9.0.11 (High/Moderate)");
-        refusal.Message.Should().Contain("API/API.csproj: NoVersionOrSeverity unknown");
+        refusal.Message.Should().Contain("API/NomaOS.Onboarding.API.csproj: NoVersionOrSeverity unknown");
         refusal.Message.Should().NotContain("Serilog");
     }
 
