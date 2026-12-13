@@ -18,8 +18,10 @@ mkdir -p "$tree"
 # Tracked files plus untracked-but-not-ignored ones: exactly what a developer could commit next.
 # gitignored output (ops-results/, build artefacts) stays out of both the list and the scan.
 git ls-files -z --cached --others --exclude-standard >"$work/scan-list"
-# tar rather than cp: the list is NUL-delimited, so paths with spaces survive.
-if ! tar --null -T "$work/scan-list" -cf - 2>"$work/copy.err" | tar -xf - -C "$tree" 2>>"$work/copy.err"; then
+# tar rather than cp: the list is NUL-delimited, so paths with spaces survive. --null is a GNU
+# extension, so the NUL list is translated to lines for the tar both Linux and macOS accept.
+tr '\0' '\n' <"$work/scan-list" | sed '/^$/d' >"$work/scan-lines"
+if ! tar -T "$work/scan-lines" -cf - 2>"$work/copy.err" | tar -xf - -C "$tree" 2>>"$work/copy.err"; then
   echo "secret scan refused: could not copy the working tree" >&2
   cat "$work/copy.err" >&2
   secret=1

@@ -23,7 +23,6 @@ internal static class PublishCommands
         "REPLACE_TASK_ROLE_ARN",
         "REPLACE_ROLE_ID_SECRET_ARN",
         "REPLACE_SECRET_ID_SECRET_ARN",
-        "REPLACE_COLLECTOR_AUTH_SECRET_ARN",
     };
 
     /// <summary>Injected verbatim rather than through --set, so the digest cannot be typo'd or omitted.</summary>

@@ -1,4 +1,5 @@
 using System.Globalization;
+using System.IO;
 using System.Net;
 using System.Net.Http;
 using System.Runtime.InteropServices;
@@ -27,11 +28,15 @@ internal sealed class ReleaseException : Exception
 /// </summary>
 internal static class UnixInterop
 {
-    private const int OpenReadWrite = 2;
-    private const int OpenCreate = 64;
     private const int OpenDirectory = 65536;
     private const int LockExclusiveNonBlocking = 6;
 
+    // The lock file is created with FileStream rather than with open(2): the O_CREAT bit differs
+    // between Linux (0x40) and macOS (0x100), so a platform-specific constant would be a portability
+    // trap that fails on the host the release actually runs on.
+    private static readonly List<FileStream> HeldHandles = [];
+
+    // Still used by the best-effort directory flush; the lock itself goes through FileStream.
     [DllImport("libc", SetLastError = true, EntryPoint = "open")]
     private static extern int Open(string path, int flags, int mode);
 
@@ -58,16 +63,26 @@ internal static class UnixInterop
             return;
         }
 
-        var descriptor = Open(path, OpenReadWrite | OpenCreate, 384);
-        if (descriptor < 0)
+        FileStream stream;
+        try
+        {
+            stream = new FileStream(path, FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.ReadWrite);
+        }
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException)
         {
             throw new ReleaseException("the release lock could not be opened");
         }
 
+        var descriptor = (int)stream.SafeFileHandle.DangerousGetHandle();
         if (Flock(descriptor, LockExclusiveNonBlocking) != 0)
         {
+            stream.Dispose();
             throw new ReleaseException("another release is in progress on this host");
         }
+
+        // Held for the lifetime of the process: disposing it would close the descriptor and drop
+        // the lock while the release is still in flight.
+        HeldHandles.Add(stream);
     }
 
     /// <summary>
