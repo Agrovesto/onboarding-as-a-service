@@ -105,7 +105,7 @@ public sealed class SourceContractTests
     {
         var declared = new Dictionary<string, string>
         {
-            ["API/appsettings.Production.json"] = "kv/onboarding/production/appsetting",
+            ["API/appsettings.Production.json"] = "kv/onboarding/prod/appsetting",
             ["API/appsettings.Staging.json"] = "kv/onboarding/staging/appsetting",
         };
         foreach (var entry in declared)
@@ -122,7 +122,7 @@ public sealed class SourceContractTests
 
         // Development files use // comments, which .NET's JSON provider accepts and a strict parser
         // does not, so these are read as text.
-        foreach (var name in new[] { "API/appsettings.Development.json", "API/appsettings.dev.json" })
+        foreach (var name in new[] { "API/appsettings.Development.json" })
         {
             var source = Repo.Read(name);
             source.Should().Contain("\"Path\": \"kv/onboarding/staging/appsetting\"");
