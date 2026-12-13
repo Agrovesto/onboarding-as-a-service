@@ -31,7 +31,7 @@ public sealed class SourceContractTests
     [Fact]
     public void Scoped_coverage_targets_the_actual_assembly()
     {
-        var project = XDocument.Parse(Repo.Read("Test/Test.csproj"));
+        var project = XDocument.Parse(Repo.Read("Test/NomaOS.Test.csproj"));
         var scope = project.Descendants("Include").Select(element => element.Value)
             .First(value => value.Contains("[API]", StringComparison.Ordinal));
         scope.Should().Contain("[API]");
