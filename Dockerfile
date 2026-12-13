@@ -3,7 +3,7 @@
 ########################################
 # STAGE 1 — BUILD
 ########################################
-FROM mcr.microsoft.com/dotnet/sdk:10.0 AS build
+FROM mcr.microsoft.com/dotnet/sdk:10.0.401 AS build
 
 WORKDIR /src
 
