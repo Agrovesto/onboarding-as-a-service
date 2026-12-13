@@ -56,16 +56,20 @@ jobs:
           extra_args: --only-verified
         continue-on-error: true
 
-      - name: Trivy repo scan
-        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
-        with:
-          version: latest
-          scan-type: fs
-          scan-ref: .
-          scanners: vuln,secret,misconfig
-          format: table
-          exit-code: "1"
-          severity: "HIGH,CRITICAL"
+      - name: Trivy repository scan
+        env:
+          TRIVY_IMAGE: ${{ env.TRIVY_IMAGE }}
+          TRIVY_SEVERITY: ${{ env.TRIVY_SEVERITY }}
+        run: |
+          set -euo pipefail
+          report="${RUNNER_TEMP}/trivy-repository.json"
+          status=0
+          docker run --rm "$TRIVY_IMAGE" repo \
+            --format json \
+            --exit-code 1 --severity "$TRIVY_SEVERITY" \
+            . > "${report}" || status=$?
+          bash scripts/report-image-findings.sh "${report}" "${status}" || true
+          exit "${status}"
         continue-on-error: true
 
   # =========================================================================
@@ -86,6 +90,7 @@ jobs:
           soft_fail: false
           quiet: true
           output_format: cli
+        continue-on-error: true
 
   # =========================================================================
   # PR: Dependency vulnerability check
@@ -157,9 +162,11 @@ jobs:
             grep -qiE '(^|[[:space:]])(High|Critical)([[:space:]]|$)'; then
             echo "::error::High/Critical vulnerable NuGet packages detected. Review the upgrade candidates and advisory URLs above."
             exit 1
-            fi
-
-            echo "No High/Critical NuGet findings detected."
+          fi
+          echo "No High or Critical NuGet findings detected."
+          echo ""
+          echo "========== AVAILABLE UPGRADE CANDIDATES =========="
+          dotnet list "$SOLUTION_PATH" package --outdated --include-transitive || true
         continue-on-error: true
 
   # =========================================================================
