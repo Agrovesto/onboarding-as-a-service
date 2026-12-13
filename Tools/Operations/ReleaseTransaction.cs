@@ -28,15 +28,17 @@ internal sealed class ReleaseException : Exception
 /// </summary>
 internal static class UnixInterop
 {
+    private const int OpenReadWrite = 2;
     private const int OpenDirectory = 65536;
     private const int LockExclusiveNonBlocking = 6;
 
-    // The lock file is created with FileStream rather than with open(2): the O_CREAT bit differs
-    // between Linux (0x40) and macOS (0x100), so a platform-specific constant would be a portability
-    // trap that fails on the host the release actually runs on.
-    private static readonly List<FileStream> HeldHandles = [];
-
-    // Still used by the best-effort directory flush; the lock itself goes through FileStream.
+    // The lock file is created through FileStream, but only to create the directory entry: that
+    // handle is closed immediately and holds no lock. The lock itself is taken with open(2) and
+    // flock, because .NET enforces FileShare on Unix with advisory locks, so a second FileStream on
+    // the same file fails while the first descriptor holds the exclusive flock. O_CREAT is the only
+    // platform-specific flag (0x40 on Linux, 0x100 on macOS) and is deliberately not used; O_RDWR is
+    // 2 on both.
+    private static readonly List<int> HeldDescriptors = [];
     [DllImport("libc", SetLastError = true, EntryPoint = "open")]
     private static extern int Open(string path, int flags, int mode);
 
@@ -63,26 +65,31 @@ internal static class UnixInterop
             return;
         }
 
-        FileStream stream;
         try
         {
-            stream = new FileStream(path, FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.ReadWrite);
+            using (new FileStream(path, FileMode.CreateNew, FileAccess.ReadWrite, FileShare.ReadWrite))
+            {
+            }
         }
-        catch (Exception error) when (error is IOException or UnauthorizedAccessException)
+        catch (IOException)
+        {
+            // CreateNew is O_CREAT|O_EXCL: it fails rather than truncating a lock file that exists.
+        }
+
+        var descriptor = Open(path, OpenReadWrite, 0);
+        if (descriptor < 0)
         {
             throw new ReleaseException("the release lock could not be opened");
         }
 
-        var descriptor = (int)stream.SafeFileHandle.DangerousGetHandle();
         if (Flock(descriptor, LockExclusiveNonBlocking) != 0)
         {
-            stream.Dispose();
+            Close(descriptor);
             throw new ReleaseException("another release is in progress on this host");
         }
 
-        // Held for the lifetime of the process: disposing it would close the descriptor and drop
-        // the lock while the release is still in flight.
-        HeldHandles.Add(stream);
+        // Held for the lifetime of the process: closing it would drop the lock mid-release.
+        HeldDescriptors.Add(descriptor);
     }
 
     /// <summary>
