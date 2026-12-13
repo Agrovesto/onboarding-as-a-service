@@ -4,3 +4,10 @@ GET {{NomaOS.Onboarding.API_HostAddress}}/weatherforecast/
 Accept: application/json
 
 ###
+
+@API_HostAddress = http://localhost:5213
+
+GET {{API_HostAddress}}/weatherforecast/
+Accept: application/json
+
+###
