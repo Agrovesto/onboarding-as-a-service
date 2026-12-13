@@ -71,17 +71,19 @@ public sealed record VaultSettings(
         var secretId = FirstValue(configuration[SecretIdVariable], configuration[SecretIdKey]);
         var reloadOnChange = Flag(configuration[ReloadOnChangeKey], DefaultReloadOnChange);
         var reloadInterval = Interval(configuration[ReloadIntervalKey], DefaultReloadCheckIntervalSeconds);
-        var (mount, secretPath) = ResolvePath(configuration);
 
         // An explicit "Vault:Enabled=false" is the only supported way to run without Vault, and only locally.
-        // Tests and disposable runs use it; hosted environments may not.
+        // Resolve this before parsing optional path declarations: local tests and disposable runs may carry
+        // deployment-shaped Vault settings without having a Vault server or credentials.
         if (Disabled(configuration[EnabledKey]))
         {
             if (!development)
                 throw new OperationalConfigurationException(EnabledKey,
                     "Vault cannot be disabled outside Development");
-            return NotConnected(address, roleId, secretId, mount, secretPath, reloadOnChange, reloadInterval);
+            return NotConnected(address, roleId, secretId, null, null, reloadOnChange, reloadInterval);
         }
+
+        var (mount, secretPath) = ResolvePath(configuration);
 
         // No declared KV location means Vault is not in use. Outside Development that is fail-closed.
         if (mount is null || secretPath is null)
