@@ -41,7 +41,7 @@
       Note the assembly name: it is `operations`, so the attribute has to name `Test`, the *test*
       assembly, not this one.
     -->
-    <InternalsVisibleTo Include="Test" />
+    <InternalsVisibleTo Include="NomaOS.Test" />
   </ItemGroup>
 
   <!--
