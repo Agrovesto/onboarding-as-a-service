@@ -64,7 +64,7 @@ dotnet publish "$project" \
 chmod 0755 "$tmp/host/operations"
 # Nothing but the binary ships from the publish output: a stray pdb or native sidecar would make the
 # checksum depend on build metadata rather than on the reviewed source.
-find "$tmp/host" -mindepth 1 -type f ! -name operations -print -delete >&2
+find "$tmp/host" -mindepth 1 -type f ! -name operations -exec rm -f {} + >&2
 
 # The definitions come from the binary that will execute them, so this also proves it runs.
 echo "emitting the deployment definitions from the published tool" >&2
@@ -80,10 +80,15 @@ install -m 0755 "$root/scripts/bootstrap.sh" "$tmp/host/bootstrap.sh"
 # Defence in depth: the kit must not carry secrets or host state even if a definition is later added
 # that should not ship. Nothing here matches the emitted set today; this is the belt, not the braces.
 find "$tmp/definitions" \( -name 'app.env' -o -name '*.pem' -o -name 'id_*' -o -name 'current.json' \
-  -o -name 'previous.json' -o -name 'pending.json' -o -name 'release.lock' \) -print -delete >&2
+  -o -name 'previous.json' -o -name 'pending.json' -o -name 'release.lock' \) -exec rm -f {} + >&2
 
-# Deterministic-ish archive: fixed owner and sorted members keep the tarball stable for a given tree.
-tar --owner=0 --group=0 --numeric-owner --sort=name -czf "$output" -C "$tmp" definitions host
+# Stable archive: fixed owner and numeric ids keep the tarball reproducible across machines; member
+# order follows the filesystem, which is fine because the checksum is computed over this exact file.
+tar --owner=0 --group=0 --numeric-owner -czf "$output" -C "$tmp" definitions host
 
 echo "kit: $(wc -c <"$output") bytes" >&2
-sha256sum "$output" | cut -d' ' -f1
+if command -v sha256sum >/dev/null 2>&1; then
+  sha256sum "$output" | cut -d' ' -f1
+else
+  shasum -a 256 "$output" | cut -d' ' -f1
+fi

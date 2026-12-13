@@ -1,6 +1,6 @@
 # Input Financing on ECS Fargate
 
-The production workflow is `.github/workflows/prod.yml`. It runs tests, builds the Docker image on pushes to `master`, pushes the immutable commit tag to ECR, registers a Fargate task definition, updates the configured ECS service, and waits for the service to become stable. The ECS service must already have its VPC subnets, security groups, load balancer/target group (if used), and desired count configured.
+The production workflow is `.github/workflows/prod.yml`. It runs tests, builds the Docker image on pushes to `devops`, pushes the immutable commit tag to ECR, registers a Fargate task definition, updates the configured ECS service, and waits for the service to become stable. The ECS service must already have its VPC subnets, security groups, load balancer/target group (if used), and desired count configured.
 
 ## GitHub configuration
 
@@ -16,12 +16,14 @@ Create a protected GitHub Environment named `production`. The workflow uses AWS 
 | `ECS_TASK_ROLE_ARN` | Environment-scoped application task role (AWS API access at runtime) |
 | `PROD_ECS_LOG_GROUP` | CloudWatch log group; defaults to `/ecs/input-financing-prod` |
 | `PROD_VAULT_ADDR_SECRET_ARN` | Secrets Manager ARN supplying `VAULT_ADDR` to the task |
+| `PROD_VAULT_ADDR` | Private Vault address used by the rendered task definition |
 | `PROD_VAULT_ROLE_ID_SECRET_ARN` | Secrets Manager ARN supplying the Vault AppRole role ID |
 | `PROD_VAULT_SECRET_ID_SECRET_ARN` | Secrets Manager ARN supplying the Vault AppRole secret ID |
 | `PROD_OTEL_EXPORTER_OTLP_ENDPOINT` | Optional override; defaults to `http://alloy.monitoring.internal:4318` |
 | `PROD_OTEL_EXPORTER_OTLP_PROTOCOL` | Optional; defaults to `http/protobuf` (use `grpc` with the `:4317` endpoint) |
 | `PROD_OTEL_TRACE_SAMPLING_RATIO` | Optional; defaults to `0.1` |
 | `PROD_OTEL_EXPORTER_OTLP_HEADERS_SECRET_ARN` | Optional Secrets Manager ARN for OTLP exporter headers (secret value uses `key=value` pairs separated by commas) |
+| `PROD_TRUSTED_PROXY_IPS` | Optional comma-separated trusted proxy ranges; defaults to `127.0.0.1` |
 
 Set `ECS_EXECUTION_ROLE_ARN` and `ECS_TASK_ROLE_ARN` as variables in the GitHub Environment that deploys the service. The production workflow uses these generic names, with the existing `PROD_ECS_EXECUTION_ROLE_ARN` and `PROD_ECS_TASK_ROLE_ARN` names retained as production fallbacks. This keeps role selection environment-scoped; an ECS dev workflow can use the same variable names with dev ARNs. The current ECS workflow/template remains production-specific for its other settings.
 

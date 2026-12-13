@@ -170,8 +170,7 @@ internal static class DeployDefinitions
             ],
             "secrets": [
               {"name": "VAULT_ROLE_ID", "valueFrom": "REPLACE_ROLE_ID_SECRET_ARN"},
-              {"name": "VAULT_SECRET_ID", "valueFrom": "REPLACE_SECRET_ID_SECRET_ARN"},
-              {"name": "OTEL_EXPORTER_OTLP_HEADERS", "valueFrom": "REPLACE_COLLECTOR_AUTH_SECRET_ARN"}
+              {"name": "VAULT_SECRET_ID", "valueFrom": "REPLACE_SECRET_ID_SECRET_ARN"}
             ],
             "healthCheck": {"command": ["CMD-SHELL", "curl -fsS --max-time 5 http://127.0.0.1:${ASPNETCORE_HTTP_PORTS}/health/live >/dev/null || exit 1"], "interval": 30, "timeout": 6, "retries": 3, "startPeriod": 60},
             "logConfiguration": {"logDriver": "awslogs", "options": {"awslogs-region": "REPLACE_REGION", "awslogs-group": "/onboarding/production/api", "awslogs-stream-prefix": "app"}}

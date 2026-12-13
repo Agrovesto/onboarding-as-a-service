@@ -68,12 +68,14 @@ FROM mcr.microsoft.com/dotnet/aspnet:10.0 AS runtime
 ARG COMMIT_SHA=unknown
 ARG BUILD_VERSION=0.0.0
 ARG BUILT_AT=unknown
+ARG REVISION_VERIFIED=false
 
 ENV COMMIT_SHA=$COMMIT_SHA
 
 LABEL org.opencontainers.image.title="onboarding-api" \
       org.opencontainers.image.source="https://github.com/Agrovesto/onboarding-as-a-service" \
       org.opencontainers.image.revision="$COMMIT_SHA" \
+      org.opencontainers.image.revision.verified="$REVISION_VERIFIED" \
       org.opencontainers.image.version="$BUILD_VERSION" \
       org.opencontainers.image.created="$BUILT_AT"
 

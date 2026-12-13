@@ -80,7 +80,10 @@ public sealed record VaultSettings(
             if (!development)
                 throw new OperationalConfigurationException(EnabledKey,
                     "Vault cannot be disabled outside Development");
-            return NotConnected(address, roleId, secretId, null, null, reloadOnChange, reloadInterval);
+            // The declared location is still parsed and retained: it is not used, but an operator
+            // reading a startup log needs to see which KV path the deployment meant to use.
+            var (disabledMount, disabledPath) = ResolvePath(configuration);
+            return NotConnected(address, roleId, secretId, disabledMount, disabledPath, reloadOnChange, reloadInterval);
         }
 
         var (mount, secretPath) = ResolvePath(configuration);
