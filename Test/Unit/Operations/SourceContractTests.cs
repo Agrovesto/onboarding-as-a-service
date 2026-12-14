@@ -35,6 +35,8 @@ public sealed class SourceContractTests
             .First(value => value.Contains("[NomaOS.Onboarding.API]", StringComparison.Ordinal));
         scope.Should().Contain("[NomaOS.Onboarding.API]");
         scope.Should().NotContain("[API]");
+        scope.Should().NotContain(",", "Coverlet requires semicolon-separated include filters");
+        scope.Should().Contain(";", "each included type must be a distinct Coverlet filter");
         project.Descendants("Threshold").Select(element => element.Value).Should().Contain("95");
     }
 
