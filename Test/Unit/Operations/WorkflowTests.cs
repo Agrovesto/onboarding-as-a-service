@@ -29,8 +29,7 @@ public sealed partial class WorkflowTests
     [
         // A mutable tag cannot be rolled back to a known artifact.
         "force-new-deployment",
-        // Rejected in favour of render-task plus ecs-release.sh, which capture and restore the
-        // previously deployed revision themselves.
+        // The workflow's inline ECS release captures and restores the previously deployed revision.
         "amazon-ecs-deploy-task-definition",
         "amazon-ecs-render-task-definition",
         // No SSH key material and no inbound port from the internet: staging goes over SSM.
