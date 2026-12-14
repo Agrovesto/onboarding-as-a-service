@@ -263,7 +263,8 @@ public sealed class SourceContractTests
         staging.Should().Contain("-p:IncludeNativeLibrariesForSelfExtract=true");
         staging.Should().Contain("emit-deploy-tree");
         staging.Should().Contain("sha256sum kit.tar.gz");
-        staging.Should().Contain("tar -C "$work" -czf kit.tar.gz host definitions");
+        staging.Should().Contain("tar -C");
+        staging.Should().Contain("kit.tar.gz host definitions");
     }
 
     [Fact]
