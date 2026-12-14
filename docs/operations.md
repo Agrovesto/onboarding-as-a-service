@@ -308,13 +308,14 @@ just because rules mention them. Failed deployment alarms must ingest failed CI/
 
 **Do not use until worker/key-store/ingress approvals and container failure drills pass.**
 
-1. Install Docker Compose v2, Python 3, AWS CLI and approved CA/host tooling outside this kit.
+1. Install Docker Compose v2, AWS CLI and approved CA/host tooling as part of the host provisioning process.
    Reserve all three loopback ports; capacity must hold two 1GiB apps plus edge/monitoring.
    Configure application-specific VPC access to SQL/Redis/Vault; no container-localhost deps.
-2. Authorized bootstrap only prepares app state/network; no firewall/package changes/restarts:
-   `sudo VHOST=<approved-host> bash /var/lib/onboarding/kit/host/bootstrap.sh --execute`.
-   The script ships inside the kit beside the tool it invokes, so a host needs no repository
-   checkout to prepare itself; `KIT_ROOT` overrides that path if the kit was unpacked elsewhere.
+2. Complete the one-time host preparation through the approved instance-provisioning procedure.
+   The release kit deliberately contains no bootstrap shell script and the staging workflow does
+   not execute host setup commands. Before the first release, provision the protected state
+   directory, Docker/Compose runtime, edge network, root-owned environment file and SSM agent;
+   review and approve those changes separately from an application release.
 3. Install 0600 env file; verify all variables without printing values. Keep slots workers-off.
    Set `STATE_DIR=/var/lib/onboarding/staging`, `EDGE_NETWORK=onboarding-staging-edge`,
    `EDGE_PORT=18080`; validate then explicitly start the edge definition the kit carries at
@@ -327,13 +328,14 @@ just because rules mention them. Failed deployment alarms must ingest failed CI/
 5. Use a revision-bound validated ECR digest and explicitly authorize:
 
 ```sh
-# On the host the tool is the kit's self-contained binary; in a checkout use scripts/operations.sh.
+# On the host, the self-contained binary is the release interface:
 sudo /var/lib/onboarding/kit/host/operations release deploy --execute \
   --host <approved-host> --platform linux/amd64 \
   --image <account>.dkr.ecr.<region>.amazonaws.com/onboarding@sha256:<digest> \
   --commit <40-character-source-revision>
-# Same host/platform flags are required for the following:
-sudo /var/lib/onboarding/kit/host/operations release status --host <approved-host> --platform linux/amd64
+# From a source checkout, invoke the same tested command through the project:
+dotnet run --project Tools/Operations/Operations.csproj --configuration Release -- \
+  release status --host <approved-host> --platform linux/amd64
 sudo /var/lib/onboarding/kit/host/operations release rollback --execute --host <approved-host> --platform linux/amd64
 sudo /var/lib/onboarding/kit/host/operations release recover --execute --host <approved-host> --platform linux/amd64
 ```
@@ -359,12 +361,12 @@ Treat logs as access-controlled, even with sanitization. Compose `unless-stopped
 exited processes, **not unhealthy running containers**. Add an approved liveness watchdog or
 host supervisor before claiming automatic recovery. ALB/readiness controls traffic, not restarts.
 
-Staging delivery is automated by `.github/workflows/staging.yml` through
-the `ssm-deploy` command of `Tools/Operations`. The runner builds `scripts/make_kit.sh`'s
-checksummed kit (the self-contained host binary plus the deployment definitions that binary carries
-inside itself), stages it in S3,
-and asks SSM Run Command to verify that checksum on the host, swap the kit into
-`/var/lib/onboarding/kit` and run `./host/operations release`.
+Staging delivery is automated by `.github/workflows/staging.yml` through the `ssm-deploy`
+command in `Tools/Operations`. The workflow builds a checksummed kit inline with
+`dotnet publish` and `operations emit-deploy-tree` (the self-contained host binary plus the
+deployment definitions embedded in that binary), stages it in S3, and asks SSM Run Command to
+verify that checksum on the host, swap the kit into `/var/lib/onboarding/kit` and run
+`./host/operations release`. The workflow does not call or package a repository shell wrapper.
 The runner polls under a bounded deadline and treats a green invocation as a release only when the
 host binary itself reported `result: verified`; remote stdout is echoed bounded and remote stderr
 is reported by length only, so a connection string in an error cannot reach the log. Exactly one
@@ -378,43 +380,37 @@ prerequisites.
 
 ## ECR / ECS / governance
 
-Three workflows replace the former `Operational validation` / `Publish validated candidate`
-pair, which are deleted. `Test/Unit/Operations/WorkflowTests.cs` asserts the contracts below against
-the parsed YAML, including that no rejected mechanism (mutable-tag force redeploy, the ECS deploy
-action, SSH key material, static AWS credentials) reappears, that every `run` block is valid bash
-and that no `run` block embeds an interpreted script.
+Three workflows form the promotion chain: `dev.yml` validates and publishes from `dev`,
+`staging.yml` releases the accepted image from `staging`, and `prod.yml` runs production quality
+gates for pull requests to `master` and deploys only on a push to `master`. The production
+workflow can also be dispatched explicitly for deploy or rollback. `Test/Unit/Operations/WorkflowTests.cs`
+checks the parsed YAML contracts, including immutable image digests, no SSH key material, no static
+AWS credentials, valid Bash syntax, and no calls to removed repository shell entry points.
 
-The three pipelines are a promotion chain over three distinct branches, and no branch fires two of
-them: `dev.yml` on `dev`, `staging.yml` on `staging`, `prod.yml` on `devops`. Each also accepts
-`workflow_dispatch`, so an operator can run any single stage by hand. Only `devops` exists today;
-creating `dev` and `staging` is part of the provisioning prerequisites above, and until they exist
-those two pipelines run on dispatch only.
+The staging kit has two roots. `definitions/` holds the Compose, nginx and ECS task definitions;
+`host/` holds the self-contained `operations` binary for the target platform. Host preparation is
+a separate one-time infrastructure task: neither a bootstrap script nor other repository shell
+wrappers are included in the kit or invoked by the workflow.
 
-The kit that staging ships has two roots. `definitions/` holds the Compose, nginx and ECS task
-definitions, and `host/` holds exactly two files: the `operations` binary published self-contained
-for the target platform, and the `bootstrap.sh` that invokes it. The host therefore needs no .NET
-runtime and no repository checkout, and `bootstrap.sh` installs nothing.
+The definitions are emitted from the published binary with `operations emit-deploy-tree`, so the
+files in the kit are written by the same binary that reads them on the host. The workflow calculates
+a SHA-256 checksum and the SSM release command verifies it before installing the kit. The publish
+needs a reachable package feed on the runner for the runtime pack, which is why it happens in CI
+and never on the host. Extra publish files are scrubbed before the archive is built.
+`IncludeNativeLibrariesForSelfExtract` makes the single file standalone by bundling the runtime's
+native libraries.
 
-The definitions are not copied from a repository tree. `make_kit.sh` publishes the tool and then
-*runs* it — `operations emit-deploy-tree` — so the files in the kit are written by the same binary
-that will read them back on the host. They cannot disagree with it, and the checksum covers reviewed
-source rather than a copy of it. That publish needs a reachable package feed on the runner for the
-runtime pack, which is why it happens in CI and never on the host. Anything else the publish produces
-(a pdb, a stray sidecar) is deleted before the archive is built. `IncludeNativeLibrariesForSelfExtract`
-is what makes the single file genuinely standalone, so the runtime's own native libraries are inside
-it and survive that scrub.
-
-`Dev pipeline` (`dev.yml`) is authoritative for `dev`: a pull request runs git metadata
-(`operations metadata`), unit tests with the 95% line/branch operational coverage gate,
-SonarQube, dependency scanning (`operations dependency-gate` plus the Trivy filesystem scan inside
-`scripts/security.sh`) and Trivy image scanning of both architectures; a push runs the same gates
-and then publishes. Local SAST rules are a minimal initial ruleset, **not** an approved equivalent
+`Dev pipeline` (`dev.yml`) runs git metadata through the .NET Operations project, unit tests
+with the 95% line/branch coverage gate, SonarQube, dependency scanning (`dependency-gate`),
+TruffleHog, Checkov, Semgrep and Trivy filesystem/image scans. The security scanners run inline in
+the workflow; raw scanner output stays on the runner and only sanitized exit summaries are uploaded.
+A push to `dev` runs the same gates and then publishes. Local SAST rules are a minimal initial ruleset, **not** an approved equivalent
 to full SonarQube/CodeQL security analysis; expand/approve before release. Existing credential/
 vulnerability/misconfiguration debt may fail gates. Raw scanner output may contain secrets; publish
 only sanitized exit summaries; test/coverage artifacts retain 14d, release records 90d.
 `Operational gate` is the single required status.
 
-The secret gate inside `scripts/security.sh` scans the **working tree**, not git history. A history
+The inline secret gate scans the **working tree**, not git history. A history
 scan cannot be cleared by deleting a file: a key committed once stays in every earlier commit, so the
 gate would fail forever on a leak nobody can act on any more. Coverage of history is knowingly
 dropped. The gate still refuses every leak in the tracked tree and in untracked files that are not
@@ -546,14 +542,18 @@ provenance, workers, health, secrets and recovery acceptance are complete.
 ## Repeatable validation and troubleshooting
 
 ```sh
-bash scripts/validate.sh --static      # operational YAML/JSON syntax + bash syntax sweep
-bash scripts/validate.sh               # requires SDK + Docker; tests/coverage then image build
-bash scripts/container-smoke.sh onboarding-ops:test
+dotnet run --project Tools/Operations/Operations.csproj --configuration Release -- validate-syntax
+dotnet restore NomaOS.Onboarding.slnx
+dotnet build NomaOS.Onboarding.slnx --configuration Release --no-restore
+dotnet test Test/NomaOS.Test.csproj --configuration Release --no-restore \
+  --logger 'trx;LogFileName=tests.trx' --results-directory Test/TestResults /p:CollectCoverage=true
+dotnet run --project Tools/Operations/Operations.csproj --configuration Release -- coverage-gate \
+  Test/TestResults/coverage/coverage.cobertura.xml
 ```
 
-CI tests both amd64 and arm64 native runners. The smoke script uses disposable env settings,
-workers-off, SDK-off, a nondefault port and broken SQL/cache; verifies liveness independently,
-required readiness failure, non-root UID and JSON-only logs. Healthy standalone/both-slot,
+CI tests both amd64 and arm64 native runners. Its inline disposable-container smoke test uses
+workers-off, SDK-off, a nondefault port and unreachable SQL/cache; verifies liveness independently,
+expected readiness failure, non-root UID and JSON-only logs. Healthy standalone/both-slot,
 real proxy, collector, producer/outage, workers, dependency permission, restore and cloud
 failure drills remain required. Never call a mocked transaction test a real deployment test.
 
