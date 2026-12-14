@@ -55,6 +55,53 @@ public class HealthCheckJsonResponseWriterTests
     }
 
     [Fact]
+    public async Task WriteCompactAsync_Returns200_WhenDegraded()
+    {
+        var report = BuildReport(("redis", HealthStatus.Degraded, 2));
+        var ctx = Http();
+
+        await HealthCheckJsonResponseWriter.WriteCompactAsync(ctx, report);
+
+        ctx.Response.StatusCode.Should().Be(StatusCodes.Status200OK);
+    }
+
+    [Fact]
+    public async Task WriteStatusAsync_ReportsReady_WhenAllReadyDependenciesAreHealthy()
+    {
+        var report = new HealthReport(new Dictionary<string, HealthReportEntry>
+        {
+            ["sqlserver"] = new(HealthStatus.Healthy, "ok", TimeSpan.Zero, null,
+                new Dictionary<string, object>(), new[] { "ready" }),
+            ["redis"] = new(HealthStatus.Healthy, "ok", TimeSpan.Zero, null,
+                new Dictionary<string, object>(), new[] { "ready" }),
+        }, TimeSpan.Zero);
+        var ctx = Http();
+
+        await HealthCheckJsonResponseWriter.WriteStatusAsync(ctx, report);
+        var json = await ReadJsonAsync(ctx);
+
+        json.RootElement.GetProperty("ready").GetBoolean().Should().BeTrue();
+    }
+
+    [Fact]
+    public async Task WriteStatusAsync_ReportsNotReady_WhenAnyReadyDependencyIsUnhealthy()
+    {
+        var report = new HealthReport(new Dictionary<string, HealthReportEntry>
+        {
+            ["sqlserver"] = new(HealthStatus.Healthy, "ok", TimeSpan.Zero, null,
+                new Dictionary<string, object>(), new[] { "ready" }),
+            ["redis"] = new(HealthStatus.Unhealthy, "down", TimeSpan.Zero, null,
+                new Dictionary<string, object>(), new[] { "ready" }),
+        }, TimeSpan.Zero);
+        var ctx = Http();
+
+        await HealthCheckJsonResponseWriter.WriteStatusAsync(ctx, report);
+        var json = await ReadJsonAsync(ctx);
+
+        json.RootElement.GetProperty("ready").GetBoolean().Should().BeFalse();
+    }
+
+    [Fact]
     public async Task WriteCompactAsync_Returns503_WhenUnhealthy()
     {
         var report = BuildReport(("self", HealthStatus.Unhealthy, 1));
@@ -203,6 +250,12 @@ public class HealthCheckJsonResponseWriterTests
     public void ToStatusString_MapsEnum(HealthStatus status, string expected)
     {
         HealthCheckJsonResponseWriter.ToStatusString(status).Should().Be(expected);
+    }
+
+    [Fact]
+    public void ToStatusString_UsesTheEnumNameForAnUnrecognisedStatus()
+    {
+        HealthCheckJsonResponseWriter.ToStatusString((HealthStatus)99).Should().Be("99");
     }
 
     [Fact]
