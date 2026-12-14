@@ -410,14 +410,26 @@ public sealed partial class WorkflowTests
     }
 
     [Fact]
-    public void The_push_is_gated_on_every_other_job()
+    public void A_push_to_dev_only_runs_the_image_publish_path()
     {
-        var needs = Job("dev.yml", "publish-image").Strings("needs");
-        // `required` is the aggregation job the branch protection rule reads; it waits on the push,
-        // not the other way round.
-        var gates = Jobs("dev.yml").Keys
-            .Where(name => name is not ("publish-image" or "required")).ToList();
-        needs.Should().BeEquivalentTo(gates, "nothing may publish until every gate has passed");
+        var publish = Job("dev.yml", "publish-image");
+        publish.Text("if").Should().Contain("github.event_name == 'push'");
+        publish.Strings("needs").Should().Equal("meta");
+
+        foreach (var job in new[] { "tests", "sonarqube", "security", "container" })
+        {
+            Job("dev.yml", job).Text("if")
+                .Should().Contain("github.event_name == 'pull_request'")
+                .And.Contain("github.event_name == 'workflow_dispatch'");
+        }
+
+        var publisher = JobScripts("dev.yml", "publish-image");
+        publisher.Should().Contain("docker buildx build");
+        publisher.Should().Contain("--push");
+        publisher.Should().Contain("docker login");
+        publisher.Should().Contain("publish-manifest");
+        publisher.Should().NotContain("$TRIVY_IMAGE");
+        publisher.Should().NotContain("smoke-assert");
     }
 
     [Fact]
