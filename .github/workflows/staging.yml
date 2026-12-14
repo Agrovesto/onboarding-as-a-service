@@ -4,14 +4,16 @@
 # Pulls an image that the dev pipeline already published to ECR and releases it to
 # the staging EC2 host over AWS Systems Manager. No SSH key is stored in GitHub and
 # no inbound port is opened to the internet: the runner assumes an OIDC role and
-# asks SSM to run the host's own approved release script.
+# asks SSM to run the self-contained, checksummed .NET Operations binary. The workflow owns the
+# release transport and does not depend on repository shell entry-point files.
 #
 # Triggers
 #   push → staging        resolve the digest ECR holds for this commit and deploy it
 #   workflow_dispatch     deploy / rollback / recover / status, with an explicit digest
 #
 # Rollback is planned for at three levels:
-#   1. `operations release` is a transaction. It brings the idle slot up, probes /health/live
+#   1. The host's `operations release` command is a transaction. It brings the idle slot up,
+#      probes /health/live
 #      then /health/ready on it, and only then re-points the edge. Any failure calls
 #      recover(), which restores the previous route. The previous container is never
 #      stopped, so it stays available as the rollback target.
@@ -24,9 +26,11 @@
 #
 # Slot allocation is fixed and approved: blue 5011, green 5012, edge 18080.
 #
-# Host prerequisites (one-off, see docs/operations.md): bootstrap.sh --execute has run,
-# the SSM agent is running, the instance profile allows the host to read the kit bucket,
-# and secrets/app.env exists root-owned 0600 with WORKERS_ENABLED=false.
+# Host prerequisites (one-off, see docs/operations.md): host bootstrap has been completed,
+# the SSM agent is running, the instance profile can read the kit bucket, and
+# secrets/app.env exists root-owned 0600 with WORKERS_ENABLED=false. The workflow ships only
+# the self-contained Operations binary and embedded deployment definitions; it does not ship
+# or invoke a repository shell script.
 #
 # GitHub configuration
 #   Variables (environment `staging`): STAGING_ROLE_ARN, STAGING_INSTANCE_ID,
@@ -68,6 +72,7 @@ env:
   BLUE_PORT: '5011'
   GREEN_PORT: '5012'
   SSM_DOCUMENT: AWS-RunShellScript
+  OPS_PROJECT: Tools/Operations/Operations.csproj
 
 jobs:
   # ---------------------------------------------------------------------------
@@ -106,7 +111,7 @@ jobs:
           EDGE_PORT: ${{ vars.STAGING_EDGE_PORT }}
         run: |
           set -euo pipefail
-          bash scripts/operations.sh plan-release \
+          dotnet run --project "$OPS_PROJECT" --configuration Release --no-launch-profile -- plan-release \
             --event "$EVENT_NAME" \
             --action "${REQUESTED_ACTION:-deploy}" \
             --requested-image "$REQUESTED_IMAGE" \
@@ -144,11 +149,56 @@ jobs:
         run: |
           set -euo pipefail
           : "${PLATFORM:?platform resolved by the plan required}"
-          # The kit publishes host/operations self-contained for this platform, so the EC2 host needs
-          # no .NET runtime and bootstrap.sh still installs nothing. That publish needs a package
-          # feed for the runtime pack, which is why it happens here and never on the host.
-          sha=$(bash scripts/make_kit.sh kit.tar.gz "$PLATFORM")
-          [[ $sha =~ ^[0-9a-f]{64}$ ]] || { echo 'kit builder did not print a checksum' >&2; exit 1; }
+          # Publish a self-contained host binary for the approved platform. The host does not
+          # need a .NET runtime and no shell wrapper is packaged or invoked.
+          case "$PLATFORM" in
+            linux/amd64) rid=linux-x64 ;;
+            linux/arm64) rid=linux-arm64 ;;
+            *) echo "unsupported staging platform: $PLATFORM" >&2; exit 2 ;;
+          esac
+
+          work=$(mktemp -d)
+          trap 'rm -rf "$work"' EXIT
+          mkdir -p "$work/host"
+
+          dotnet publish "$OPS_PROJECT" \
+            --configuration Release \
+            --runtime "$rid" \
+            --self-contained true \
+            -p:PublishSingleFile=true \
+            -p:IncludeNativeLibrariesForSelfExtract=true \
+            -p:EnableCompressionInSingleFile=true \
+            -p:DebugType=none \
+            --output "$work/host" \
+            --nologo
+
+          [[ -f "$work/host/operations" ]] || {
+            echo "self-contained publish did not produce host/operations" >&2
+            exit 1
+          }
+          chmod 0755 "$work/host/operations"
+          # The standalone executable is the only host-side program in the kit.
+          find "$work/host" -mindepth 1 -type f ! -name operations -delete
+
+          # These definitions are emitted by the same binary that consumes them on the EC2 host.
+          "$work/host/operations" emit-deploy-tree --output "$work/definitions"
+          for required in compose/slot.yml compose/edge.yml nginx/nginx.conf ecs/task.template.json; do
+            [[ -f "$work/definitions/$required" ]] || {
+              echo "release kit is missing definitions/$required" >&2
+              exit 1
+            }
+          done
+
+          # A release kit must never carry host state or credentials.
+          find "$work/definitions" \\( -name 'app.env' -o -name '*.pem' -o -name 'id_*' \\
+            -o -name 'current.json' -o -name 'previous.json' -o -name 'pending.json' \\
+            -o -name 'release.lock' \\) -type f -delete
+
+          # Stable ownership and ordering make the checksum deterministic for a given tree.
+          tar --owner=0 --group=0 --numeric-owner --sort=name \\
+            -czf kit.tar.gz -C "$work" definitions host
+          sha=$(sha256sum kit.tar.gz | cut -d' ' -f1)
+          [[ $sha =~ ^[0-9a-f]{64}$ ]] || { echo 'kit checksum is invalid' >&2; exit 1; }
           echo "sha256=$sha" >> "$GITHUB_OUTPUT"
           echo "kit sha256: $sha"
           tar -tzf kit.tar.gz | sed 's/^/  /'
@@ -289,11 +339,12 @@ jobs:
           if [[ $ACTION == deploy ]]; then
             args+=(--image "$IMAGE" --commit "$COMMIT" --kit-uri "$KIT_URI" --kit-sha256 "$KIT_SHA")
           else
-            # rollback/recover/status still ship the kit so the host runs the reviewed scripts.
+            # rollback/recover/status still ship the kit so the host runs the reviewed binary.
             args+=(--kit-uri "$KIT_URI" --kit-sha256 "$KIT_SHA")
           fi
           # pipefail makes a refusal or a failed release fail this step even though tee succeeds.
-          bash scripts/operations.sh ssm-deploy "${args[@]}" | tee ssm-result.json
+          dotnet run --project "$OPS_PROJECT" --configuration Release --no-launch-profile -- \\
+            ssm-deploy "${args[@]}" | tee ssm-result.json
 
       - name: Record the release
         if: always()
@@ -309,7 +360,7 @@ jobs:
           SSM_RESULT: ${{ steps.ssm.outcome }}
         run: |
           set -euo pipefail
-          bash scripts/operations.sh release-record \
+          dotnet run --project "$OPS_PROJECT" --configuration Release --no-launch-profile -- release-record \
             --kind staging \
             --output staging-release.json \
             --summary \
