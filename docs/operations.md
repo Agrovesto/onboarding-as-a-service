@@ -312,9 +312,8 @@ just because rules mention them. Failed deployment alarms must ingest failed CI/
    Reserve all three loopback ports; capacity must hold two 1GiB apps plus edge/monitoring.
    Configure application-specific VPC access to SQL/Redis/Vault; no container-localhost deps.
 2. Authorized bootstrap only prepares app state/network; no firewall/package changes/restarts:
-   `sudo VHOST=<approved-host> bash /var/lib/onboarding/kit/host/bootstrap.sh --execute`.
-   The script ships inside the kit beside the tool it invokes, so a host needs no repository
-   checkout to prepare itself; `KIT_ROOT` overrides that path if the kit was unpacked elsewhere.
+   `the approved one-time host provisioning procedure (performed out of band; no repository shell script is shipped)`.
+   The host preparation is an explicit, separately approved infrastructure operation; the release kit contains only the self-contained operational executable and generated deployment definitions.
 3. Install 0600 env file; verify all variables without printing values. Keep slots workers-off.
    Set `STATE_DIR=/var/lib/onboarding/staging`, `EDGE_NETWORK=onboarding-staging-edge`,
    `EDGE_PORT=18080`; validate then explicitly start the edge definition the kit carries at
@@ -327,7 +326,7 @@ just because rules mention them. Failed deployment alarms must ingest failed CI/
 5. Use a revision-bound validated ECR digest and explicitly authorize:
 
 ```sh
-# On the host the tool is the kit's self-contained binary; in a checkout use the `dotnet run --project Tools/Operations/Operations.csproj --` command.
+# On the host the tool is the kit's self-contained binary; in a checkout use `dotnet run --project Tools/Operations/Operations.csproj --`.
 sudo /var/lib/onboarding/kit/host/operations release deploy --execute \
   --host <approved-host> --platform linux/amd64 \
   --image <account>.dkr.ecr.<region>.amazonaws.com/onboarding@sha256:<digest> \
@@ -360,8 +359,7 @@ exited processes, **not unhealthy running containers**. Add an approved liveness
 host supervisor before claiming automatic recovery. ALB/readiness controls traffic, not restarts.
 
 Staging delivery is automated by `.github/workflows/staging.yml` through
-the `ssm-deploy` command of `Tools/Operations`. The runner builds `the staging workflow's inline `dotnet publish` and archive steps`'s
-checksummed kit (the self-contained host binary plus the deployment definitions that binary carries
+the `ssm-deploy` command of `Tools/Operations`. The runner builds a checksummed kit directly in the workflow (the self-contained host binary plus the deployment definitions that binary carries
 inside itself), stages it in S3,
 and asks SSM Run Command to verify that checksum on the host, swap the kit into
 `/var/lib/onboarding/kit` and run `./host/operations release`.
@@ -373,8 +371,7 @@ part of a kit and never overwritten by shipping one.
 
 Still missing for staging: an approved SSM target inventory with a count assertion, disk/memory/
 port/network preflight on the host, deployment alerting, and a live end-to-end rehearsal against a
-real instance. the one-time host bootstrap procedure and the host's `secrets/app.env` remain one-off manual
-prerequisites.
+real instance. the one-time host bootstrap procedure and the host's `secrets/app.env` remain one-off manual prerequisites.
 
 ## ECR / ECS / governance
 
@@ -395,7 +392,7 @@ definitions, and `host/` holds exactly two files: the `operations` binary publis
 for the target platform, and the host bootstrap procedure. The host therefore needs no .NET
 runtime and no repository checkout, and `bootstrap.sh` installs nothing.
 
-The definitions are not copied from a repository tree. the staging workflow kit-build step publishes the tool and then
+The definitions are not copied from a repository tree. The staging workflow publishes the tool and then
 *runs* it — `operations emit-deploy-tree` — so the files in the kit are written by the same binary
 that will read them back on the host. They cannot disagree with it, and the checksum covers reviewed
 source rather than a copy of it. That publish needs a reachable package feed on the runner for the
@@ -414,7 +411,7 @@ vulnerability/misconfiguration debt may fail gates. Raw scanner output may conta
 only sanitized exit summaries; test/coverage artifacts retain 14d, release records 90d.
 `Operational gate` is the single required status.
 
-The secret gate inside `the workflow's explicit TruffleHog, Checkov, Semgrep and Trivy steps` scans the **working tree**, not git history. A history
+The TruffleHog secret gate scans the **working tree**, not git history. A history
 scan cannot be cleared by deleting a file: a key committed once stays in every earlier commit, so the
 gate would fail forever on a leak nobody can act on any more. Coverage of history is knowingly
 dropped. The gate still refuses every leak in the tracked tree and in untracked files that are not
@@ -440,7 +437,7 @@ image/digest/commit/platform/run. Publishing is not staging acceptance. Configur
 tags and an ECR lifecycle retaining current/previous and at least 90 days of rollback artifacts.
 `BUILD_RUNNER` must match `DEV_PLATFORM`'s architecture.
 
-`Production pipeline` (`prod.yml`) builds from `API/Dockerfile` and pushes to ECR for a pull
+`Production pipeline` (`prod.yml`) builds from the repository-root `Dockerfile` and pushes to ECR for a pull
 request as well as for a push, and on a push continues into the ECS release: `operations render-task`
 fills the task template compiled into the tool with the immutable digest, `the inline transactional ECS release` captures the
 revision currently deployed, registers the rendered one, updates the service and waits for
@@ -548,10 +545,10 @@ provenance, workers, health, secrets and recovery acceptance are complete.
 ```sh
 dotnet run --project Tools/Operations/Operations.csproj -- validate-syntax
 dotnet test Test/NomaOS.Test.csproj --configuration Release
-Run the disposable container smoke-test steps in the dev workflow.
+# Run the disposable container smoke-test step in the dev workflow; it requires Docker.
 ```
 
-CI tests both amd64 and arm64 native runners. The smoke script uses disposable env settings,
+CI tests both amd64 and arm64 native runners. The workflow smoke step uses disposable environment settings,
 workers-off, SDK-off, a nondefault port and broken SQL/cache; verifies liveness independently,
 required readiness failure, non-root UID and JSON-only logs. Healthy standalone/both-slot,
 real proxy, collector, producer/outage, workers, dependency permission, restore and cloud
