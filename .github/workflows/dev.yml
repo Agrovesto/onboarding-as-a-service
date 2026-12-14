@@ -423,7 +423,7 @@ jobs:
           name="onboarding-smoke-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}-${PLATFORM##*/}"
           live=$(mktemp)
           ready=$(mktemp)
-          trap 'docker rm -f "$name" >/dev/null 2>&1 || true; rm -f "$live" "$ready"; docker logout "$registry" >/dev/null 2>&1 || true' EXIT
+          trap 'docker rm -f "$name" >/dev/null 2>&1 || true; rm -f "$live" "$ready"' EXIT
           docker run -d --name "$name" -p 127.0.0.1::9090 \
             -e ASPNETCORE_ENVIRONMENT=Development -e ASPNETCORE_HTTP_PORTS=9090 -e WORKERS_ENABLED=false \
             -e OTEL_SDK_DISABLED=true \
@@ -537,7 +537,7 @@ jobs:
           name="onboarding-publish-smoke-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}"
           live=$(mktemp)
           ready=$(mktemp)
-          trap 'docker rm -f "$name" >/dev/null 2>&1 || true; rm -f "$live" "$ready"' EXIT
+          trap 'docker rm -f "$name" >/dev/null 2>&1 || true; rm -f "$live" "$ready"; docker logout "$registry" >/dev/null 2>&1 || true' EXIT
           docker run -d --name "$name" -p 127.0.0.1::9090 \
             -e ASPNETCORE_ENVIRONMENT=Development -e ASPNETCORE_HTTP_PORTS=9090 -e WORKERS_ENABLED=false \
             -e OTEL_SDK_DISABLED=true \
