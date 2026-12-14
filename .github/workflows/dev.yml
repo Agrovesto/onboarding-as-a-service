@@ -476,7 +476,7 @@ jobs:
 
       - name: Build and push the image to ECR
         env:
-          ECR_REPOSITORY: ${{ vars.ECR_REPOSITORY }}
+          ECR_REPOSITORY: ${{ vars.ECR_REPOSITORY || 'agrovesto-dev-onboarding' }}
           PLATFORM: ${{ vars.DEV_PLATFORM || 'linux/amd64' }}
           SHA_FULL: ${{ needs.meta.outputs.sha_full }}
           VERSION_LABEL: ${{ needs.meta.outputs.version_label }}
