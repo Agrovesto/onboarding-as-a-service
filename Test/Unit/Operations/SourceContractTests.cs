@@ -235,7 +235,7 @@ public sealed class SourceContractTests
         var capture = deploy.IndexOf("describe-services", StringComparison.Ordinal);
         var audit = deploy.IndexOf("task-audit", StringComparison.Ordinal);
         var register = deploy.IndexOf("register-task-definition", StringComparison.Ordinal);
-        var update = deploy.IndexOf("update-service", StringComparison.Ordinal);
+        var update = deploy.IndexOf("update-service", register, StringComparison.Ordinal);
 
         capture.Should().BeGreaterThan(-1, "the currently serving task must be captured");
         audit.Should().BeGreaterThan(capture, "audit the rendered task before registration");
