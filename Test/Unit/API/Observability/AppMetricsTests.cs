@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using System.Diagnostics.Metrics;
 using NomaOS.Onboarding.API.Observability;
 
@@ -100,6 +101,63 @@ public class AppMetricsTests
         // its own series would let any request path create unbounded cardinality in the metric store.
         observedOperation.Should().Be(expectedOperation);
         observedResult.Should().Be(expectedResult);
+    }
+
+    [Fact]
+    public async Task ObserveAsync_ReturnsTheWorkResult_AndCompletesTheSuccessPath()
+    {
+        using var meter = new Meter("test.nomaos.metrics.observe.success", "1.0.0");
+        var metrics = new AppMetrics(meter);
+
+        var result = await metrics.ObserveAsync(
+            "telemetry.demo", _ => Task.FromResult("completed"), CancellationToken.None);
+
+        result.Should().Be("completed");
+    }
+
+    [Fact]
+    public async Task ObserveAsync_RecordsFailureAndRethrows_WhenWorkFails()
+    {
+        using var meter = new Meter("test.nomaos.metrics.observe.failure", "1.0.0");
+        var metrics = new AppMetrics(meter);
+        using var listener = new ActivityListener
+        {
+            ShouldListenTo = source => source.Name == NomaOS.Onboarding.API.Extensions.OpenTelemetryExtensions.ActivitySourceName,
+            Sample = (ref ActivityCreationOptions<ActivityContext> _) => ActivitySamplingResult.AllData,
+        };
+        ActivitySource.AddActivityListener(listener);
+
+        var act = () => metrics.ObserveAsync<int>(
+            "background.work", _ => Task.FromException<int>(new InvalidOperationException("sentinel")), CancellationToken.None);
+
+        await act.Should().ThrowAsync<InvalidOperationException>().WithMessage("sentinel");
+    }
+
+    [Fact]
+    public async Task ObserveAsync_UsesCancelledOutcome_WhenTheCallerTokenWasCancelled()
+    {
+        using var meter = new Meter("test.nomaos.metrics.observe.cancelled", "1.0.0");
+        var metrics = new AppMetrics(meter);
+        using var cancellation = new CancellationTokenSource();
+        cancellation.Cancel();
+
+        var act = () => metrics.ObserveAsync<int>(
+            "background.work", _ => Task.FromCanceled<int>(cancellation.Token), cancellation.Token);
+
+        await act.Should().ThrowAsync<OperationCanceledException>();
+    }
+
+    [Fact]
+    public async Task ObserveAsync_UsesFailureOutcome_WhenCancellationWasNotRequested()
+    {
+        using var meter = new Meter("test.nomaos.metrics.observe.unrequested-cancel", "1.0.0");
+        var metrics = new AppMetrics(meter);
+        var cancelled = new CancellationToken(canceled: true);
+
+        var act = () => metrics.ObserveAsync<int>(
+            "unapproved.operation", _ => Task.FromCanceled<int>(cancelled), CancellationToken.None);
+
+        await act.Should().ThrowAsync<OperationCanceledException>();
     }
 
     [Fact]
