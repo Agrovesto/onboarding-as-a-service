@@ -27,7 +27,7 @@ coverage scope deliberately when production code changes.
 Run one fixture while iterating:
 
 ```bash
-dotnet test Test/NomaOS.Test.csproj --configuration Release \
+dotnet test Test/NomaOS.Test.csproj --configuration Release -p:CollectCoverage=false \
   --filter "FullyQualifiedName~VaultAppSettingsContractTests"
 ```
 
