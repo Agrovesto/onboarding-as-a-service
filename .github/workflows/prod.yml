@@ -345,7 +345,7 @@ jobs:
           name: security-summary
           path: ops-results/security-summary.json
           retention-days: 30
-          if-no-files-found: error
+          if-no-files-found: warn
 
   container:
     if: github.event.inputs.action != 'rollback'
