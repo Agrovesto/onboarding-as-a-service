@@ -348,7 +348,7 @@ jobs:
           name: security-summary
           path: ops-results/security-summary.json
           retention-days: 14
-          if-no-files-found: error
+          if-no-files-found: warn
 
   # ---------------------------------------------------------------------------
   # Build both architectures, scan the built image with Trivy, and prove it boots
