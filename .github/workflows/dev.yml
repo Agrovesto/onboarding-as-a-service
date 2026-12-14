@@ -170,6 +170,7 @@ jobs:
   # ---------------------------------------------------------------------------
   sonarqube:
     if: github.event_name == 'pull_request' || github.event_name == 'workflow_dispatch'
+    needs: [meta, tests]
     runs-on: ubuntu-24.04
     timeout-minutes: 40
     steps:
@@ -457,18 +458,9 @@ jobs:
   # Push to ECR. Only on a push to dev: a pull request must never publish.
   # ---------------------------------------------------------------------------
   publish-image:
-  build-and-push:
     name: 🚀 Build & Push to ECR (dev account)
-
-    if: >-
-      ${{
-        github.ref == 'refs/heads/dev' &&
-        (
-          github.event_name == 'push' ||
-          github.event_name == 'workflow_dispatch'
-        )
-      }}
-
+    needs: [meta]
+    if: github.event_name == 'push' && github.ref == 'refs/heads/dev'
     runs-on: ubuntu-latest
     timeout-minutes: 25
     environment: dev
