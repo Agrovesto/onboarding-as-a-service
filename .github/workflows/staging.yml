@@ -190,12 +190,12 @@ jobs:
           done
 
           # A release kit must never carry host state or credentials.
-          find "$work/definitions" \\( -name 'app.env' -o -name '*.pem' -o -name 'id_*' \\
-            -o -name 'current.json' -o -name 'previous.json' -o -name 'pending.json' \\
-            -o -name 'release.lock' \\) -type f -delete
+          find "$work/definitions" \( -name 'app.env' -o -name '*.pem' -o -name 'id_*' \
+            -o -name 'current.json' -o -name 'previous.json' -o -name 'pending.json' \
+            -o -name 'release.lock' \) -type f -delete
 
           # Stable ownership and ordering make the checksum deterministic for a given tree.
-          tar --owner=0 --group=0 --numeric-owner --sort=name \\
+          tar --owner=0 --group=0 --numeric-owner --sort=name \
             -czf kit.tar.gz -C "$work" definitions host
           sha=$(sha256sum kit.tar.gz | cut -d' ' -f1)
           [[ $sha =~ ^[0-9a-f]{64}$ ]] || { echo 'kit checksum is invalid' >&2; exit 1; }
@@ -343,7 +343,7 @@ jobs:
             args+=(--kit-uri "$KIT_URI" --kit-sha256 "$KIT_SHA")
           fi
           # pipefail makes a refusal or a failed release fail this step even though tee succeeds.
-          dotnet run --project "$OPS_PROJECT" --configuration Release --no-launch-profile -- \\
+          dotnet run --project "$OPS_PROJECT" --configuration Release --no-launch-profile -- \
             ssm-deploy "${args[@]}" | tee ssm-result.json
 
       - name: Record the release
