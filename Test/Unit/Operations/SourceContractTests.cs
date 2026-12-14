@@ -254,7 +254,7 @@ public sealed class SourceContractTests
             var source = Repo.Read(".github/workflows/" + workflow);
             source.Should().Contain("OPS_PROJECT: Tools/Operations/Operations.csproj");
             source.Should().NotMatchRegex(
-                @"\\b(?:bash|sh)\\s+(?:scripts|Test|deploy|API)/[\\w./-]+\\.sh",
+                @"\b(?:bash|sh)\s+(?:scripts|Test|deploy|API)/[\w./-]+\.sh",
                 $"{workflow} must not call a deleted shell entry point");
         }
     }
