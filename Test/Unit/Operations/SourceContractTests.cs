@@ -35,6 +35,11 @@ public sealed class SourceContractTests
             .First(value => value.Contains("[NomaOS.Onboarding.API]", StringComparison.Ordinal));
         scope.Should().Contain("[NomaOS.Onboarding.API]");
         scope.Should().NotContain("[API]");
+        // Coverlet splits Include on commas; whitespace around line-wrapped filters prevents exact matches.
+        scope.Should().NotContain("\n", "filters must remain one comma-separated value");
+        scope.Should().Be(scope.Trim(), "no leading or trailing whitespace may disable assembly matching");
+        scope.Should().Contain(",[NomaOS.Onboarding.API]",
+            "every filter after the first must begin immediately after its comma");
         project.Descendants("Threshold").Select(element => element.Value).Should().Contain("95");
     }
 
