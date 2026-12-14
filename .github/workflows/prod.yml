@@ -709,7 +709,7 @@ jobs:
           ECS_CLUSTER: ${{ vars.ECS_CLUSTER }}
           ECS_SERVICE: ${{ vars.ECS_SERVICE }}
           TASK_FILE: rendered-task.json
-          EDGE_VERIFY_COMMAND: scripts/ecs-verify.sh
+          PREVIOUS_ARN: ${{ steps.previous.outputs.arn }}
           PUBLIC_READY_URL: ${{ vars.PRODUCTION_READY_URL }}
           STATUS_URL: ${{ vars.PRODUCTION_STATUS_URL }}
           OPERATIONS_TOKEN: ${{ secrets.OPERATIONS_TOKEN }}
@@ -717,11 +717,71 @@ jobs:
           EXPECTED_COMMIT: ${{ needs.build-push.outputs.commit }}
           EXPECTED_SLOT: ecs
         run: |
+          verify_release() {
+            local readiness='' summary='' status_body=''
+            for attempt in $(seq 1 10); do
+              if readiness=$(curl --silent --show-error --fail --max-time 10 "$PUBLIC_READY_URL"); then
+                break
+              fi
+              [[ "$attempt" -eq 10 ]] || sleep 6
+            done
+            [[ -n "$readiness" ]] || { echo "public readiness did not answer" >&2; return 1; }
+
+            summary=$(dotnet run --project "$OPS_PROJECT" --configuration Release --no-launch-profile -- \
+              probe-summary --label readiness --body "$readiness")
+            dotnet run --project "$OPS_PROJECT" --configuration Release --no-launch-profile -- \
+              verify-verdict --probe readiness --summary "$summary" \
+              --expected-commit "$EXPECTED_COMMIT" --expected-slot "$EXPECTED_SLOT"
+
+            if [[ -n "$STATUS_URL" && -n "$OPERATIONS_TOKEN" ]]; then
+              status_body=$(printf 'header = "Authorization: Bearer %s"\n' "$OPERATIONS_TOKEN" | \
+                curl --config - --silent --show-error --fail --max-time 10 "$STATUS_URL")
+              summary=$(dotnet run --project "$OPS_PROJECT" --configuration Release --no-launch-profile -- \
+                probe-summary --label status --body "$status_body")
+              dotnet run --project "$OPS_PROJECT" --configuration Release --no-launch-profile -- \
+                verify-verdict --probe status --summary "$summary" \
+                --expected-commit "$EXPECTED_COMMIT" --expected-slot "$EXPECTED_SLOT"
+            else
+              echo '{"result":"skipped","probe":"status","reason":"STATUS_URL or OPERATIONS_TOKEN not configured"}'
+              [[ "$STATUS_REQUIRED" != true ]] || { echo "authenticated /status is required but not configured" >&2; return 1; }
+            fi
+          }
+
           set -euo pipefail
+          : "${ECS_CLUSTER:?ECS_CLUSTER variable required}" "${ECS_SERVICE:?ECS_SERVICE variable required}"
           : "${PUBLIC_READY_URL:?PRODUCTION_READY_URL variable required for external verification}"
-          # ecs-release.sh restores the captured revision through its ERR/INT/TERM trap if the
-          # service does not stabilize or the external verification does not pass.
-          bash scripts/ecs-release.sh --execute
+          : "${PREVIOUS_ARN:?the prior ECS task definition must be captured before release}"
+          changed=0
+          restore_previous() {
+            local status=$?
+            trap - ERR INT TERM
+            if [[ "$changed" == 1 ]]; then
+              echo "release did not verify; restoring the previously deployed task definition" >&2
+              aws ecs update-service --cluster "$ECS_CLUSTER" --service "$ECS_SERVICE" \
+                --task-definition "$PREVIOUS_ARN" >/dev/null || \
+                echo "AUTOMATIC RESTORE FAILED; operator intervention is required" >&2
+              aws ecs wait services-stable --cluster "$ECS_CLUSTER" --services "$ECS_SERVICE" || true
+            fi
+            [[ "$status" -ne 0 ]] || status=1
+            exit "$status"
+          }
+          trap restore_previous ERR INT TERM
+
+          dotnet run --project "$OPS_PROJECT" --configuration Release --no-launch-profile -- \
+            task-audit "$TASK_FILE" --image "$IMAGE"
+          new_arn=$(aws ecs register-task-definition --cli-input-json "file://$TASK_FILE" \
+            --query 'taskDefinition.taskDefinitionArn' --output text)
+          [[ "$new_arn" == arn:aws* ]] || { echo "ECS did not return a task definition ARN" >&2; exit 1; }
+
+          changed=1
+          aws ecs update-service --cluster "$ECS_CLUSTER" --service "$ECS_SERVICE" \
+            --task-definition "$new_arn" >/dev/null
+          aws ecs wait services-stable --cluster "$ECS_CLUSTER" --services "$ECS_SERVICE"
+          verify_release
+
+          trap - ERR INT TERM
+          printf '{"result":"verified","service":"%s","task_definition":"%s","commit":"%s"}\n' \
+            "$ECS_SERVICE" "$new_arn" "$EXPECTED_COMMIT"
 
       - name: Record the deployment
         if: always()
@@ -733,7 +793,7 @@ jobs:
           RUN_URL: ${{ needs.meta.outputs.run_url }}
         run: |
           set -euo pipefail
-          bash scripts/operations.sh release-record \
+          dotnet run --project "$OPS_PROJECT" --configuration Release --no-launch-profile -- release-record \
             --kind production \
             --output deployment.json \
             --summary \
@@ -778,19 +838,118 @@ jobs:
         env:
           ECS_CLUSTER: ${{ vars.ECS_CLUSTER }}
           ECS_SERVICE: ${{ vars.ECS_SERVICE }}
-          EDGE_VERIFY_COMMAND: scripts/ecs-verify.sh
           PUBLIC_READY_URL: ${{ vars.PRODUCTION_READY_URL }}
           STATUS_URL: ${{ vars.PRODUCTION_STATUS_URL }}
           OPERATIONS_TOKEN: ${{ secrets.OPERATIONS_TOKEN }}
           STATUS_REQUIRED: ${{ vars.PRODUCTION_STATUS_REQUIRED || 'false' }}
           TARGET_TASK_DEFINITION: ${{ github.event.inputs.target_revision }}
         run: |
+          verify_release() {
+            local readiness='' summary='' status_body=''
+            for attempt in $(seq 1 10); do
+              if readiness=$(curl --silent --show-error --fail --max-time 10 "$PUBLIC_READY_URL"); then
+                break
+              fi
+              [[ "$attempt" -eq 10 ]] || sleep 6
+            done
+            [[ -n "$readiness" ]] || { echo "public readiness did not answer" >&2; return 1; }
+            summary=$(dotnet run --project "$OPS_PROJECT" --configuration Release --no-launch-profile -- \
+              probe-summary --label readiness --body "$readiness")
+            dotnet run --project "$OPS_PROJECT" --configuration Release --no-launch-profile -- \
+              verify-verdict --probe readiness --summary "$summary" \
+              --expected-commit "$EXPECTED_COMMIT" --expected-slot ecs
+            if [[ -n "$STATUS_URL" && -n "$OPERATIONS_TOKEN" ]]; then
+              status_body=$(printf 'header = "Authorization: Bearer %s"\n' "$OPERATIONS_TOKEN" | \
+                curl --config - --silent --show-error --fail --max-time 10 "$STATUS_URL")
+              summary=$(dotnet run --project "$OPS_PROJECT" --configuration Release --no-launch-profile -- \
+                probe-summary --label status --body "$status_body")
+              dotnet run --project "$OPS_PROJECT" --configuration Release --no-launch-profile -- \
+                verify-verdict --probe status --summary "$summary" \
+                --expected-commit "$EXPECTED_COMMIT" --expected-slot ecs
+            else
+              echo '{"result":"skipped","probe":"status","reason":"STATUS_URL or OPERATIONS_TOKEN not configured"}'
+              [[ "$STATUS_REQUIRED" != true ]] || { echo "authenticated /status is required but not configured" >&2; return 1; }
+            fi
+          }
+
           set -euo pipefail
           : "${ECS_CLUSTER:?ECS_CLUSTER variable required}" "${ECS_SERVICE:?ECS_SERVICE variable required}"
           : "${PUBLIC_READY_URL:?PRODUCTION_READY_URL variable required for external verification}"
-          # Without TARGET_TASK_DEFINITION the script rolls back one revision of the family that is
-          # deployed now, deriving that revision's commit from its registry digest.
-          bash scripts/ecs-rollback.sh --execute | tee rollback-result.json
+          current=$(aws ecs describe-services --cluster "$ECS_CLUSTER" --services "$ECS_SERVICE" \
+            --query 'services[0].taskDefinition' --output text)
+          [[ "$current" == arn:aws* ]] || { echo "deployed task definition is not an ARN" >&2; exit 1; }
+
+          if [[ -n "$TARGET_TASK_DEFINITION" ]]; then
+            target="$TARGET_TASK_DEFINITION"
+            [[ "$target" =~ ^arn:aws[a-zA-Z-]*:ecs:[a-z0-9-]+:[0-9]{12}:task-definition/[A-Za-z0-9_-]{1,255}:[0-9]{1,255}$ \
+               || "$target" =~ ^[A-Za-z0-9_-]{1,255}:[0-9]{1,255}$ ]] || {
+              echo "rollback target must be a task-definition ARN or family:revision" >&2
+              exit 2
+            }
+          else
+            family="${current%:*}"
+            revision="${current##*:}"
+            [[ "$revision" =~ ^[0-9]+$ && "$revision" -gt 1 ]] || {
+              echo "there is no earlier task-definition revision to roll back to" >&2
+              exit 1
+            }
+            target="$family:$((revision - 1))"
+          fi
+
+          target_arn=$(aws ecs describe-task-definition --task-definition "$target" \
+            --query 'taskDefinition.taskDefinitionArn' --output text)
+          target_status=$(aws ecs describe-task-definition --task-definition "$target_arn" \
+            --query 'taskDefinition.status' --output text)
+          [[ "$target_arn" == arn:aws* && "$target_status" == ACTIVE ]] || {
+            echo "rollback target is not an active ECS task definition" >&2
+            exit 1
+          }
+          [[ "$target_arn" != "$current" ]] || { echo "rollback target is already deployed" >&2; exit 1; }
+
+          image=$(aws ecs describe-task-definition --task-definition "$target_arn" \
+            --query 'taskDefinition.containerDefinitions[0].image' --output text)
+          [[ "$image" =~ ^[^/@[:space:]]+/[^@[:space:]]+@sha256:[0-9a-f]{64}$ ]] || {
+            echo "rollback target image is not a repository digest" >&2
+            exit 1
+          }
+          registry_repository="${image%@*}"
+          repository="${registry_repository#*/}"
+          digest="${image##*@}"
+          EXPECTED_COMMIT=$(aws ecr describe-images --repository-name "$repository" \
+            --image-ids "imageDigest=$digest" \
+            --query 'imageDetails[0].imageTags[?length(@) == `40`]|[0]' --output text)
+          [[ "$EXPECTED_COMMIT" =~ ^[0-9a-f]{40}$ ]] || {
+            echo "cannot derive rollback commit from the ECR digest tag" >&2
+            exit 1
+          }
+
+          changed=0
+          restore_current() {
+            local status=$?
+            trap - ERR INT TERM
+            if [[ "$changed" == 1 ]]; then
+              echo "rollback did not verify; restoring the previously deployed task definition" >&2
+              aws ecs update-service --cluster "$ECS_CLUSTER" --service "$ECS_SERVICE" \
+                --task-definition "$current" >/dev/null || \
+                echo "AUTOMATIC RESTORE FAILED; operator intervention is required" >&2
+              aws ecs wait services-stable --cluster "$ECS_CLUSTER" --services "$ECS_SERVICE" || true
+            fi
+            [[ "$status" -ne 0 ]] || status=1
+            exit "$status"
+          }
+          trap restore_current ERR INT TERM
+
+          changed=1
+          aws ecs update-service --cluster "$ECS_CLUSTER" --service "$ECS_SERVICE" \
+            --task-definition "$target_arn" >/dev/null
+          aws ecs wait services-stable --cluster "$ECS_CLUSTER" --services "$ECS_SERVICE"
+          verify_release
+
+          trap - ERR INT TERM
+          jq -n --arg service "$ECS_SERVICE" --arg revision "$target_arn" \
+            --arg commit "$EXPECTED_COMMIT" --arg digest "$digest" \
+            '{result:"rolled_back",service:$service,revision:$revision,commit:$commit,digest:$digest}' \
+            | tee rollback-result.json
 
       - name: Record the rollback
         if: always()
@@ -800,7 +959,7 @@ jobs:
           RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
         run: |
           set -euo pipefail
-          bash scripts/operations.sh release-record \
+          dotnet run --project "$OPS_PROJECT" --configuration Release --no-launch-profile -- release-record \
             --kind rollback \
             --output rollback.json \
             --summary \
