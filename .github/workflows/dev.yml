@@ -447,7 +447,7 @@ jobs:
           dotnet run --project Tools/Operations/Operations.csproj --configuration Release --no-restore -- \
             smoke-assert --live "$live" --ready "$ready"
           docker exec "$name" sh -c 'curl -fsS "http://127.0.0.1:${ASPNETCORE_HTTP_PORTS}/health/live" >/dev/null'
-          docker logs "$name" 2>&1 | dotnet run --project Tools/Operations/Operations.csproj --configuration Release --no-restore -- logs-assert
+          docker logs "$name" 2>&1 | dotnet run --project Tools/Operations/Operations.csproj --configuration Release -- logs-assert
 
       - name: Prove the image carries the revision it was built from
         env:
@@ -526,7 +526,7 @@ jobs:
             image --exit-code 1 --severity "$TRIVY_SEVERITY" --ignore-unfixed \
             "$ECR_REPOSITORY:$SHA_FULL"
 
-          docker push "$ECR_REPOSITORY:$SHA_FULL"          docker push "$ECR_REPOSITORY:$SHA_FULL"
+          docker push "$ECR_REPOSITORY:$SHA_FULL"
 
           # Asserts the pushed image's identity and writes the durable release manifest. Exactly one
           # digest for this repository is accepted: publishing a candidate is not acceptance, and
