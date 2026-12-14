@@ -29,7 +29,7 @@ public sealed partial class WorkflowTests
     [
         // A mutable tag cannot be rolled back to a known artifact.
         "force-new-deployment",
-        // Rejected in favour of render-task plus ecs-release.sh, which capture and restore the
+        // Rejected in favour of render-task plus the inline ECS deployment transaction, which captures and restores the
         // previously deployed revision themselves.
         "amazon-ecs-deploy-task-definition",
         "amazon-ecs-render-task-definition",
@@ -558,8 +558,8 @@ public sealed partial class WorkflowTests
         scripts.Should().Contain("render-task");
         scripts.Should().NotContain("--template",
             "the approved template is the one built into the tool, not a path a step can change");
-        // The audit itself runs inside ecs-release.sh, not in a workflow step. What the workflow must
-        // guarantee is that the file it renders is the file the release script is handed.
+        // The workflow explicitly audits the rendered task before registering it, then captures the prior revision
+        // before any service update.
         scripts.Should().Contain("--output rendered-task.json");
         scripts.Should().Contain("TASK_FILE=rendered-task.json");
         scripts.Should().Contain("task-audit");
