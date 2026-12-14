@@ -1,3 +1,4 @@
+using System.Text.Json.Nodes;
 using System.Text.RegularExpressions;
 using System.Xml.Linq;
 using NomaOS.Operations;
@@ -19,7 +20,7 @@ public sealed class SourceContractTests
     public void Active_project_and_sdk_match_the_image()
     {
         Repo.Read("API/NomaOS.Onboarding.API.csproj").Should().Contain("net10.0");
-        var sdk = System.Text.Json.Nodes.JsonNode.Parse(Repo.Read("global.json"))!["sdk"]!["version"]!.GetValue<string>();
+        var sdk = JsonNode.Parse(Repo.Read("global.json"))!["sdk"]!["version"]!.GetValue<string>();
         var dockerfile = Repo.Read("Dockerfile");
         dockerfile.Should().Contain("sdk:" + sdk);
         // The collector endpoint is configuration, never a build-time default baked into the image.
@@ -158,7 +159,7 @@ public sealed class SourceContractTests
         foreach (var workflow in Workflows)
         {
             var source = Repo.Read(".github/workflows/" + workflow);
-            // MatchCollection exposes its non-generic GetEnumerator publicly, so \`var\` here would
+            // MatchCollection exposes its non-generic GetEnumerator publicly, so `var` here would
             // be object and match.Value would not compile.
             foreach (Match match in Regex.Matches(source, @"python3[^\n]*"))
             {
@@ -207,8 +208,8 @@ public sealed class SourceContractTests
         projects.Should().NotBeEmpty("the solution must have projects to build");
         foreach (var path in projects)
         {
-            var text = System.IO.File.ReadAllText(path);
-            var relative = System.IO.Path.GetRelativePath(Repo.Path, path);
+            var text = File.ReadAllText(path);
+            var relative = Path.GetRelativePath(Repo.Path, path);
             var parse = () => XDocument.Parse(text);
             parse.Should().NotThrow($"{relative} must be well-formed XML");
 
