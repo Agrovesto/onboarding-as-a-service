@@ -27,7 +27,7 @@ name: Dev pipeline
 
 on:
   pull_request:
-    branches: [dev]
+    branches: [dev, devops]
   push:
     branches: [dev]
   workflow_dispatch:
