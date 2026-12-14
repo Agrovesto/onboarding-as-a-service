@@ -304,7 +304,7 @@ public sealed class SourceContractTests
             var branches = YamlNavigation.AsSequence(
                 YamlNavigation.Child(YamlNavigation.Child(on, trigger, trigger), "branches", trigger),
                 trigger + " branches");
-            branches.Should().Equal("devops");
+            branches.Should().Equal("master");
         }
     }
 
