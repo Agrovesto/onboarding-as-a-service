@@ -1,8 +1,8 @@
 # =============================================================================
 # NomaOS Onboarding API — production pipeline (ECS Fargate)
 # -----------------------------------------------------------------------------
-# pull_request → devops      : gates, then build from API/Dockerfile and push to ECR.
-# push         → devops      : the same build and push, then a rolling ECS release.
+# pull_request → master     : production gates, without publishing or deploying.
+# push         → master      : the same gates, then an ECS release after merge.
 # workflow_dispatch          : deploy an explicit digest, or roll the service back.
 #
 # The ECS release is a render-and-register flow, deliberately not
