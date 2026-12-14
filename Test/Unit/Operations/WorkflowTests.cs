@@ -359,7 +359,15 @@ public sealed partial class WorkflowTests
     public void A_pull_request_against_the_pipeline_branch_runs_the_gates(string name)
     {
         var push = Load(name).Section("on").Section("push").Strings("branches");
-        Load(name).Section("on").Section("pull_request").Strings("branches").Should().BeEquivalentTo(push);
+        var pullRequest = Load(name).Section("on").Section("pull_request").Strings("branches");
+        if (name == "dev.yml")
+        {
+            pullRequest.Should().BeEquivalentTo(push.Concat(["devops"]));
+        }
+        else
+        {
+            pullRequest.Should().BeEquivalentTo(push);
+        }
     }
 
     [Fact]
