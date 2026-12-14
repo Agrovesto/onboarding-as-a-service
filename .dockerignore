@@ -58,6 +58,5 @@ LICENSE
 
 # No checked-in environment payloads / credentials in the build context.
 **/appsettings*.json
-**/NomaOS.*.csproj
 **/*.lscache
 scripts/
