@@ -112,62 +112,58 @@ jobs:
       - name: Audit NuGet vulnerabilities and show upgrade candidates
         shell: bash
         run: |
-            set +e
+          set -uo pipefail
 
-            # 1. Find vulnerable direct and transitive packages.
-            VULN_OUTPUT=$(dotnet list "$SOLUTION_PATH" package \
-            --vulnerable --include-transitive 2>&1)
-            VULN_EXIT=$?
+          # 1. Find vulnerable direct and transitive packages.
+          VULN_EXIT=0
+          VULN_OUTPUT=$(dotnet list "$SOLUTION_PATH" package --vulnerable --include-transitive 2>&1) || VULN_EXIT=$?
 
-            echo "========== VULNERABLE NUGET PACKAGES =========="
-            printf '%s\n' "$VULN_OUTPUT"
+          echo "========== VULNERABLE NUGET PACKAGES =========="
+          printf '%s\\n' "$VULN_OUTPUT"
 
-            # Stop if the vulnerability scan itself failed.
-            if [ "$VULN_EXIT" -ne 0 ]; then
+          # Fail if the vulnerability scan itself could not run.
+          if [ "$VULN_EXIT" -ne 0 ]; then
             echo "::error::NuGet vulnerability scan command failed."
             exit "$VULN_EXIT"
-            fi
+          fi
 
-            # 2. Find available upgrades separately.
-            UPDATE_OUTPUT=$(dotnet list "$SOLUTION_PATH" package \
-            --outdated --include-transitive 2>&1)
-            UPDATE_EXIT=$?
+          # 2. Find available upgrades separately. This is informational.
+          UPDATE_EXIT=0
+          UPDATE_OUTPUT=$(dotnet list "$SOLUTION_PATH" package --outdated --include-transitive 2>&1) || UPDATE_EXIT=$?
 
-            echo ""
-            echo "========== AVAILABLE UPGRADE CANDIDATES =========="
-            printf '%s\n' "$UPDATE_OUTPUT"
+          echo ""
+          echo "========== AVAILABLE UPGRADE CANDIDATES =========="
+          printf '%s\\n' "$UPDATE_OUTPUT"
 
-            if [ "$UPDATE_EXIT" -ne 0 ]; then
+          if [ "$UPDATE_EXIT" -ne 0 ]; then
             echo "::warning::Could not retrieve package upgrade candidates."
-            fi
+          fi
 
-            # 3. Publish both reports in the GitHub Actions Summary.
-            {
+          # 3. Publish both reports in the GitHub Actions Summary.
+          {
             echo "## NuGet Security Audit"
             echo ""
             echo "### Vulnerable Packages"
-            echo '```text'
-            printf '%s\n' "$VULN_OUTPUT"
-            echo '```'
+            echo '\`\`\`text'
+            printf '%s\\n' "$VULN_OUTPUT"
+            echo '\`\`\`'
             echo ""
             echo "### Available Upgrade Candidates"
             echo "These are available updates, not guaranteed security fixes."
-            echo '```text'
-            printf '%s\n' "$UPDATE_OUTPUT"
-            echo '```'
-            } >> "$GITHUB_STEP_SUMMARY"
+            echo '\`\`\`text'
+            printf '%s\\n' "$UPDATE_OUTPUT"
+            echo '
+///`\`\`'
+          } >> "$GITHUB_STEP_SUMMARY"
 
-            # 4. Keep the security gate enforced.
-            if printf '%s\n' "$VULN_OUTPUT" |
-            grep -qiE '(^|[[:space:]])(High|Critical)([[:space:]]|$)'; then
+          # 4. Enforce the High/Critical vulnerability gate.
+          if printf '%s\\n' "$VULN_OUTPUT" | grep -qiE '(^|[[:space:]])(High|Critical)([[:space:]]|$)'; then
             echo "::error::High/Critical vulnerable NuGet packages detected. Review the upgrade candidates and advisory URLs above."
             exit 1
-            fi
-            echo "No High or Critical NuGet findings detected."
-            echo ""
-            echo "========== AVAILABLE UPGRADE CANDIDATES =========="
-            dotnet list "$SOLUTION_PATH" package --outdated --include-transitive || true
-        continue-on-error: true
+          fi
+
+          echo "No High or Critical NuGet findings detected."
+
 
   # =========================================================================
   # PR: Tests + Coverage + SonarQube SAST
