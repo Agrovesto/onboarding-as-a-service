@@ -70,8 +70,6 @@ public sealed class SourceContractTests
                     $"{workflow} references an unpinned action");
             }
 
-            // continue-on-error is an explicit workflow policy, not a forbidden construct.
-            // Workflow-specific operational contracts remain responsible for required job outcomes.
         }
     }
 
