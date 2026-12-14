@@ -742,7 +742,7 @@ jobs:
           release_complete=true
           trap - ERR INT TERM
           echo '{"result":"verified","probe":"readiness","target":"ecs"}'
-      - name: Record the deployment      - name: Record the deployment
+      - name: Record the deployment
         if: always()
         env:
           IMAGE: ${{ needs.build-push.outputs.image }}
@@ -889,7 +889,7 @@ jobs:
             '{result:"rolled_back",revision:$revision,commit:$commit,digest:$digest}' > rollback-result.json
           cat rollback-result.json
 
-      - name: Record the rollback      - name: Record the rollback
+      - name: Record the rollback
         if: always()
         env:
           TARGET: ${{ github.event.inputs.target_revision }}
