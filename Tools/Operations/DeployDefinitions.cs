@@ -162,7 +162,7 @@ internal static class DeployDefinitions
               {"name": "OTEL_SERVICE_NAMESPACE", "value": "agrovesto.onboarding"},
               {"name": "WORKERS_ENABLED", "value": "false"},
               {"name": "VAULT_ADDR", "value": "REPLACE_PRIVATE_VAULT_URL"},
-              {"name": "Vault__Path", "value": "kv/onboarding/production/appsetting"},
+              {"name": "Vault__Path", "value": "kv/onboarding/prod/appsetting"},
               {"name": "OTEL_EXPORTER_OTLP_ENDPOINT", "value": "REPLACE_TLS_COLLECTOR_URL"},
               {"name": "OTEL_EXPORTER_OTLP_PROTOCOL", "value": "grpc"},
               {"name": "OTEL_PROPAGATORS", "value": "tracecontext,baggage"},
