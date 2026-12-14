@@ -713,6 +713,7 @@ jobs:
           ECS_CLUSTER: ${{ vars.ECS_CLUSTER }}
           ECS_SERVICE: ${{ vars.ECS_SERVICE }}
           TASK_FILE: rendered-task.json
+          IMAGE: ${{ needs.build-push.outputs.image }}
           PREVIOUS_ARN: ${{ steps.previous.outputs.arn }}
           PUBLIC_READY_URL: ${{ vars.PRODUCTION_READY_URL }}
           STATUS_URL: ${{ vars.PRODUCTION_STATUS_URL }}
