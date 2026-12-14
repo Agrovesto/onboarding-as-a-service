@@ -20,7 +20,8 @@ public sealed class OperationalSafetyTests
     [InlineData("/status-report", false)]
     [InlineData("/hangfire/jobs", true)]
     [InlineData("/hangfirewall", false)]
-    public void TraceFilter_MatchesPathBoundaries(string path, bool excluded) =>
+    [InlineData(null, false)]
+    public void TraceFilter_MatchesPathBoundaries(string? path, bool excluded) =>
         OperationalConfiguration.ExcludeTrace(path).Should().Be(excluded);
 
     [Fact]
