@@ -1,27 +1,5 @@
 # =============================================================================
 # NomaOS Onboarding API — dev pipeline
-# -----------------------------------------------------------------------------
-# pull_request → dev : git metadata, unit tests, coverage gate, SonarQube quality
-#                      gate, Trivy dependency scan, Trivy image scan, container smoke.
-# push → dev         : the same gates, then build and push the image to ECR.
-#
-# The push build is the only thing that produces a deployable artifact, and it is
-# produced from the exact revision that passed the gates in the same run. The
-# digest is recorded in the `release` artifact, which is what staging.yml consumes.
-#
-# This file replaces the former `Operational validation` workflow and absorbs the
-# ECR publication that `Publish validated candidate` used to perform. Both of
-# those files are deleted; `Operational gate` below is the single required check.
-#
-# GitHub configuration
-#   Secrets:   SONAR_TOKEN                       (omit to skip the Sonar gate)
-#   Variables: SONAR_HOST_URL, SONAR_PROJECT_KEY
-#              AWS_REGION                        (default eu-west-1)
-#              ECR_REPOSITORY                    e.g. nomaos-onboarding-api
-#              DEV_ROLE_ARN                      OIDC role, push-only on the dev repo
-#              DEV_PLATFORM                      default linux/amd64
-#              BUILD_RUNNER                      repo-level; must match DEV_PLATFORM's
-#                                                architecture (ubuntu-24.04-arm for arm64)
 # =============================================================================
 name: Dev pipeline
 
@@ -98,7 +76,7 @@ jobs:
           name: build-metadata
           path: build-metadata.json
           if-no-files-found: error
-          retention-days: 30
+          retention-days: 1
 
   # ---------------------------------------------------------------------------
   # Unit tests and the 95% line+branch coverage gate.
@@ -173,7 +151,7 @@ jobs:
         with:
           name: test-evidence
           path: Test/TestResults/
-          retention-days: 14
+          retention-days: 1
           if-no-files-found: error
 
   # ---------------------------------------------------------------------------
