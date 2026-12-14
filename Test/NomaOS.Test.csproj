@@ -35,8 +35,8 @@
     </Include>
 
     <Exclude>
-      [NomaOS.Test]*,
-      [*]*.Migrations.*,
+      [NomaOS.Test]*;
+      [*]*.Migrations.*;
       [*]*.Designer.*
     </Exclude>
 
