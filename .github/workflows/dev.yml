@@ -162,11 +162,11 @@ jobs:
             grep -qiE '(^|[[:space:]])(High|Critical)([[:space:]]|$)'; then
             echo "::error::High/Critical vulnerable NuGet packages detected. Review the upgrade candidates and advisory URLs above."
             exit 1
-          fi
-          echo "No High or Critical NuGet findings detected."
-          echo ""
-          echo "========== AVAILABLE UPGRADE CANDIDATES =========="
-          dotnet list "$SOLUTION_PATH" package --outdated --include-transitive || true
+            fi
+            echo "No High or Critical NuGet findings detected."
+            echo ""
+            echo "========== AVAILABLE UPGRADE CANDIDATES =========="
+            dotnet list "$SOLUTION_PATH" package --outdated --include-transitive || true
         continue-on-error: true
 
   # =========================================================================
