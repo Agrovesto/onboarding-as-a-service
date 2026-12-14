@@ -283,7 +283,7 @@ public sealed class YamlReaderTests
         ".github/workflows/staging.yml",
         ".github/workflows/prod.yml",
         "dotnet-api.yml",
-        "scripts/security-rules.yml",
+        ".github/security/security-rules.yml",
     ];
 
     private static IEnumerable<string> AllYaml()
