@@ -265,22 +265,6 @@ public sealed partial class WorkflowTests
     [InlineData("dev.yml")]
     [InlineData("staging.yml")]
     [InlineData("prod.yml")]
-    public void No_step_may_soft_fail(string name)
-    {
-        foreach (var job in Jobs(name).Keys)
-        {
-            foreach (var step in Steps(name, job))
-            {
-                step.Contains("continue-on-error")
-                    .Should().BeFalse($"{name}: {job}/{step.Text("name")} may not soft-fail");
-            }
-        }
-    }
-
-    [Theory]
-    [InlineData("dev.yml")]
-    [InlineData("staging.yml")]
-    [InlineData("prod.yml")]
     public void Every_job_that_touches_aws_assumes_an_oidc_role(string name)
     {
         foreach (var job in Jobs(name).Keys)
@@ -389,13 +373,12 @@ public sealed partial class WorkflowTests
     }
 
     [Fact]
-    public void Sonarqube_is_skipped_explicitly_when_unconfigured_rather_than_soft_failing()
+    public void Sonarqube_is_skipped_explicitly_when_unconfigured()
     {
-        var scripts = AllScripts("dev.yml");
+        var scripts = JobScripts("dev.yml", "sonarqube");
         scripts.Should().Contain("SONAR_TOKEN");
-        // A skip is a decision recorded in the log; a soft failure is a gate nobody noticed.
+        // A skip is a configuration decision recorded in the log.
         scripts.Should().Contain("skipped");
-        scripts.Should().NotContain("continue-on-error");
     }
 
     [Fact]

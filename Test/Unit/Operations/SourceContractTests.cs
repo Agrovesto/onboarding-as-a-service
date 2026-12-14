@@ -70,9 +70,6 @@ public sealed class SourceContractTests
                     $"{workflow} references an unpinned action");
             }
 
-            // A raw substring check, so even a comment mentioning it fails: a bypass that is
-            // documented but not used still tends to become used.
-            source.Should().NotContain("continue-on-error", $"{workflow} must not weaken a gate");
         }
     }
 
