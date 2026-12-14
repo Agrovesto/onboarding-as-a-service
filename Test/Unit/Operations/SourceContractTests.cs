@@ -32,7 +32,7 @@ public sealed class SourceContractTests
     {
         var project = XDocument.Parse(Repo.Read("Test/NomaOS.Test.csproj"));
         var scope = project.Descendants("Include").Select(element => element.Value)
-            .First(value => value.Contains("[API]", StringComparison.Ordinal));
+            .First(value => value.Contains("[NomaOS.Onboarding.API]", StringComparison.Ordinal));
         scope.Should().Contain("[NomaOS.Onboarding.API]");
         scope.Should().NotContain("[API]");
         project.Descendants("Threshold").Select(element => element.Value).Should().Contain("95");
