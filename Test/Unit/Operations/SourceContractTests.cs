@@ -299,22 +299,18 @@ public sealed class SourceContractTests
     }
 
     [Fact]
-    public void The_host_kit_ships_a_self_contained_binary_so_bootstrap_installs_nothing()
+    public void The_staging_kit_is_self_contained_and_contains_the_embedded_deployment_definitions()
     {
-        var kit = Repo.Read("scripts/make_kit.sh");
-        kit.Should().Contain("--self-contained true");
-        kit.Should().Contain("-p:PublishSingleFile=true");
-        // Without this the runtime's native sidecars land beside the binary and the scrub below
-        // removes them, shipping a tool that cannot start on a host with no .NET installed.
-        kit.Should().Contain("-p:IncludeNativeLibrariesForSelfExtract=true");
-        kit.Should().Contain("definitions host", "the kit must archive both trees");
-        // The definitions come out of the binary that will execute them, so the checksum covers the
-        // reviewed source and the kit cannot disagree with the tool inside it.
-        kit.Should().Contain("emit-deploy-tree");
-        var bootstrap = Repo.Read("scripts/bootstrap.sh");
-        bootstrap.Should().Contain("host/operations");
-        bootstrap.Should().NotContain("apt-get");
-        bootstrap.Should().NotContain("dotnet-install");
+        var workflow = Repo.Read(".github/workflows/staging.yml");
+        workflow.Should().Contain("dotnet publish Tools/Operations/Operations.csproj");
+        workflow.Should().Contain("--self-contained true");
+        workflow.Should().Contain("-p:PublishSingleFile=true");
+        // Include native sidecars inside the single-file bundle so the staging host needs no runtime.
+        workflow.Should().Contain("-p:IncludeNativeLibrariesForSelfExtract=true");
+        workflow.Should().Contain("emit-deploy-tree");
+        workflow.Should().Contain("sha256sum kit.tar.gz");
+        workflow.Should().Contain("tar -C");
+        workflow.Should().Contain("kit.tar.gz host definitions");
     }
 
     private static int Count(string text, string needle) =>
