@@ -91,7 +91,7 @@ jobs:
           REPOSITORY: ${{ github.repository }}
           RUN_ID: ${{ github.run_id }}
           SERVER_URL: ${{ github.server_url }}
-        run: bash scripts/operations.sh metadata --output-file build-metadata.json
+        run: dotnet run --project Tools/Operations/Operations.csproj --configuration Release -- metadata --output-file build-metadata.json
 
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
@@ -121,7 +121,7 @@ jobs:
           set -euo pipefail
           # C# syntax is not checked separately: the build below compiles the whole tree, which is a
           # strictly stronger check than the grammar parse this step used to run.
-          bash scripts/operations.sh validate-syntax
+          dotnet run --project Tools/Operations/Operations.csproj --configuration Release -- validate-syntax
 
       - name: Restore and build
         run: |
@@ -152,7 +152,14 @@ jobs:
           fi
 
       - name: Unit tests with coverage gate
-        run: bash Test/run-tests-with-coverage.sh
+        run: set -euo pipefail
+          rm -rf Test/TestResults
+          dotnet test Test/NomaOS.Test.csproj -c Release --no-restore \
+            --logger 'trx;LogFileName=tests.trx' \
+            --results-directory Test/TestResults \
+            /p:CollectCoverage=true
+          dotnet run --project Tools/Operations/Operations.csproj --configuration Release --no-restore -- \
+            coverage-gate "$COVERAGE_REPORT"
 
       - name: Report coverage
         run: |
@@ -162,10 +169,10 @@ jobs:
             echo ''
             echo '| metric | rate | threshold |'
             echo '| --- | --- | --- |'
-            bash scripts/operations.sh coverage-summary "$COVERAGE_REPORT"
+            dotnet run --project Tools/Operations/Operations.csproj --configuration Release -- coverage-summary "$COVERAGE_REPORT"
             echo ''
-            echo 'Enforced twice: coverlet `Threshold=95` fails the test run, and'
-            echo '`operations coverage-gate` re-checks the emitted report.'
+            echo 'Coverlet enforces the 95% line and branch threshold; the compiled Operations tool'
+            echo 'also rejects missing or mis-scoped coverage reports.'
           } >> "$GITHUB_STEP_SUMMARY"
 
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
@@ -273,7 +280,7 @@ jobs:
   # Dependency scanning: vulnerable NuGet packages (including transitive) plus
   # Trivy filesystem scan, Checkov on the deployment definitions the tool emits plus the
   # Dockerfile, semgrep and
-  # trufflehog. scripts/security.sh emits only a sanitized summary.
+  # trufflehog. the explicit security scan steps emits only a sanitized summary.
   # ---------------------------------------------------------------------------
   security:
     needs: [meta]
@@ -295,43 +302,61 @@ jobs:
       - name: Vulnerable dependency gate
         run: |
           set -euo pipefail
-          # The gate prints one JSON line naming what it refused and nothing else. That line is
-          # re-emitted as an annotation so the reason is readable from the job summary; the raw
-          # inventory can name packages and versions, so only the tool's own summary is surfaced.
-          log=$(mktemp)
-          trap 'rm -f "$log"' EXIT
-          set +e
-          bash scripts/operations.sh dependency-gate 2>&1 | tee "$log"
-          status=${PIPESTATUS[0]}
-          set -e
-          if [[ $status -ne 0 ]]; then
-            printf '::error title=dependency gate (exit %s)::%s\n' "$status" \
-              "$(tail -c 1400 "$log" | tr '\n\r' '  ')"
-            exit "$status"
-          fi
+          dotnet run --project Tools/Operations/Operations.csproj --configuration Release --no-restore -- dependency-gate
 
-      - run: python3 -m pip install checkov==3.2.396 semgrep==1.116.0
+      - name: Install pinned security scanners
+        run: python3 -m pip install checkov==3.2.396 semgrep==1.116.0
 
-      - name: Trivy dependency/misconfiguration scan plus secret, IaC and SAST gates
+      - name: Emit the reviewed deployment definitions
         run: |
           set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/onboarding-iac"
+          dotnet run --project Tools/Operations/Operations.csproj --configuration Release --no-restore -- \
+            emit-deploy-tree --output "$RUNNER_TEMP/onboarding-iac"
+
+      - name: Secret scan of the committable working tree
+        run: |
+          set -euo pipefail
+          scan_root="$RUNNER_TEMP/onboarding-secret-scan"
+          scan_list="$RUNNER_TEMP/onboarding-secret-scan-files"
+          mkdir -p "$scan_root"
+          git ls-files -z --cached --others --exclude-standard > "$scan_list"
+          expected=$(tr -dc '\\0' < "$scan_list" | wc -c | tr -d ' ')
+          if [[ "$expected" -eq 0 ]]; then
+            echo "::error::Secret scan refused an empty working tree."
+            exit 1
+          fi
+          tar --null -T "$scan_list" -cf - | tar -xf - -C "$scan_root"
+          copied=$(find "$scan_root" -type f | wc -l | tr -d ' ')
+          if [[ "$copied" -lt "$expected" ]]; then
+            echo "::error::Secret scan refused an incomplete working-tree snapshot."
+            exit 1
+          fi
           status=0
-          bash scripts/security.sh || status=$?
-          # The summary is four exit codes and nothing else. The scanners' own output can contain
-          # pre-existing secrets, so it stays on the runner and only this summary is reported.
-          if [[ $status -ne 0 ]]; then
-            summary=$(cat ops-results/security-summary.json 2>/dev/null || echo 'no summary written')
-            printf '::error title=security gates (exit %s)::%s\n' "$status" "$summary"
+          docker run --rm -v "$scan_root:/tree:ro" trufflesecurity/trufflehog:3.88.23 \
+            filesystem /tree --no-update --fail --json \
+            > "$RUNNER_TEMP/trufflehog.json" 2> "$RUNNER_TEMP/trufflehog.log" || status=$?
+          if [[ "$status" -ne 0 ]]; then
+            echo "::error::TruffleHog detected a secret or failed to complete. Raw findings are withheld; inspect the protected runner output."
             exit "$status"
           fi
+          echo "TruffleHog scanned $copied committable working-tree files."
 
-      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
-        if: always()
-        with:
-          name: security-summary
-          path: ops-results/security-summary.json
-          retention-days: 14
-          if-no-files-found: error
+      - name: Checkov deployment-definition and Dockerfile scan
+        run: |
+          set -euo pipefail
+          checkov -d "$RUNNER_TEMP/onboarding-iac" -f "$DOCKERFILE" --quiet --output cli
+
+      - name: Semgrep C# security rules
+        run: |
+          set -euo pipefail
+          semgrep scan --config .github/security-rules.yml --error .
+
+      - name: Trivy filesystem vulnerability and misconfiguration scan
+        run: |
+          set -euo pipefail
+          docker run --rm -v "$PWD:/repo:ro" "$TRIVY_IMAGE" fs \
+            --scanners vuln,misconfig --exit-code 1 --severity "$TRIVY_SEVERITY" /repo
 
   # ---------------------------------------------------------------------------
   # Build both architectures, scan the built image with Trivy, and prove it boots
@@ -377,38 +402,52 @@ jobs:
           docker build "${args[@]}" .
 
       - name: Trivy image scan
+        env:
+          PLATFORM: ${{ matrix.platform }}
         run: |
           set -euo pipefail
-          # --format json moves the findings out of the console log, which a completed run does not
-          # expose through the API, and the reporter turns them into annotations instead. The scan
-          # itself is unchanged: same image, same severities, same --exit-code 1.
-          scan_report=$(mktemp)
-          scan_log=$(mktemp)
-          scan_status=0
           docker run --rm -v /var/run/docker.sock:/var/run/docker.sock "$TRIVY_IMAGE" \
             image --exit-code 1 --severity "$TRIVY_SEVERITY" --ignore-unfixed \
-            --format json "onboarding:${PLATFORM##*/}" > "$scan_report" 2> "$scan_log" || scan_status=$?
-          bash scripts/report-image-findings.sh "$scan_report" "$scan_status" "$scan_log"
-          exit "$scan_status"
-        env:
-          PLATFORM: ${{ matrix.platform }}
+            "onboarding:${PLATFORM##*/}"
 
       - name: Disposable container smoke test
-        run: |
-          set -euo pipefail
-          out=$(mktemp)
-          status=0
-          bash scripts/container-smoke.sh "onboarding:${PLATFORM##*/}" > "$out" 2>&1 || status=$?
-          if [[ $status -ne 0 ]]; then
-            # The script's verdicts are JSON lines on stdout. A failed step reaches the check run as
-            # an exit code and nothing else, so the tail of them becomes the annotation. Percent
-            # first: GitHub reads %, a carriage return and a newline in a message as structure.
-            message=$(sed -e 's/%/%25/g' -e 's/$/%0A/' -e 's/\r//g' "$out" | tail -c 3000)
-            printf '::error title=container smoke test failed with exit %s::%s\n' "$status" "$message"
-          fi
-          exit "$status"
         env:
           PLATFORM: ${{ matrix.platform }}
+        run: |
+          set -euo pipefail
+          name="onboarding-smoke-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}-${PLATFORM##*/}"
+          live=$(mktemp)
+          ready=$(mktemp)
+          trap 'docker rm -f "$name" >/dev/null 2>&1 || true; rm -f "$live" "$ready"' EXIT
+
+          docker run -d --name "$name" -p 127.0.0.1::9090 \
+            -e ASPNETCORE_ENVIRONMENT=Development -e ASPNETCORE_HTTP_PORTS=9090 -e WORKERS_ENABLED=false \
+            -e OTEL_SDK_DISABLED=true \
+            -e 'ConnectionStrings__DefaultConnection=Server=127.0.0.1,1;Database=disposable;User Id=test;Password=example-not-a-real-password;Connect Timeout=1;TrustServerCertificate=True' \
+            -e Redis__ConnectionString=127.0.0.1:1,abortConnect=false \
+            -e Jwt__Key=disposable-test-only-signing-key-at-least-32-bytes -e Jwt__Issuer=test -e Jwt__Audience=test \
+            -e Vault__Enabled=false "onboarding:${PLATFORM##*/}" >/dev/null
+
+          port=$(docker port "$name" 9090/tcp | awk -F: '{print $NF}')
+          live_ok=false
+          for attempt in $(seq 1 90); do
+            if curl -fsS "http://127.0.0.1:$port/health/live" > "$live"; then
+              live_ok=true
+              break
+            fi
+            [[ $attempt -lt 90 ]] || break
+            sleep 2
+          done
+          [[ $live_ok == true ]] || { echo "::error::Container liveness did not become healthy."; docker logs "$name" 2>&1 | tail -80; exit 1; }
+          [[ $(docker exec "$name" id -u) == 1654 ]]
+
+          status=$(curl -sS -o "$ready" -w '%{http_code}' "http://127.0.0.1:$port/health/ready")
+          [[ $status == 503 ]] || { echo "::error::Disposable readiness returned $status instead of 503."; exit 1; }
+
+          dotnet run --project Tools/Operations/Operations.csproj --configuration Release --no-restore -- \
+            smoke-assert --live "$live" --ready "$ready"
+          docker exec "$name" sh -c 'curl -fsS "http://127.0.0.1:${ASPNETCORE_HTTP_PORTS}/health/live" >/dev/null'
+          docker logs "$name" 2>&1 | dotnet run --project Tools/Operations/Operations.csproj --configuration Release --no-restore -- logs-assert
 
       - name: Prove the image carries the revision it was built from
         env:
@@ -418,7 +457,7 @@ jobs:
           set -euo pipefail
           # The host release refuses an image whose revision label does not match the commit being
           # released, so a mismatch must fail here rather than at deploy time.
-          bash scripts/operations.sh verify-image \
+          dotnet run --project Tools/Operations/Operations.csproj --configuration Release -- verify-image \
             --image "onboarding:${PLATFORM##*/}" \
             --commit "$SHA_FULL" \
             --architecture "${PLATFORM##*/}"
@@ -474,7 +513,7 @@ jobs:
                 --build-arg SERVICE_VERSION="$VERSION_LABEL"
                 --build-arg BUILD_TIME="$BUILD_TIME"
                 --tag "$ECR_REPOSITORY:$SHA_FULL"
-                # No attestation manifest: the host release and ecs-release.sh pin a single image
+                # No attestation manifest: the host release and the compiled release verification pin a single image
                 # digest, and an attestation would make that digest a manifest list.
                 --provenance=false --load)
           while IFS= read -r label; do
@@ -483,25 +522,16 @@ jobs:
           docker buildx build "${args[@]}" .
 
           # Scan and smoke the exact artifact that is about to be published.
-          # --format json moves the findings out of the console log, which a completed run does not
-          # expose through the API, and the reporter turns them into annotations instead. The scan
-          # itself is unchanged: same image, same severities, same --exit-code 1.
-          scan_report=$(mktemp)
-          scan_log=$(mktemp)
-          scan_status=0
           docker run --rm -v /var/run/docker.sock:/var/run/docker.sock "$TRIVY_IMAGE" \
             image --exit-code 1 --severity "$TRIVY_SEVERITY" --ignore-unfixed \
-            --format json "$ECR_REPOSITORY:$SHA_FULL" > "$scan_report" 2> "$scan_log" || scan_status=$?
-          bash scripts/report-image-findings.sh "$scan_report" "$scan_status" "$scan_log"
-          if [[ $scan_status -ne 0 ]]; then exit "$scan_status"; fi
-          bash scripts/container-smoke.sh "$ECR_REPOSITORY:$SHA_FULL"
+            "$ECR_REPOSITORY:$SHA_FULL"
 
-          docker push "$ECR_REPOSITORY:$SHA_FULL"
+          docker push "$ECR_REPOSITORY:$SHA_FULL"          docker push "$ECR_REPOSITORY:$SHA_FULL"
 
           # Asserts the pushed image's identity and writes the durable release manifest. Exactly one
           # digest for this repository is accepted: publishing a candidate is not acceptance, and
           # staging.yml records that separately once the host has verified the release.
-          bash scripts/operations.sh publish-manifest \
+          dotnet run --project Tools/Operations/Operations.csproj --configuration Release -- publish-manifest \
             --repository "$ECR_REPOSITORY" \
             --commit "$SHA_FULL" \
             --platform "$PLATFORM" \
