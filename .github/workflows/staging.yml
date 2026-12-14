@@ -4,7 +4,7 @@
 # Pulls an image that the dev pipeline already published to ECR and releases it to
 # the staging EC2 host over AWS Systems Manager. No SSH key is stored in GitHub and
 # no inbound port is opened to the internet: the runner assumes an OIDC role and
-# asks SSM to run the host's own approved release script.
+# asks SSM to run the self-contained .NET release transaction.
 #
 # Triggers
 #   push → staging        resolve the digest ECR holds for this commit and deploy it
@@ -24,7 +24,7 @@
 #
 # Slot allocation is fixed and approved: blue 5011, green 5012, edge 18080.
 #
-# Host prerequisites (one-off, see docs/operations.md): bootstrap.sh --execute has run,
+# Host prerequisites (one-off, see docs/operations.md): the host bootstrap procedure has completed,
 # the SSM agent is running, the instance profile allows the host to read the kit bucket,
 # and secrets/app.env exists root-owned 0600 with WORKERS_ENABLED=false.
 #
@@ -106,7 +106,7 @@ jobs:
           EDGE_PORT: ${{ vars.STAGING_EDGE_PORT }}
         run: |
           set -euo pipefail
-          bash scripts/operations.sh plan-release \
+          dotnet run --project Tools/Operations/Operations.csproj --configuration Release -- plan-release \
             --event "$EVENT_NAME" \
             --action "${REQUESTED_ACTION:-deploy}" \
             --requested-image "$REQUESTED_IMAGE" \
@@ -144,11 +144,29 @@ jobs:
         run: |
           set -euo pipefail
           : "${PLATFORM:?platform resolved by the plan required}"
-          # The kit publishes host/operations self-contained for this platform, so the EC2 host needs
-          # no .NET runtime and bootstrap.sh still installs nothing. That publish needs a package
-          # feed for the runtime pack, which is why it happens here and never on the host.
-          sha=$(bash scripts/make_kit.sh kit.tar.gz "$PLATFORM")
-          [[ $sha =~ ^[0-9a-f]{64}$ ]] || { echo 'kit builder did not print a checksum' >&2; exit 1; }
+          # Publish the exact .NET tool that runs on the host, self-contained for its architecture.
+          case "$PLATFORM" in
+            linux/amd64) rid=linux-x64 ;;
+            linux/arm64) rid=linux-arm64 ;;
+            *) echo "unsupported staging platform: $PLATFORM" >&2; exit 1 ;;
+          esac
+          work=$(mktemp -d)
+          trap 'rm -rf "$work"' EXIT
+          mkdir -p "$work/host"
+          dotnet publish Tools/Operations/Operations.csproj --configuration Release --runtime "$rid" \
+            --self-contained true -p:PublishSingleFile=true \
+            -p:IncludeNativeLibrariesForSelfExtract=true -p:EnableCompressionInSingleFile=true \
+            -p:DebugType=none --output "$work/host" --nologo
+          [[ -f "$work/host/operations" ]] || { echo 'self-contained host tool was not produced' >&2; exit 1; }
+          chmod 0755 "$work/host/operations"
+          find "$work/host" -mindepth 1 -type f ! -name operations -delete
+          "$work/host/operations" emit-deploy-tree --output "$work/definitions"
+          for required in compose/slot.yml compose/edge.yml nginx/nginx.conf ecs/task.template.json; do
+            [[ -f "$work/definitions/$required" ]] || { echo "missing deployment definition: $required" >&2; exit 1; }
+          done
+          tar -czf kit.tar.gz -C "$work" definitions host
+          sha=$(sha256sum kit.tar.gz | awk '{print $1}')
+          [[ $sha =~ ^[0-9a-f]{64}$ ]] || { echo 'kit checksum is invalid' >&2; exit 1; }
           echo "sha256=$sha" >> "$GITHUB_OUTPUT"
           echo "kit sha256: $sha"
           tar -tzf kit.tar.gz | sed 's/^/  /'
@@ -289,11 +307,11 @@ jobs:
           if [[ $ACTION == deploy ]]; then
             args+=(--image "$IMAGE" --commit "$COMMIT" --kit-uri "$KIT_URI" --kit-sha256 "$KIT_SHA")
           else
-            # rollback/recover/status still ship the kit so the host runs the reviewed scripts.
+            # rollback/recover/status still ship the kit so the host runs the reviewed .NET release tool.
             args+=(--kit-uri "$KIT_URI" --kit-sha256 "$KIT_SHA")
           fi
           # pipefail makes a refusal or a failed release fail this step even though tee succeeds.
-          bash scripts/operations.sh ssm-deploy "${args[@]}" | tee ssm-result.json
+          dotnet run --project Tools/Operations/Operations.csproj --configuration Release -- ssm-deploy "${args[@]}" | tee ssm-result.json
 
       - name: Record the release
         if: always()
@@ -309,7 +327,7 @@ jobs:
           SSM_RESULT: ${{ steps.ssm.outcome }}
         run: |
           set -euo pipefail
-          bash scripts/operations.sh release-record \
+          dotnet run --project Tools/Operations/Operations.csproj --configuration Release -- release-record \
             --kind staging \
             --output staging-release.json \
             --summary \

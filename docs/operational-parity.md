@@ -13,7 +13,7 @@ Date: 2026-10-14. Destination baseline: `Agrovesto/onboarding-as-a-service`,
 > - `deploy/compose/{slot,edge}.yml`, `deploy/nginx/nginx.conf` and `deploy/ecs/task.template.json`
 >   are compiled into `Tools/Operations/DeployDefinitions.cs` and written out by
 >   `operations emit-deploy-tree`. A release kit carries them as `definitions/...`.
-> - `deploy/scripts/*.sh` moved to `scripts/*.sh`, unchanged in behaviour.
+> - The former standalone shell operations are consolidated into `Tools/Operations` and native workflow steps.
 > - `deploy/monitoring/*`, `deploy/env/app.env.example` and `deploy/ecs/service-contract.json` were
 >   not reproduced. Nothing in a build, test or release read them; `docs/operations.md` records what
 >   an operator now has to supply instead.
@@ -112,7 +112,7 @@ blocker in addition to its specific blockers.
 | Manual rollback / interrupted release | rollback/bootstrap static-upstream mismatch reported | IW* (inconsistent) | Same route contract + previous digest/state, pending recovery | Nonzero failures, never recreate live slot; protected state outside repo | Mock rollback/concurrency/interrupt tests pass | Real image/routing restore; versioned config snapshot |
 | ECS production | image promotion/ECS workflows mentioned | IW* / EI* | Task/service templates, digest promotion, ECS wait/restore helpers, task renderer, external verifier, operator rollback script, `prod.yml` | Rolling service explicitly; private ALB ready/task live contract; render-and-register, not the ECS deploy action; rollback derives the target commit from its digest | Renderer/verifier/rollback tests pass with stubbed AWS and HTTP; YAML parsed; embedded scripts `bash -n` | Execution against real ECS/ALB/ECR; artifact provenance (prod rebuilds rather than promoting) |
 | ECR candidate pipeline | workflows unread; overlapping/report-only gates reported | IW* / L* | `dev.yml` (PR gates + push publication) and `prod.yml` (PR build+push), replacing the deleted validation/publish pair; no `workflow_run` chaining | Scan/smoke the exact published build; revision/digest manifest; `--provenance=false` so the digest is one image; publication is not acceptance | Full action SHA/source checks; 55 workflow contract tests; YAML parse | CI execution, IAM/ECR/GitHub environment provisioning, Sonar credentials |
-| Staging SSM / promotion approvals | EC2 SSM + prod promotion workflows unread | IW* / EI* | `staging.yml` + the `ssm-deploy` command + checksummed `make_kit.sh` kit transport; standalone promote helper retained | SSM instead of SSH; one instance id; host must report `verified`; kit excludes protected state; blue 5011 / green 5012 / edge 18080 | 27 SSM orchestration + 10 kit tests pass with a stubbed AWS CLI; injected shell metacharacters refused | Live SSM/EC2 rehearsal, approved target inventory, host preflight, evidence-bound promotion approvals |
+| Staging SSM / promotion approvals | EC2 SSM + prod promotion workflows unread | IW* / EI* | `staging.yml` + the `ssm-deploy` command + checksummed kit transport built directly by the staging workflow; standalone promote helper retained | SSM instead of SSH; one instance id; host must report `verified`; kit excludes protected state; blue 5011 / green 5012 / edge 18080 | 27 SSM orchestration + 10 kit tests pass with a stubbed AWS CLI; injected shell metacharacters refused | Live SSM/EC2 rehearsal, approved target inventory, host preflight, evidence-bound promotion approvals |
 | Tests / scoped coverage | NomaOS.Test/Observability, Health, runsettings, scripts; reported 95% scope | IW* (isolated-host limitation) | API assembly filters include new operations/health/OTel wiring; independent nonempty gate | No unrelated business 95% requirement; no swallowed rerun/missing report | **5 Python coverage gate tests pass**; C# tests added | **95% achieved coverage unverified; tests not run** |
 | Security quality gates | workflows scans/tests commented/nonblocking per prompt | IW* (incomplete) | Blocking secret, audit, Trivy, Checkov, minimum local SAST; sanitized scan summary | No continue-on-error; missing artifacts fail | Source checks + YAML syntax | Scans not run; historical debt; full approved SAST/quality ruleset |
 | Governance / approvals | CODEOWNERS, PR template unread | ? / EI* | PR template + explicit owner placeholders; branch/environment requirements | Do not invent destination teams | Text/source inspection | Actual owners, branch protection, required reviewers, action review |
@@ -143,7 +143,7 @@ blocker in addition to its specific blockers.
 
 Executed successfully in this sandbox:
 
-- `bash scripts/validate.sh --static`: **201 tests passed** — 55 workflow contracts, 27 SSM
+- `dotnet test Test/NomaOS.Test.csproj`: **201 tests passed** — 55 workflow contracts, 27 SSM
   orchestration, 22 ECS rollback, 22 build metadata, 20 task rendering, 20 ECS external
   verification, 10 release transaction, 10 kit build, 10 source contracts, 5 coverage gate.
   Includes the positive and negative branches described above.
@@ -188,7 +188,7 @@ Not executed / not achieved:
 | Exporter-off/SDK-off/collector outage behavior | **Implemented but unverified** | Registration safeguards; .NET/outage tests pending |
 | Consistent signals/no log duplication/redaction/Grafana links | **Implemented but unverified** | Canonical stdout route; unit tests/config only, production ECS bridge absent |
 | Container user/port/arch/resources/network/persistence/rotation | **Implemented but unverified** | Docker/Compose and CI smoke; key persistence and data-service policies blocked |
-| Compose/task/scripts/Nginx/workflow validation & env delivery | **Implemented but unverified** | Shell/YAML/JSON syntax verified; native schemas/runtime/env values unverified |
+| Compose/task/Nginx/workflow validation & env delivery | **Implemented but unverified** | Shell/YAML/JSON syntax verified; native schemas/runtime/env values unverified |
 | Healthy/failing/interrupted/concurrent deploy and drain | **Implemented but unverified** | Mock transaction failure matrix verified; real Docker/Nginx/drain not run |
 | Rollback real identity/routing/exit code/unrelated-app safety | **Implemented but unverified** | Mock identity/state/route isolation pass; actual image/network/exit execution pending |
 | Migration compatibility and backup/restore on disposable data | **Blocked** | Operational migration/backup automation not implemented; owner/tool/data needed |

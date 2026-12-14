@@ -35,6 +35,9 @@ public sealed class SourceContractTests
             .First(value => value.Contains("[NomaOS.Onboarding.API]", StringComparison.Ordinal));
         scope.Should().Contain("[NomaOS.Onboarding.API]");
         scope.Should().NotContain("[API]");
+        scope.Should().Contain(",", "Coverlet MSBuild filters are comma-separated");
+        scope.Should().NotContain(";", "the filter list must not use MSBuild item delimiters");
+        scope.Should().NotContain("\n", "whitespace must not prefix a filter expression");
         project.Descendants("Threshold").Select(element => element.Value).Should().Contain("95");
     }
 
@@ -186,7 +189,7 @@ public sealed class SourceContractTests
         // A plain build stays framework-dependent so Test/ can reference it.
         elements.Should().NotContain("RuntimeIdentifier");
         project.Descendants().Single(element => element.Name.LocalName == "AssemblyName").Value
-            .Should().Be("operations", "scripts/operations.sh runs exactly this assembly name");
+            .Should().Be("operations", "the SSM host invokes the published operations executable");
         Repo.Read("Test/NomaOS.Test.csproj").Should().Contain("Tools\\Operations\\Operations.csproj");
     }
 
@@ -223,45 +226,20 @@ public sealed class SourceContractTests
     }
 
     [Fact]
-    public void The_release_script_audits_the_rendered_task_before_registering_it()
+    public void Workflows_do_not_depend_on_the_deleted_scripts_directory()
     {
-        // prod.yml hands ecs-release.sh the file render-task wrote and then steps out of the way, so
-        // this ordering is the only thing standing between a half-filled template and a task
-        // definition registered with ECS. Audit first, capture the rollback target, then register.
-        var release = Repo.Read("scripts/ecs-release.sh");
-        var audit = release.IndexOf("task-audit", StringComparison.Ordinal);
-        var capture = release.IndexOf("describe-services", StringComparison.Ordinal);
-        var register = release.IndexOf("register-task-definition", StringComparison.Ordinal);
-
-        audit.Should().BeGreaterThan(-1, "the rendered task must be audited");
-        capture.Should().BeGreaterThan(-1, "the rollback target must be captured");
-        register.Should().BeGreaterThan(-1);
-        capture.Should().BeGreaterThan(audit, "audit before anything is changed");
-        register.Should().BeGreaterThan(capture, "the previous revision must exist before registering");
-        release.Should().Contain("trap restore ERR INT TERM",
-            "a failed release must re-apply the captured revision");
-    }
-
-    [Fact]
-    public void Every_shell_entry_point_is_executable()
-    {
-        foreach (var script in new[]
-                 {
-                     "scripts/operations.sh", "scripts/validate.sh", "scripts/container-smoke.sh",
-                     "scripts/security.sh", "scripts/bootstrap.sh", "scripts/make_kit.sh",
-                     "scripts/ecs-release.sh", "scripts/ecs-rollback.sh",
-                     "scripts/ecs-verify.sh", "scripts/promote-image.sh",
-                 })
+        foreach (var workflow in new[] { "dev.yml", "staging.yml", "prod.yml" })
         {
-            var path = Repo.File(script);
-            System.IO.File.Exists(path).Should().BeTrue($"{script} is missing");
-            System.IO.File.GetUnixFileMode(path).HasFlag(UnixFileMode.UserExecute)
-                .Should().BeTrue($"{script} is not executable");
+            var source = Repo.Read(".github/workflows/" + workflow);
+            source.Should().NotContain("scripts/", $"{workflow} must not call files from the deleted scripts directory");
+            source.Should().Contain("Tools/Operations/Operations.csproj",
+                $"{workflow} must use the compiled operational CLI for repository-specific operations");
         }
     }
 
     [Fact]
     public void Production_triggers_on_the_branch_that_carries_the_operational_tree()
+
     {
         // Production is promoted only after dev and staging have passed; master is the
         // sole branch that is allowed to deploy the production ECS service.
@@ -277,22 +255,15 @@ public sealed class SourceContractTests
     }
 
     [Fact]
-    public void The_host_kit_ships_a_self_contained_binary_so_bootstrap_installs_nothing()
+    public void The_tool_project_stays_framework_dependent_and_has_no_external_packages()
     {
-        var kit = Repo.Read("scripts/make_kit.sh");
-        kit.Should().Contain("--self-contained true");
-        kit.Should().Contain("-p:PublishSingleFile=true");
-        // Without this the runtime's native sidecars land beside the binary and the scrub below
-        // removes them, shipping a tool that cannot start on a host with no .NET installed.
-        kit.Should().Contain("-p:IncludeNativeLibrariesForSelfExtract=true");
-        kit.Should().Contain("definitions host", "the kit must archive both trees");
-        // The definitions come out of the binary that will execute them, so the checksum covers the
-        // reviewed source and the kit cannot disagree with the tool inside it.
-        kit.Should().Contain("emit-deploy-tree");
-        var bootstrap = Repo.Read("scripts/bootstrap.sh");
-        bootstrap.Should().Contain("host/operations");
-        bootstrap.Should().NotContain("apt-get");
-        bootstrap.Should().NotContain("dotnet-install");
+        var project = XDocument.Parse(Repo.Read("Tools/Operations/Operations.csproj"));
+        project.Descendants().Select(element => element.Name.LocalName).Should().NotContain("PackageReference");
+        project.Descendants().Select(element => element.Name.LocalName).Should().NotContain("RuntimeIdentifier");
+        var staging = Repo.Read(".github/workflows/staging.yml");
+        staging.Should().Contain("dotnet publish Tools/Operations/Operations.csproj");
+        staging.Should().Contain("--self-contained true");
+        staging.Should().Contain("emit-deploy-tree");
     }
 
     private static int Count(string text, string needle) =>

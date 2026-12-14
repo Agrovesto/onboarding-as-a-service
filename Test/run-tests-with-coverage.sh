@@ -256,7 +256,7 @@ PY
 
 rm -rf Test/TestResults/coverage
 
-# MSBuild coverage settings in Test.csproj are the single authority. No swallowed collector rerun.
+# MSBuild coverage settings in Test.csproj are the single authority. The compiled .NET operations tool validates the emitted report.
 # Note that NomaOS.Test.csproj sets Threshold=95, so coverlet itself fails this command when the rate is
 # below the gate, and this phase therefore reports the shortfall; the explicit gate below re-checks
 # the report it produced, because a threshold over an empty or mis-scoped report proves nothing.
@@ -266,4 +266,4 @@ run_phase "test run with coverage collection" \
     /p:CollectCoverage=true
 
 run_phase "operational coverage gate, 95 percent line and branch" \
-  bash scripts/operations.sh coverage-gate Test/TestResults/coverage/coverage.cobertura.xml
+  dotnet run --project Tools/Operations/Operations.csproj --configuration Release -- coverage-gate Test/TestResults/coverage/coverage.cobertura.xml

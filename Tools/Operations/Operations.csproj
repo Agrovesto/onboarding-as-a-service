@@ -6,9 +6,9 @@
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>
     <RootNamespace>NomaOS.Operations</RootNamespace>
-    <!-- The published host binary is `operations`. scripts/make_kit.sh ships it under that
-         name and the SSM command invokes it, so the assembly name is part of the deployment
-         contract, not a build detail. -->
+    <!-- The published host binary is `operations`. The staging workflow packages it for the target
+         host architecture, and the SSM command invokes it, so the assembly name is part of the
+         deployment contract, not a build detail. -->
     <AssemblyName>operations</AssemblyName>
     <InvariantGlobalization>true</InvariantGlobalization>
     <DebugType>none</DebugType>
@@ -45,8 +45,7 @@
   </ItemGroup>
 
   <!--
-    Host publish is run by staging.yml through scripts/make_kit.sh, never by a plain build, and that
-    script is the single place the exact command line is written down. It publishes self-contained
+    Host publish is run directly by staging.yml, never by a plain build. The workflow publishes self-contained
     for a target runtime identifier, as a compressed single file, into the kit's host directory.
 
     RuntimeIdentifier is intentionally not set here: a plain build of the solution must stay

@@ -312,9 +312,8 @@ just because rules mention them. Failed deployment alarms must ingest failed CI/
    Reserve all three loopback ports; capacity must hold two 1GiB apps plus edge/monitoring.
    Configure application-specific VPC access to SQL/Redis/Vault; no container-localhost deps.
 2. Authorized bootstrap only prepares app state/network; no firewall/package changes/restarts:
-   `sudo VHOST=<approved-host> bash /var/lib/onboarding/kit/host/bootstrap.sh --execute`.
-   The script ships inside the kit beside the tool it invokes, so a host needs no repository
-   checkout to prepare itself; `KIT_ROOT` overrides that path if the kit was unpacked elsewhere.
+   `the approved one-time host provisioning procedure (performed out of band; no repository shell script is shipped)`.
+   The host preparation is an explicit, separately approved infrastructure operation; the release kit contains only the self-contained operational executable and generated deployment definitions.
 3. Install 0600 env file; verify all variables without printing values. Keep slots workers-off.
    Set `STATE_DIR=/var/lib/onboarding/staging`, `EDGE_NETWORK=onboarding-staging-edge`,
    `EDGE_PORT=18080`; validate then explicitly start the edge definition the kit carries at
@@ -327,7 +326,7 @@ just because rules mention them. Failed deployment alarms must ingest failed CI/
 5. Use a revision-bound validated ECR digest and explicitly authorize:
 
 ```sh
-# On the host the tool is the kit's self-contained binary; in a checkout use scripts/operations.sh.
+# On the host the tool is the kit's self-contained binary; in a checkout use `dotnet run --project Tools/Operations/Operations.csproj --`.
 sudo /var/lib/onboarding/kit/host/operations release deploy --execute \
   --host <approved-host> --platform linux/amd64 \
   --image <account>.dkr.ecr.<region>.amazonaws.com/onboarding@sha256:<digest> \
@@ -360,9 +359,7 @@ exited processes, **not unhealthy running containers**. Add an approved liveness
 host supervisor before claiming automatic recovery. ALB/readiness controls traffic, not restarts.
 
 Staging delivery is automated by `.github/workflows/staging.yml` through
-the `ssm-deploy` command of `Tools/Operations`. The runner builds `scripts/make_kit.sh`'s
-checksummed kit (the self-contained host binary plus the deployment definitions that binary carries
-inside itself), stages it in S3,
+the `ssm-deploy` command of `Tools/Operations`. The runner builds a checksummed kit directly in the workflow (the self-contained host binary plus the deployment definitions that binary carries inside itself), stages it in S3,
 and asks SSM Run Command to verify that checksum on the host, swap the kit into
 `/var/lib/onboarding/kit` and run `./host/operations release`.
 The runner polls under a bounded deadline and treats a green invocation as a release only when the
@@ -373,8 +370,7 @@ part of a kit and never overwritten by shipping one.
 
 Still missing for staging: an approved SSM target inventory with a count assertion, disk/memory/
 port/network preflight on the host, deployment alerting, and a live end-to-end rehearsal against a
-real instance. `bootstrap.sh --execute` and the host's `secrets/app.env` remain one-off manual
-prerequisites.
+real instance. the one-time host bootstrap procedure and the host's `secrets/app.env` remain one-off manual prerequisites.
 
 ## ECR / ECS / governance
 
@@ -392,10 +388,10 @@ those two pipelines run on dispatch only.
 
 The kit that staging ships has two roots. `definitions/` holds the Compose, nginx and ECS task
 definitions, and `host/` holds exactly two files: the `operations` binary published self-contained
-for the target platform, and the `bootstrap.sh` that invokes it. The host therefore needs no .NET
-runtime and no repository checkout, and `bootstrap.sh` installs nothing.
+for the target platform, and the host bootstrap procedure. The host therefore needs no .NET
+runtime and no repository checkout. Host provisioning is deliberately not part of the release kit.
 
-The definitions are not copied from a repository tree. `make_kit.sh` publishes the tool and then
+The definitions are not copied from a repository tree. The staging workflow publishes the tool and then
 *runs* it — `operations emit-deploy-tree` — so the files in the kit are written by the same binary
 that will read them back on the host. They cannot disagree with it, and the checksum covers reviewed
 source rather than a copy of it. That publish needs a reachable package feed on the runner for the
@@ -407,14 +403,14 @@ it and survive that scrub.
 `Dev pipeline` (`dev.yml`) is authoritative for `dev`: a pull request runs git metadata
 (`operations metadata`), unit tests with the 95% line/branch operational coverage gate,
 SonarQube, dependency scanning (`operations dependency-gate` plus the Trivy filesystem scan inside
-`scripts/security.sh`) and Trivy image scanning of both architectures; a push runs the same gates
+`the workflow's explicit TruffleHog, Checkov, Semgrep and Trivy steps`) and Trivy image scanning of both architectures; a push runs the same gates
 and then publishes. Local SAST rules are a minimal initial ruleset, **not** an approved equivalent
 to full SonarQube/CodeQL security analysis; expand/approve before release. Existing credential/
 vulnerability/misconfiguration debt may fail gates. Raw scanner output may contain secrets; publish
 only sanitized exit summaries; test/coverage artifacts retain 14d, release records 90d.
 `Operational gate` is the single required status.
 
-The secret gate inside `scripts/security.sh` scans the **working tree**, not git history. A history
+The TruffleHog secret gate scans the **working tree**, not git history. A history
 scan cannot be cleared by deleting a file: a key committed once stays in every earlier commit, so the
 gate would fail forever on a leak nobody can act on any more. Coverage of history is knowingly
 dropped. The gate still refuses every leak in the tracked tree and in untracked files that are not
@@ -440,17 +436,17 @@ image/digest/commit/platform/run. Publishing is not staging acceptance. Configur
 tags and an ECR lifecycle retaining current/previous and at least 90 days of rollback artifacts.
 `BUILD_RUNNER` must match `DEV_PLATFORM`'s architecture.
 
-`Production pipeline` (`prod.yml`) builds from `API/Dockerfile` and pushes to ECR for a pull
+`Production pipeline` (`prod.yml`) builds from the repository-root `Dockerfile` and pushes to ECR for a pull
 request as well as for a push, and on a push continues into the ECS release: `operations render-task`
-fills the task template compiled into the tool with the immutable digest, `ecs-release.sh` captures the
+fills the task template compiled into the tool with the immutable digest, `the inline transactional ECS release` captures the
 revision currently deployed, registers the rendered one, updates the service and waits for
-stability, and `ecs-verify.sh` proves the release from outside the cluster — public readiness must
+stability, and `the inline external readiness verifier` proves the release from outside the cluster — public readiness must
 answer **and** report the released commit. Any failure re-applies the captured revision. The
 rendered task holds the private Vault address, trusted proxy ranges and secret ARNs, so it is never
 uploaded as an artifact; only a sanitized confirmation is. `Production gate` is the required status.
 
 A production release that was verified and is later found defective is rolled back by an operator
-through `prod.yml`'s `rollback` action, which runs `scripts/ecs-rollback.sh`. It re-points
+through `prod.yml`'s `rollback` action, which runs `the inline verified rollback transaction`. It re-points
 the service at an earlier registered revision (the previous one by default, or `--target`
 family:revision), derives that revision's commit from its registry digest rather than accepting a
 guess, re-verifies externally, and re-applies the pre-rollback revision if the rollback itself
@@ -482,9 +478,9 @@ private subnets/SGs and no public admin routes. awslogs must have bounded CloudW
 and exactly one approved forwarding path to Loki. Filesystem is writable in the template
 because worker/key-store/runtime writable paths have not been validated; harden after testing.
 
-`ecs-release.sh` requires a rendered digest-pinned task, captures the prior task, waits for
+`the inline transactional ECS release` requires a rendered digest-pinned task, captures the prior task, waits for
 stability, invokes an approved external verifier, and restores the prior task on failure. AWS
-waiter bounds apply. `ecs-verify.sh` is that verifier: it retries public readiness under a bounded
+waiter bounds apply. `the inline external readiness verifier` is that verifier: it retries public readiness under a bounded
 attempt count, asserts `ready`, the released commit and the `ecs` slot, and — when `STATUS_URL` and
 `OPERATIONS_TOKEN` are configured — asserts the same identity through authenticated `/status` with
 the bearer token piped to curl on stdin so it never appears in a process listing or on disk. Set
@@ -495,7 +491,7 @@ repository; both are covered by local tests with stubbed AWS and HTTP endpoints 
 **Known artifact-provenance gap.** `prod.yml` rebuilds from `API/Dockerfile` and pushes, so the
 production digest is a *fresh build of the same commit*, not the byte-identical artifact that
 staging verified. Every gate runs against that build and the commit is asserted end to end, but
-build reproducibility is not proven. `promote-image.sh` is the stronger path: after staging
+build reproducibility is not proven. `the staging-to-production image promotion flow` is the stronger path: after staging
 acceptance is recorded against a digest, it copies that exact digest to the production repository
 with `skopeo copy --all --preserve-digests` and re-verifies identity, with no rebuild. Switch
 `prod.yml`'s `build-push` job to promotion once staging acceptance is being recorded
@@ -546,12 +542,12 @@ provenance, workers, health, secrets and recovery acceptance are complete.
 ## Repeatable validation and troubleshooting
 
 ```sh
-bash scripts/validate.sh --static      # operational YAML/JSON syntax + bash syntax sweep
-bash scripts/validate.sh               # requires SDK + Docker; tests/coverage then image build
-bash scripts/container-smoke.sh onboarding-ops:test
+dotnet run --project Tools/Operations/Operations.csproj -- validate-syntax
+dotnet test Test/NomaOS.Test.csproj --configuration Release
+# Run the disposable container smoke-test step in the dev workflow; it requires Docker.
 ```
 
-CI tests both amd64 and arm64 native runners. The smoke script uses disposable env settings,
+CI tests both amd64 and arm64 native runners. The workflow smoke step uses disposable environment settings,
 workers-off, SDK-off, a nondefault port and broken SQL/cache; verifies liveness independently,
 required readiness failure, non-root UID and JSON-only logs. Healthy standalone/both-slot,
 real proxy, collector, producer/outage, workers, dependency permission, restore and cloud

@@ -818,9 +818,8 @@ internal static class DeployCommands
     }
 
     /// <summary>
-    /// Prints one line per element of a JSON array, as plain text. Used by scripts/
-    /// ecs-rollback.sh to split a `describe-task-definition --query` projection without depending on
-    /// jq being installed.
+    /// Prints one line per element of a JSON array, as plain text for callers that need to split
+    /// a structured AWS CLI projection without depending on jq.
     /// </summary>
     public static int JsonArray(Arguments arguments)
     {
