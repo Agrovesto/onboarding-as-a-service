@@ -16,7 +16,7 @@
 #      the rendered one, updates the service and waits for stability.
 #   3. the external readiness verifier proves the release from outside the cluster:
 #      public readiness must be up AND report the commit being released.
-#   4. On any failure the ecs-release.sh trap re-applies the captured revision.
+#   4. On any failure the inline deployment trap re-applies the captured revision.
 #
 # A release that succeeded and is later found defective is rolled back by an
 # operator with `action: rollback`, which runs the verified rollback transaction. It
