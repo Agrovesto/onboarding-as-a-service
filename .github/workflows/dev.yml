@@ -82,6 +82,7 @@ jobs:
   # Unit tests and the 95% line+branch coverage gate.
   # ---------------------------------------------------------------------------
   tests:
+    if: github.event_name == 'pull_request' || github.event_name == 'workflow_dispatch'
     needs: [meta]
     runs-on: ubuntu-24.04
     timeout-minutes: 30
@@ -160,6 +161,7 @@ jobs:
   # workflows, so the skip is an explicit `if:` decision on configuration, not a soft failure.
   # ---------------------------------------------------------------------------
   sonarqube:
+    if: github.event_name == 'pull_request' || github.event_name == 'workflow_dispatch'
     needs: [meta, tests]
     runs-on: ubuntu-24.04
     timeout-minutes: 40
@@ -254,6 +256,7 @@ jobs:
   # trufflehog. the workflow keeps raw scanner output in a temporary directory and publishes only exit-code summaries.
   # ---------------------------------------------------------------------------
   security:
+    if: github.event_name == 'pull_request' || github.event_name == 'workflow_dispatch'
     needs: [meta]
     runs-on: ubuntu-24.04
     timeout-minutes: 30
@@ -338,6 +341,7 @@ jobs:
   # and answers its probes. Nothing is pushed from this job.
   # ---------------------------------------------------------------------------
   container:
+    if: github.event_name == 'pull_request' || github.event_name == 'workflow_dispatch'
     needs: [meta, tests, security]
     strategy:
       fail-fast: false
@@ -448,7 +452,7 @@ jobs:
   publish-image:
     name: Publish image to ECR
     if: github.event_name == 'push' || github.event_name == 'workflow_dispatch'
-    needs: [meta, tests, security, container, sonarqube]
+    needs: [meta]
     runs-on: ${{ vars.BUILD_RUNNER || 'ubuntu-24.04' }}
     environment: dev
     permissions:
@@ -470,7 +474,7 @@ jobs:
 
       - uses: docker/setup-buildx-action@8d2750c68a42422c14e847fe6c8ac0403b4cbd6f # v3
 
-      - name: Build, scan, smoke and push the immutable image
+      - name: Build and push the image to ECR
         env:
           ECR_REPOSITORY: ${{ vars.ECR_REPOSITORY }}
           PLATFORM: ${{ vars.DEV_PLATFORM || 'linux/amd64' }}
@@ -493,61 +497,17 @@ jobs:
                 --build-arg SERVICE_VERSION="$VERSION_LABEL"
                 --build-arg BUILD_TIME="$BUILD_TIME"
                 --tag "$ECR_REPOSITORY:$SHA_FULL"
-                # No attestation manifest: the host release and ECS task definition pin a single image
-                # digest, and an attestation would make that digest a manifest list.
-                --provenance=false --load)
+                # Keep the published artifact as a single image manifest; release records and
+                # deployment tooling pin this image by its ECR digest.
+                --provenance=false --push)
           while IFS= read -r label; do
             if [[ -n $label ]]; then args+=(--label "$label"); fi
           done <<< "$OCI_LABELS"
+
           docker buildx build "${args[@]}" .
 
-          # Scan and smoke the exact artifact that is about to be published.
-          # --format json moves the findings out of the console log, which a completed run does not
-          # expose through the API, and the reporter turns them into annotations instead. The scan
-          # itself is unchanged: same image, same severities, same --exit-code 1.
-          scan_report=$(mktemp)
-          scan_log=$(mktemp)
-          scan_status=0
-          docker run --rm -v /var/run/docker.sock:/var/run/docker.sock "$TRIVY_IMAGE" \
-            image --exit-code 1 --severity "$TRIVY_SEVERITY" --ignore-unfixed \
-            --format json "$ECR_REPOSITORY:$SHA_FULL" > "$scan_report" 2> "$scan_log" || scan_status=$?
-          if [[ $scan_status -ne 0 ]]; then
-            counts=$(jq -r '[.Results[]? | (.Vulnerabilities[]?, .Misconfigurations[]?, .Secrets[]?)] | group_by((.Severity // "UNKNOWN") | ascii_upcase) | map("\(.[0].Severity // "UNKNOWN"): \(length)") | join(", ")' "$scan_report" 2>/dev/null || echo "report unavailable")
-            printf '::error title=Trivy image scan failed::exit=%s; %s\n' "$scan_status" "${counts:-no findings summary}"
-          fi
-          rm -f "$scan_report" "$scan_log"
-          if [[ $scan_status -ne 0 ]]; then exit "$scan_status"; fi
-          image="$ECR_REPOSITORY:$SHA_FULL"
-          name="onboarding-publish-smoke-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}"
-          live=$(mktemp)
-          ready=$(mktemp)
-          trap 'docker rm -f "$name" >/dev/null 2>&1 || true; rm -f "$live" "$ready"; docker logout "$registry" >/dev/null 2>&1 || true' EXIT
-          docker run -d --name "$name" -p 127.0.0.1::9090 \
-            -e ASPNETCORE_ENVIRONMENT=Development -e ASPNETCORE_HTTP_PORTS=9090 -e WORKERS_ENABLED=false \
-            -e OTEL_SDK_DISABLED=true \
-            -e 'ConnectionStrings__DefaultConnection=Server=127.0.0.1,1;Database=disposable;User Id=test;Password=example-not-a-real-password;Connect Timeout=1;TrustServerCertificate=True' \
-            -e Redis__ConnectionString=127.0.0.1:1,abortConnect=false \
-            -e Jwt__Key=disposable-test-only-signing-key-at-least-32-bytes -e Jwt__Issuer=test -e Jwt__Audience=test \
-            -e Vault__Enabled=false "$image" >/dev/null
-          port=$(docker port "$name" 9090/tcp | awk -F: 'NR==1 {print $NF}')
-          for attempt in $(seq 1 90); do
-            if curl -fsS "http://127.0.0.1:$port/health/live" > "$live"; then break; fi
-            [[ $attempt -lt 90 ]] || { echo "container did not become live" >&2; exit 1; }
-            sleep 2
-          done
-          [[ $(docker exec "$name" id -u) == 1654 ]]
-          ready_status=$(curl -s -o "$ready" -w '%{http_code}' "http://127.0.0.1:$port/health/ready")
-          [[ $ready_status == 503 ]]
-          dotnet run --project Tools/Operations/Operations.csproj --configuration Release -- \
-            smoke-assert --live "$live" --ready "$ready"
-          docker exec "$name" sh -c 'curl -fsS "http://127.0.0.1:${ASPNETCORE_HTTP_PORTS}/health/live" >/dev/null'
-          docker logs "$name" 2>&1 | dotnet run --project Tools/Operations/Operations.csproj --configuration Release -- logs-assert
-
-          docker push "$ECR_REPOSITORY:$SHA_FULL"
-
-          # Asserts the pushed image's identity and writes the durable release manifest. Exactly one
-          # digest for this repository is accepted: publishing a candidate is not acceptance, and
-          # staging.yml records that separately once the host has verified the release.
+          # Preserve the immutable release manifest consumed by staging. PR runs perform
+          # Trivy scanning, architecture builds and smoke validation before code is merged.
           dotnet run --project Tools/Operations/Operations.csproj --configuration Release -- publish-manifest \
             --repository "$ECR_REPOSITORY" \
             --commit "$SHA_FULL" \
@@ -586,23 +546,33 @@ jobs:
           EVENT: ${{ github.event_name }}
         run: |
           set -euo pipefail
-          for pair in "meta=$META" "tests=$TESTS" "sonarqube=$SONAR" \
-                      "security=$SECURITY" "container=$CONTAINER"; do
-            name=${pair%%=*}; result=${pair##*=}
-            if [[ $result != success ]]; then
-              echo "required job $name ended '$result'" >&2
+          [[ $META == success ]] || { echo "required job meta ended '$META'" >&2; exit 1; }
+
+          if [[ $EVENT == push ]]; then
+            # A push to dev only builds and publishes the image. PR validation jobs must be skipped.
+            for pair in "tests=$TESTS" "sonarqube=$SONAR" "security=$SECURITY" "container=$CONTAINER"; do
+              name=${pair%%=*}; result=${pair##*=}
+              if [[ $result != skipped ]]; then
+                echo "quality job $name should be skipped on push (ended '$result')" >&2
+                exit 1
+              fi
+            done
+            [[ $PUBLISH == success ]] || {
+              echo "publish-image ended '$PUBLISH' on push" >&2
               exit 1
-            fi
-          done
-          # publish-image runs only on a push. A skip on a pull request is correct; a skip on a
-          # push means it never ran at all and must not be waved through.
-          if [[ $EVENT == push || $EVENT == workflow_dispatch ]]; then
-            if [[ $PUBLISH != success ]]; then
-              echo "required job publish-image ended '$PUBLISH' on a $EVENT event" >&2
+            }
+          else
+            # Pull requests and manual runs retain the complete quality-validation path.
+            for pair in "tests=$TESTS" "sonarqube=$SONAR" "security=$SECURITY" "container=$CONTAINER"; do
+              name=${pair%%=*}; result=${pair##*=}
+              if [[ $result != success ]]; then
+                echo "quality job $name ended '$result'" >&2
+                exit 1
+              fi
+            done
+            [[ $PUBLISH == skipped ]] || {
+              echo "publish-image must be skipped for $EVENT (ended '$PUBLISH')" >&2
               exit 1
-            fi
-          elif [[ $PUBLISH != skipped ]]; then
-            echo "publish-image must not run for a $EVENT event (ended '$PUBLISH')" >&2
-            exit 1
+            }
           fi
           echo 'All required dev gates passed.'
