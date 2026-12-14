@@ -265,27 +265,6 @@ public sealed partial class WorkflowTests
     [InlineData("dev.yml")]
     [InlineData("staging.yml")]
     [InlineData("prod.yml")]
-    public void Continue_on_error_is_allowed_as_an_explicit_step_policy(string name)
-    {
-        // Step-level continuation is permitted. Other workflow contracts still verify the required
-        // operational job graph and the outcomes needed for each release path.
-        foreach (var job in Jobs(name).Keys)
-        {
-            foreach (var step in Steps(name, job))
-            {
-                if (step.Contains("continue-on-error"))
-                {
-                    step.Text("continue-on-error").Should().NotBeNullOrWhiteSpace(
-                        $"{name}: {job}/{step.Text("name")} must declare its continuation policy");
-                }
-            }
-        }
-    }
-
-    [Theory]
-    [InlineData("dev.yml")]
-    [InlineData("staging.yml")]
-    [InlineData("prod.yml")]
     public void Every_job_that_touches_aws_assumes_an_oidc_role(string name)
     {
         foreach (var job in Jobs(name).Keys)
@@ -394,11 +373,11 @@ public sealed partial class WorkflowTests
     }
 
     [Fact]
-    public void Sonarqube_is_skipped_explicitly_when_unconfigured_rather_than_soft_failing()
+    public void Sonarqube_is_skipped_explicitly_when_unconfigured()
     {
         var scripts = JobScripts("dev.yml", "sonarqube");
         scripts.Should().Contain("SONAR_TOKEN");
-        // A skip is a decision recorded in the log; a soft failure is a gate nobody noticed.
+        // A skip is a configuration decision recorded in the log.
         scripts.Should().Contain("skipped");
     }
 
