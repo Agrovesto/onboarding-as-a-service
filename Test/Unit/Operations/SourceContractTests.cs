@@ -186,7 +186,7 @@ public sealed class SourceContractTests
         // A plain build stays framework-dependent so Test/ can reference it.
         elements.Should().NotContain("RuntimeIdentifier");
         project.Descendants().Single(element => element.Name.LocalName == "AssemblyName").Value
-            .Should().Be("operations", "scripts/operations.sh runs exactly this assembly name");
+            .Should().Be("operations", "workflow jobs invoke the compiled Operations entry point");
         Repo.Read("Test/NomaOS.Test.csproj").Should().Contain("Tools\\Operations\\Operations.csproj");
     }
 
@@ -223,40 +223,61 @@ public sealed class SourceContractTests
     }
 
     [Fact]
-    public void The_release_script_audits_the_rendered_task_before_registering_it()
+    public void Production_audits_the_rendered_task_before_registering_it_and_restores_on_failure()
     {
-        // prod.yml hands ecs-release.sh the file render-task wrote and then steps out of the way, so
-        // this ordering is the only thing standing between a half-filled template and a task
-        // definition registered with ECS. Audit first, capture the rollback target, then register.
-        var release = Repo.Read("scripts/ecs-release.sh");
-        var audit = release.IndexOf("task-audit", StringComparison.Ordinal);
-        var capture = release.IndexOf("describe-services", StringComparison.Ordinal);
-        var register = release.IndexOf("register-task-definition", StringComparison.Ordinal);
+        var workflow = Repo.Read(".github/workflows/prod.yml");
+        var audit = workflow.IndexOf("task-audit rendered-task.json", StringComparison.Ordinal);
+        var capture = workflow.IndexOf("describe-services", StringComparison.Ordinal);
+        var register = workflow.IndexOf("aws ecs register-task-definition", StringComparison.Ordinal);
+        var restore = workflow.IndexOf("restore_previous()", StringComparison.Ordinal);
 
         audit.Should().BeGreaterThan(-1, "the rendered task must be audited");
-        capture.Should().BeGreaterThan(-1, "the rollback target must be captured");
+        capture.Should().BeGreaterThan(-1, "the currently deployed task must be captured");
         register.Should().BeGreaterThan(-1);
-        capture.Should().BeGreaterThan(audit, "audit before anything is changed");
-        register.Should().BeGreaterThan(capture, "the previous revision must exist before registering");
-        release.Should().Contain("trap restore ERR INT TERM",
-            "a failed release must re-apply the captured revision");
+        restore.Should().BeGreaterThan(-1, "a failed release must restore the previous task");
+        audit.Should().BeLessThan(register, "audit before registering");
+        capture.Should().BeLessThan(register, "capture rollback target before registering");
+        restore.Should().BeLessThan(register, "install automatic rollback before service mutation");
+        workflow.Should().Contain("aws ecs wait services-stable");
+        workflow.Should().Contain("verify-verdict");
     }
 
     [Fact]
-    public void Every_shell_entry_point_is_executable()
+    public void Production_rollback_resolves_an_active_immutable_revision_and_verifies_its_identity()
     {
-        foreach (var script in new[]
-                 {
-                     "scripts/operations.sh", "scripts/validate.sh", "scripts/container-smoke.sh",
-                     "scripts/security.sh", "scripts/bootstrap.sh", "scripts/make_kit.sh",
-                     "scripts/ecs-release.sh", "scripts/ecs-rollback.sh",
-                     "scripts/ecs-verify.sh", "scripts/promote-image.sh",
-                 })
+        var workflow = Repo.Read(".github/workflows/prod.yml");
+        workflow.Should().Contain("aws ecs describe-task-definition");
+        workflow.Should().Contain("aws ecr describe-images");
+        workflow.Should().Contain("sha256:");
+        workflow.Should().Contain("restore_current()");
+        workflow.Should().Contain("verify-verdict");
+    }
+
+    [Fact]
+    public void Workflow_host_kit_is_self_contained_and_contains_the_reviewed_deploy_definitions()
+    {
+        var staging = Repo.Read(".github/workflows/staging.yml");
+        staging.Should().Contain("dotnet publish Tools/Operations/Operations.csproj");
+        staging.Should().Contain("--self-contained true");
+        staging.Should().Contain("-p:PublishSingleFile=true");
+        staging.Should().Contain("-p:IncludeNativeLibrariesForSelfExtract=true");
+        staging.Should().Contain("emit-deploy-tree");
+        staging.Should().Contain("sha256sum kit.tar.gz");
+        staging.Should().Contain("tar -C "$work" -czf kit.tar.gz host definitions");
+    }
+
+    [Fact]
+    public void Workflows_do_not_depend_on_repository_shell_script_files()
+    {
+        foreach (var workflow in Workflows)
         {
-            var path = Repo.File(script);
-            System.IO.File.Exists(path).Should().BeTrue($"{script} is missing");
-            System.IO.File.GetUnixFileMode(path).HasFlag(UnixFileMode.UserExecute)
-                .Should().BeTrue($"{script} is not executable");
+            var source = Repo.Read(".github/workflows/" + workflow);
+            source.Should().Contain("Tools/Operations/Operations.csproj",
+                $"{workflow} must invoke the compiled operational tool");
+            source.Should().NotContain("scripts/",
+                $"{workflow} must not depend on the deleted scripts directory");
+            source.Should().NotContain(".sh",
+                $"{workflow} must not invoke a repository shell-script file");
         }
     }
 
