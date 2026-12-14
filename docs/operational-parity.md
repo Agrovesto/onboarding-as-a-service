@@ -21,6 +21,15 @@ Date: 2026-10-14. Destination baseline: `Agrovesto/onboarding-as-a-service`,
 > The rows describing verification that was *not* performed still stand, and are not weakened by the
 > move: the relocation changed where definitions live, not whether they were executed.
 
+> **Addendum, 2026-12-14 — script-free CI workflows.** The legacy top-level `scripts/*.sh`
+> wrappers described in the earlier audit were removed from the active `devops` tree. The current
+> `dev.yml`, `staging.yml` and `prod.yml` workflows now invoke the tested .NET Operations project
+> directly, use inline AWS CLI for ECS task registration/update/rollback and perform CI validation
+> in workflow run blocks. The staging kit contains the self-contained `host/operations` binary and
+> embedded deployment definitions, not a bootstrap script. Earlier mentions in this file of
+> `scripts/validate.sh`, `scripts/operations.sh` or other shell wrappers describe the historical
+> implementation at the date of the original validation; they are not current workflow dependencies.
+>
 ## Executive status
 
 **Partial implementation, not production acceptance.** Destination source was inspected and
