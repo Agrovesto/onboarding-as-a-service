@@ -79,7 +79,7 @@ public sealed class SourceContractTests
                 Regex.IsMatch(source, @"(?m)^\s*continue-on-error:\s*true\s*$")
                     .Should().BeTrue("the temporary exception must remain an explicit true value");
                 var dependencyGate = Regex.Match(source,
-                    @"(?ms)^\s{6}- name: Vulnerable dependency gate\s*\n(?<step>.*?)(?=^\s{6}- name:|\\z)");
+                    @"(?ms)^\s{6}- name: Vulnerable dependency gate\s*\n(?<step>.*?)(?=^\s{6}- name:|\z)");
                 dependencyGate.Success.Should().BeTrue("the approved dependency-gate step must exist");
                 dependencyGate.Groups["step"].Value.Should().Contain("continue-on-error: true");
             }
