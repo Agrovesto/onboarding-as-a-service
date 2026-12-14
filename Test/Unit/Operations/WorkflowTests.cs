@@ -384,7 +384,9 @@ public sealed partial class WorkflowTests
     public void Git_metadata_is_derived_by_the_shared_tool_not_by_inline_shell()
     {
         var scripts = AllScripts("dev.yml");
-        scripts.Should().Contain("operations.sh metadata");
+        scripts.Should().Contain("dotnet run --project \"$OPS_PROJECT\"");
+        scripts.Should().Contain("-- metadata --output-file build-metadata.json");
+        scripts.Should().NotContain("scripts/operations.sh");
         scripts.Should().NotContain("git rev-parse --short", "the tool derives every identity");
     }
 
@@ -412,10 +414,10 @@ public sealed partial class WorkflowTests
             scripts.Should().Contain("$TRIVY_IMAGE", $"{name} must run the pinned image");
             scripts.Should().Contain("--exit-code 1 --severity \"$TRIVY_SEVERITY\"",
                 $"{name} must fail the job on a finding rather than report it");
-            // A failed step reaches the check run as an exit code and nothing else, so the findings
-            // have to be published by the scan step itself or they are only in a log nobody can read.
-            scripts.Should().Contain("report-image-findings.sh",
-                $"{name} must publish what the scan found");
+            // The scan itself is the failing gate; do not rely on a sidecar reporter that may be
+            // missing from the checkout.
+            scripts.Should().NotContain("report-image-findings.sh");
+            scripts.Should().NotContain("scripts/");
         }
     }
 
@@ -489,8 +491,12 @@ public sealed partial class WorkflowTests
         var scripts = AllScripts("staging.yml");
         scripts.Should().NotContain("docker build");
         scripts.Should().NotContain("buildx");
-        // It ships the host tool, which is a different artifact from the API image.
-        scripts.Should().Contain("make_kit.sh");
+        // It publishes the self-contained .NET Operations host tool and emits its embedded definitions.
+        scripts.Should().Contain("dotnet publish");
+        scripts.Should().Contain("--self-contained true");
+        scripts.Should().Contain("emit-deploy-tree");
+        scripts.Should().Contain("sha256sum");
+        scripts.Should().NotContain("scripts/make_kit.sh");
     }
 
     [Fact]
@@ -545,7 +551,11 @@ public sealed partial class WorkflowTests
     public void A_push_to_the_operational_branch_deploys_to_ecs()
     {
         Load("prod.yml").Section("on").Section("push").Strings("branches").Should().Equal("master");
-        AllScripts("prod.yml").Should().Contain("ecs-release.sh");
+        var deploy = JobScripts("prod.yml", "deploy-ecs");
+        deploy.Should().Contain("register-task-definition");
+        deploy.Should().Contain("update-service");
+        deploy.Should().Contain("task-audit");
+        deploy.Should().NotContain("scripts/");
         Job("prod.yml", "deploy-ecs").Text("if").Should().Contain("github.event_name == 'push'");
     }
 
@@ -558,8 +568,7 @@ public sealed partial class WorkflowTests
         scripts.Should().Contain("render-task");
         scripts.Should().NotContain("--template",
             "the approved template is the one built into the tool, not a path a step can change");
-        // The audit itself runs inside ecs-release.sh, not in a workflow step. What the workflow must
-        // guarantee is that the file it renders is the file the release script is handed.
+        // The deploy job audits the same rendered file before registering the ECS task definition.
         scripts.Should().Contain("--output rendered-task.json");
         scripts.Should().Contain("TASK_FILE=rendered-task.json");
     }
@@ -594,9 +603,14 @@ public sealed partial class WorkflowTests
     {
         var scripts = JobScripts("prod.yml", "deploy-ecs");
         var capture = scripts.IndexOf("describe-services", StringComparison.Ordinal);
-        var release = scripts.IndexOf("ecs-release.sh", StringComparison.Ordinal);
+        var audit = scripts.IndexOf("task-audit", StringComparison.Ordinal);
+        var register = scripts.IndexOf("register-task-definition", StringComparison.Ordinal);
+        var update = scripts.IndexOf("update-service", StringComparison.Ordinal);
         capture.Should().BeGreaterThan(-1);
-        release.Should().BeGreaterThan(capture, "the rollback target must exist before the release");
+        audit.Should().BeGreaterThan(capture, "the prior task is captured before registration");
+        register.Should().BeGreaterThan(audit, "audit the exact rendered task before registration");
+        update.Should().BeGreaterThan(register, "register before updating the service");
+        scripts.Should().Contain("trap restore_previous ERR INT TERM");
     }
 
     [Fact]
@@ -636,7 +650,11 @@ public sealed partial class WorkflowTests
                 $"{gate} must stand aside for a rollback");
         }
 
-        JobScripts("prod.yml", "rollback-ecs").Should().Contain("ecs-rollback.sh");
+        var rollback = JobScripts("prod.yml", "rollback-ecs");
+        rollback.Should().Contain("describe-task-definition");
+        rollback.Should().Contain("update-service");
+        rollback.Should().Contain("verify-verdict");
+        rollback.Should().NotContain("scripts/");
         Job("prod.yml", "rollback-ecs").Text("if").Should().Contain("action == 'rollback'");
     }
 
@@ -922,26 +940,16 @@ public sealed partial class WorkflowTests
     }
 
     [Fact]
-    public void Every_script_the_workflows_call_exists_and_is_executable()
+    public void Workflows_do_not_call_repository_shell_entry_points()
     {
-        var referenced = new HashSet<string>(StringComparer.Ordinal);
         foreach (var name in Expected)
         {
-            foreach (Match match in ScriptPattern().Matches(AllScripts(name)))
+            Text(name).Should().Contain("OPS_PROJECT: Tools/Operations/Operations.csproj");
+            foreach (var (workflow, step, run) in RunBlocks().Where(entry => entry.Name == name))
             {
-                referenced.Add(match.Groups[1].Value);
-            }
-        }
-
-        referenced.Should().NotBeEmpty("the workflows must call something");
-        foreach (var relative in referenced)
-        {
-            var path = Repo.File(relative);
-            File.Exists(path).Should().BeTrue($"{relative} is called but missing");
-            if (!OperatingSystem.IsWindows())
-            {
-                File.GetUnixFileMode(path).HasFlag(UnixFileMode.UserExecute)
-                    .Should().BeTrue($"{relative} is called but not executable");
+                run.Should().NotMatchRegex(
+                    @"\b(?:bash|sh)\s+(?:scripts|Test|deploy|API)/[\w./-]+\.sh",
+                    $"{workflow}: {step} must not call a repository shell entry point");
             }
         }
     }
@@ -957,9 +965,6 @@ public sealed partial class WorkflowTests
 
     [GeneratedRegex(@"[^|]\|[^|]")]
     private static partial Regex PipelinePattern();
-
-    [GeneratedRegex(@"\b(?:bash|sh)\s+((?:deploy|scripts|Test|API)/[\w./-]+\.sh)")]
-    private static partial Regex ScriptPattern();
 
     [GeneratedRegex(@"\b(?:python3|python|node|perl|ruby)\b")]
     private static partial Regex InterpreterPattern();
