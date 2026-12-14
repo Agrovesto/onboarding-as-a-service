@@ -359,8 +359,7 @@ exited processes, **not unhealthy running containers**. Add an approved liveness
 host supervisor before claiming automatic recovery. ALB/readiness controls traffic, not restarts.
 
 Staging delivery is automated by `.github/workflows/staging.yml` through
-the `ssm-deploy` command of `Tools/Operations`. The runner builds a checksummed kit directly in the workflow (the self-contained host binary plus the deployment definitions that binary carries
-inside itself), stages it in S3,
+the `ssm-deploy` command of `Tools/Operations`. The runner builds a checksummed kit directly in the workflow (the self-contained host binary plus the deployment definitions that binary carries inside itself), stages it in S3,
 and asks SSM Run Command to verify that checksum on the host, swap the kit into
 `/var/lib/onboarding/kit` and run `./host/operations release`.
 The runner polls under a bounded deadline and treats a green invocation as a release only when the
@@ -390,7 +389,7 @@ those two pipelines run on dispatch only.
 The kit that staging ships has two roots. `definitions/` holds the Compose, nginx and ECS task
 definitions, and `host/` holds exactly two files: the `operations` binary published self-contained
 for the target platform, and the host bootstrap procedure. The host therefore needs no .NET
-runtime and no repository checkout, and `bootstrap.sh` installs nothing.
+runtime and no repository checkout. Host provisioning is deliberately not part of the release kit.
 
 The definitions are not copied from a repository tree. The staging workflow publishes the tool and then
 *runs* it — `operations emit-deploy-tree` — so the files in the kit are written by the same binary
