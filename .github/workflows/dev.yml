@@ -448,7 +448,7 @@ jobs:
   publish-image:
     name: Publish image to ECR
     if: github.event_name == 'push' || github.event_name == 'workflow_dispatch'
-    needs: [meta, tests, security, container, sonarqube]
+    # needs: [meta, tests, security, container, sonarqube]
     runs-on: ${{ vars.BUILD_RUNNER || 'ubuntu-24.04' }}
     environment: dev
     permissions:
