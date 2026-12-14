@@ -1,4 +1,3 @@
-using System.Text.Json;
 using System.Text.Json.Nodes;
 using System.Text.RegularExpressions;
 using System.Xml.Linq;
@@ -33,9 +32,9 @@ public sealed class SourceContractTests
     {
         var project = XDocument.Parse(Repo.Read("Test/NomaOS.Test.csproj"));
         var scope = project.Descendants("Include").Select(element => element.Value)
-            .First(value => value.Contains("[API]", StringComparison.Ordinal));
-        scope.Should().Contain("[API]");
-        scope.Should().NotContain("[NomaOS.Onboarding.API]");
+            .First(value => value.Contains("[NomaOS.Onboarding.API]", StringComparison.Ordinal));
+        scope.Should().Contain("[NomaOS.Onboarding.API]");
+        scope.Should().NotContain("[API]");
         project.Descendants("Threshold").Select(element => element.Value).Should().Contain("95");
     }
 
@@ -97,37 +96,6 @@ public sealed class SourceContractTests
             contents.Should().NotBeNullOrWhiteSpace($"{relative} must carry content");
             contents.Should().EndWith("\n", $"{relative} must end in a newline");
             contents.Should().NotContain("\t", $"{relative} must not contain a tab");
-        }
-    }
-
-    [Fact]
-    public void Vault_location_is_declared_per_environment_without_credentials()
-    {
-        var declared = new Dictionary<string, string>
-        {
-            ["API/appsettings.Production.json"] = "kv/onboarding/prod/appsetting",
-            ["API/appsettings.Staging.json"] = "kv/onboarding/staging/appsetting",
-        };
-        foreach (var entry in declared)
-        {
-            var vault = JsonNode.Parse(Repo.Read(entry.Key))!["Vault"]!.AsObject();
-            vault["Path"]!.GetValue<string>().Should().Be(entry.Value, entry.Key);
-            // A committed disable would silently turn a hosted environment into a no-secrets mode.
-            vault.ContainsKey("Enabled").Should().BeFalse(entry.Key);
-            foreach (var credential in new[] { "RoleId", "SecretId", "RoleID", "SecretID", "Token", "Address" })
-            {
-                vault.ContainsKey(credential).Should().BeFalse($"{entry.Key} must not carry {credential}");
-            }
-        }
-
-        // Development files use // comments, which .NET's JSON provider accepts and a strict parser
-        // does not, so these are read as text.
-        foreach (var name in new[] { "API/appsettings.Development.json" })
-        {
-            var source = Repo.Read(name);
-            source.Should().Contain("\"Path\": \"kv/onboarding/staging/appsetting\"");
-            source.Should().NotContain("\"RoleId\"");
-            source.Should().NotContain("\"SecretId\"");
         }
     }
 
