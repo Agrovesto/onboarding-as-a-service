@@ -186,7 +186,7 @@ public sealed class SourceContractTests
         // A plain build stays framework-dependent so Test/ can reference it.
         elements.Should().NotContain("RuntimeIdentifier");
         project.Descendants().Single(element => element.Name.LocalName == "AssemblyName").Value
-            .Should().Be("operations", "scripts/operations.sh runs exactly this assembly name");
+            .Should().Be("operations", "the workflows invoke this assembly directly");
         Repo.Read("Test/NomaOS.Test.csproj").Should().Contain("Tools\\Operations\\Operations.csproj");
     }
 
@@ -223,40 +223,39 @@ public sealed class SourceContractTests
     }
 
     [Fact]
-    public void The_release_script_audits_the_rendered_task_before_registering_it()
+    public void Production_workflow_audits_the_task_before_registration_and_restores_on_failure()
     {
-        // prod.yml hands ecs-release.sh the file render-task wrote and then steps out of the way, so
-        // this ordering is the only thing standing between a half-filled template and a task
-        // definition registered with ECS. Audit first, capture the rollback target, then register.
-        var release = Repo.Read("scripts/ecs-release.sh");
-        var audit = release.IndexOf("task-audit", StringComparison.Ordinal);
-        var capture = release.IndexOf("describe-services", StringComparison.Ordinal);
-        var register = release.IndexOf("register-task-definition", StringComparison.Ordinal);
+        var production = Repo.Read(".github/workflows/prod.yml");
+        var deployStart = production.IndexOf("  deploy-ecs:", StringComparison.Ordinal);
+        var rollbackStart = production.IndexOf("  rollback-ecs:", StringComparison.Ordinal);
+        deployStart.Should().BeGreaterThan(-1);
+        rollbackStart.Should().BeGreaterThan(deployStart);
+        var deploy = production.Substring(deployStart, rollbackStart - deployStart);
 
-        audit.Should().BeGreaterThan(-1, "the rendered task must be audited");
-        capture.Should().BeGreaterThan(-1, "the rollback target must be captured");
-        register.Should().BeGreaterThan(-1);
-        capture.Should().BeGreaterThan(audit, "audit before anything is changed");
-        register.Should().BeGreaterThan(capture, "the previous revision must exist before registering");
-        release.Should().Contain("trap restore ERR INT TERM",
-            "a failed release must re-apply the captured revision");
+        var capture = deploy.IndexOf("describe-services", StringComparison.Ordinal);
+        var audit = deploy.IndexOf("task-audit", StringComparison.Ordinal);
+        var register = deploy.IndexOf("register-task-definition", StringComparison.Ordinal);
+        var update = deploy.IndexOf("update-service", StringComparison.Ordinal);
+
+        capture.Should().BeGreaterThan(-1, "the currently serving task must be captured");
+        audit.Should().BeGreaterThan(capture, "audit the rendered task before registration");
+        register.Should().BeGreaterThan(audit, "register only the audited task definition");
+        update.Should().BeGreaterThan(register, "update the service only after registration");
+        deploy.Should().Contain("trap restore_previous ERR INT TERM",
+            "a failed release must restore the captured task definition");
+        deploy.Should().Contain("verify-verdict", "the new task must be checked against the intended commit");
     }
 
     [Fact]
-    public void Every_shell_entry_point_is_executable()
+    public void Workflows_do_not_depend_on_deleted_shell_entry_points()
     {
-        foreach (var script in new[]
-                 {
-                     "scripts/operations.sh", "scripts/validate.sh", "scripts/container-smoke.sh",
-                     "scripts/security.sh", "scripts/bootstrap.sh", "scripts/make_kit.sh",
-                     "scripts/ecs-release.sh", "scripts/ecs-rollback.sh",
-                     "scripts/ecs-verify.sh", "scripts/promote-image.sh",
-                 })
+        foreach (var workflow in new[] { "dev.yml", "staging.yml", "prod.yml" })
         {
-            var path = Repo.File(script);
-            System.IO.File.Exists(path).Should().BeTrue($"{script} is missing");
-            System.IO.File.GetUnixFileMode(path).HasFlag(UnixFileMode.UserExecute)
-                .Should().BeTrue($"{script} is not executable");
+            var source = Repo.Read(".github/workflows/" + workflow);
+            source.Should().Contain("OPS_PROJECT: Tools/Operations/Operations.csproj");
+            source.Should().NotMatchRegex(
+                @"\\b(?:bash|sh)\\s+(?:scripts|Test|deploy|API)/[\\w./-]+\\.sh",
+                $"{workflow} must not call a deleted shell entry point");
         }
     }
 
@@ -277,22 +276,19 @@ public sealed class SourceContractTests
     }
 
     [Fact]
-    public void The_host_kit_ships_a_self_contained_binary_so_bootstrap_installs_nothing()
+    public void Staging_workflow_builds_a_self_contained_checksummed_operations_kit()
     {
-        var kit = Repo.Read("scripts/make_kit.sh");
-        kit.Should().Contain("--self-contained true");
-        kit.Should().Contain("-p:PublishSingleFile=true");
-        // Without this the runtime's native sidecars land beside the binary and the scrub below
-        // removes them, shipping a tool that cannot start on a host with no .NET installed.
-        kit.Should().Contain("-p:IncludeNativeLibrariesForSelfExtract=true");
-        kit.Should().Contain("definitions host", "the kit must archive both trees");
-        // The definitions come out of the binary that will execute them, so the checksum covers the
-        // reviewed source and the kit cannot disagree with the tool inside it.
-        kit.Should().Contain("emit-deploy-tree");
-        var bootstrap = Repo.Read("scripts/bootstrap.sh");
-        bootstrap.Should().Contain("host/operations");
-        bootstrap.Should().NotContain("apt-get");
-        bootstrap.Should().NotContain("dotnet-install");
+        var staging = Repo.Read(".github/workflows/staging.yml");
+        staging.Should().Contain("dotnet publish");
+        staging.Should().Contain("--self-contained true");
+        staging.Should().Contain("-p:PublishSingleFile=true");
+        staging.Should().Contain("-p:IncludeNativeLibrariesForSelfExtract=true");
+        staging.Should().Contain("emit-deploy-tree");
+        staging.Should().Contain("sha256sum");
+        staging.Should().Contain("--kit-sha256");
+        staging.Should().NotContain("scripts/make_kit.sh");
+        staging.Should().NotContain("host/bootstrap.sh",
+            "one-off host bootstrap is separate from the versioned release kit");
     }
 
     private static int Count(string text, string needle) =>
