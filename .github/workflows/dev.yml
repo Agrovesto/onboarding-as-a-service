@@ -458,11 +458,10 @@ jobs:
   # Push to ECR. Only on a push to dev: a pull request must never publish.
   # ---------------------------------------------------------------------------
   publish-image:
-    name: 🚀 Build & Push to ECR (dev account)
+    name: Publish image to ECR
+    if: github.event_name == 'push'
     needs: [meta]
-    if: github.event_name == 'push' && github.ref == 'refs/heads/dev'
-    runs-on: ubuntu-latest
-    timeout-minutes: 25
+    runs-on: ${{ vars.BUILD_RUNNER || 'ubuntu-24.04' }}
     environment: dev
 
     permissions:
@@ -486,62 +485,46 @@ jobs:
           role-to-assume: ${{ secrets.AWS_DEPLOY_ROLE_ARN }}
           aws-region: ${{ env.AWS_REGION }}
 
-      - name: Ensure ECR repository exists (keep last 3)
-        run: |
-          if ! aws ecr describe-repositories --repository-names "$ECR_REPOSITORY" >/dev/null 2>&1; then
-            aws ecr create-repository --repository-name "$ECR_REPOSITORY" >/dev/null
-          fi
-          aws ecr put-lifecycle-policy --repository-name "$ECR_REPOSITORY" --lifecycle-policy-text '{
-            "rules": [{
-              "rulePriority": 1,
-              "description": "Keep only the last 3 images",
-              "selection": {"tagStatus": "any", "countType": "imageCountMoreThan", "countNumber": 3},
-              "action": {"type": "expire"}
-            }]
-          }' >/dev/null
-
-      - name: Login to ECR
-        id: login-ecr
-        uses: aws-actions/amazon-ecr-login@f2e9fc6c2b355c1890b65e6f6f0e2ac3e6e22f78 # v2.1.2
-
-      - name: Build metadata
-        id: meta
+      - name: Build and push the image to ECR
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          safe() { printf '%s' "$1" | tr -c 'A-Za-z0-9._/@+,-' '_'; }
+          set -euo pipefail
+          : "${ECR_REPOSITORY:?ECR_REPOSITORY variable required}"
+          [[ $PLATFORM == linux/amd64 || $PLATFORM == linux/arm64 ]]
+          registry=${ECR_REPOSITORY%%/*}
 
-          SHORT_SHA="${GITHUB_SHA::12}"
-          VERSION=$(git describe --tags --always 2>/dev/null || echo "$SHORT_SHA")
+          aws ecr get-login-password | docker login --username AWS --password-stdin "$registry"
+          trap 'docker logout "$registry" >/dev/null 2>&1 || true' EXIT
 
-          PR_NUMBER=$(gh api "repos/${GITHUB_REPOSITORY}/commits/${GITHUB_SHA}/pulls" \
-            --jq '.[0].number // empty' 2>/dev/null || true)
-          PR_AUTHOR=""; PR_APPROVERS=""
-          if [ -n "$PR_NUMBER" ]; then
-            PR_AUTHOR=$(gh api "repos/${GITHUB_REPOSITORY}/pulls/${PR_NUMBER}" \
-              --jq '.user.login' 2>/dev/null || true)
-            PR_APPROVERS=$(gh api "repos/${GITHUB_REPOSITORY}/pulls/${PR_NUMBER}/reviews" --paginate \
-              --jq '.[] | select(.state=="APPROVED") | .user.login' 2>/dev/null \
-              | sort -u | paste -sd, - || true)
-          fi
+          args=(--platform "$PLATFORM" -f "$DOCKERFILE"
+                --build-arg GIT_SHA="$SHA_FULL"
+                --build-arg SERVICE_VERSION="$VERSION_LABEL"
+                --build-arg BUILD_TIME="$BUILD_TIME"
+                --tag "$ECR_REPOSITORY:$SHA_FULL"
+                # Keep the published artifact as a single image manifest; release records and
+                # deployment tooling pin this image by its ECR digest.
+                --provenance=false --push)
+          while IFS= read -r label; do
+            if [[ -n $label ]]; then args+=(--label "$label"); fi
+          done <<< "$OCI_LABELS"
 
-          {
-            echo "short_sha=${SHORT_SHA}"
-            echo "image=${{ steps.login-ecr.outputs.registry }}/${ECR_REPOSITORY}"
-            echo "built_at=$(date -u +%Y-%m-%dT%H:%M:%SZ)"
-            echo "version=$(safe "$VERSION")"
-            echo "branch=$(safe "$GITHUB_REF_NAME")"
-            echo "run_url=${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}"
-            echo "actor=$(safe "$GITHUB_ACTOR")"
-            echo "pr_number=$(safe "$PR_NUMBER")"
-            echo "pr_author=$(safe "$PR_AUTHOR")"
-            echo "pr_approvers=$(safe "$PR_APPROVERS")"
-          } >> "$GITHUB_OUTPUT"
+          docker buildx build "${args[@]}" .
 
-      - uses: docker/setup-buildx-action@4d04d5d9486b7bd6fa91e7baf45bbb4f8b9deedd # v4.0.0
+          # Preserve the immutable release manifest consumed by staging. PR runs perform
+          # Trivy scanning, architecture builds and smoke validation before code is merged.
+          dotnet run --project Tools/Operations/Operations.csproj --configuration Release -- publish-manifest \
+            --repository "$ECR_REPOSITORY" \
+            --commit "$SHA_FULL" \
+            --platform "$PLATFORM" \
+            --version "$VERSION_LABEL" \
+            --build-timestamp "$BUILD_TIME" \
+            --run-url "$RUN_URL" \
+            --environment dev \
+            --output release.json \
+            --summary
 
-      - name: Build, tag, and push image
-        uses: docker/build-push-action@bcafcacb16a39f128d818304e6c9c0c18556b85f # v7.1.0
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           context: .
           file: Dockerfile
