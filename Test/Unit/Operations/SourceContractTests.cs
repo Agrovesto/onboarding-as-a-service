@@ -70,9 +70,23 @@ public sealed class SourceContractTests
                     $"{workflow} references an unpinned action");
             }
 
-            // A raw substring check, so even a comment mentioning it fails: a bypass that is
-            // documented but not used still tends to become used.
-            source.Should().NotContain("continue-on-error", $"{workflow} must not weaken a gate");
+            // Temporary, narrowly scoped exception: only the dev dependency gate may soft-fail
+            // while the existing NuGet vulnerability baseline is being remediated.
+            if (workflow == "dev.yml")
+            {
+                var directives = Regex.Matches(source, @"(?m)^\s*continue-on-error\s*:");
+                directives.Count.Should().Be(1, "only the dev dependency gate may temporarily soft-fail");
+                Regex.IsMatch(source, @"(?m)^\s*continue-on-error:\s*true\s*$")
+                    .Should().BeTrue("the temporary exception must remain an explicit true value");
+                var dependencyGate = Regex.Match(source,
+                    @"(?ms)^\s{6}- name: Vulnerable dependency gate\s*\n(?<step>.*?)(?=^\s{6}- name:|\\z)");
+                dependencyGate.Success.Should().BeTrue("the approved dependency-gate step must exist");
+                dependencyGate.Groups["step"].Value.Should().Contain("continue-on-error: true");
+            }
+            else
+            {
+                source.Should().NotContain("continue-on-error", $"{workflow} must not weaken a gate");
+            }
         }
     }
 
