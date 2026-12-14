@@ -29,7 +29,7 @@ public sealed partial class WorkflowTests
     [
         // A mutable tag cannot be rolled back to a known artifact.
         "force-new-deployment",
-        // Rejected in favour of render-task plus ecs-release.sh, which capture and restore the
+        // Rejected in favour of render-task plus compiled Operations release flow, which captures and restores the
         // previously deployed revision themselves.
         "amazon-ecs-deploy-task-definition",
         "amazon-ecs-render-task-definition",
@@ -384,7 +384,9 @@ public sealed partial class WorkflowTests
     public void Git_metadata_is_derived_by_the_shared_tool_not_by_inline_shell()
     {
         var scripts = AllScripts("dev.yml");
-        scripts.Should().Contain("operations.sh metadata");
+        scripts.Should().Contain("Tools/Operations/Operations.csproj");
+        scripts.Should().Contain("metadata");
+        scripts.Should().NotContain("scripts/");
         scripts.Should().NotContain("git rev-parse --short", "the tool derives every identity");
     }
 
@@ -490,7 +492,8 @@ public sealed partial class WorkflowTests
         scripts.Should().NotContain("docker build");
         scripts.Should().NotContain("buildx");
         // It ships the host tool, which is a different artifact from the API image.
-        scripts.Should().Contain("make_kit.sh");
+        scripts.Should().Contain("dotnet publish Tools/Operations/Operations.csproj");
+        scripts.Should().Contain("emit-deploy-tree");
     }
 
     [Fact]
@@ -545,7 +548,11 @@ public sealed partial class WorkflowTests
     public void A_push_to_the_operational_branch_deploys_to_ecs()
     {
         Load("prod.yml").Section("on").Section("push").Strings("branches").Should().Equal("master");
-        AllScripts("prod.yml").Should().Contain("ecs-release.sh");
+        var release = JobScripts("prod.yml", "deploy-ecs");
+        release.Should().Contain("aws ecs register-task-definition");
+        release.Should().Contain("aws ecs update-service");
+        release.Should().Contain("verify-verdict");
+        release.Should().NotContain("scripts/");
         Job("prod.yml", "deploy-ecs").Text("if").Should().Contain("github.event_name == 'push'");
     }
 
@@ -558,10 +565,9 @@ public sealed partial class WorkflowTests
         scripts.Should().Contain("render-task");
         scripts.Should().NotContain("--template",
             "the approved template is the one built into the tool, not a path a step can change");
-        // The audit itself runs inside ecs-release.sh, not in a workflow step. What the workflow must
-        // guarantee is that the file it renders is the file the release script is handed.
+        // The workflow audits the exact rendered document before registering it.
         scripts.Should().Contain("--output rendered-task.json");
-        scripts.Should().Contain("TASK_FILE=rendered-task.json");
+        scripts.Should().Contain("task-audit rendered-task.json");
     }
 
     [Fact]
@@ -594,9 +600,9 @@ public sealed partial class WorkflowTests
     {
         var scripts = JobScripts("prod.yml", "deploy-ecs");
         var capture = scripts.IndexOf("describe-services", StringComparison.Ordinal);
-        var release = scripts.IndexOf("ecs-release.sh", StringComparison.Ordinal);
+        var register = scripts.IndexOf("aws ecs register-task-definition", StringComparison.Ordinal);
         capture.Should().BeGreaterThan(-1);
-        release.Should().BeGreaterThan(capture, "the rollback target must exist before the release");
+        register.Should().BeGreaterThan(capture, "the rollback target must exist before registration");
     }
 
     [Fact]
@@ -636,7 +642,10 @@ public sealed partial class WorkflowTests
                 $"{gate} must stand aside for a rollback");
         }
 
-        JobScripts("prod.yml", "rollback-ecs").Should().Contain("ecs-rollback.sh");
+        var rollback = JobScripts("prod.yml", "rollback-ecs");
+        rollback.Should().Contain("aws ecs describe-task-definition");
+        rollback.Should().Contain("aws ecs update-service");
+        rollback.Should().Contain("verify-verdict");
         Job("prod.yml", "rollback-ecs").Text("if").Should().Contain("action == 'rollback'");
     }
 
@@ -922,30 +931,19 @@ public sealed partial class WorkflowTests
     }
 
     [Fact]
-    public void Every_script_the_workflows_call_exists_and_is_executable()
+    public void Workflows_do_not_depend_on_repository_shell_script_files()
     {
-        var referenced = new HashSet<string>(StringComparer.Ordinal);
         foreach (var name in Expected)
         {
-            foreach (Match match in ScriptPattern().Matches(AllScripts(name)))
-            {
-                referenced.Add(match.Groups[1].Value);
-            }
-        }
-
-        referenced.Should().NotBeEmpty("the workflows must call something");
-        foreach (var relative in referenced)
-        {
-            var path = Repo.File(relative);
-            File.Exists(path).Should().BeTrue($"{relative} is called but missing");
-            if (!OperatingSystem.IsWindows())
-            {
-                File.GetUnixFileMode(path).HasFlag(UnixFileMode.UserExecute)
-                    .Should().BeTrue($"{relative} is called but not executable");
-            }
+            var source = Text(name);
+            source.Should().Contain("Tools/Operations/Operations.csproj",
+                $"{name} must invoke the compiled operational tool");
+            source.Should().NotContain("scripts/",
+                $"{name} must not depend on the deleted scripts directory");
+            source.Should().NotContain(".sh",
+                $"{name} must not invoke a repository shell-script file");
         }
     }
-
     [GeneratedRegex(@"github\.event\.inputs\.(\w+)")]
     private static partial Regex InputPattern();
 
@@ -957,9 +955,6 @@ public sealed partial class WorkflowTests
 
     [GeneratedRegex(@"[^|]\|[^|]")]
     private static partial Regex PipelinePattern();
-
-    [GeneratedRegex(@"\b(?:bash|sh)\s+((?:deploy|scripts|Test|API)/[\w./-]+\.sh)")]
-    private static partial Regex ScriptPattern();
 
     [GeneratedRegex(@"\b(?:python3|python|node|perl|ruby)\b")]
     private static partial Regex InterpreterPattern();
