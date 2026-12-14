@@ -375,8 +375,8 @@ part of a kit and never overwritten by shipping one.
 
 Still missing for staging: an approved SSM target inventory with a count assertion, disk/memory/
 port/network preflight on the host, deployment alerting, and a live end-to-end rehearsal against a
-real instance. `bootstrap.sh --execute` and the host's `secrets/app.env` remain one-off manual
-prerequisites.
+real instance. Host provisioning and the protected `secrets/app.env` remain one-off manual
+prerequisites, separate from the application release kit.
 
 ## ECR / ECS / governance
 
@@ -436,23 +436,25 @@ image/digest/commit/platform/run. Publishing is not staging acceptance. Configur
 tags and an ECR lifecycle retaining current/previous and at least 90 days of rollback artifacts.
 `BUILD_RUNNER` must match `DEV_PLATFORM`'s architecture.
 
-`Production pipeline` (`prod.yml`) builds from `API/Dockerfile` and pushes to ECR for a pull
-request as well as for a push, and on a push continues into the ECS release: `operations render-task`
-fills the task template compiled into the tool with the immutable digest, `ecs-release.sh` captures the
-revision currently deployed, registers the rendered one, updates the service and waits for
-stability, and `ecs-verify.sh` proves the release from outside the cluster — public readiness must
-answer **and** report the released commit. Any failure re-applies the captured revision. The
-rendered task holds the private Vault address, trusted proxy ranges and secret ARNs, so it is never
-uploaded as an artifact; only a sanitized confirmation is. `Production gate` is the required status.
+`Production pipeline` (`prod.yml`) builds from the repository-root `Dockerfile` and pushes
+to ECR for a pull request as well as for a push. A push to `master` continues into the ECS release:
+`operations render-task` fills the task template compiled into the tool with the immutable digest;
+the workflow then runs `task-audit`, captures the current task revision, registers the rendered task
+with AWS CLI, updates the ECS service and waits for stability. Inline external verification requires
+public readiness to answer **and** report the released commit; authenticated `/status` is checked
+when configured. An ERR/INT/TERM trap reapplies the captured revision if deployment or verification
+fails. The rendered task holds the private Vault address, trusted proxy ranges and secret ARNs, so
+it is never uploaded as an artifact; only a sanitized confirmation is. `Production gate` is the
+required status.
 
 A production release that was verified and is later found defective is rolled back by an operator
-through `prod.yml`'s `rollback` action, which runs `scripts/ecs-rollback.sh`. It re-points
-the service at an earlier registered revision (the previous one by default, or `--target`
-family:revision), derives that revision's commit from its registry digest rather than accepting a
-guess, re-verifies externally, and re-applies the pre-rollback revision if the rollback itself
-fails. Rollback deliberately skips the build and quality jobs: an emergency rollback must not be
-blocked by whatever state the branch is in. `PRODUCTION_PLATFORM` must stay `linux/arm64` to match
-the FARGATE/ARM64 template, and `BUILD_RUNNER` must be an arm64 runner.
+through `prod.yml`'s `rollback` action. The workflow uses AWS CLI to resolve an earlier active task
+revision (the previous one by default, or an explicitly supplied family:revision), derives that
+revision's commit from its ECR digest tag, re-points the service and repeats external verification.
+A failure restores the pre-rollback task revision. Rollback deliberately skips the build and quality
+jobs: an emergency rollback must not be blocked by the current branch state.
+`PRODUCTION_PLATFORM` must stay `linux/arm64` to match the FARGATE/ARM64 template, and
+`BUILD_RUNNER` must be an arm64 runner.
 
 Set GitHub `dev`, `staging` and `production` environments with independent required reviewers, no
 self-approval, approved deployment branch restrictions, and the variables each workflow header
