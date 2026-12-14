@@ -20,25 +20,9 @@
     <ThresholdStat>total</ThresholdStat>
 
     <!-- Coverage scope -->
-    <Include>
-      [NomaOS.Onboarding.API]NomaOS.Onboarding.API.HealthChecks.SelfLivenessHealthCheck;
-      [NomaOS.Onboarding.API]NomaOS.Onboarding.API.HealthChecks.RedisHealthCheck;
-      [NomaOS.Onboarding.API]NomaOS.Onboarding.API.HealthChecks.VaultHealthCheck;
-      [NomaOS.Onboarding.API]NomaOS.Onboarding.API.HealthChecks.HealthCheckJsonResponseWriter;
-      [NomaOS.Onboarding.API]NomaOS.Onboarding.API.HealthChecks.UptimeHealthCheck;
-      [NomaOS.Onboarding.API]NomaOS.Onboarding.API.Operations.*;
-      [NomaOS.Onboarding.API]NomaOS.Onboarding.API.Observability.*;
-      [NomaOS.Onboarding.API]NomaOS.Onboarding.API.Extensions.HealthCheckExtensions*;
-      [NomaOS.Onboarding.API]NomaOS.Onboarding.API.Extensions.RequestLoggingExtensions*;
-      [NomaOS.Onboarding.API]NomaOS.Onboarding.API.Extensions.OpenTelemetryExtensions*;
-      [NomaOS.Onboarding.API]NomaOS.Onboarding.API.Extensions.SafeSpanProcessor*
-    </Include>
+    <Include>[NomaOS.Onboarding.API]NomaOS.Onboarding.API.HealthChecks.SelfLivenessHealthCheck,[NomaOS.Onboarding.API]NomaOS.Onboarding.API.HealthChecks.RedisHealthCheck,[NomaOS.Onboarding.API]NomaOS.Onboarding.API.HealthChecks.VaultHealthCheck,[NomaOS.Onboarding.API]NomaOS.Onboarding.API.HealthChecks.HealthCheckJsonResponseWriter,[NomaOS.Onboarding.API]NomaOS.Onboarding.API.HealthChecks.UptimeHealthCheck,[NomaOS.Onboarding.API]NomaOS.Onboarding.API.Operations.*,[NomaOS.Onboarding.API]NomaOS.Onboarding.API.Observability.*,[NomaOS.Onboarding.API]NomaOS.Onboarding.API.Extensions.HealthCheckExtensions*,[NomaOS.Onboarding.API]NomaOS.Onboarding.API.Extensions.RequestLoggingExtensions*,[NomaOS.Onboarding.API]NomaOS.Onboarding.API.Extensions.OpenTelemetryExtensions*,[NomaOS.Onboarding.API]NomaOS.Onboarding.API.Extensions.SafeSpanProcessor*</Include>
 
-    <Exclude>
-      [NomaOS.Test]*;
-      [*]*.Migrations.*;
-      [*]*.Designer.*
-    </Exclude>
+    <Exclude>[NomaOS.Test]*,[*]*.Migrations.*,[*]*.Designer.*</Exclude>
 
     <ExcludeByAttribute>
       Obsolete,GeneratedCodeAttribute,CompilerGeneratedAttribute
