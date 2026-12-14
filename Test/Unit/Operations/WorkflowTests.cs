@@ -384,7 +384,7 @@ public sealed partial class WorkflowTests
     public void Git_metadata_is_derived_by_the_shared_tool_not_by_inline_shell()
     {
         var scripts = AllScripts("dev.yml");
-        scripts.Should().Contain("operations.sh metadata");
+        scripts.Should().Contain("Tools/Operations/Operations.csproj");
         scripts.Should().NotContain("git rev-parse --short", "the tool derives every identity");
     }
 
@@ -414,7 +414,7 @@ public sealed partial class WorkflowTests
                 $"{name} must fail the job on a finding rather than report it");
             // A failed step reaches the check run as an exit code and nothing else, so the findings
             // have to be published by the scan step itself or they are only in a log nobody can read.
-            scripts.Should().Contain("report-image-findings.sh",
+            scripts.Should().Contain("::error title=Trivy image scan failed",
                 $"{name} must publish what the scan found");
         }
     }
@@ -490,7 +490,7 @@ public sealed partial class WorkflowTests
         scripts.Should().NotContain("docker build");
         scripts.Should().NotContain("buildx");
         // It ships the host tool, which is a different artifact from the API image.
-        scripts.Should().Contain("make_kit.sh");
+        scripts.Should().Contain("dotnet publish Tools/Operations/Operations.csproj");
     }
 
     [Fact]
@@ -545,7 +545,7 @@ public sealed partial class WorkflowTests
     public void A_push_to_the_operational_branch_deploys_to_ecs()
     {
         Load("prod.yml").Section("on").Section("push").Strings("branches").Should().Equal("master");
-        AllScripts("prod.yml").Should().Contain("ecs-release.sh");
+        AllScripts("prod.yml").Should().Contain("aws ecs register-task-definition");
         Job("prod.yml", "deploy-ecs").Text("if").Should().Contain("github.event_name == 'push'");
     }
 
@@ -562,6 +562,7 @@ public sealed partial class WorkflowTests
         // guarantee is that the file it renders is the file the release script is handed.
         scripts.Should().Contain("--output rendered-task.json");
         scripts.Should().Contain("TASK_FILE=rendered-task.json");
+        scripts.Should().Contain("task-audit");
     }
 
     [Fact]
@@ -594,9 +595,9 @@ public sealed partial class WorkflowTests
     {
         var scripts = JobScripts("prod.yml", "deploy-ecs");
         var capture = scripts.IndexOf("describe-services", StringComparison.Ordinal);
-        var release = scripts.IndexOf("ecs-release.sh", StringComparison.Ordinal);
+        var release = scripts.IndexOf("aws ecs register-task-definition", StringComparison.Ordinal);
         capture.Should().BeGreaterThan(-1);
-        release.Should().BeGreaterThan(capture, "the rollback target must exist before the release");
+        release.Should().BeGreaterThan(capture, "the rollback target must exist before registering the new task");
     }
 
     [Fact]
@@ -636,7 +637,7 @@ public sealed partial class WorkflowTests
                 $"{gate} must stand aside for a rollback");
         }
 
-        JobScripts("prod.yml", "rollback-ecs").Should().Contain("ecs-rollback.sh");
+        JobScripts("prod.yml", "rollback-ecs").Should().Contain("restore_current");
         Job("prod.yml", "rollback-ecs").Text("if").Should().Contain("action == 'rollback'");
     }
 
