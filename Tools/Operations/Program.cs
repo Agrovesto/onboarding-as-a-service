@@ -1,8 +1,8 @@
 namespace NomaOS.Operations;
 
 /// <summary>
-/// The operational toolchain: every script that used to be Python under scripts/, behind one command
-/// line. The deployment definitions it reads are embedded in DeployDefinitions rather than kept in a
+/// The operational toolchain: repository-specific build, release and deployment operations behind one
+/// command line. The deployment definitions it reads are embedded in DeployDefinitions rather than kept in a
 /// repository tree, so they cannot drift from the code that consumes them.
 ///
 /// Conventions shared by all subcommands:
