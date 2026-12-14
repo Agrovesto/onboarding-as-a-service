@@ -287,6 +287,15 @@ internal static class BuildCommands
             ? Directory.EnumerateFiles(Path.Combine(root, "scripts"), "*.yml", SearchOption.TopDirectoryOnly)
             : Array.Empty<string>());
 
+        // The Semgrep policy is part of the security contract. Refuse a missing policy rather than
+        // silently passing the SAST stage with no rules.
+        var securityRules = Path.Combine(root, ".github", "security-rules.yml");
+        if (!File.Exists(securityRules))
+        {
+            throw new RefusalException("the Semgrep security policy is missing: .github/security-rules.yml");
+        }
+        yaml.Add(securityRules);
+
         foreach (var path in yaml.Distinct().OrderBy(p => p, StringComparer.Ordinal))
         {
             YamlReader.ParseFile(path);
