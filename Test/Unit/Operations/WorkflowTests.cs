@@ -332,7 +332,7 @@ public sealed partial class WorkflowTests
     [Theory]
     [InlineData("dev.yml", "dev")]
     [InlineData("staging.yml", "staging")]
-    [InlineData("prod.yml", "devops")]
+    [InlineData("prod.yml", "master")]
     public void Each_pipeline_fires_on_its_own_branch_of_the_promotion_chain(string name, string branch)
     {
         var triggers = Load(name).Section("on");
@@ -350,7 +350,7 @@ public sealed partial class WorkflowTests
             .SelectMany(branch => branch)
             .ToList();
         branches.Should().OnlyHaveUniqueItems();
-        branches.Should().BeEquivalentTo(["dev", "staging", "devops"]);
+        branches.Should().BeEquivalentTo(["dev", "staging", "master"]);
     }
 
     [Theory]
@@ -359,7 +359,15 @@ public sealed partial class WorkflowTests
     public void A_pull_request_against_the_pipeline_branch_runs_the_gates(string name)
     {
         var push = Load(name).Section("on").Section("push").Strings("branches");
-        Load(name).Section("on").Section("pull_request").Strings("branches").Should().BeEquivalentTo(push);
+        var pullRequest = Load(name).Section("on").Section("pull_request").Strings("branches");
+        if (name == "dev.yml")
+        {
+            pullRequest.Should().BeEquivalentTo(push.Concat(["devops"]));
+        }
+        else
+        {
+            pullRequest.Should().BeEquivalentTo(push);
+        }
     }
 
     [Fact]
@@ -536,7 +544,7 @@ public sealed partial class WorkflowTests
     [Fact]
     public void A_push_to_the_operational_branch_deploys_to_ecs()
     {
-        Load("prod.yml").Section("on").Section("push").Strings("branches").Should().Equal("devops");
+        Load("prod.yml").Section("on").Section("push").Strings("branches").Should().Equal("master");
         AllScripts("prod.yml").Should().Contain("ecs-release.sh");
         Job("prod.yml", "deploy-ecs").Text("if").Should().Contain("github.event_name == 'push'");
     }
