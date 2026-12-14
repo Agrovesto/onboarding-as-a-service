@@ -451,7 +451,7 @@ jobs:
   # ---------------------------------------------------------------------------
   publish-image:
     name: Publish image to ECR
-    if: github.event_name == 'push' || github.event_name == 'workflow_dispatch'
+    if: github.event_name == 'push'
     needs: [meta]
     runs-on: ${{ vars.BUILD_RUNNER || 'ubuntu-24.04' }}
     environment: dev
