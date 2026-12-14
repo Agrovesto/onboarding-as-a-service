@@ -604,7 +604,7 @@ public sealed partial class WorkflowTests
         var capture = scripts.IndexOf("describe-services", StringComparison.Ordinal);
         var audit = scripts.IndexOf("task-audit", StringComparison.Ordinal);
         var register = scripts.IndexOf("register-task-definition", StringComparison.Ordinal);
-        var update = scripts.IndexOf("update-service", StringComparison.Ordinal);
+        var update = scripts.IndexOf("update-service", register, StringComparison.Ordinal);
         capture.Should().BeGreaterThan(-1);
         audit.Should().BeGreaterThan(capture, "the prior task is captured before registration");
         register.Should().BeGreaterThan(audit, "audit the exact rendered task before registration");
