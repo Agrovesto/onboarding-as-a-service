@@ -327,8 +327,12 @@ jobs:
 
           dotnet run --project "$OPS_PROJECT" --configuration Release --no-launch-profile -- \
             emit-deploy-tree --output "$work/iac" >/dev/null
-          checkov -d "$work/iac" -f API/Dockerfile --quiet --output json \
+          checkov -d "$work/iac" --quiet --output json \
             >"$work/iac.json" 2>"$work/iac.err" || iac=$?
+          dockerfile_iac=0
+          checkov -f Dockerfile --quiet --output json \
+            >"$work/dockerfile-iac.json" 2>"$work/dockerfile-iac.err" || dockerfile_iac=$?
+          if [[ "$dockerfile_iac" -ne 0 ]]; then iac=$dockerfile_iac; fi
 
           semgrep scan --config .github/security-rules.yml --error --json . \
             >"$work/sast.json" 2>"$work/sast.err" || sast=$?
@@ -339,7 +343,7 @@ jobs:
             sast=1
           fi
 
-          docker run --rm -v "$PWD:/repo:ro" aquasec/trivy:0.61.1 fs \
+          docker run --rm -v "$work/repo:/repo:ro" aquasec/trivy:0.61.1 fs \
             --scanners vuln,misconfig --exit-code 1 --severity HIGH,CRITICAL /repo \
             >"$work/filesystem.txt" 2>"$work/filesystem.err" || fs=$?
 
