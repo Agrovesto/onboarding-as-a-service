@@ -12,14 +12,14 @@
 #      with the immutable digest just pushed, refusing any unresolved or unknown
 #      token. The template is not a repository file, so this release cannot pick
 #      up an unreviewed edit to it.
-#   2. scripts/ecs-release.sh captures the revision currently deployed, registers
+#   2. the workflow captures the revision currently deployed, registers
 #      the rendered one, updates the service and waits for stability.
-#   3. scripts/ecs-verify.sh proves the release from outside the cluster:
+#   3. the workflow proves the release from outside the cluster:
 #      public readiness must be up AND report the commit being released.
-#   4. On any failure the ecs-release.sh trap re-applies the captured revision.
+#   4. On any failure the workflow's failure trap re-applies the captured revision.
 #
 # A release that succeeded and is later found defective is rolled back by an
-# operator with `action: rollback`, which runs scripts/ecs-rollback.sh. It
+# operator with `action: rollback`, which performs the ECS rollback inline. It
 # re-points the service at an earlier registered revision, deriving that revision's
 # commit from the registry digest instead of trusting a guess, and re-verifies.
 # Rollback skips the build and quality jobs on purpose: an emergency rollback must
@@ -120,7 +120,7 @@ jobs:
           REPOSITORY: ${{ github.repository }}
           RUN_ID: ${{ github.run_id }}
           SERVER_URL: ${{ github.server_url }}
-        run: bash scripts/operations.sh metadata --output-file build-metadata.json
+        run: dotnet run --project Tools/Operations/Operations.csproj --configuration Release -- metadata --output-file build-metadata.json
 
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
@@ -152,7 +152,7 @@ jobs:
           set -euo pipefail
           # C# syntax is not checked separately: the build below compiles the whole tree, which is a
           # strictly stronger check than the grammar parse this step used to run.
-          bash scripts/operations.sh validate-syntax
+          dotnet run --project Tools/Operations/Operations.csproj --configuration Release -- validate-syntax
 
       - name: Restore and build
         run: |
@@ -183,7 +183,14 @@ jobs:
           fi
 
       - name: Unit tests with coverage gate
-        run: bash Test/run-tests-with-coverage.sh
+        run: set -euo pipefail
+          rm -rf Test/TestResults
+          dotnet test Test/NomaOS.Test.csproj -c Release --no-restore \
+            --logger 'trx;LogFileName=tests.trx' \
+            --results-directory Test/TestResults \
+            /p:CollectCoverage=true
+          dotnet run --project Tools/Operations/Operations.csproj --configuration Release --no-restore -- \
+            coverage-gate "$COVERAGE_REPORT"
 
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         if: always()
@@ -299,43 +306,61 @@ jobs:
       - name: Vulnerable dependency gate
         run: |
           set -euo pipefail
-          # The gate prints one JSON line naming what it refused and nothing else. That line is
-          # re-emitted as an annotation so the reason is readable from the job summary; the raw
-          # inventory can name packages and versions, so only the tool's own summary is surfaced.
-          log=$(mktemp)
-          trap 'rm -f "$log"' EXIT
-          set +e
-          bash scripts/operations.sh dependency-gate 2>&1 | tee "$log"
-          status=${PIPESTATUS[0]}
-          set -e
-          if [[ $status -ne 0 ]]; then
-            printf '::error title=dependency gate (exit %s)::%s\n' "$status" \
-              "$(tail -c 1400 "$log" | tr '\n\r' '  ')"
-            exit "$status"
-          fi
+          dotnet run --project Tools/Operations/Operations.csproj --configuration Release --no-restore -- dependency-gate
 
-      - run: python3 -m pip install checkov==3.2.396 semgrep==1.116.0
+      - name: Install pinned security scanners
+        run: python3 -m pip install checkov==3.2.396 semgrep==1.116.0
 
-      - name: Trivy dependency/misconfiguration scan plus secret, IaC and SAST gates
+      - name: Emit the reviewed deployment definitions
         run: |
           set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/onboarding-iac"
+          dotnet run --project Tools/Operations/Operations.csproj --configuration Release --no-restore -- \
+            emit-deploy-tree --output "$RUNNER_TEMP/onboarding-iac"
+
+      - name: Secret scan of the committable working tree
+        run: |
+          set -euo pipefail
+          scan_root="$RUNNER_TEMP/onboarding-secret-scan"
+          scan_list="$RUNNER_TEMP/onboarding-secret-scan-files"
+          mkdir -p "$scan_root"
+          git ls-files -z --cached --others --exclude-standard > "$scan_list"
+          expected=$(tr -dc '\\0' < "$scan_list" | wc -c | tr -d ' ')
+          if [[ "$expected" -eq 0 ]]; then
+            echo "::error::Secret scan refused an empty working tree."
+            exit 1
+          fi
+          tar --null -T "$scan_list" -cf - | tar -xf - -C "$scan_root"
+          copied=$(find "$scan_root" -type f | wc -l | tr -d ' ')
+          if [[ "$copied" -lt "$expected" ]]; then
+            echo "::error::Secret scan refused an incomplete working-tree snapshot."
+            exit 1
+          fi
           status=0
-          bash scripts/security.sh || status=$?
-          # The summary is four exit codes and nothing else. The scanners' own output can contain
-          # pre-existing secrets, so it stays on the runner and only this summary is reported.
-          if [[ $status -ne 0 ]]; then
-            summary=$(cat ops-results/security-summary.json 2>/dev/null || echo 'no summary written')
-            printf '::error title=security gates (exit %s)::%s\n' "$status" "$summary"
+          docker run --rm -v "$scan_root:/tree:ro" trufflesecurity/trufflehog:3.88.23 \
+            filesystem /tree --no-update --fail --json \
+            > "$RUNNER_TEMP/trufflehog.json" 2> "$RUNNER_TEMP/trufflehog.log" || status=$?
+          if [[ "$status" -ne 0 ]]; then
+            echo "::error::TruffleHog detected a secret or failed to complete. Raw findings are withheld; inspect the protected runner output."
             exit "$status"
           fi
+          echo "TruffleHog scanned $copied committable working-tree files."
 
-      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
-        if: always()
-        with:
-          name: security-summary
-          path: ops-results/security-summary.json
-          retention-days: 30
-          if-no-files-found: error
+      - name: Checkov deployment-definition and Dockerfile scan
+        run: |
+          set -euo pipefail
+          checkov -d "$RUNNER_TEMP/onboarding-iac" -f "$DOCKERFILE" --quiet --output cli
+
+      - name: Semgrep C# security rules
+        run: |
+          set -euo pipefail
+          semgrep scan --config .github/security-rules.yml --error .
+
+      - name: Trivy filesystem vulnerability and misconfiguration scan
+        run: |
+          set -euo pipefail
+          docker run --rm -v "$PWD:/repo:ro" "$TRIVY_IMAGE" fs \
+            --scanners vuln,misconfig --exit-code 1 --severity "$TRIVY_SEVERITY" /repo
 
   container:
     if: github.event.inputs.action != 'rollback'
@@ -382,36 +407,51 @@ jobs:
           PLATFORM: ${{ matrix.platform }}
         run: |
           set -euo pipefail
-          # --format json moves the findings out of the console log, which a completed run does not
-          # expose through the API, and the reporter turns them into annotations instead. The scan
-          # itself is unchanged: same image, same severities, same --exit-code 1.
-          scan_report=$(mktemp)
-          scan_log=$(mktemp)
-          scan_status=0
           docker run --rm -v /var/run/docker.sock:/var/run/docker.sock "$TRIVY_IMAGE" \
             image --exit-code 1 --severity "$TRIVY_SEVERITY" --ignore-unfixed \
-            --format json "onboarding:${PLATFORM##*/}" > "$scan_report" 2> "$scan_log" || scan_status=$?
-          bash scripts/report-image-findings.sh "$scan_report" "$scan_status" "$scan_log"
-          exit "$scan_status"
+            "onboarding:${PLATFORM##*/}"
 
       - name: Disposable container smoke test
         env:
           PLATFORM: ${{ matrix.platform }}
         run: |
           set -euo pipefail
-          out=$(mktemp)
-          status=0
-          bash scripts/container-smoke.sh "onboarding:${PLATFORM##*/}" > "$out" 2>&1 || status=$?
-          if [[ $status -ne 0 ]]; then
-            # The script's verdicts are JSON lines on stdout. A failed step reaches the check run as
-            # an exit code and nothing else, so the tail of them becomes the annotation. Percent
-            # first: GitHub reads %, a carriage return and a newline in a message as structure.
-            message=$(sed -e 's/%/%25/g' -e 's/$/%0A/' -e 's/\r//g' "$out" | tail -c 3000)
-            printf '::error title=container smoke test failed with exit %s::%s\n' "$status" "$message"
-          fi
-          exit "$status"
+          name="onboarding-smoke-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}-${PLATFORM##*/}"
+          live=$(mktemp)
+          ready=$(mktemp)
+          trap 'docker rm -f "$name" >/dev/null 2>&1 || true; rm -f "$live" "$ready"' EXIT
+
+          docker run -d --name "$name" -p 127.0.0.1::9090 \
+            -e ASPNETCORE_ENVIRONMENT=Development -e ASPNETCORE_HTTP_PORTS=9090 -e WORKERS_ENABLED=false \
+            -e OTEL_SDK_DISABLED=true \
+            -e 'ConnectionStrings__DefaultConnection=Server=127.0.0.1,1;Database=disposable;User Id=test;Password=example-not-a-real-password;Connect Timeout=1;TrustServerCertificate=True' \
+            -e Redis__ConnectionString=127.0.0.1:1,abortConnect=false \
+            -e Jwt__Key=disposable-test-only-signing-key-at-least-32-bytes -e Jwt__Issuer=test -e Jwt__Audience=test \
+            -e Vault__Enabled=false "onboarding:${PLATFORM##*/}" >/dev/null
+
+          port=$(docker port "$name" 9090/tcp | awk -F: '{print $NF}')
+          live_ok=false
+          for attempt in $(seq 1 90); do
+            if curl -fsS "http://127.0.0.1:$port/health/live" > "$live"; then
+              live_ok=true
+              break
+            fi
+            [[ $attempt -lt 90 ]] || break
+            sleep 2
+          done
+          [[ $live_ok == true ]] || { echo "::error::Container liveness did not become healthy."; docker logs "$name" 2>&1 | tail -80; exit 1; }
+          [[ $(docker exec "$name" id -u) == 1654 ]]
+
+          status=$(curl -sS -o "$ready" -w '%{http_code}' "http://127.0.0.1:$port/health/ready")
+          [[ $status == 503 ]] || { echo "::error::Disposable readiness returned $status instead of 503."; exit 1; }
+
+          dotnet run --project Tools/Operations/Operations.csproj --configuration Release -- \
+            smoke-assert --live "$live" --ready "$ready"
+          docker exec "$name" sh -c 'curl -fsS "http://127.0.0.1:${ASPNETCORE_HTTP_PORTS}/health/live" >/dev/null'
+          docker logs "$name" 2>&1 | dotnet run --project Tools/Operations/Operations.csproj --configuration Release -- logs-assert
 
   # ---------------------------------------------------------------------------
+  # Build from the Dockerfile  # ---------------------------------------------------------------------------
   # Build from the Dockerfile and push to ECR. This runs for a pull request too,
   # as required: the production image is published for review before it is merged.
   # Nothing is deployed from this job.
@@ -515,24 +555,16 @@ jobs:
           done <<< "$OCI_LABELS"
           docker buildx build "${args[@]}" .
 
-          # --format json moves the findings out of the console log, which a completed run does not
-          # expose through the API, and the reporter turns them into annotations instead. The scan
-          # itself is unchanged: same image, same severities, same --exit-code 1.
-          scan_report=$(mktemp)
-          scan_log=$(mktemp)
-          scan_status=0
+          # Scan the exact immutable image that will be published.
           docker run --rm -v /var/run/docker.sock:/var/run/docker.sock "$TRIVY_IMAGE" \
             image --exit-code 1 --severity "$TRIVY_SEVERITY" --ignore-unfixed \
-            --format json "$ECR_REPOSITORY:$SHA_FULL" > "$scan_report" 2> "$scan_log" || scan_status=$?
-          bash scripts/report-image-findings.sh "$scan_report" "$scan_status" "$scan_log"
-          if [[ $scan_status -ne 0 ]]; then exit "$scan_status"; fi
-          bash scripts/container-smoke.sh "$ECR_REPOSITORY:$SHA_FULL"
+            "$ECR_REPOSITORY:$SHA_FULL"
 
-          docker push "$ECR_REPOSITORY:$SHA_FULL"
+          docker push "$ECR_REPOSITORY:$SHA_FULL"          docker push "$ECR_REPOSITORY:$SHA_FULL"
 
-          # Asserts the pushed image's identity, exports it for the deploy job and writes the
-          # manifest. `deployed` stays false here: the deploy job records the verified outcome.
-          bash scripts/operations.sh publish-manifest \
+          # The tool validates the registry digest and writes the immutable release manifest.
+          dotnet run --project Tools/Operations/Operations.csproj --configuration Release --no-restore -- \
+            publish-manifest \
             --repository "$ECR_REPOSITORY" \
             --commit "$SHA_FULL" \
             --platform "$PLATFORM" \
@@ -542,6 +574,8 @@ jobs:
             --environment production \
             --output release.json \
             --write-outputs
+
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
 
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         if: steps.registry.outputs.configured == 'true'
@@ -594,7 +628,7 @@ jobs:
           set -euo pipefail
           # The renderer refuses an unresolved or unknown token, a mutable tag and anything that
           # would break the JSON, so a half-filled template can never be registered.
-          bash scripts/operations.sh render-task \
+          dotnet run --project Tools/Operations/Operations.csproj --configuration Release -- render-task \
             --image "$IMAGE" \
             --output rendered-task.json \
             --set "REPLACE_REGION=$AWS_DEFAULT_REGION" \
@@ -609,7 +643,7 @@ jobs:
 
           # The rendered file holds infrastructure identifiers and secret ARNs. It is never
           # uploaded as an artifact; only this sanitized confirmation is kept.
-          bash scripts/operations.sh task-summary \
+          dotnet run --project Tools/Operations/Operations.csproj --configuration Release -- task-summary \
             --task rendered-task.json \
             --image "$IMAGE" \
             --commit "$COMMIT"
@@ -637,12 +671,12 @@ jobs:
             echo 'Roll back with `action: rollback` on this workflow, or `--target` that revision.'
           } >> "$GITHUB_STEP_SUMMARY"
 
-      - name: Register, update the service, wait for stability and verify from outside
+      - name: Audit, register, update, and externally verify the ECS task
         env:
           ECS_CLUSTER: ${{ vars.ECS_CLUSTER }}
           ECS_SERVICE: ${{ vars.ECS_SERVICE }}
-          TASK_FILE: rendered-task.json
-          EDGE_VERIFY_COMMAND: scripts/ecs-verify.sh
+          PREVIOUS_ARN: ${{ steps.previous.outputs.arn }}
+          IMAGE: ${{ needs.build-push.outputs.image }}
           PUBLIC_READY_URL: ${{ vars.PRODUCTION_READY_URL }}
           STATUS_URL: ${{ vars.PRODUCTION_STATUS_URL }}
           OPERATIONS_TOKEN: ${{ secrets.OPERATIONS_TOKEN }}
@@ -652,11 +686,63 @@ jobs:
         run: |
           set -euo pipefail
           : "${PUBLIC_READY_URL:?PRODUCTION_READY_URL variable required for external verification}"
-          # ecs-release.sh restores the captured revision through its ERR/INT/TERM trap if the
-          # service does not stabilize or the external verification does not pass.
-          bash scripts/ecs-release.sh --execute
+          dotnet run --project Tools/Operations/Operations.csproj --configuration Release --no-restore -- \
+            task-audit rendered-task.json --image "$IMAGE"
 
-      - name: Record the deployment
+          new_task=$(aws ecs register-task-definition --cli-input-json file://rendered-task.json \
+            --query 'taskDefinition.taskDefinitionArn' --output text)
+          [[ $new_task == arn:aws* ]] || { echo "ECS did not return a task-definition ARN." >&2; exit 1; }
+
+          release_complete=false
+          restore_previous() {
+            rc=$?
+            trap - ERR INT TERM
+            if [[ "$release_complete" != true ]]; then
+              echo "Release failed; restoring the previously deployed ECS task definition." >&2
+              aws ecs update-service --cluster "$ECS_CLUSTER" --service "$ECS_SERVICE" \
+                --task-definition "$PREVIOUS_ARN" >/dev/null || \
+                echo "::error::Automatic restoration failed; operator intervention is required."
+              aws ecs wait services-stable --cluster "$ECS_CLUSTER" --services "$ECS_SERVICE" || true
+            fi
+            exit "$rc"
+          }
+          trap restore_previous ERR INT TERM
+
+          aws ecs update-service --cluster "$ECS_CLUSTER" --service "$ECS_SERVICE" \
+            --task-definition "$new_task" >/dev/null
+          aws ecs wait services-stable --cluster "$ECS_CLUSTER" --services "$ECS_SERVICE"
+
+          readiness_body=""
+          for attempt in $(seq 1 10); do
+            if readiness_body=$(curl --silent --show-error --fail --max-time 10 "$PUBLIC_READY_URL"); then
+              break
+            fi
+            [[ "$attempt" -lt 10 ]] || { echo "::error::Public readiness did not answer after the ECS update."; exit 1; }
+            sleep 6
+          done
+          readiness_summary=$(dotnet run --project Tools/Operations/Operations.csproj --configuration Release --no-restore -- \
+            probe-summary --label readiness --body "$readiness_body")
+          dotnet run --project Tools/Operations/Operations.csproj --configuration Release --no-restore -- \
+            verify-verdict --probe readiness --summary "$readiness_summary" \
+            --expected-commit "$EXPECTED_COMMIT" --expected-slot "$EXPECTED_SLOT"
+
+          if [[ -n "$STATUS_URL" && -n "$OPERATIONS_TOKEN" ]]; then
+            status_body=$(printf 'header = "Authorization: Bearer %s"\n' "$OPERATIONS_TOKEN" | \
+              curl --config - --silent --show-error --fail --max-time 10 "$STATUS_URL")
+            status_summary=$(dotnet run --project Tools/Operations/Operations.csproj --configuration Release --no-restore -- \
+              probe-summary --label status --body "$status_body")
+            dotnet run --project Tools/Operations/Operations.csproj --configuration Release --no-restore -- \
+              verify-verdict --probe status --summary "$status_summary" \
+              --expected-commit "$EXPECTED_COMMIT" --expected-slot "$EXPECTED_SLOT"
+          else
+            echo '{"result":"skipped","probe":"status","reason":"STATUS_URL or OPERATIONS_TOKEN not configured"}'
+            [[ "$STATUS_REQUIRED" != true ]] || { echo "::error::Authenticated /status is required but not configured."; exit 1; }
+          fi
+
+          release_complete=true
+          trap - ERR INT TERM
+          echo '{"result":"verified","probe":"readiness","target":"ecs"}'
+      - name: Record the deployment      - name: Record the deployment
         if: always()
         env:
           IMAGE: ${{ needs.build-push.outputs.image }}
@@ -666,7 +752,7 @@ jobs:
           RUN_URL: ${{ needs.meta.outputs.run_url }}
         run: |
           set -euo pipefail
-          bash scripts/operations.sh release-record \
+          dotnet run --project Tools/Operations/Operations.csproj --configuration Release -- release-record \
             --kind production \
             --output deployment.json \
             --summary \
@@ -711,7 +797,6 @@ jobs:
         env:
           ECS_CLUSTER: ${{ vars.ECS_CLUSTER }}
           ECS_SERVICE: ${{ vars.ECS_SERVICE }}
-          EDGE_VERIFY_COMMAND: scripts/ecs-verify.sh
           PUBLIC_READY_URL: ${{ vars.PRODUCTION_READY_URL }}
           STATUS_URL: ${{ vars.PRODUCTION_STATUS_URL }}
           OPERATIONS_TOKEN: ${{ secrets.OPERATIONS_TOKEN }}
@@ -721,11 +806,87 @@ jobs:
           set -euo pipefail
           : "${ECS_CLUSTER:?ECS_CLUSTER variable required}" "${ECS_SERVICE:?ECS_SERVICE variable required}"
           : "${PUBLIC_READY_URL:?PRODUCTION_READY_URL variable required for external verification}"
-          # Without TARGET_TASK_DEFINITION the script rolls back one revision of the family that is
-          # deployed now, deriving that revision's commit from its registry digest.
-          bash scripts/ecs-rollback.sh --execute | tee rollback-result.json
 
-      - name: Record the rollback
+          current=$(aws ecs describe-services --cluster "$ECS_CLUSTER" --services "$ECS_SERVICE" \
+            --query 'services[0].taskDefinition' --output text)
+          [[ $current == arn:aws* ]] || { echo "The currently deployed task definition could not be resolved." >&2; exit 1; }
+
+          if [[ -n "$TARGET_TASK_DEFINITION" ]]; then
+            target="$TARGET_TASK_DEFINITION"
+            [[ "$target" =~ ^arn:aws[a-zA-Z-]*:ecs:[a-z0-9-]+:[0-9]{12}:task-definition/[A-Za-z0-9_-]{1,255}:[0-9]{1,255}$ \
+               || "$target" =~ ^[A-Za-z0-9_-]{1,255}:[0-9]{1,255}$ ]] || {
+              echo "::error::target_revision must be a task-definition ARN or family:revision."; exit 2; }
+          else
+            family="${current%:*}"
+            revision="${current##*:}"
+            [[ "$revision" =~ ^[0-9]+$ && "$revision" -gt 1 ]] || {
+              echo "::error::The deployed task definition has no previous revision."; exit 1; }
+            target="$family:$((revision - 1))"
+          fi
+
+          target_info=$(aws ecs describe-task-definition --task-definition "$target" --include TAGS \
+            --query 'taskDefinition.[taskDefinitionArn,status,containerDefinitions[0].image]' --output text)
+          read -r target_arn target_status target_image <<< "$target_info"
+          [[ "$target_arn" == arn:aws* && "$target_status" == ACTIVE ]] || {
+            echo "::error::Rollback target is not an ACTIVE ECS task definition."; exit 1; }
+          [[ "$target_arn" != "$current" ]] || { echo "::error::Rollback target is already deployed."; exit 1; }
+
+          [[ "$target_image" =~ ^([^/@[:space:]]+/[^@[:space:]]+)@sha256:([0-9a-f]{64})$ ]] || {
+            echo "::error::Rollback target is not pinned to an immutable ECR image digest."; exit 1; }
+          repository_path="${BASH_REMATCH[1]#*/}"
+          digest="${BASH_REMATCH[2]}"
+          commit=$(aws ecr describe-images --repository-name "$repository_path" \
+            --image-ids "imageDigest=sha256:$digest" \
+            --query 'imageDetails[0].imageTags[?length(@) == `40`]|[0]' --output text)
+          [[ "$commit" =~ ^[0-9a-f]{40}$ ]] || {
+            echo "::error::The source commit tag could not be derived from the rollback image digest."; exit 1; }
+
+          rollback_complete=false
+          restore_current() {
+            rc=$?
+            trap - ERR INT TERM
+            if [[ "$rollback_complete" != true ]]; then
+              echo "Rollback failed; re-applying the task definition that was deployed before the rollback." >&2
+              aws ecs update-service --cluster "$ECS_CLUSTER" --service "$ECS_SERVICE" \
+                --task-definition "$current" >/dev/null || \
+                echo "::error::Restoring the pre-rollback task definition failed."
+              aws ecs wait services-stable --cluster "$ECS_CLUSTER" --services "$ECS_SERVICE" || true
+            fi
+            exit "$rc"
+          }
+          trap restore_current ERR INT TERM
+
+          aws ecs update-service --cluster "$ECS_CLUSTER" --service "$ECS_SERVICE" \
+            --task-definition "$target_arn" >/dev/null
+          aws ecs wait services-stable --cluster "$ECS_CLUSTER" --services "$ECS_SERVICE"
+
+          readiness_body=$(curl --silent --show-error --fail --max-time 10 "$PUBLIC_READY_URL")
+          readiness_summary=$(dotnet run --project Tools/Operations/Operations.csproj --configuration Release --no-restore -- \
+            probe-summary --label readiness --body "$readiness_body")
+          dotnet run --project Tools/Operations/Operations.csproj --configuration Release --no-restore -- \
+            verify-verdict --probe readiness --summary "$readiness_summary" \
+            --expected-commit "$commit" --expected-slot ecs
+
+          if [[ -n "$STATUS_URL" && -n "$OPERATIONS_TOKEN" ]]; then
+            status_body=$(printf 'header = "Authorization: Bearer %s"\n' "$OPERATIONS_TOKEN" | \
+              curl --config - --silent --show-error --fail --max-time 10 "$STATUS_URL")
+            status_summary=$(dotnet run --project Tools/Operations/Operations.csproj --configuration Release --no-restore -- \
+              probe-summary --label status --body "$status_body")
+            dotnet run --project Tools/Operations/Operations.csproj --configuration Release --no-restore -- \
+              verify-verdict --probe status --summary "$status_summary" \
+              --expected-commit "$commit" --expected-slot ecs
+          else
+            echo '{"result":"skipped","probe":"status","reason":"STATUS_URL or OPERATIONS_TOKEN not configured"}'
+            [[ "$STATUS_REQUIRED" != true ]] || { echo "::error::Authenticated /status is required but not configured."; exit 1; }
+          fi
+
+          rollback_complete=true
+          trap - ERR INT TERM
+          jq -n --arg revision "$target_arn" --arg commit "$commit" --arg digest "sha256:$digest" \
+            '{result:"rolled_back",revision:$revision,commit:$commit,digest:$digest}' > rollback-result.json
+          cat rollback-result.json
+
+      - name: Record the rollback      - name: Record the rollback
         if: always()
         env:
           TARGET: ${{ github.event.inputs.target_revision }}
@@ -733,7 +894,7 @@ jobs:
           RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
         run: |
           set -euo pipefail
-          bash scripts/operations.sh release-record \
+          dotnet run --project Tools/Operations/Operations.csproj --configuration Release -- release-record \
             --kind rollback \
             --output rollback.json \
             --summary \
