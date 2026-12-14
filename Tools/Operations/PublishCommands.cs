@@ -231,7 +231,7 @@ internal static class PublishCommands
 
     /// <summary>
     /// Proves a rendered task definition is complete and digest-pinned before it is registered.
-    /// Replaces the inline audit that used to sit in scripts/ecs-release.sh.
+    /// Audits the rendered ECS task before registration.
     /// </summary>
     public static int TaskAudit(Arguments arguments)
     {
