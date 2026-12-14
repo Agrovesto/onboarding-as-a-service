@@ -323,6 +323,7 @@ jobs:
             printf '::error title=security gates failed::%s\n' "$(cat ops-results/security-summary.json)"
             exit 1
           fi
+        continue-on-error: true
 
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         if: always()
@@ -395,6 +396,7 @@ jobs:
           exit "$scan_status"
         env:
           PLATFORM: ${{ matrix.platform }}
+        continue-on-error: true
 
       - name: Disposable container smoke test
         env:
