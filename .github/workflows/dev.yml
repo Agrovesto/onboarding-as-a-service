@@ -19,6 +19,14 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 env:
+  AWS_REGION: eu-west-1
+  ECR_REPOSITORY: agrovesto-dev-onboarding
+  APP_NAME: onboarding-api
+  DOTNET_NOLOGO: true
+  DOTNET_CLI_TELEMETRY_OPTOUT: true
+  DOTNET_SKIP_FIRST_TIME_EXPERIENCE: true
+  BLUE_PORT: '5011'
+  GREEN_PORT: '5012'
   SOLUTION: NomaOS.Onboarding.slnx
   DOCKERFILE: Dockerfile
   TRIVY_IMAGE: aquasec/trivy:0.61.1
@@ -455,34 +463,31 @@ jobs:
     needs: [meta]
     runs-on: ${{ vars.BUILD_RUNNER || 'ubuntu-24.04' }}
     environment: dev
+
     permissions:
-      contents: read
       id-token: write
-    timeout-minutes: 40
+      contents: read
+      pull-requests: read
+
+    outputs:
+      image: ${{ steps.meta.outputs.image }}
+      tag: ${{ steps.meta.outputs.short_sha }}
+
     steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      # Keep all your existing steps below this point.
+      - uses: actions/checkout@93cb6efe18208431cddfb8368fd83d5badbf9bfd # v5.0.1
         with:
-          ref: ${{ needs.meta.outputs.sha_full }}
-      - uses: actions/setup-dotnet@67a3573c9a986a3f9c594539f4ab511d57bb3ce9 # v4
-        with:
-          global-json-file: global.json
+          fetch-depth: 0
 
-      - uses: aws-actions/configure-aws-credentials@7474bc4690e29a8392af63c5b98e7449536d5c3a # v4
+      - name: Configure AWS credentials (dev account)
+        uses: aws-actions/configure-aws-credentials@8df5847569e6427dd6c4fb1cf565c83acfa8afa7 # v6.0.0
         with:
-          role-to-assume: ${{ vars.DEV_ROLE_ARN }}
-          aws-region: ${{ vars.AWS_REGION || 'eu-west-1' }}
-
-      - uses: docker/setup-buildx-action@8d2750c68a42422c14e847fe6c8ac0403b4cbd6f # v3
+          role-to-assume: ${{ secrets.AWS_DEPLOY_ROLE_ARN }}
+          aws-region: ${{ env.AWS_REGION }}
 
       - name: Build and push the image to ECR
         env:
-          ECR_REPOSITORY: ${{ vars.ECR_REPOSITORY }}
-          PLATFORM: ${{ vars.DEV_PLATFORM || 'linux/amd64' }}
-          SHA_FULL: ${{ needs.meta.outputs.sha_full }}
-          VERSION_LABEL: ${{ needs.meta.outputs.version_label }}
-          BUILD_TIME: ${{ needs.meta.outputs.build_timestamp }}
-          OCI_LABELS: ${{ needs.meta.outputs.oci_labels }}
-          RUN_URL: ${{ needs.meta.outputs.run_url }}
+          GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
           : "${ECR_REPOSITORY:?ECR_REPOSITORY variable required}"
@@ -521,10 +526,49 @@ jobs:
 
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
-          name: release
-          path: release.json
-          if-no-files-found: error
-          retention-days: 90
+          context: .
+          file: Dockerfile
+          platforms: linux/amd64
+          push: true
+          tags: |
+            ${{ steps.meta.outputs.image }}:${{ steps.meta.outputs.short_sha }}
+            ${{ steps.meta.outputs.image }}:dev-latest
+          build-args: |
+            COMMIT_SHA=${{ github.sha }}
+            BUILD_VERSION=${{ steps.meta.outputs.version }}
+            BUILT_AT=${{ steps.meta.outputs.built_at }}
+            GIT_BRANCH=${{ steps.meta.outputs.branch }}
+            BUILD_RUN_URL=${{ steps.meta.outputs.run_url }}
+            BUILD_ACTOR=${{ steps.meta.outputs.actor }}
+            PR_NUMBER=${{ steps.meta.outputs.pr_number }}
+            PR_AUTHOR=${{ steps.meta.outputs.pr_author }}
+            PR_APPROVERS=${{ steps.meta.outputs.pr_approvers }}
+          provenance: false
+          cache-from: type=gha,scope=amd64
+          cache-to: type=gha,scope=amd64,mode=max
+
+      - name: Trivy scan on pushed image
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with:
+          image-ref: ${{ steps.meta.outputs.image }}:${{ steps.meta.outputs.short_sha }}
+          scanners: vuln
+          format: table
+          exit-code: "0"
+          severity: "HIGH,CRITICAL"
+
+      - name: Summary
+        run: |
+          {
+            echo "## ✅ Image Pushed to dev ECR"
+            echo ""
+            echo "| Field | Value |"
+            echo "|-------|-------|"
+            echo "| Image | \`${{ steps.meta.outputs.image }}\` |"
+            echo "| SHA tag | \`${{ steps.meta.outputs.short_sha }}\` |"
+            echo "| Also tagged | \`dev-latest\` |"
+            echo "| Version | \`${{ steps.meta.outputs.version }}\` |"
+            echo "| Built at | ${{ steps.meta.outputs.built_at }} |"
+          } >> "$GITHUB_STEP_SUMMARY"
 
   # ---------------------------------------------------------------------------
   # The single required status check. Push-only jobs may be legitimately skipped.
