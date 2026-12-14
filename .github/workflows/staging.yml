@@ -18,8 +18,8 @@ env:
   ECR_REPOSITORY: agrovesto-dev-onboardng 
   APP_NAME: onboardng -api
   ASPNETCORE_ENVIRONMENT: Staging
-  BLUE_PORT: '5013'
-  GREEN_PORT: '5014'
+  BLUE_PORT: '5011'
+  GREEN_PORT: '5012'
 
 defaults:
   run:
