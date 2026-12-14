@@ -94,6 +94,22 @@ public sealed class OpenTelemetryExtensionsTests
         activity.DisplayName.Should().Be("dependency.request");
     }
 
+    [Fact]
+    public void SafeSpanProcessor_RedactsResponseHeadersAndPreservesErrorOnNonClientActivity()
+    {
+        using var activity = new Activity("internal.operation").Start();
+        activity.SetTag("http.response.header.set-cookie", "session=secret");
+        activity.SetTag("db.statement", "select * from users");
+        activity.SetStatus(ActivityStatusCode.Error, "dependency failed");
+
+        new SafeSpanProcessor().OnEnd(activity);
+
+        activity.GetTagItem("http.response.header.set-cookie").Should().BeNull();
+        activity.GetTagItem("db.statement").Should().BeNull();
+        activity.DisplayName.Should().Be("internal.operation", "only client spans are renamed");
+        activity.Status.Should().Be(ActivityStatusCode.Error);
+    }
+
     [Theory]
     [InlineData("tracecontext,baggage")]
     [InlineData("tracecontext")]
