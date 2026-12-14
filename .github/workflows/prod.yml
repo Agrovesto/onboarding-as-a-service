@@ -402,7 +402,7 @@ jobs:
             image --exit-code 1 --severity "$TRIVY_SEVERITY" --ignore-unfixed \
             --format json "onboarding:${PLATFORM##*/}" > "$scan_report" 2> "$scan_log" || scan_status=$?
           if [[ $scan_status -ne 0 ]]; then
-            counts=$(jq -r '[.Results[]? | (.Vulnerabilities[]?, .Misconfigurations[]?, .Secrets[]?)] | group_by((.[0].Severity // "UNKNOWN") | ascii_upcase) | map("\(.[0].Severity // "UNKNOWN"): \(length)") | join(", ")' "$scan_report" 2>/dev/null || echo "report unavailable")
+            counts=$(jq -r '[.Results[]? | (.Vulnerabilities[]?, .Misconfigurations[]?, .Secrets[]?)] | group_by((.Severity // "UNKNOWN") | ascii_upcase) | map("\(.[0].Severity // "UNKNOWN"): \(length)") | join(", ")' "$scan_report" 2>/dev/null || echo "report unavailable")
             printf '::error title=Trivy image scan failed::exit=%s; %s\n' "$scan_status" "${counts:-no findings summary}"
           fi
           rm -f "$scan_report" "$scan_log"
@@ -552,7 +552,7 @@ jobs:
             image --exit-code 1 --severity "$TRIVY_SEVERITY" --ignore-unfixed \
             --format json "$ECR_REPOSITORY:$SHA_FULL" > "$scan_report" 2> "$scan_log" || scan_status=$?
           if [[ $scan_status -ne 0 ]]; then
-            counts=$(jq -r '[.Results[]? | (.Vulnerabilities[]?, .Misconfigurations[]?, .Secrets[]?)] | group_by((.[0].Severity // "UNKNOWN") | ascii_upcase) | map("\(.[0].Severity // "UNKNOWN"): \(length)") | join(", ")' "$scan_report" 2>/dev/null || echo "report unavailable")
+            counts=$(jq -r '[.Results[]? | (.Vulnerabilities[]?, .Misconfigurations[]?, .Secrets[]?)] | group_by((.Severity // "UNKNOWN") | ascii_upcase) | map("\(.[0].Severity // "UNKNOWN"): \(length)") | join(", ")' "$scan_report" 2>/dev/null || echo "report unavailable")
             printf '::error title=Trivy image scan failed::exit=%s; %s\n' "$scan_status" "${counts:-no findings summary}"
           fi
           rm -f "$scan_report" "$scan_log"
@@ -560,7 +560,7 @@ jobs:
           image="$ECR_REPOSITORY:$SHA_FULL"
           name="onboarding-prod-publish-smoke-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}"
           live=$(mktemp); ready=$(mktemp)
-          trap 'docker rm -f "$name" >/dev/null 2>&1 || true; rm -f "$live" "$ready"' EXIT
+          trap 'docker rm -f "$name" >/dev/null 2>&1 || true; rm -f "$live" "$ready"; docker logout "$registry" >/dev/null 2>&1 || true' EXIT
           docker run -d --name "$name" -p 127.0.0.1::9090 \
             -e ASPNETCORE_ENVIRONMENT=Development -e ASPNETCORE_HTTP_PORTS=9090 -e WORKERS_ENABLED=false \
             -e OTEL_SDK_DISABLED=true \
@@ -802,6 +802,7 @@ jobs:
           set -euo pipefail
           : "${ECS_CLUSTER:?ECS_CLUSTER variable required}" "${ECS_SERVICE:?ECS_SERVICE variable required}"
           : "${PUBLIC_READY_URL:?PRODUCTION_READY_URL variable required for external verification}"
+          dotnet build Tools/Operations/Operations.csproj --configuration Release --nologo
           current=$(aws ecs describe-services --cluster "$ECS_CLUSTER" --services "$ECS_SERVICE" --query 'services[0].taskDefinition' --output text)
           [[ $current == arn:aws* ]] || { echo "deployed task definition is not an ARN" >&2; exit 1; }
           if [[ -n $TARGET_TASK_DEFINITION ]]; then target=$TARGET_TASK_DEFINITION; else
