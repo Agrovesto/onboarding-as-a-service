@@ -295,8 +295,8 @@ public sealed class SourceContractTests
     [Fact]
     public void Production_triggers_on_the_branch_that_carries_the_operational_tree()
     {
-        // master holds a different solution layout that these workflows cannot build, so the
-        // production pipeline fires on devops until master is reconciled.
+        // Production is promoted only after dev and staging have passed; master is the
+        // sole branch that is allowed to deploy the production ECS service.
         var document = YamlNavigation.AsMap(YamlReader.Parse(Repo.Read(".github/workflows/prod.yml")), "prod.yml");
         var on = YamlNavigation.AsMap(YamlNavigation.Child(document, "on", "prod.yml"), "prod.yml triggers");
         foreach (var trigger in new[] { "pull_request", "push" })
