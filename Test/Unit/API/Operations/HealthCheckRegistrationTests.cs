@@ -60,6 +60,23 @@ public sealed class HealthCheckRegistrationTests
     }
 
     [Fact]
+    public async Task MissingSqlConnection_ExecutesTheUnhealthyPlaceholder()
+    {
+        var services = new ServiceCollection();
+        services.AddNomaOsHealthChecks(new ConfigurationBuilder().Build());
+        using var provider = services.BuildServiceProvider();
+        var registration = provider.GetRequiredService<IOptions<HealthCheckServiceOptions>>()
+            .Value.Registrations.Single(r => r.Name == "sqlserver");
+        var check = registration.Factory(provider);
+
+        var result = await check.CheckHealthAsync(
+            new HealthCheckContext { Registration = registration }, CancellationToken.None);
+
+        result.Status.Should().Be(HealthStatus.Unhealthy);
+        result.Description.Should().Contain("ConnectionStrings:DefaultConnection");
+    }
+
+    [Fact]
     public void MissingSqlConnection_StillLeavesReadinessNonEmpty()
     {
         // An empty readiness set would make /health/ready report Healthy while nothing was checked.
