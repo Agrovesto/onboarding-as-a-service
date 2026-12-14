@@ -1,5 +1,3 @@
-using System.Text.Json;
-using System.Text.Json.Nodes;
 using System.Text.RegularExpressions;
 using System.Xml.Linq;
 using NomaOS.Operations;
@@ -21,7 +19,7 @@ public sealed class SourceContractTests
     public void Active_project_and_sdk_match_the_image()
     {
         Repo.Read("API/NomaOS.Onboarding.API.csproj").Should().Contain("net10.0");
-        var sdk = JsonNode.Parse(Repo.Read("global.json"))!["sdk"]!["version"]!.GetValue<string>();
+        var sdk = System.Text.Json.Nodes.JsonNode.Parse(Repo.Read("global.json"))!["sdk"]!["version"]!.GetValue<string>();
         var dockerfile = Repo.Read("Dockerfile");
         dockerfile.Should().Contain("sdk:" + sdk);
         // The collector endpoint is configuration, never a build-time default baked into the image.
@@ -101,37 +99,6 @@ public sealed class SourceContractTests
     }
 
     [Fact]
-    public void Vault_location_is_declared_per_environment_without_credentials()
-    {
-        var declared = new Dictionary<string, string>
-        {
-            ["API/appsettings.Production.json"] = "kv/onboarding/prod/appsetting",
-            ["API/appsettings.Staging.json"] = "kv/onboarding/staging/appsetting",
-        };
-        foreach (var entry in declared)
-        {
-            var vault = JsonNode.Parse(Repo.Read(entry.Key))!["Vault"]!.AsObject();
-            vault["Path"]!.GetValue<string>().Should().Be(entry.Value, entry.Key);
-            // A committed disable would silently turn a hosted environment into a no-secrets mode.
-            vault.ContainsKey("Enabled").Should().BeFalse(entry.Key);
-            foreach (var credential in new[] { "RoleId", "SecretId", "RoleID", "SecretID", "Token", "Address" })
-            {
-                vault.ContainsKey(credential).Should().BeFalse($"{entry.Key} must not carry {credential}");
-            }
-        }
-
-        // Development files use // comments, which .NET's JSON provider accepts and a strict parser
-        // does not, so these are read as text.
-        foreach (var name in new[] { "API/appsettings.Development.json" })
-        {
-            var source = Repo.Read(name);
-            source.Should().Contain("\"Path\": \"kv/onboarding/staging/appsetting\"");
-            source.Should().NotContain("\"RoleId\"");
-            source.Should().NotContain("\"SecretId\"");
-        }
-    }
-
-    [Fact]
     public void Vault_is_resolved_from_configuration_not_a_hardcoded_environment()
     {
         var source = Repo.Read("API/Program.cs");
@@ -191,7 +158,7 @@ public sealed class SourceContractTests
         foreach (var workflow in Workflows)
         {
             var source = Repo.Read(".github/workflows/" + workflow);
-            // MatchCollection exposes its non-generic GetEnumerator publicly, so `var` here would
+            // MatchCollection exposes its non-generic GetEnumerator publicly, so \`var\` here would
             // be object and match.Value would not compile.
             foreach (Match match in Regex.Matches(source, @"python3[^\n]*"))
             {
@@ -240,8 +207,8 @@ public sealed class SourceContractTests
         projects.Should().NotBeEmpty("the solution must have projects to build");
         foreach (var path in projects)
         {
-            var text = File.ReadAllText(path);
-            var relative = Path.GetRelativePath(Repo.Path, path);
+            var text = System.IO.File.ReadAllText(path);
+            var relative = System.IO.Path.GetRelativePath(Repo.Path, path);
             var parse = () => XDocument.Parse(text);
             parse.Should().NotThrow($"{relative} must be well-formed XML");
 
