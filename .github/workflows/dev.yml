@@ -509,7 +509,7 @@ jobs:
                 --build-arg SERVICE_VERSION="$VERSION_LABEL"
                 --build-arg BUILD_TIME="$BUILD_TIME"
                 --tag "$ECR_REPOSITORY:$SHA_FULL"
-                # No attestation manifest: the host release and ecs-release.sh pin a single image
+                # No attestation manifest: the host release and ECS task definition pin a single image
                 # digest, and an attestation would make that digest a manifest list.
                 --provenance=false --load)
           while IFS= read -r label; do
