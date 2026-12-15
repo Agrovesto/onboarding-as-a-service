@@ -1,5 +1,5 @@
 
-name: Staging - Deploy Onboardng  API to EC2
+name: Staging - Deploy Onboarding   API to EC2
 
 on:
   push:
@@ -7,7 +7,7 @@ on:
   workflow_dispatch:
 
 concurrency:
-  group: staging-onboardng-api
+  group: staging-onboarding -api
   cancel-in-progress: false
 
 permissions:
@@ -16,7 +16,7 @@ permissions:
 env:
   AWS_REGION: eu-west-1
   ECR_REPOSITORY: agrovesto-dev-onboarding 
-  APP_NAME: onboardng-api
+  APP_NAME: onboarding -api
   ASPNETCORE_ENVIRONMENT: Staging
   BLUE_PORT: '5011'
   GREEN_PORT: '5012'
@@ -27,7 +27,7 @@ defaults:
 
 jobs:
   release:
-    name: Deploy or roll back Onboardng API
+    name: Deploy or roll back Onboarding  API
     runs-on: ubuntu-latest
     environment: dev
     timeout-minutes: 30
@@ -204,7 +204,7 @@ jobs:
           DEPLOY_IMAGE: ''
           DEPLOY_TAG: ${{ steps.image.outputs.tag }}
           COMMIT_SHA: ${{ github.sha }}
-          SSM_COMMENT: auto-rollback-onboardng -api-after-health-failure
+          SSM_COMMENT: auto-rollback-onboarding  -api-after-health-failure
         run: |
           set -euo pipefail
 
@@ -230,7 +230,7 @@ jobs:
           ROLLBACK_OUTCOME: ${{ steps.automatic-rollback.outcome }}
         run: |
           {
-            echo "## Onboardng API staging ${DEPLOY_MODE:-release}"
+            echo "## Onboarding  API staging ${DEPLOY_MODE:-release}"
             echo ""
             echo "| Item | Value |"
             echo "|---|---|"
