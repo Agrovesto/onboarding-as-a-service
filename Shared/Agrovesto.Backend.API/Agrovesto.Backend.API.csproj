@@ -103,8 +103,8 @@
 
   <!-- Project references -->
   <ItemGroup>
-    <ProjectReference Include="..\Core\Core.csproj" />
-    <ProjectReference Include="..\Infrastructure\Infrastructure.csproj" />
+    <ProjectReference Include="..\Agrovesto.Backend.Core\Agrovesto.Backend.Core.csproj" />
+    <ProjectReference Include="..\Agrovesto.Backend.Infrastructure\Agrovesto.Backend.Infrastructure.csproj" />
   </ItemGroup>
 
   <!-- Folders -->
@@ -113,13 +113,9 @@
     <Folder Include="Controllers\V2\Public\" />
   </ItemGroup>
 
-  <!-- Allow unit tests to access internal API implementation -->
+  <!-- Expose implementation details to the unit-test assembly without retaining merge-conflict content. -->
   <ItemGroup>
-<<<<<<< HEAD:Shared/Agrovesto.Backend.API/Agrovesto.Backend.API.csproj
-    <ProjectReference Include="..\Agrovesto.Backend.Infrastructure\Agrovesto.Backend.Infrastructure.csproj" />
-=======
     <InternalsVisibleTo Include="NomaOS.Test" />
->>>>>>> b7e867a35105a08bd5fae78f06d1075dbcab4c81:API/NomaOS.Onboarding.API.csproj
   </ItemGroup>
 
 </Project>
