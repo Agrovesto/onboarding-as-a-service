@@ -11,8 +11,8 @@ namespace NomaOS.Test.Unit.API.Operations;
 public sealed class VaultAppSettingsContractTests
 {
     [Theory]
-    [InlineData("Production", "kv/onboarding/prod/appsetting", "prod")]
-    [InlineData("Staging", "kv/onboarding/staging/appsetting", "staging")]
+    [InlineData("Production", "onboarding/prod/appsettings", "prod")]
+    [InlineData("Staging", "onboarding/staging/appsettings", "staging")]
     public void Hosted_environment_declares_the_expected_vault_contract_without_credentials(
         string environment,
         string expectedPath,
@@ -43,7 +43,7 @@ public sealed class VaultAppSettingsContractTests
         const string file = "API/appsettings.Development.json";
         var vault = JsonNode.Parse(Repo.Read(file))!["Vault"]!.AsObject();
 
-        vault["Path"]!.GetValue<string>().Should().Be("kv/onboarding/staging/appsetting");
+        vault["Path"]!.GetValue<string>().Should().Be("onboarding/staging/appsettings");
         vault["ServiceName"]!.GetValue<string>().Should().Be("onboarding");
 
         foreach (var credential in new[] { "RoleId", "SecretId", "RoleID", "SecretID", "Token", "Address" })

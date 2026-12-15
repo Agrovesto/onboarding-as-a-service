@@ -19,7 +19,7 @@ public sealed class SourceContractTests
     [Fact]
     public void Active_project_and_sdk_match_the_image()
     {
-        Repo.Read("API/NomaOS.Onboarding.API.csproj").Should().Contain("net10.0");
+        Repo.Read("Agrovesto.Backend.Onboarding.API/Agrovesto.Backend.Onboarding.API.csproj").Should().Contain("net10.0");
         var sdk = JsonNode.Parse(Repo.Read("global.json"))!["sdk"]!["version"]!.GetValue<string>();
         var dockerfile = Repo.Read("Dockerfile");
         dockerfile.Should().Contain("sdk:" + sdk);
@@ -32,8 +32,8 @@ public sealed class SourceContractTests
     {
         var project = XDocument.Parse(Repo.Read("Test/NomaOS.Test.csproj"));
         var scope = project.Descendants("Include").Select(element => element.Value)
-            .First(value => value.Contains("[NomaOS.Onboarding.API]", StringComparison.Ordinal));
-        scope.Should().Contain("[NomaOS.Onboarding.API]");
+            .First(value => value.Contains("[Agrovesto.Backend.API]", StringComparison.Ordinal));
+        scope.Should().Contain("[Agrovesto.Backend.API]");
         scope.Should().NotContain("[API]");
         scope.Should().Contain(",", "Coverlet MSBuild filters are comma-separated");
         scope.Should().NotContain(";", "the filter list must not use MSBuild item delimiters");
@@ -44,7 +44,7 @@ public sealed class SourceContractTests
     [Fact]
     public void Startup_has_a_single_health_registration_and_mapper()
     {
-        var source = Repo.Read("API/Program.cs");
+        var source = Repo.Read("Shared/Agrovesto.Backend.API/Program.cs");
         Count(source, "AddNomaOsHealthChecks(").Should().Be(1);
         Count(source, "MapNomaOsHealthEndpoints(").Should().Be(1);
         source.Should().Contain("ConnectionMultiplexerFactory");
@@ -76,7 +76,7 @@ public sealed class SourceContractTests
     [Fact]
     public void No_default_exporter_or_sql_statement_text()
     {
-        var source = Repo.Read("API/Extensions/OpenTelemetryExtensions.cs");
+        var source = Repo.Read("Shared/Agrovesto.Backend.API/Extensions/OpenTelemetryExtensions.cs");
         source.Should().NotContain("UseOtlpExporter()");
         source.Should().Contain("SetDbStatementForText = false");
         source.Should().Contain("OTEL_SDK_DISABLED");
@@ -102,7 +102,7 @@ public sealed class SourceContractTests
     [Fact]
     public void Vault_is_resolved_from_configuration_not_a_hardcoded_environment()
     {
-        var source = Repo.Read("API/Program.cs");
+        var source = Repo.Read("Shared/Agrovesto.Backend.API/Program.cs");
         source.Should().Contain("VaultSettings.Resolve(");
         foreach (var legacy in new[] { "VAULT_SECRET_PATH", "VAULT_KV_MOUNT", "VAULT_ROLE_ID", "VAULT_SECRET_ID" })
         {
@@ -110,29 +110,29 @@ public sealed class SourceContractTests
         }
 
         // Credentials still come from the protected environment, never from a checked-in file.
-        Repo.Read("API/Operations/VaultSettings.cs").Should().Contain("VAULT_ROLE_ID");
+        Repo.Read("Shared/Agrovesto.Backend.API/Operations/VaultSettings.cs").Should().Contain("VAULT_ROLE_ID");
     }
 
     [Fact]
     public void Uptime_endpoint_is_mapped_and_treated_as_a_probe()
     {
-        var endpoints = Repo.Read("API/Extensions/HealthCheckExtensions.cs");
+        var endpoints = Repo.Read("Shared/Agrovesto.Backend.API/Extensions/HealthCheckExtensions.cs");
         endpoints.Should().Contain("\"/health/uptime\"");
         endpoints.Should().Contain("WriteUptimeAsync");
         endpoints.Should().Contain("UptimeHealthCheck");
         // Probes must be exempt from HTTPS redirection or orchestrators receive 307s.
-        Repo.Read("API/Operations/OperationalConfiguration.cs").Should().Contain("/health/uptime");
-        Repo.Exists("API/HealthChecks/UptimeHealthCheck.cs").Should().BeTrue();
+        Repo.Read("Shared/Agrovesto.Backend.API/Operations/OperationalConfiguration.cs").Should().Contain("/health/uptime");
+        Repo.Exists("Shared/Agrovesto.Backend.API/HealthChecks/UptimeHealthCheck.cs").Should().BeTrue();
     }
 
     [Fact]
     public void Request_logging_emits_the_route_template_never_the_raw_path()
     {
-        var logging = Repo.Read("API/Extensions/RequestLoggingExtensions.cs");
+        var logging = Repo.Read("Shared/Agrovesto.Backend.API/Extensions/RequestLoggingExtensions.cs");
         logging.Should().NotContain("{RequestPath}");
         logging.Should().Contain("{RequestRoute}");
         logging.Should().Contain("Operational:");
-        var formatter = Repo.Read("API/Operations/OperationalLogging.cs");
+        var formatter = Repo.Read("Shared/Agrovesto.Backend.API/Operations/OperationalLogging.cs");
         formatter.Should().Contain("\"RequestRoute\"");
         // The raw path Serilog captures must stay off the allowlist so it cannot reach the output.
         formatter.Should().NotContain("\"RequestPath\"");
@@ -223,15 +223,18 @@ public sealed class SourceContractTests
     }
 
     [Fact]
-    public void Workflows_do_not_depend_on_the_deleted_scripts_directory()
+    public void Workflows_use_their_current_approved_operational_entrypoints()
     {
-        foreach (var workflow in new[] { "dev.yml", "staging.yml", "prod.yml" })
+        foreach (var workflow in new[] { "dev.yml", "prod.yml" })
         {
             var source = Repo.Read(".github/workflows/" + workflow);
-            source.Should().NotContain("scripts/", $"{workflow} must not call files from the deleted scripts directory");
             source.Should().Contain("Tools/Operations/Operations.csproj",
                 $"{workflow} must use the compiled operational CLI for repository-specific operations");
         }
+        var staging = Repo.Read(".github/workflows/staging.yml");
+        staging.Should().Contain(".github/scripts/staging-ssm-command.sh");
+        staging.Should().Contain(".github/scripts/staging-deploy.sh");
+        staging.Should().NotContain("scripts/deploy/");
     }
 
     [Fact]
@@ -258,9 +261,10 @@ public sealed class SourceContractTests
         project.Descendants().Select(element => element.Name.LocalName).Should().NotContain("PackageReference");
         project.Descendants().Select(element => element.Name.LocalName).Should().NotContain("RuntimeIdentifier");
         var staging = Repo.Read(".github/workflows/staging.yml");
-        staging.Should().Contain("dotnet publish Tools/Operations/Operations.csproj");
-        staging.Should().Contain("--self-contained true");
-        staging.Should().Contain("emit-deploy-tree");
+        staging.Should().Contain("sparse-checkout: .github/scripts");
+        staging.Should().Contain("bash .github/scripts/staging-ssm-command.sh");
+        staging.Should().NotContain("dotnet publish");
+        staging.Should().NotContain("emit-deploy-tree");
     }
 
     private static int Count(string text, string needle) =>

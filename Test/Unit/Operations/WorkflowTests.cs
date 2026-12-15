@@ -308,7 +308,7 @@ public sealed partial class WorkflowTests
     {
         var concurrency = Load("staging.yml").Section("concurrency");
         concurrency["cancel-in-progress"].Should().Be(false);
-        concurrency.Text("group").Should().Be("onboarding-staging-release");
+        concurrency.Text("group").Should().Be("staging-onboarding-api");
     }
 
     // ── dev ──────────────────────────────────────────────────────────────────────────────
@@ -469,80 +469,106 @@ public sealed partial class WorkflowTests
     public void Staging_deploys_to_ec2_over_ssm()
     {
         var scripts = AllScripts("staging.yml");
-        scripts.Should().Contain("ssm-deploy");
-        scripts.Should().Contain("--action");
+        scripts.Should().Contain("bash .github/scripts/staging-ssm-command.sh");
         scripts.Should().NotContain("ssh ");
+        var ssm = Repo.Read(".github/scripts/staging-ssm-command.sh");
+        ssm.Should().Contain("aws ssm send-command");
+        ssm.Should().Contain("aws ssm get-command-invocation");
     }
 
     [Fact]
     public void The_approved_blue_green_slot_ports_are_used()
     {
-        // The ports are workflow-level constants so every call site passes the same three values.
-        var source = Text("staging.yml");
-        source.Should().Contain("BLUE_PORT: '5011'");
-        source.Should().Contain("GREEN_PORT: '5012'");
-        var release = JobScripts("staging.yml", "release");
-        release.Should().Contain("--blue-port \"$BLUE_PORT\"");
-        release.Should().Contain("--green-port \"$GREEN_PORT\"");
-        release.Should().Contain("--edge-port");
-        // The plan and the release must agree, or the route would point at a port nothing listens on.
-        JobScripts("staging.yml", "plan").Should().Contain("--blue-port \"$BLUE_PORT\"");
+        var source = Repo.Read(".github/scripts/staging-deploy.sh");
+        source.Should().Contain("BLUE_PORT:-5011");
+        source.Should().Contain("GREEN_PORT:-5012");
+        source.Should().Contain("5011");
+        source.Should().Contain("5012");
+        source.Should().Contain("slot_port");
+        source.Should().Contain("TARGET_PORT");
+        var workflow = Text("staging.yml");
+        workflow.Should().Contain("BLUE_PORT: '5011'");
+        workflow.Should().Contain("GREEN_PORT: '5012'");
     }
 
     [Fact]
-    public void Staging_never_builds_an_image()
+    public void Staging_resolves_an_immutable_ecr_image_without_building_it()
     {
         var scripts = AllScripts("staging.yml");
         scripts.Should().NotContain("docker build");
         scripts.Should().NotContain("buildx");
-        // It ships the host tool, which is a different artifact from the API image.
-        scripts.Should().Contain("dotnet publish Tools/Operations/Operations.csproj");
+        scripts.Should().NotContain("dotnet publish");
+        scripts.Should().Contain("aws ecr describe-images");
+        scripts.Should().Contain("sha256:");
+        scripts.Should().Contain("^[0-9a-f]{40}$");
     }
 
     [Fact]
-    public void The_host_code_is_shipped_as_a_checksummed_kit()
+    public void Staging_checks_the_deployment_scripts_before_invoking_them()
     {
         var scripts = AllScripts("staging.yml");
-        scripts.Should().Contain("--kit-sha256");
-        scripts.Should().Contain("aws s3 cp");
+        scripts.Should().Contain("sparse-checkout=.github/scripts");
+        scripts.Should().Contain("bash -n .github/scripts/staging-deploy.sh");
+        scripts.Should().Contain("bash -n .github/scripts/staging-ssm-command.sh");
+        scripts.Should().Contain("bash .github/scripts/staging-ssm-command.sh");
     }
 
     [Fact]
-    public void Rollback_recover_and_status_are_available_to_an_operator()
+    public void Staging_dispatch_supports_only_deploy_and_rollback_modes()
     {
-        var inputs = Map.From(
-            Load("staging.yml").Section("on").Section("workflow_dispatch")["inputs"], "staging inputs");
-        inputs.Keys.Should().Contain(["action", "image", "instance_id"]);
-        Map.From(inputs["action"], "action").Strings("options")
-            .Should().BeEquivalentTo(["deploy", "rollback", "recover", "status"]);
+        var dispatch = Load("staging.yml").Section("on").Section("workflow_dispatch");
+        dispatch.Contains("inputs").Should().BeFalse(
+            "the release mode is selected by the protected STAGING_ONBOARDING_API_ACTION variable");
+        var scripts = JobScripts("staging.yml", "release");
+        scripts.Should().Contain("STAGING_ONBOARDING_API_ACTION");
+        scripts.Should().Contain("deploy");
+        scripts.Should().Contain("rollback");
+        scripts.Should().NotContain("recover");
+        scripts.Should().NotContain("status");
     }
 
     [Fact]
-    public void The_transactional_rollback_story_is_documented_in_the_file()
+    public void Staging_rolls_back_when_external_health_validation_fails()
     {
-        var prose = Prose(Text("staging.yml"));
-        prose.Should().Contain("rollback");
-        prose.Should().Contain("journal");
-    }
-
-    [Fact]
-    public void A_single_instance_is_targeted()
-    {
-        // An inventory of one is the approved target count; a wildcard would fan out silently. The
-        // tool refuses anything that is not one instance id, and the workflow passes exactly one.
         var release = JobScripts("staging.yml", "release");
-        release.Should().Contain("--instance-id");
-        release.Should().NotContain("--instance-ids");
-        AllScripts("staging.yml").Should().NotContain("describe-instances");
+        release.Should().Contain("Automatically roll back after failed external check");
+        var rollback = Steps("staging.yml", "release")
+            .Single(step => step.Text("name") == "Automatically roll back after failed external check");
+        var condition = rollback.Text("if");
+        condition.Should().Contain("failure()");
+        condition.Should().Contain("steps.mode.outputs.mode == 'deploy'");
+        condition.Should().Contain("steps.ssm.outcome == 'success'");
+        condition.Should().Contain("steps.external-health.outcome == 'failure'");
+        var hostScript = Repo.Read(".github/scripts/staging-deploy.sh");
+        hostScript.Should().Contain("cleanup_on_failure");
+        hostScript.Should().Contain("restore_upstream");
+        hostScript.Should().Contain("previous slot");
     }
 
     [Fact]
-    public void The_host_must_report_the_release_verified()
+    public void Staging_resolves_exactly_one_running_ec2_instance_before_ssm()
+    {
+        var release = JobScripts("staging.yml", "release");
+        release.Should().Contain("describe-instances");
+        release.Should().Contain("Name=tag:Name,Values=agrovesto-dev-os-apps");
+        release.Should().Contain("Name=instance-state-name,Values=running");
+        release.Should().Contain("wc -w <<< \"$ids\"");
+        release.Should().Contain("Expected one running EC2 instance tagged agrovesto-dev-os-apps");
+        release.Should().Contain("bash .github/scripts/staging-ssm-command.sh");
+        var ssm = Repo.Read(".github/scripts/staging-ssm-command.sh");
+        ssm.Should().Contain("--instance-ids \"$INSTANCE_ID\"");
+        ssm.Should().Contain("aws ssm send-command");
+    }
+
+    [Fact]
+    public void Staging_runs_an_optional_external_health_check_and_emits_a_release_summary()
     {
         var scripts = JobScripts("staging.yml", "release");
-        scripts.Should().Contain("ssm-result.json");
-        scripts.Should().Contain("release-record");
-        scripts.Should().Contain("--kind staging");
+        scripts.Should().Contain("External staging health check");
+        scripts.Should().Contain("HEALTH_URL");
+        scripts.Should().Contain("curl --fail");
+        scripts.Should().Contain("Release summary");
+        scripts.Should().Contain("GITHUB_STEP_SUMMARY");
     }
 
     // ── prod ─────────────────────────────────────────────────────────────────────────────
@@ -929,7 +955,7 @@ public sealed partial class WorkflowTests
     }
 
     [Fact]
-    public void Every_script_the_workflows_call_exists_and_is_executable()
+    public void Every_script_the_workflows_call_exists_and_is_invoked_through_a_shell()
     {
         var referenced = new HashSet<string>(StringComparer.Ordinal);
         foreach (var name in Expected)
@@ -943,13 +969,10 @@ public sealed partial class WorkflowTests
         referenced.Should().NotBeEmpty("the workflows must call something");
         foreach (var relative in referenced)
         {
-            var path = Repo.File(relative);
-            File.Exists(path).Should().BeTrue($"{relative} is called but missing");
-            if (!OperatingSystem.IsWindows())
-            {
-                File.GetUnixFileMode(path).HasFlag(UnixFileMode.UserExecute)
-                    .Should().BeTrue($"{relative} is called but not executable");
-            }
+            Repo.Exists(relative).Should().BeTrue($"{relative} is called but missing");
+            var invoked = Expected.Any(name => AllScripts(name).Contains("bash " + relative, StringComparison.Ordinal)
+                || AllScripts(name).Contains("sh " + relative, StringComparison.Ordinal));
+            invoked.Should().BeTrue($"{relative} must be invoked explicitly through bash or sh");
         }
     }
 
@@ -965,7 +988,7 @@ public sealed partial class WorkflowTests
     [GeneratedRegex(@"[^|]\|[^|]")]
     private static partial Regex PipelinePattern();
 
-    [GeneratedRegex(@"\b(?:bash|sh)\s+((?:deploy|scripts|Test|API)/[\w./-]+\.sh)")]
+    [GeneratedRegex(@"\b(?:bash|sh)\s+((?:\.github/scripts|deploy|scripts|Test|API)/[\w./-]+\.sh)")]
     private static partial Regex ScriptPattern();
 
     [GeneratedRegex(@"\b(?:python3|python|node|perl|ruby)\b")]
