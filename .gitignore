@@ -373,3 +373,5 @@ ops-results/
 
 .venv/
 release.json
+# IDE project language-server caches
+*.csproj.lscache
