@@ -20,7 +20,6 @@ env:
   ASPNETCORE_ENVIRONMENT: Staging
   BLUE_PORT: '5011'
   GREEN_PORT: '5012'
-
 defaults:
   run:
     shell: bash
@@ -90,12 +89,34 @@ jobs:
         id: image
         if: steps.mode.outputs.mode == 'deploy'
         env:
-          REGISTRY: ${{ steps.login-ecr.outputs.registry }}
           SOURCE_TAG: ${{ vars.STAGING_ONBOARDING_API_IMAGE_TAG || 'dev-latest' }}
         run: |
           set -euo pipefail
 
+          echo "Resolving AWS account and ECR registry..."
+
+          AWS_ACCOUNT_ID=$(aws sts get-caller-identity \
+            --query Account \
+            --output text)
+
+          if [[ ! "$AWS_ACCOUNT_ID" =~ ^[0-9]{12}$ ]]; then
+            echo "::error::Invalid AWS account ID: ${AWS_ACCOUNT_ID}"
+            exit 1
+          fi
+
+          REGISTRY="${AWS_ACCOUNT_ID}.dkr.ecr.${AWS_REGION}.amazonaws.com"
+
+          if [[ -z "$ECR_REPOSITORY" ]]; then
+            echo "::error::ECR_REPOSITORY is empty."
+            exit 1
+          fi
+
           image="${REGISTRY}/${ECR_REPOSITORY}"
+
+          echo "AWS Account: ${AWS_ACCOUNT_ID}"
+          echo "ECR Registry: ${REGISTRY}"
+          echo "ECR Repository: ${ECR_REPOSITORY}"
+          echo "Source Tag: ${SOURCE_TAG}"
 
           if ! digest=$(aws ecr describe-images \
             --repository-name "$ECR_REPOSITORY" \
@@ -106,8 +127,8 @@ jobs:
             exit 1
           fi
 
-          if [[ -z "$digest" || "$digest" == "None" ]]; then
-            echo "::error::ECR image tag '${SOURCE_TAG}' was not found in ${ECR_REPOSITORY}."
+          if [[ ! "$digest" =~ ^sha256:[a-f0-9]{64}$ ]]; then
+            echo "::error::Invalid or missing ECR image digest: ${digest}"
             exit 1
           fi
 
@@ -117,7 +138,9 @@ jobs:
             --query 'imageDetails[0].imageTags' \
             --output json)
 
-          immutable_tag=$(jq -r '[.[]? | select(test("^[0-9a-f]{12}$"))] | sort | last // empty' <<< "$tags")
+          immutable_tag=$(jq -r \
+            '[.[]? | select(test("^[0-9a-f]{12}$"))] | sort | last // empty' \
+            <<< "$tags")
 
           deploy_tag="${immutable_tag:-$SOURCE_TAG}"
           deploy_image="${image}@${digest}"
@@ -133,10 +156,15 @@ jobs:
             echo ""
             echo "| Field | Value |"
             echo "|---|---|"
+            echo "| AWS Account | ${AWS_ACCOUNT_ID} |"
+            echo "| Registry | ${REGISTRY} |"
+            echo "| Repository | ${ECR_REPOSITORY} |"
             echo "| Source tag | ${SOURCE_TAG} |"
             echo "| Immutable tag | ${deploy_tag} |"
             echo "| Image digest | ${digest} |"
           } >> "$GITHUB_STEP_SUMMARY"
+
+          echo "Resolved image: ${deploy_image}"
 
       - name: Resolve target EC2 instance
         id: instance
