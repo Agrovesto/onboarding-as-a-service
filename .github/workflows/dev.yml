@@ -182,6 +182,8 @@ jobs:
     if: github.event_name == 'pull_request' || github.event_name == 'workflow_dispatch'
     # Run SonarQube only after the full PR validation matrix has completed.
     needs: [meta, tests, security, container]
+    # Load SONAR_TOKEN and environment-scoped SonarQube configuration from GitHub Environment `dev`.
+    environment: dev
     runs-on: ubuntu-24.04
     timeout-minutes: 40
     steps:
