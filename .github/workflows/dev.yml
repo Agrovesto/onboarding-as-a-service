@@ -487,6 +487,13 @@ jobs:
 
       - name: Build and push the image to ECR
         env:
+          PLATFORM: linux/amd64
+          SHA_FULL: ${{ needs.meta.outputs.sha_full }}
+          VERSION_LABEL: ${{ needs.meta.outputs.version_label }}
+          BUILD_TIME: ${{ needs.meta.outputs.build_timestamp }}
+          OCI_LABELS: ${{ needs.meta.outputs.oci_labels }}
+          RUN_URL: ${{ needs.meta.outputs.run_url }}
+          ECR_REPOSITORY: ${{ env.ECR_REPOSITORY }}
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
