@@ -259,7 +259,7 @@ public sealed class YamlReaderTests
             parsed++;
         }
 
-        parsed.Should().BeGreaterThanOrEqualTo(5, "the three operational workflows, the retired root workflow and the scan rules must be present");
+        parsed.Should().BeGreaterThanOrEqualTo(4, "the three operational workflows and the security scan rules must be present");
     }
 
     [Fact]
@@ -282,7 +282,6 @@ public sealed class YamlReaderTests
         ".github/workflows/dev.yml",
         ".github/workflows/staging.yml",
         ".github/workflows/prod.yml",
-        "dotnet-api.yml",
         ".github/security/security-rules.yml",
     ];
 
