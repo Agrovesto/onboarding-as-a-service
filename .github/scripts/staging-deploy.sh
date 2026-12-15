@@ -114,7 +114,7 @@ other_slot() {
 #   -> Vault__SecretPath
 #
 # VAULT_MOUNT_POINT
-#   -> Vault__MountPoint
+#   -> Vault__Mount
 #
 # The application reads:
 #   builder.Configuration.GetConnectionString("DefaultConnection")
@@ -138,7 +138,7 @@ canonical_env_key() {
       ;;
 
     VAULT_MOUNT_POINT)
-      printf 'Vault__MountPoint\n'
+      printf 'Vault__Mount\n'
       ;;
 
     VAULT_ENVIRONMENT)
@@ -274,7 +274,7 @@ aliases = {
     "REDIS_CONNECTION_STRING": "Redis__ConnectionString",
     "DB_CONNECTION_STRING": "ConnectionStrings__DefaultConnection",
     "VAULT_SECRET_PATH": "Vault__SecretPath",
-    "VAULT_MOUNT_POINT": "Vault__MountPoint",
+    "VAULT_MOUNT_POINT": "Vault__Mount",
     "VAULT_ENVIRONMENT": "Vault__Environment",
     "VAULT_SERVICE_NAME": "Vault__ServiceName",
     "VAULT_ENABLED": "Vault__Enabled",
