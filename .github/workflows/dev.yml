@@ -180,7 +180,8 @@ jobs:
   # ---------------------------------------------------------------------------
   sonarqube:
     if: github.event_name == 'pull_request' || github.event_name == 'workflow_dispatch'
-    needs: [meta, tests]
+    # Run SonarQube only after the full PR validation matrix has completed.
+    needs: [meta, tests, security, container]
     runs-on: ubuntu-24.04
     timeout-minutes: 40
     steps:
