@@ -17,6 +17,9 @@ using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.IdentityModel.Tokens;
 using Microsoft.OpenApi;
 using NomaOS.Onboarding.API.Extensions;
+using NomaOS.Onboarding.API.Operations;
+using VaultSharp.Extensions.Configuration;
+using VaultSharp.V1.AuthMethods.AppRole;
 using System.IdentityModel.Tokens.Jwt;
 using System.Security.Claims;
 using System.Text;
@@ -33,6 +36,8 @@ public static class NomaosMicroserviceHost
     {
         var builder = WebApplication.CreateBuilder(args);
         builder.Configuration.AddEnvironmentVariables(prefix: "NOMAOS_");
+
+        AddOperationalDependencies(builder);
 
         var allowedControllers = controllerTypeNames.ToHashSet(StringComparer.Ordinal);
         builder.Services.AddDbContext<DataContext>(options =>
@@ -146,6 +151,52 @@ public static class NomaosMicroserviceHost
         app.MapControllers();
 
         return app;
+    }
+
+
+    /// <summary>
+    /// Adds the dependencies shared by the full API host and the isolated microservice host.
+    /// Resolve Vault before validating or reading application settings so configuration loaded
+    /// from Vault participates in the same fail-closed startup contract as the main API.
+    /// </summary>
+    internal static void AddOperationalDependencies(WebApplicationBuilder builder)
+    {
+        var vault = VaultSettings.Resolve(
+            builder.Configuration,
+            builder.Environment.IsDevelopment());
+
+        builder.Services.AddSingleton(vault);
+
+        if (vault.Connect)
+        {
+            ((IConfigurationBuilder)builder.Configuration).AddVaultConfiguration(
+                () => new VaultOptions(
+                    vault.Address!,
+                    new AppRoleAuthMethodInfo(vault.RoleId!, vault.SecretId!),
+                    reloadOnChange: vault.ReloadOnChange,
+                    reloadCheckIntervalSeconds: vault.ReloadCheckIntervalSeconds),
+                vault.SecretPath!,
+                vault.Mount!);
+        }
+
+        OperationalConfiguration.Validate(builder.Configuration);
+
+        // One DI-owned Redis connection is shared by distributed cache, health checks and telemetry.
+        builder.Services.AddSingleton<StackExchange.Redis.IConnectionMultiplexer>(_ =>
+        {
+            var options = StackExchange.Redis.ConfigurationOptions.Parse(
+                builder.Configuration["Redis:ConnectionString"]!);
+            options.AbortOnConnectFail = false;
+            options.ConnectTimeout = 5000;
+            options.AsyncTimeout = 5000;
+            options.ConnectRetry = 1;
+            return StackExchange.Redis.ConnectionMultiplexer.Connect(options);
+        });
+
+        builder.Services.AddStackExchangeRedisCache(_ => { });
+        builder.Services.AddOptions<Microsoft.Extensions.Caching.StackExchangeRedis.RedisCacheOptions>()
+            .Configure<StackExchange.Redis.IConnectionMultiplexer>((options, multiplexer) =>
+                options.ConnectionMultiplexerFactory = () => Task.FromResult(multiplexer));
     }
 
     private sealed class AllowedControllerFeatureProvider(
