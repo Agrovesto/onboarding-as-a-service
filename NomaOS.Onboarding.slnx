@@ -1,0 +1,7 @@
+<Solution>
+  <Project Path="API/NomaOS.Onboarding.API.csproj" />
+  <Project Path="Core/Core.csproj" />
+  <Project Path="Infrastructure/Infrastructure.csproj" />
+  <Project Path="Test/NomaOS.Test.csproj" />
+  <Project Path="Tools/Operations/Operations.csproj" />
+</Solution>

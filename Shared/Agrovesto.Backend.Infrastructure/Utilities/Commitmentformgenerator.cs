@@ -34,6 +34,16 @@ namespace Agrovesto.Backend.Infrastructure.Utilities
     }
     public static class CommitmentFormGenerator
     {
+        /// <summary>
+        /// QuestPDF refuses to render a document until a license is declared, so the declaration
+        /// lives with the code that renders. It used to be assigned during API startup, which made
+        /// the host initialize SkiaSharp and its native library before it served anything at all:
+        /// where libSkiaSharp is absent the process failed to start, taking every endpoint that has
+        /// nothing to do with PDFs down with it. A static constructor runs before the first call to
+        /// any member of this class, so no call site has to remember to declare it.
+        /// </summary>
+        static CommitmentFormGenerator() => QuestPDF.Settings.License = LicenseType.Community;
+
         private static readonly string BrandColor = "#0B6E5B";
 
         /// <summary>Builds the PDF in memory and returns the bytes (e.g. to return from an API controller).</summary>

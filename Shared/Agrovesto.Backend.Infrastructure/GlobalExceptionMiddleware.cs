@@ -35,6 +35,7 @@ namespace Agrovesto.Backend.Infrastructure
             {
                 await _next(context);
             }
+            catch (OperationCanceledException) when (context.RequestAborted.IsCancellationRequested) { throw; }
             catch (DbUpdateException ex)
             {
                 await HandleDbException(context, ex);
@@ -72,20 +73,6 @@ namespace Agrovesto.Backend.Infrastructure
                 return bex.ExceptionMessage;
             if (ex is DisbursementException dex && !string.IsNullOrWhiteSpace(dex.Message))
                 return dex.Message;
-           if(!string.IsNullOrEmpty(ex.Message) &&
-                !ex.Message.Contains("See the inner exception") &&
-                !ex.Message.Contains("An error occurred"))
-                return ex.Message;
-
-            //if (!string.IsNullOrWhiteSpace(ex.Message) &&
-            //    !ex.Message.Contains("See the inner exception") &&
-            //    !ex.Message.Contains("An error occurred"))
-            //    return ex.Message;
-
-            //if (ex.InnerException != null &&
-            //    !string.IsNullOrWhiteSpace(ex.InnerException.Message))
-            //    return ex.InnerException.Message;
-
             return "An unexpected error occurred. Please contact support if the issue persists.";
         }
         private async Task HandleDbException(HttpContext context, DbUpdateException ex)

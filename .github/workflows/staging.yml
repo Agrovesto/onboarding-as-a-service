@@ -1,0 +1,375 @@
+# =============================================================================
+# NomaOS Onboarding API — staging release (EC2 blue/green)
+# -----------------------------------------------------------------------------
+# Pulls an image that the dev pipeline already published to ECR and releases it to
+# the staging EC2 host over AWS Systems Manager. No SSH key is stored in GitHub and
+# no inbound port is opened to the internet: the runner assumes an OIDC role and
+# asks SSM to run the self-contained .NET release transaction.
+#
+# Triggers
+#   push → staging        resolve the digest ECR holds for this commit and deploy it
+#   workflow_dispatch     deploy / rollback / recover / status, with an explicit digest
+#
+# Rollback is planned for at three levels:
+#   1. `operations release` is a transaction. It brings the idle slot up, probes /health/live
+#      then /health/ready on it, and only then re-points the edge. Any failure calls
+#      recover(), which restores the previous route. The previous container is never
+#      stopped, so it stays available as the rollback target.
+#   2. `rollback` re-points the edge at previous.json — the revision that was serving
+#      before the last successful release. Use it when a release was verified but a
+#      defect is found afterwards.
+#   3. `recover` repairs an interrupted transaction (for example a timed-out command).
+#      The host writes a release journal before the route moves and deletes it last, so
+#      recover can finish or undo a half-applied release instead of guessing at it.
+#
+# Slot allocation is fixed and approved: blue 5011, green 5012, edge 18080.
+#
+# Host prerequisites (one-off, see docs/operations.md): the host bootstrap procedure has completed,
+# the SSM agent is running, the instance profile allows the host to read the kit bucket,
+# and secrets/app.env exists root-owned 0600 with WORKERS_ENABLED=false.
+#
+# GitHub configuration
+#   Variables (environment `staging`): STAGING_ROLE_ARN, STAGING_INSTANCE_ID,
+#     STAGING_VHOST, STAGING_KIT_BUCKET, ECR_REPOSITORY, AWS_REGION,
+#     STAGING_PLATFORM (default linux/amd64), STAGING_EDGE_PORT (default 18080)
+# =============================================================================
+name: Staging release
+
+on:
+  push:
+    branches: [staging]
+  workflow_dispatch:
+    inputs:
+      action:
+        description: 'Release action to perform on the staging host'
+        type: choice
+        required: true
+        default: deploy
+        options: [deploy, rollback, recover, status]
+      image:
+        description: 'For deploy only: repository@sha256:digest from the dev run release artifact'
+        type: string
+        required: false
+      instance_id:
+        description: 'Override the approved staging instance id'
+        type: string
+        required: false
+
+permissions:
+  contents: read
+
+# One staging host, one release at a time. Never cancel a release in flight: the
+# host transaction must be allowed to finish or be recovered deliberately.
+concurrency:
+  group: onboarding-staging-release
+  cancel-in-progress: false
+
+env:
+  BLUE_PORT: '5011'
+  GREEN_PORT: '5012'
+  SSM_DOCUMENT: AWS-RunShellScript
+
+jobs:
+  # ---------------------------------------------------------------------------
+  # Decide what is about to happen. No AWS calls here, so this is readable before
+  # anyone approves the deployment.
+  # ---------------------------------------------------------------------------
+  plan:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    outputs:
+      action: ${{ steps.plan.outputs.action }}
+      commit: ${{ steps.plan.outputs.commit }}
+      image_input: ${{ steps.plan.outputs.image_input }}
+      platform: ${{ steps.plan.outputs.platform }}
+      instance_id: ${{ steps.plan.outputs.instance_id }}
+      vhost: ${{ steps.plan.outputs.vhost }}
+      edge_port: ${{ steps.plan.outputs.edge_port }}
+      kit_bucket: ${{ steps.plan.outputs.kit_bucket }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/setup-dotnet@67a3573c9a986a3f9c594539f4ab511d57bb3ce9 # v4
+        with:
+          global-json-file: global.json
+
+      - name: Validate the requested release
+        id: plan
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          REQUESTED_ACTION: ${{ github.event.inputs.action }}
+          REQUESTED_IMAGE: ${{ github.event.inputs.image }}
+          REQUESTED_INSTANCE: ${{ github.event.inputs.instance_id }}
+          INSTANCE_ID: ${{ vars.STAGING_INSTANCE_ID }}
+          VHOST: ${{ vars.STAGING_VHOST }}
+          KIT_BUCKET: ${{ vars.STAGING_KIT_BUCKET }}
+          PLATFORM: ${{ vars.STAGING_PLATFORM }}
+          EDGE_PORT: ${{ vars.STAGING_EDGE_PORT }}
+        run: |
+          set -euo pipefail
+          dotnet run --project Tools/Operations/Operations.csproj --configuration Release -- plan-release \
+            --event "$EVENT_NAME" \
+            --action "${REQUESTED_ACTION:-deploy}" \
+            --requested-image "$REQUESTED_IMAGE" \
+            --requested-instance "$REQUESTED_INSTANCE" \
+            --instance-id "$INSTANCE_ID" \
+            --vhost "$VHOST" \
+            --kit-bucket "$KIT_BUCKET" \
+            --platform "${PLATFORM:-linux/amd64}" \
+            --blue-port "$BLUE_PORT" \
+            --green-port "$GREEN_PORT" \
+            --edge-port "${EDGE_PORT:-18080}"
+
+  # ---------------------------------------------------------------------------
+  # Build the release kit: the self-contained host tool plus the deployment
+  # definitions compiled into it, checksummed. The host refuses to unpack a kit
+  # whose checksum does not match, so the code that performs the release is
+  # provably the code that was reviewed.
+  # ---------------------------------------------------------------------------
+  kit:
+    needs: [plan]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    outputs:
+      sha256: ${{ steps.build.outputs.sha256 }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/setup-dotnet@67a3573c9a986a3f9c594539f4ab511d57bb3ce9 # v4
+        with:
+          global-json-file: global.json
+
+      - name: Build the release kit
+        id: build
+        env:
+          PLATFORM: ${{ needs.plan.outputs.platform }}
+        run: |
+          set -euo pipefail
+          : "${PLATFORM:?platform resolved by the plan required}"
+          # Publish the exact .NET tool that runs on the host, self-contained for its architecture.
+          case "$PLATFORM" in
+            linux/amd64) rid=linux-x64 ;;
+            linux/arm64) rid=linux-arm64 ;;
+            *) echo "unsupported staging platform: $PLATFORM" >&2; exit 1 ;;
+          esac
+          work=$(mktemp -d)
+          trap 'rm -rf "$work"' EXIT
+          mkdir -p "$work/host"
+          dotnet publish Tools/Operations/Operations.csproj --configuration Release --runtime "$rid" \
+            --self-contained true -p:PublishSingleFile=true \
+            -p:IncludeNativeLibrariesForSelfExtract=true -p:EnableCompressionInSingleFile=true \
+            -p:DebugType=none --output "$work/host" --nologo
+          [[ -f "$work/host/operations" ]] || { echo 'self-contained host tool was not produced' >&2; exit 1; }
+          chmod 0755 "$work/host/operations"
+          find "$work/host" -mindepth 1 -type f ! -name operations -delete
+          "$work/host/operations" emit-deploy-tree --output "$work/definitions"
+          for required in compose/slot.yml compose/edge.yml nginx/nginx.conf ecs/task.template.json; do
+            [[ -f "$work/definitions/$required" ]] || { echo "missing deployment definition: $required" >&2; exit 1; }
+          done
+          tar -czf kit.tar.gz -C "$work" definitions host
+          sha=$(sha256sum kit.tar.gz | awk '{print $1}')
+          [[ $sha =~ ^[0-9a-f]{64}$ ]] || { echo 'kit checksum is invalid' >&2; exit 1; }
+          echo "sha256=$sha" >> "$GITHUB_OUTPUT"
+          echo "kit sha256: $sha"
+          tar -tzf kit.tar.gz | sed 's/^/  /'
+
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: staging-kit
+          path: kit.tar.gz
+          if-no-files-found: error
+          retention-days: 90
+
+  # ---------------------------------------------------------------------------
+  # The release itself. One approval, one job, one host transaction.
+  # ---------------------------------------------------------------------------
+  release:
+    needs: [plan, kit]
+    runs-on: ubuntu-24.04
+    environment: staging
+    permissions:
+      contents: read
+      id-token: write
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/setup-dotnet@67a3573c9a986a3f9c594539f4ab511d57bb3ce9 # v4
+        with:
+          global-json-file: global.json
+
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          name: staging-kit
+          path: kit
+
+      - uses: aws-actions/configure-aws-credentials@7474bc4690e29a8392af63c5b98e7449536d5c3a # v4
+        with:
+          role-to-assume: ${{ vars.STAGING_ROLE_ARN }}
+          aws-region: ${{ vars.AWS_REGION || 'eu-west-1' }}
+
+      - name: Resolve the immutable digest and the commit baked into it
+        id: resolve
+        env:
+          ACTION: ${{ needs.plan.outputs.action }}
+          IMAGE_INPUT: ${{ needs.plan.outputs.image_input }}
+          LOOKUP_COMMIT: ${{ needs.plan.outputs.commit }}
+          ECR_REPOSITORY: ${{ vars.ECR_REPOSITORY }}
+        run: |
+          set -euo pipefail
+          if [[ $ACTION != deploy ]]; then
+            # rollback/recover/status act on identities the host already holds; no digest is
+            # resolved here and none may be substituted for one.
+            { echo 'image='; echo 'commit='; echo 'digest_source=host-state'; } >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          : "${ECR_REPOSITORY:?ECR_REPOSITORY variable required}"
+          repository=${ECR_REPOSITORY#*/}
+
+          if [[ -n $IMAGE_INPUT ]]; then
+            reference=$IMAGE_INPUT
+            source=operator-input
+          else
+            digest=$(aws ecr describe-images --repository-name "$repository" \
+              --image-ids "imageTag=$LOOKUP_COMMIT" \
+              --query 'imageDetails[0].imageDigest' --output text) || digest=''
+            if [[ ! $digest =~ ^sha256:[0-9a-f]{64}$ ]]; then
+              {
+                echo "No image is tagged $LOOKUP_COMMIT in $repository."
+                echo ''
+                echo 'Staging deploys only what the dev pipeline published, so nothing is built'
+                echo 'here. Push this commit to dev first, or run this workflow manually with'
+                echo 'the repository@sha256:digest from that run'"'"'s release artifact.'
+              } >&2
+              exit 1
+            fi
+            reference="$ECR_REPOSITORY@$digest"
+            source=ecr-tag-lookup
+          fi
+
+          # Derive the released commit from the digest rather than from this checkout: a dispatch
+          # can target a digest built from an older commit, and the host refuses to deploy an
+          # image whose revision label does not equal --commit.
+          digest=${reference#*@}
+          commit=$(aws ecr describe-images --repository-name "$repository" \
+            --image-ids "imageDigest=$digest" \
+            --query 'imageDetails[0].imageTags[?length(@) == `40`]|[0]' --output text) || commit=''
+          if [[ ! $commit =~ ^[0-9a-f]{40}$ ]]; then
+            echo "the commit behind $digest is not tagged in $repository; refusing to guess it" >&2
+            exit 1
+          fi
+          { echo "image=$reference"; echo "commit=$commit"; echo "digest_source=$source"; } >> "$GITHUB_OUTPUT"
+          echo "resolved $reference (commit $commit)"
+
+      - name: Stage the kit in S3
+        id: stage
+        env:
+          KIT_BUCKET: ${{ needs.plan.outputs.kit_bucket }}
+          KIT_SHA: ${{ needs.kit.outputs.sha256 }}
+        run: |
+          set -euo pipefail
+          key="onboarding/staging/kit-${KIT_SHA}.tar.gz"
+          uri="s3://${KIT_BUCKET}/${key}"
+          aws s3 cp kit/kit.tar.gz "$uri" --only-show-errors
+          # Read it back: the host verifies this checksum, so a truncated upload must fail here.
+          head_size=$(aws s3api head-object --bucket "$KIT_BUCKET" --key "$key" \
+            --query 'ContentLength' --output text)
+          local_size=$(wc -c < kit/kit.tar.gz)
+          if [[ $head_size != "$local_size" ]]; then
+            echo "staged kit is $head_size bytes but the built kit is $local_size" >&2
+            exit 1
+          fi
+          echo "kit_uri=$uri" >> "$GITHUB_OUTPUT"
+          echo "staged $uri ($head_size bytes)"
+
+      - name: Run the release on the staging host over SSM
+        id: ssm
+        env:
+          ACTION: ${{ needs.plan.outputs.action }}
+          INSTANCE_ID: ${{ needs.plan.outputs.instance_id }}
+          VHOST: ${{ needs.plan.outputs.vhost }}
+          PLATFORM: ${{ needs.plan.outputs.platform }}
+          COMMIT: ${{ steps.resolve.outputs.commit }}
+          IMAGE: ${{ steps.resolve.outputs.image }}
+          KIT_URI: ${{ steps.stage.outputs.kit_uri }}
+          KIT_SHA: ${{ needs.kit.outputs.sha256 }}
+          EDGE_PORT: ${{ needs.plan.outputs.edge_port }}
+          AWS_DEFAULT_REGION: ${{ vars.AWS_REGION || 'eu-west-1' }}
+        run: |
+          set -euo pipefail
+          args=(--action "$ACTION" --execute
+                --region "$AWS_DEFAULT_REGION"
+                --instance-id "$INSTANCE_ID"
+                --vhost "$VHOST"
+                --platform "$PLATFORM"
+                --document-name "$SSM_DOCUMENT"
+                --blue-port "$BLUE_PORT" --green-port "$GREEN_PORT" --edge-port "$EDGE_PORT"
+                # The host transaction may take a while to pull and probe; the runner deadline
+                # stays outside it so the transport reports a timeout rather than being killed.
+                --remote-timeout 1800 --timeout 2100 --poll-interval 10)
+          if [[ $ACTION == deploy ]]; then
+            args+=(--image "$IMAGE" --commit "$COMMIT" --kit-uri "$KIT_URI" --kit-sha256 "$KIT_SHA")
+          else
+            # rollback/recover/status still ship the kit so the host runs the reviewed .NET release tool.
+            args+=(--kit-uri "$KIT_URI" --kit-sha256 "$KIT_SHA")
+          fi
+          # pipefail makes a refusal or a failed release fail this step even though tee succeeds.
+          dotnet run --project Tools/Operations/Operations.csproj --configuration Release -- ssm-deploy "${args[@]}" | tee ssm-result.json
+
+      - name: Record the release
+        if: always()
+        env:
+          ACTION: ${{ needs.plan.outputs.action }}
+          COMMIT: ${{ steps.resolve.outputs.commit }}
+          LOOKUP_COMMIT: ${{ needs.plan.outputs.commit }}
+          IMAGE: ${{ steps.resolve.outputs.image }}
+          DIGEST_SOURCE: ${{ steps.resolve.outputs.digest_source }}
+          KIT_SHA: ${{ needs.kit.outputs.sha256 }}
+          INSTANCE_ID: ${{ needs.plan.outputs.instance_id }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+          SSM_RESULT: ${{ steps.ssm.outcome }}
+        run: |
+          set -euo pipefail
+          dotnet run --project Tools/Operations/Operations.csproj --configuration Release -- release-record \
+            --kind staging \
+            --output staging-release.json \
+            --summary \
+            --action "$ACTION" \
+            --commit "$COMMIT" \
+            --lookup-commit "$LOOKUP_COMMIT" \
+            --image "$IMAGE" \
+            --digest-source "$DIGEST_SOURCE" \
+            --kit-sha256 "$KIT_SHA" \
+            --instance-id "$INSTANCE_ID" \
+            --run-url "$RUN_URL" \
+            --invocation-result "$SSM_RESULT" \
+            --result-file ssm-result.json
+
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        if: always()
+        with:
+          name: staging-release-record
+          path: |
+            staging-release.json
+            ssm-result.json
+          if-no-files-found: warn
+          retention-days: 90
+
+  gate:
+    name: Staging gate
+    if: always()
+    needs: [plan, kit, release]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - env:
+          PLAN: ${{ needs.plan.result }}
+          KIT: ${{ needs.kit.result }}
+          RELEASE: ${{ needs.release.result }}
+        run: |
+          set -euo pipefail
+          for pair in "plan=$PLAN" "kit=$KIT" "release=$RELEASE"; do
+            name=${pair%%=*}; result=${pair##*=}
+            if [[ $result != success ]]; then
+              echo "required job $name ended '$result'" >&2
+              exit 1
+            fi
+          done
+          echo 'Staging release verified by the host.'

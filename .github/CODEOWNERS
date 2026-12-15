@@ -1,0 +1,5 @@
+# BLOCKED: destination maintainers must replace with real GitHub users/teams with write access.
+# Do not invent an organization team. Until configured, require manual platform + app-owner review.
+# /API/Operations/ @<approved-platform-team>
+# /deploy/ @<approved-platform-team>
+# /.github/ @<approved-repository-admins>

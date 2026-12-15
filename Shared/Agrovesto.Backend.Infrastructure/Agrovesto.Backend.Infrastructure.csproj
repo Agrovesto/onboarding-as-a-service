@@ -94,6 +94,9 @@
     <PublishReadyToRunExclude Include="Pomelo.EntityFrameworkCore.MySql.dll" />
   </ItemGroup>
   
+<ItemGroup>
+    <InternalsVisibleTo Include="NomaOS.Test" />
+</ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\Agrovesto.Backend.Core\Agrovesto.Backend.Core.csproj" />
   </ItemGroup>

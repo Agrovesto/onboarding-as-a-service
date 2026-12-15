@@ -1,0 +1,34 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Coverlet DataCollector settings — used by:
+    dotnet test --collect:"XPlat Code Coverage" --settings coverlet.runsettings
+
+  Collector output only. The enforcing gate is Test/run-tests-with-coverage.sh;
+  collector Threshold elements alone are NOT an enforcing gate.
+-->
+<RunSettings>
+  <DataCollectionRunSettings>
+    <DataCollectors>
+      <DataCollector friendlyName="XPlat Code Coverage">
+        <Configuration>
+          <Format>cobertura,opencover,json,lcov</Format>
+          <Exclude>[NomaOS.Test]*,[*]*.Migrations.*,[*]*.Designer.*</Exclude>
+          <ExcludeByAttribute>Obsolete,GeneratedCodeAttribute,CompilerGeneratedAttribute,ExcludeFromCodeCoverageAttribute</ExcludeByAttribute>
+          <ExcludeByFile>**/Program.cs,**/Migrations/**,**/obj/**,**/bin/**</ExcludeByFile>
+          <Include>[NomaOS.Onboarding.API]NomaOS.Onboarding.API.HealthChecks.SelfLivenessHealthCheck,[NomaOS.Onboarding.API]NomaOS.Onboarding.API.HealthChecks.RedisHealthCheck,[NomaOS.Onboarding.API]NomaOS.Onboarding.API.HealthChecks.VaultHealthCheck,[NomaOS.Onboarding.API]NomaOS.Onboarding.API.HealthChecks.HealthCheckJsonResponseWriter,[NomaOS.Onboarding.API]NomaOS.Onboarding.API.HealthChecks.UptimeHealthCheck,[NomaOS.Onboarding.API]NomaOS.Onboarding.API.Operations.*,[NomaOS.Onboarding.API]NomaOS.Onboarding.API.Observability.*,[NomaOS.Onboarding.API]NomaOS.Onboarding.API.Extensions.HealthCheckExtensions*,[NomaOS.Onboarding.API]NomaOS.Onboarding.API.Extensions.RequestLoggingExtensions*,[NomaOS.Onboarding.API]NomaOS.Onboarding.API.Extensions.OpenTelemetryExtensions*,[NomaOS.Onboarding.API]NomaOS.Onboarding.API.Extensions.SafeSpanProcessor*</Include>
+          <IncludeDirectory>API/HealthChecks,API/Observability,Infrastructure/Utilities,Core/CoreUtils,Core/Exceptions</IncludeDirectory>
+          <SkipAutoProps>true</SkipAutoProps>
+          <SingleHit>false</SingleHit>
+          <UseSourceLink>true</UseSourceLink>
+          <!-- 95% line + branch gate -->
+          <Threshold>95</Threshold>
+          <ThresholdType>line,branch</ThresholdType>
+          <ThresholdStat>total</ThresholdStat>
+        </Configuration>
+      </DataCollector>
+    </DataCollectors>
+  </DataCollectionRunSettings>
+  <RunConfiguration>
+    <ResultsDirectory>./TestResults</ResultsDirectory>
+  </RunConfiguration>
+</RunSettings>

@@ -25,18 +25,38 @@ namespace Agrovesto.Backend.Infrastructure.ExternalServices
         public GoogleDriveService(IConfiguration config, IHostEnvironment environment)
         {
             _sharedDriveId = config["GoogleDrive:SharedDriveId"]; // From appsettings.json
-            var jsonPath = Path.Combine(environment.ContentRootPath, config["GoogleDrive:CredentialsPath"]);
+
+            // The service-account key is never committed to this repository. It arrives inline as
+            // GoogleDrive:CredentialsJson (a Vault KV value or an environment variable, both of
+            // which land in IConfiguration) or as GoogleDrive:CredentialsPath, a mounted key file
+            // that may be absolute or relative to the content root. Path.Combine leaves a rooted
+            // path untouched, so both forms work.
+            var inlineJson = config["GoogleDrive:CredentialsJson"];
+            var credentialsPath = config["GoogleDrive:CredentialsPath"];
 
             GoogleCredential credential;
-            using (var stream = new FileStream(jsonPath, FileMode.Open, FileAccess.Read))
+            if (!string.IsNullOrWhiteSpace(inlineJson))
             {
-                credential = GoogleCredential.FromStream(stream)
-                    .CreateScoped(DriveService.Scope.Drive);
+                credential = GoogleCredential.FromJson(inlineJson);
+            }
+            else if (!string.IsNullOrWhiteSpace(credentialsPath))
+            {
+                var jsonPath = Path.Combine(environment.ContentRootPath, credentialsPath);
+                using var stream = new FileStream(jsonPath, FileMode.Open, FileAccess.Read);
+                credential = GoogleCredential.FromStream(stream);
+            }
+            else
+            {
+                throw new InvalidOperationException(
+                    "No Google Drive service-account credential is configured. Provide " +
+                    "\"GoogleDrive:CredentialsJson\" as a Vault secret or environment variable, or " +
+                    "\"GoogleDrive:CredentialsPath\" pointing at a mounted key file. The key " +
+                    "itself must not be committed to the repository.");
             }
 
             _driveService = new DriveService(new BaseClientService.Initializer()
             {
-                HttpClientInitializer = credential,
+                HttpClientInitializer = credential.CreateScoped(DriveService.Scope.Drive),
                 ApplicationName = "Agrovesto",
             });
             //  string relativePath = config["GoogleCredFilePath"];

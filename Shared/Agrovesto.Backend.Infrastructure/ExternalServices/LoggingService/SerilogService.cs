@@ -1,4 +1,8 @@
+<<<<<<< HEAD:Shared/Agrovesto.Backend.Infrastructure/ExternalServices/LoggingService/SerilogService.cs
 ﻿using Agrovesto.Backend.Core.Interfaces.Services;
+=======
+using NomaOS.Onboarding.Core.Interfaces.Services;
+>>>>>>> b7e867a35105a08bd5fae78f06d1075dbcab4c81:Infrastructure/ExternalServices/LoggingService/SerilogService.cs
 using Microsoft.Extensions.Options;
 using Serilog;
 using Serilog.Context;
@@ -14,29 +18,9 @@ namespace Agrovesto.Backend.Infrastructure.ExternalServices.LoggingService
 {
     public class SerilogService : ILogService
     {
-        private readonly Logger _log;
+        private Serilog.ILogger _log => Log.Logger;
 
-        public SerilogService(IOptions<SerilogServiceOptions> options)
-        {
-            var elasticUrls = (options.Value.ElasticUrls ?? "").Split(',').Select(s => new Uri(s));
-            var elasticOptions = new ElasticsearchSinkOptions(elasticUrls)
-            {
-                IndexFormat = options.Value.ElasticIndex
-            };
-
-            LogContext.PushProperty("App", "AgrovestoBackend");
-
-            var logConfig = new LoggerConfiguration()
-                .Enrich.FromLogContext()
-                
-             .WriteTo.Elasticsearch(elasticOptions); 
-            if (options.Value.LogToFile)
-            {
-                logConfig = logConfig.WriteTo.File(@"logs/log-{Date}.txt", rollingInterval: RollingInterval.Day);
-            }
-
-            _log = logConfig.CreateLogger();
-        }
+        public SerilogService(IOptions<SerilogServiceOptions> options) { }
 
         public void Debug(string messageTemplate) => _log.Debug(messageTemplate);
 
