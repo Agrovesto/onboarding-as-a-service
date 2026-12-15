@@ -1,8 +1,4 @@
-<<<<<<< HEAD:Shared/Agrovesto.Backend.Infrastructure/ExternalServices/LoggingService/SerilogService.cs
-﻿using Agrovesto.Backend.Core.Interfaces.Services;
-=======
-using NomaOS.Onboarding.Core.Interfaces.Services;
->>>>>>> b7e867a35105a08bd5fae78f06d1075dbcab4c81:Infrastructure/ExternalServices/LoggingService/SerilogService.cs
+using Agrovesto.Backend.Core.Interfaces.Services;
 using Microsoft.Extensions.Options;
 using Serilog;
 using Serilog.Context;
