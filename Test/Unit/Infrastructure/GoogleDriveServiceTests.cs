@@ -1,7 +1,7 @@
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.Hosting;
 using Moq;
-using NomaOS.Onboarding.Infrastructure.ExternalServices;
+using Agrovesto.Backend.Infrastructure.ExternalServices;
 
 namespace NomaOS.Test.Unit.Infrastructure;
 

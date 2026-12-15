@@ -1,6 +1,6 @@
 using System.Net;
-using NomaOS.Onboarding.Core.Enums;
-using NomaOS.Onboarding.Core.Exceptions;
+using Agrovesto.Backend.Core.Enums;
+using Agrovesto.Backend.Core.Exceptions;
 
 namespace NomaOS.Test.Unit.Core;
 

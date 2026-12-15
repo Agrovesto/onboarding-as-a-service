@@ -1,4 +1,4 @@
-using NomaOS.Onboarding.Core.Models.Businesses;
+using Agrovesto.Backend.Core.Models.Businesses;
 
 namespace NomaOS.Test.Helpers;
 

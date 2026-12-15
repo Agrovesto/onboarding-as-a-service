@@ -1,4 +1,4 @@
-using NomaOS.Onboarding.Infrastructure.Utilities;
+using Agrovesto.Backend.Infrastructure.Utilities;
 using NomaOS.Test.Helpers;
 
 namespace NomaOS.Test.Unit.Infrastructure;
