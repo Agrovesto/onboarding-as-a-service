@@ -1,7 +1,8 @@
 <Solution>
-  <Project Path="API/NomaOS.Onboarding.API.csproj" />
-  <Project Path="Core/Core.csproj" />
-  <Project Path="Infrastructure/Infrastructure.csproj" />
+  <Project Path="Shared/Agrovesto.Backend.Core/Agrovesto.Backend.Core.csproj" />
+  <Project Path="Shared/Agrovesto.Backend.Infrastructure/Agrovesto.Backend.Infrastructure.csproj" />
+  <Project Path="Shared/Agrovesto.Backend.API/Agrovesto.Backend.API.csproj" />
+  <Project Path="Agrovesto.Backend.Onboarding.API/Agrovesto.Backend.Onboarding.API.csproj" />
   <Project Path="Test/NomaOS.Test.csproj" />
   <Project Path="Tools/Operations/Operations.csproj" />
 </Solution>
