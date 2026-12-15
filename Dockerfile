@@ -30,7 +30,7 @@ RUN --mount=type=cache,target=/root/.nuget/packages,sharing=locked \
     set -eux; \
     echo "=== RESTORE ==="; \
     dotnet restore \
-      Agrovesto.Backend.Onboarding.API/NomaOS.Onboarding.API.csproj
+      Agrovesto.Backend.Onboarding.API/Agrovesto.Backend.Onboarding.API.csproj
 
 ########################################
 # PUBLISH
@@ -39,7 +39,7 @@ RUN --mount=type=cache,target=/root/.nuget/packages,sharing=locked \
     set -eux; \
     echo "=== PUBLISH ==="; \
     if dotnet publish \
-      Agrovesto.Backend.Onboarding.API/NomaOS.Onboarding.API.csproj \
+      Agrovesto.Backend.Onboarding.API/Agrovesto.Backend.Onboarding.API.csproj \
       -c Release \
       -o /app/publish \
       --no-restore \

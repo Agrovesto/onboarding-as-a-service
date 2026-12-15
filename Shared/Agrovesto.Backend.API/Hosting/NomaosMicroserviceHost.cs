@@ -16,6 +16,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.IdentityModel.Tokens;
 using Microsoft.OpenApi.Models;
+using NomaOS.Onboarding.API.Extensions;
 using System.IdentityModel.Tokens.Jwt;
 using System.Security.Claims;
 using System.Text;
@@ -92,8 +93,8 @@ public static class NomaosMicroserviceHost
         builder.Services.AddAWSService<IAmazonSimpleNotificationService>();
         builder.Services.AddHostedService<SnsOutboxDispatcher>();
         builder.Services.AddHttpClient();
-        builder.Services.AddHealthChecks()
-            .AddDbContextCheck<DataContext>("database", tags: ["database", "critical"]);
+        // Keep container liveness independent from SQL/Redis/Vault readiness.
+        builder.Services.AddNomaOsHealthChecks(builder.Configuration);
 
         builder.Services.AddControllers()
             .AddApplicationPart(typeof(BaseController).Assembly)
@@ -139,7 +140,7 @@ public static class NomaosMicroserviceHost
         app.UseCors();
         app.UseAuthentication();
         app.UseAuthorization();
-        app.MapHealthChecks("/health");
+        app.MapNomaOsHealthEndpoints();
         app.MapGet("/", () => Results.Ok(new { service = serviceName, status = "healthy" }))
             .AllowAnonymous();
         app.MapControllers();

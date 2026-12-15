@@ -20,7 +20,7 @@
     <ThresholdStat>total</ThresholdStat>
 
     <!-- Coverage scope -->
-    <Include>[NomaOS.Onboarding.API]NomaOS.Onboarding.API.HealthChecks.SelfLivenessHealthCheck,[NomaOS.Onboarding.API]NomaOS.Onboarding.API.HealthChecks.RedisHealthCheck,[NomaOS.Onboarding.API]NomaOS.Onboarding.API.HealthChecks.VaultHealthCheck,[NomaOS.Onboarding.API]NomaOS.Onboarding.API.HealthChecks.HealthCheckJsonResponseWriter,[NomaOS.Onboarding.API]NomaOS.Onboarding.API.HealthChecks.UptimeHealthCheck,[NomaOS.Onboarding.API]NomaOS.Onboarding.API.Operations.*,[NomaOS.Onboarding.API]NomaOS.Onboarding.API.Observability.*,[NomaOS.Onboarding.API]NomaOS.Onboarding.API.Extensions.HealthCheckExtensions*,[NomaOS.Onboarding.API]NomaOS.Onboarding.API.Extensions.RequestLoggingExtensions*,[NomaOS.Onboarding.API]NomaOS.Onboarding.API.Extensions.OpenTelemetryExtensions*,[NomaOS.Onboarding.API]NomaOS.Onboarding.API.Extensions.SafeSpanProcessor*</Include>
+    <Include>[Agrovesto.Backend.API]NomaOS.Onboarding.API.HealthChecks.SelfLivenessHealthCheck,[Agrovesto.Backend.API]NomaOS.Onboarding.API.HealthChecks.RedisHealthCheck,[Agrovesto.Backend.API]NomaOS.Onboarding.API.HealthChecks.VaultHealthCheck,[Agrovesto.Backend.API]NomaOS.Onboarding.API.HealthChecks.HealthCheckJsonResponseWriter,[Agrovesto.Backend.API]NomaOS.Onboarding.API.HealthChecks.UptimeHealthCheck,[Agrovesto.Backend.API]NomaOS.Onboarding.API.Operations.*,[Agrovesto.Backend.API]NomaOS.Onboarding.API.Observability.*,[Agrovesto.Backend.API]NomaOS.Onboarding.API.Extensions.HealthCheckExtensions*,[Agrovesto.Backend.API]NomaOS.Onboarding.API.Extensions.RequestLoggingExtensions*,[Agrovesto.Backend.API]NomaOS.Onboarding.API.Extensions.OpenTelemetryExtensions*,[Agrovesto.Backend.API]NomaOS.Onboarding.API.Extensions.SafeSpanProcessor*</Include>
 
     <Exclude>[NomaOS.Test]*,[*]*.Migrations.*,[*]*.Designer.*</Exclude>
 
@@ -88,24 +88,12 @@
     <Compile Remove="Wallet*.cs" />
   </ItemGroup>
 
-  <!-- Project references -->
+  <!-- Project references follow the current Shared/Agrovesto.Backend project layout. -->
   <ItemGroup>
-
-    <ProjectReference Include="..\API\API.csproj"
-                      Condition="Exists('..\API\API.csproj')" />
-
-    <ProjectReference Include="..\API\NomaOS.Onboarding.API.csproj"
-                      Condition="!Exists('..\API\API.csproj') and Exists('..\API\NomaOS.Onboarding.API.csproj')" />
-
-    <ProjectReference Include="..\Core\Core.csproj"
-                      Condition="Exists('..\Core\Core.csproj')" />
-
-    <ProjectReference Include="..\Infrastructure\Infrastructure.csproj"
-                      Condition="Exists('..\Infrastructure\Infrastructure.csproj')" />
-
-    <ProjectReference Include="..\Tools\Operations\Operations.csproj"
-                      Condition="Exists('..\Tools\Operations\Operations.csproj')" />
-
+    <ProjectReference Include="..\Shared\Agrovesto.Backend.Core\Agrovesto.Backend.Core.csproj" />
+    <ProjectReference Include="..\Shared\Agrovesto.Backend.Infrastructure\Agrovesto.Backend.Infrastructure.csproj" />
+    <ProjectReference Include="..\Shared\Agrovesto.Backend.API\Agrovesto.Backend.API.csproj" />
+    <ProjectReference Include="..\Tools\Operations\Operations.csproj" />
   </ItemGroup>
 
   <!-- Coverlet settings -->

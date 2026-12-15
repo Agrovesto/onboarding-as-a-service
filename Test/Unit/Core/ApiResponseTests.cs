@@ -1,6 +1,6 @@
-using NomaOS.Onboarding.Core.CoreUtils;
-using NomaOS.Onboarding.Core.Models.Businesses.Input;
-using static NomaOS.Onboarding.Core.CoreUtils.Constants;
+using Agrovesto.Backend.Core.CoreUtils;
+using Agrovesto.Backend.Core.Models.Businesses.Input;
+using static Agrovesto.Backend.Core.CoreUtils.Constants;
 // PagedResult lives in Core.Models.Businesses.Input
 
 namespace NomaOS.Test.Unit.Core;
