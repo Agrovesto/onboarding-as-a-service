@@ -212,7 +212,7 @@ jobs:
         id: sonar-config
         env:
           SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
-          SONAR_HOST_URL: ${{ vars.SONAR_HOST_URL }}
+          SONAR_HOST_URL: ${{ secrets.SONAR_HOST_URL }}
         run: |
           set -euo pipefail
           if [[ -z ${SONAR_TOKEN} || -z ${SONAR_HOST_URL} ]]; then
