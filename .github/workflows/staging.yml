@@ -7,7 +7,7 @@ on:
   workflow_dispatch:
 
 concurrency:
-  group: staging-onboardng -api
+  group: staging-onboardng-api
   cancel-in-progress: false
 
 permissions:
@@ -16,7 +16,7 @@ permissions:
 env:
   AWS_REGION: eu-west-1
   ECR_REPOSITORY: agrovesto-dev-onboardng 
-  APP_NAME: onboardng -api
+  APP_NAME: onboardng-api
   ASPNETCORE_ENVIRONMENT: Staging
   BLUE_PORT: '5011'
   GREEN_PORT: '5012'
