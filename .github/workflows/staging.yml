@@ -138,8 +138,9 @@ jobs:
             --query 'imageDetails[0].imageTags' \
             --output json)
 
+          # The dev publisher tags images with the full 40-character commit SHA.
           immutable_tag=$(jq -r \
-            '[.[]? | select(test("^[0-9a-f]{12}$"))] | sort | last // empty' \
+            '[.[]? | select(test("^[0-9a-f]{40}$"))] | sort | last // empty' \
             <<< "$tags")
 
           deploy_tag="${immutable_tag:-$SOURCE_TAG}"
