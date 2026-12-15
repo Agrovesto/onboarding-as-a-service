@@ -403,17 +403,19 @@ public sealed partial class WorkflowTests
     }
 
     [Fact]
-    public void The_ecr_push_happens_only_on_a_push()
+    public void The_ecr_push_happens_only_on_a_push_to_dev()
     {
         var job = Job("dev.yml", "publish-image");
-        job.Text("if").Should().Contain("github.event_name == 'push'");
+        job.Text("if").Should().Contain("github.event_name == 'push'")
+            .And.Contain("github.ref == 'refs/heads/dev'");
     }
 
     [Fact]
-    public void A_push_to_dev_only_runs_the_image_publish_path()
+    public void A_push_to_dev_only_builds_and_pushes_the_image_to_ecr()
     {
         var publish = Job("dev.yml", "publish-image");
-        publish.Text("if").Should().Contain("github.event_name == 'push'");
+        publish.Text("if").Should().Contain("github.event_name == 'push'")
+            .And.Contain("github.ref == 'refs/heads/dev'");
         publish.Strings("needs").Should().Equal("meta");
 
         foreach (var job in new[] { "tests", "sonarqube", "security", "container" })
@@ -427,7 +429,16 @@ public sealed partial class WorkflowTests
         publisher.Should().Contain("docker buildx build");
         publisher.Should().Contain("--push");
         publisher.Should().Contain("docker login");
-        publisher.Should().Contain("publish-manifest");
+        publisher.Should().Contain("aws sts get-caller-identity");
+        publisher.Should().Contain(".dkr.ecr.");
+        publisher.Should().Contain("--tag \"$IMAGE:$SHA_FULL\"");
+        publisher.Should().Contain("--tag \"$IMAGE:dev-latest\"");
+        publisher.Should().Contain("--build-arg \"COMMIT_SHA=$SHA_FULL\"");
+        publisher.Should().Contain("--build-arg \"BUILD_VERSION=$VERSION_LABEL\"");
+        publisher.Should().Contain("--build-arg \"BUILT_AT=$BUILD_TIME\"");
+        publisher.Should().Contain("--build-arg \"REVISION_VERIFIED=$REVISION_VERIFIED\"");
+        publisher.Should().NotContain("publish-manifest");
+        publisher.Should().NotContain("upload-artifact");
         publisher.Should().NotContain("$TRIVY_IMAGE");
         publisher.Should().NotContain("smoke-assert");
     }
