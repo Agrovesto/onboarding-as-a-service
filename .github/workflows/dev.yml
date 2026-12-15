@@ -62,7 +62,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          if git grep -n -I -E '^(<<<<<<<|>>>>>>>|\\|\\|\\|\\|\\|\\|)( |$)' -- .; then
+          if git grep -n -I -E '^(<<<<<<<|>>>>>>>)' -- .; then
             echo "::error::Unresolved merge-conflict markers found in tracked repository files."
             exit 1
           fi
