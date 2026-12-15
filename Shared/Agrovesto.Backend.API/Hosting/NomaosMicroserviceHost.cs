@@ -15,7 +15,7 @@ using Microsoft.AspNetCore.Mvc.ApplicationModels;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.IdentityModel.Tokens;
-using Microsoft.OpenApi.Models;
+using Microsoft.OpenApi;
 using NomaOS.Onboarding.API.Extensions;
 using System.IdentityModel.Tokens.Jwt;
 using System.Security.Claims;
