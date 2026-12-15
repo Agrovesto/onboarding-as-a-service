@@ -223,15 +223,18 @@ public sealed class SourceContractTests
     }
 
     [Fact]
-    public void Workflows_do_not_depend_on_the_deleted_scripts_directory()
+    public void Workflows_use_their_current_approved_operational_entrypoints()
     {
-        foreach (var workflow in new[] { "dev.yml", "staging.yml", "prod.yml" })
+        foreach (var workflow in new[] { "dev.yml", "prod.yml" })
         {
             var source = Repo.Read(".github/workflows/" + workflow);
-            source.Should().NotContain("scripts/", $"{workflow} must not call files from the deleted scripts directory");
             source.Should().Contain("Tools/Operations/Operations.csproj",
                 $"{workflow} must use the compiled operational CLI for repository-specific operations");
         }
+        var staging = Repo.Read(".github/workflows/staging.yml");
+        staging.Should().Contain(".github/scripts/staging-ssm-command.sh");
+        staging.Should().Contain(".github/scripts/staging-deploy.sh");
+        staging.Should().NotContain("scripts/deploy/");
     }
 
     [Fact]
@@ -258,9 +261,10 @@ public sealed class SourceContractTests
         project.Descendants().Select(element => element.Name.LocalName).Should().NotContain("PackageReference");
         project.Descendants().Select(element => element.Name.LocalName).Should().NotContain("RuntimeIdentifier");
         var staging = Repo.Read(".github/workflows/staging.yml");
-        staging.Should().Contain("dotnet publish Tools/Operations/Operations.csproj");
-        staging.Should().Contain("--self-contained true");
-        staging.Should().Contain("emit-deploy-tree");
+        staging.Should().Contain("sparse-checkout: .github/scripts");
+        staging.Should().Contain("bash .github/scripts/staging-ssm-command.sh");
+        staging.Should().NotContain("dotnet publish");
+        staging.Should().NotContain("emit-deploy-tree");
     }
 
     private static int Count(string text, string needle) =>
