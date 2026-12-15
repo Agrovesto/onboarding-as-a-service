@@ -1,7 +1,7 @@
 using System.Security.Claims;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
-using NomaOS.Onboarding.API.Controllers;
+using Agrovesto.Backend.API.Controllers;
 
 namespace NomaOS.Test.Unit.API.Controllers;
 
