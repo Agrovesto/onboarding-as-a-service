@@ -532,8 +532,13 @@ public sealed partial class WorkflowTests
     {
         var release = JobScripts("staging.yml", "release");
         release.Should().Contain("Automatically roll back after failed external check");
-        release.Should().Contain("steps.ssm.outcome == 'success'");
-        release.Should().Contain("steps.external-health.outcome == 'failure'");
+        var rollback = Steps("staging.yml", "release")
+            .Single(step => step.Text("name") == "Automatically roll back after failed external check");
+        var condition = rollback.Text("if");
+        condition.Should().Contain("failure()");
+        condition.Should().Contain("steps.mode.outputs.mode == 'deploy'");
+        condition.Should().Contain("steps.ssm.outcome == 'success'");
+        condition.Should().Contain("steps.external-health.outcome == 'failure'");
         var hostScript = Repo.Read(".github/scripts/staging-deploy.sh");
         hostScript.Should().Contain("cleanup_on_failure");
         hostScript.Should().Contain("restore_upstream");
@@ -547,7 +552,8 @@ public sealed partial class WorkflowTests
         release.Should().Contain("describe-instances");
         release.Should().Contain("Name=tag:Name,Values=agrovesto-dev-os-apps");
         release.Should().Contain("Name=instance-state-name,Values=running");
-        release.Should().Contain("count -ne 1");
+        release.Should().Contain("wc -w <<< \"$ids\"");
+        release.Should().Contain("Expected one running EC2 instance tagged agrovesto-dev-os-apps");
         release.Should().Contain("bash .github/scripts/staging-ssm-command.sh");
         var ssm = Repo.Read(".github/scripts/staging-ssm-command.sh");
         ssm.Should().Contain("--instance-ids \"$INSTANCE_ID\"");
