@@ -258,6 +258,8 @@ jobs:
           INSTANCE_ID: ${{ steps.instance.outputs.id }}
           ROLLBACK_OUTCOME: ${{ steps.automatic-rollback.outcome }}
         run: |
+          set -euo pipefail
+
           {
             echo "## Onboarding  API staging ${DEPLOY_MODE:-release}"
             echo ""
