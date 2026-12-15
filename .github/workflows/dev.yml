@@ -375,13 +375,15 @@ jobs:
           VERSION_LABEL: ${{ needs.meta.outputs.version_label }}
           BUILD_TIME: ${{ needs.meta.outputs.build_timestamp }}
           OCI_LABELS: ${{ needs.meta.outputs.oci_labels }}
+          REVISION_VERIFIED: ${{ needs.meta.outputs.commit_verified }}
           PLATFORM: ${{ matrix.platform }}
         run: |
           set -euo pipefail
           args=(--platform "$PLATFORM" -f "$DOCKERFILE"
-                --build-arg GIT_SHA="$SHA_FULL"
-                --build-arg SERVICE_VERSION="$VERSION_LABEL"
-                --build-arg BUILD_TIME="$BUILD_TIME"
+                --build-arg COMMIT_SHA="$SHA_FULL"
+                --build-arg BUILD_VERSION="$VERSION_LABEL"
+                --build-arg BUILT_AT="$BUILD_TIME"
+                --build-arg REVISION_VERIFIED="$REVISION_VERIFIED"
                 -t "onboarding:${PLATFORM##*/}")
           while IFS= read -r label; do
             if [[ -n $label ]]; then args+=(--label "$label"); fi
