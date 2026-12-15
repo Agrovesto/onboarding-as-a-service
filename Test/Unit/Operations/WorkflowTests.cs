@@ -507,7 +507,7 @@ public sealed partial class WorkflowTests
     public void Staging_checks_the_deployment_scripts_before_invoking_them()
     {
         var scripts = AllScripts("staging.yml");
-        scripts.Should().Contain("sparse-checkout: .github/scripts");
+        scripts.Should().Contain("sparse-checkout=.github/scripts");
         scripts.Should().Contain("bash -n .github/scripts/staging-deploy.sh");
         scripts.Should().Contain("bash -n .github/scripts/staging-ssm-command.sh");
         scripts.Should().Contain("bash .github/scripts/staging-ssm-command.sh");
@@ -985,7 +985,7 @@ public sealed partial class WorkflowTests
     [GeneratedRegex(@"[^|]\|[^|]")]
     private static partial Regex PipelinePattern();
 
-    [GeneratedRegex(@"\b(?:bash|sh)\s+((?:deploy|scripts|Test|API)/[\w./-]+\.sh)")]
+    [GeneratedRegex(@"\b(?:bash|sh)\s+((?:\.github/scripts|deploy|scripts|Test|API)/[\w./-]+\.sh)")]
     private static partial Regex ScriptPattern();
 
     [GeneratedRegex(@"\b(?:python3|python|node|perl|ruby)\b")]
