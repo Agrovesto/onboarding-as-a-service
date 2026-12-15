@@ -58,6 +58,16 @@ jobs:
         with:
           fetch-depth: 0
 
+      - name: Reject unresolved merge-conflict markers
+        shell: bash
+        run: |
+          set -euo pipefail
+          if git grep -n -I -E '^(<<<<<<<|>>>>>>>|\\|\\|\\|\\|\\|\\|)( |$)' -- .; then
+            echo "::error::Unresolved merge-conflict markers found in tracked repository files."
+            exit 1
+          fi
+          echo "No unresolved merge-conflict markers found in tracked repository files."
+
       - uses: actions/setup-dotnet@67a3573c9a986a3f9c594539f4ab511d57bb3ce9 # v4
         with:
           global-json-file: global.json
