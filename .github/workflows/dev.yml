@@ -459,25 +459,21 @@ jobs:
   # ---------------------------------------------------------------------------
   publish-image:
     name: Publish image to ECR
-    if: github.event_name == 'push'
+    if: github.event_name == 'push' && github.ref == 'refs/heads/dev'
     needs: [meta]
     runs-on: ${{ vars.BUILD_RUNNER || 'ubuntu-24.04' }}
     environment: dev
+    timeout-minutes: 30
 
     permissions:
       id-token: write
       contents: read
-      pull-requests: read
-
-    outputs:
-      image: ${{ steps.meta.outputs.image }}
-      tag: ${{ steps.meta.outputs.short_sha }}
 
     steps:
-      # Keep all your existing steps below this point.
       - uses: actions/checkout@93cb6efe18208431cddfb8368fd83d5badbf9bfd # v5.0.1
         with:
           fetch-depth: 0
+          persist-credentials: false
 
       - name: Configure AWS credentials (dev account)
         uses: aws-actions/configure-aws-credentials@8df5847569e6427dd6c4fb1cf565c83acfa8afa7 # v6.0.0
@@ -487,89 +483,80 @@ jobs:
 
       - name: Build and push the image to ECR
         env:
-          GH_TOKEN: ${{ github.token }}
+          PLATFORM: linux/amd64
+          SHA_FULL: ${{ needs.meta.outputs.sha_full }}
+          VERSION_LABEL: ${{ needs.meta.outputs.version_label }}
+          BUILD_TIME: ${{ needs.meta.outputs.build_timestamp }}
+          REVISION_VERIFIED: ${{ needs.meta.outputs.commit_verified }}
+          OCI_LABELS: ${{ needs.meta.outputs.oci_labels }}
         run: |
           set -euo pipefail
+
           : "${ECR_REPOSITORY:?ECR_REPOSITORY variable required}"
-          [[ $PLATFORM == linux/amd64 || $PLATFORM == linux/arm64 ]]
-          registry=${ECR_REPOSITORY%%/*}
+          : "${AWS_REGION:?AWS_REGION variable required}"
+          : "${PLATFORM:?PLATFORM variable required}"
+          : "${SHA_FULL:?SHA_FULL metadata output required}"
+          : "${VERSION_LABEL:?VERSION_LABEL metadata output required}"
+          : "${BUILD_TIME:?BUILD_TIME metadata output required}"
 
-          aws ecr get-login-password | docker login --username AWS --password-stdin "$registry"
-          trap 'docker logout "$registry" >/dev/null 2>&1 || true' EXIT
+          [[ "$PLATFORM" == "linux/amd64" || "$PLATFORM" == "linux/arm64" ]] || {
+            echo "::error::Unsupported image platform."
+            exit 1
+          }
 
-          args=(--platform "$PLATFORM" -f "$DOCKERFILE"
-                --build-arg GIT_SHA="$SHA_FULL"
-                --build-arg SERVICE_VERSION="$VERSION_LABEL"
-                --build-arg BUILD_TIME="$BUILD_TIME"
-                --tag "$ECR_REPOSITORY:$SHA_FULL"
-                # Keep the published artifact as a single image manifest; release records and
-                # deployment tooling pin this image by its ECR digest.
-                --provenance=false --push)
+          [[ "$SHA_FULL" =~ ^[0-9a-f]{40}$ ]] || {
+            echo "::error::Invalid full commit SHA from metadata."
+            exit 1
+          }
+
+          [[ "$REVISION_VERIFIED" == "true" ]] || {
+            echo "::error::The build commit is not verified in the checkout."
+            exit 1
+          }
+
+          [[ "$ECR_REPOSITORY" =~ ^[a-z0-9]+([._/-][a-z0-9]+)*$ ]] || {
+            echo "::error::Invalid ECR repository name."
+            exit 1
+          }
+
+          AWS_ACCOUNT_ID="$(aws sts get-caller-identity --query Account --output text)"
+          [[ "$AWS_ACCOUNT_ID" =~ ^[0-9]{12}$ ]] || {
+            echo "::error::Could not resolve a valid AWS account ID."
+            exit 1
+          }
+
+          REGISTRY="${AWS_ACCOUNT_ID}.dkr.ecr.${AWS_REGION}.amazonaws.com"
+          IMAGE="${REGISTRY}/${ECR_REPOSITORY}"
+
+          echo "ECR registry: ${REGISTRY}"
+          echo "ECR repository: ${ECR_REPOSITORY}"
+          echo "Image platform: ${PLATFORM}"
+          echo "Commit: ${SHA_FULL}"
+
+          aws ecr get-login-password --region "$AWS_REGION" |
+            docker login --username AWS --password-stdin "$REGISTRY"
+          trap 'docker logout "$REGISTRY" >/dev/null 2>&1 || true' EXIT
+
+          args=(
+            --platform "$PLATFORM"
+            -f "$DOCKERFILE"
+            --build-arg "COMMIT_SHA=$SHA_FULL"
+            --build-arg "BUILD_VERSION=$VERSION_LABEL"
+            --build-arg "BUILT_AT=$BUILD_TIME"
+            --build-arg "REVISION_VERIFIED=$REVISION_VERIFIED"
+            --tag "$IMAGE:$SHA_FULL"
+            --tag "$IMAGE:dev-latest"
+            --provenance=false
+            --push
+          )
+
           while IFS= read -r label; do
-            if [[ -n $label ]]; then args+=(--label "$label"); fi
+            if [[ -n "$label" ]]; then
+              args+=(--label "$label")
+            fi
           done <<< "$OCI_LABELS"
 
           docker buildx build "${args[@]}" .
-
-          # Preserve the immutable release manifest consumed by staging. PR runs perform
-          # Trivy scanning, architecture builds and smoke validation before code is merged.
-          dotnet run --project Tools/Operations/Operations.csproj --configuration Release -- publish-manifest \
-            --repository "$ECR_REPOSITORY" \
-            --commit "$SHA_FULL" \
-            --platform "$PLATFORM" \
-            --version "$VERSION_LABEL" \
-            --build-timestamp "$BUILD_TIME" \
-            --run-url "$RUN_URL" \
-            --environment dev \
-            --output release.json \
-            --summary
-
-      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
-        with:
-          context: .
-          file: Dockerfile
-          platforms: linux/amd64
-          push: true
-          tags: |
-            ${{ steps.meta.outputs.image }}:${{ steps.meta.outputs.short_sha }}
-            ${{ steps.meta.outputs.image }}:dev-latest
-          build-args: |
-            COMMIT_SHA=${{ github.sha }}
-            BUILD_VERSION=${{ steps.meta.outputs.version }}
-            BUILT_AT=${{ steps.meta.outputs.built_at }}
-            GIT_BRANCH=${{ steps.meta.outputs.branch }}
-            BUILD_RUN_URL=${{ steps.meta.outputs.run_url }}
-            BUILD_ACTOR=${{ steps.meta.outputs.actor }}
-            PR_NUMBER=${{ steps.meta.outputs.pr_number }}
-            PR_AUTHOR=${{ steps.meta.outputs.pr_author }}
-            PR_APPROVERS=${{ steps.meta.outputs.pr_approvers }}
-          provenance: false
-          cache-from: type=gha,scope=amd64
-          cache-to: type=gha,scope=amd64,mode=max
-
-      - name: Trivy scan on pushed image
-        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
-        with:
-          image-ref: ${{ steps.meta.outputs.image }}:${{ steps.meta.outputs.short_sha }}
-          scanners: vuln
-          format: table
-          exit-code: "0"
-          severity: "HIGH,CRITICAL"
-
-      - name: Summary
-        run: |
-          {
-            echo "## ✅ Image Pushed to dev ECR"
-            echo ""
-            echo "| Field | Value |"
-            echo "|-------|-------|"
-            echo "| Image | \`${{ steps.meta.outputs.image }}\` |"
-            echo "| SHA tag | \`${{ steps.meta.outputs.short_sha }}\` |"
-            echo "| Also tagged | \`dev-latest\` |"
-            echo "| Version | \`${{ steps.meta.outputs.version }}\` |"
-            echo "| Built at | ${{ steps.meta.outputs.built_at }} |"
-          } >> "$GITHUB_STEP_SUMMARY"
-
   # ---------------------------------------------------------------------------
   # The single required status check. Push-only jobs may be legitimately skipped.
   # ---------------------------------------------------------------------------
