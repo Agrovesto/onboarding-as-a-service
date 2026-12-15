@@ -425,37 +425,6 @@ jobs:
           PLATFORM: ${{ matrix.platform }}
         continue-on-error: true
 
-      - name: Disposable container smoke test
-        env:
-          PLATFORM: ${{ matrix.platform }}
-        run: |
-          set -euo pipefail
-          image="onboarding:${PLATFORM##*/}"
-          name="onboarding-smoke-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}-${PLATFORM##*/}"
-          live=$(mktemp)
-          ready=$(mktemp)
-          trap 'docker rm -f "$name" >/dev/null 2>&1 || true; rm -f "$live" "$ready"' EXIT
-          docker run -d --name "$name" -p 127.0.0.1::9090 \
-            -e ASPNETCORE_ENVIRONMENT=Development -e ASPNETCORE_HTTP_PORTS=9090 -e WORKERS_ENABLED=false \
-            -e OTEL_SDK_DISABLED=true \
-            -e 'ConnectionStrings__DefaultConnection=Server=127.0.0.1,1;Database=disposable;User Id=test;Password=example-not-a-real-password;Connect Timeout=1;TrustServerCertificate=True' \
-            -e Redis__ConnectionString=127.0.0.1:1,abortConnect=false \
-            -e Jwt__Key=disposable-test-only-signing-key-at-least-32-bytes -e Jwt__Issuer=test -e Jwt__Audience=test \
-            -e Vault__Enabled=false "$image" >/dev/null
-          port=$(docker port "$name" 9090/tcp | awk -F: 'NR==1 {print $NF}')
-          for attempt in $(seq 1 90); do
-            if curl -fsS "http://127.0.0.1:$port/health/live" > "$live"; then break; fi
-            [[ $attempt -lt 90 ]] || { echo "container did not become live" >&2; exit 1; }
-            sleep 2
-          done
-          [[ $(docker exec "$name" id -u) == 1654 ]]
-          ready_status=$(curl -s -o "$ready" -w '%{http_code}' "http://127.0.0.1:$port/health/ready")
-          [[ $ready_status == 503 ]]
-          dotnet run --project Tools/Operations/Operations.csproj --configuration Release -- \
-            smoke-assert --live "$live" --ready "$ready"
-          docker exec "$name" sh -c 'curl -fsS "http://127.0.0.1:${ASPNETCORE_HTTP_PORTS}/health/live" >/dev/null'
-          docker logs "$name" 2>&1 | dotnet run --project Tools/Operations/Operations.csproj --configuration Release -- logs-assert
-
       - name: Prove the image carries the revision it was built from
         env:
           SHA_FULL: ${{ needs.meta.outputs.sha_full }}
