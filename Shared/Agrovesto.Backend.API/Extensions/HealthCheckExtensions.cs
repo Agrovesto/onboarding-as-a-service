@@ -1,7 +1,7 @@
 using Microsoft.AspNetCore.Diagnostics.HealthChecks;
 using Microsoft.Extensions.Diagnostics.HealthChecks;
 using NomaOS.Onboarding.API.HealthChecks;
-using NomaOS.Onboarding.Infrastructure.DB;
+using Agrovesto.Backend.Infrastructure.DB;
 
 namespace NomaOS.Onboarding.API.Extensions;
 
