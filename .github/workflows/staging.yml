@@ -15,7 +15,7 @@ permissions:
 
 env:
   AWS_REGION: eu-west-1
-  ECR_REPOSITORY: agrovesto-dev-onboardng 
+  ECR_REPOSITORY: agrovesto-dev-onboarding 
   APP_NAME: onboardng-api
   ASPNETCORE_ENVIRONMENT: Staging
   BLUE_PORT: '5011'
