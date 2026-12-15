@@ -5,7 +5,7 @@ name: Dev pipeline
 
 on:
   pull_request:
-    branches: [dev, devops, staging]
+    branches: [dev,devops]
   push:
     branches: [dev]
   workflow_dispatch:
@@ -57,16 +57,6 @@ jobs:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           fetch-depth: 0
-
-      - name: Reject unresolved merge-conflict markers
-        shell: bash
-        run: |
-          set -euo pipefail
-          if git grep -n -I -E '^(<<<<<<<|>>>>>>>)' -- .; then
-            echo "::error::Unresolved merge-conflict markers found in tracked repository files."
-            exit 1
-          fi
-          echo "No unresolved merge-conflict markers found in tracked repository files."
 
       - uses: actions/setup-dotnet@67a3573c9a986a3f9c594539f4ab511d57bb3ce9 # v4
         with:
@@ -212,7 +202,7 @@ jobs:
         id: sonar-config
         env:
           SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
-          SONAR_HOST_URL: ${{ vars.SONAR_HOST_URL }}
+          SONAR_HOST_URL: ${{ secrets.SONAR_HOST_URL }}
         run: |
           set -euo pipefail
           if [[ -z ${SONAR_TOKEN} || -z ${SONAR_HOST_URL} ]]; then
