@@ -230,8 +230,8 @@ jobs:
         if: steps.sonar-config.outputs.configured == 'true'
         env:
           SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
-          SONAR_HOST_URL: ${{ vars.SONAR_HOST_URL }}
-          PROJECT_KEY: ${{ vars.SONAR_PROJECT_KEY }}
+          SONAR_HOST_URL: ${{ secrets.SONAR_HOST_URL }}
+          PROJECT_KEY: ${{ secrets.SONAR_PROJECT_KEY }}
           SHA_FULL: ${{ needs.meta.outputs.sha_full }}
           PR_NUMBER: ${{ needs.meta.outputs.pr_number }}
           VERSION_LABEL: ${{ needs.meta.outputs.version_label }}
