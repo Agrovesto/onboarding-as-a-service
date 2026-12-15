@@ -949,7 +949,7 @@ public sealed partial class WorkflowTests
     }
 
     [Fact]
-    public void Every_script_the_workflows_call_exists_and_is_executable()
+    public void Every_script_the_workflows_call_exists_and_is_invoked_through_a_shell()
     {
         var referenced = new HashSet<string>(StringComparer.Ordinal);
         foreach (var name in Expected)
@@ -963,13 +963,10 @@ public sealed partial class WorkflowTests
         referenced.Should().NotBeEmpty("the workflows must call something");
         foreach (var relative in referenced)
         {
-            var path = Repo.File(relative);
-            File.Exists(path).Should().BeTrue($"{relative} is called but missing");
-            if (!OperatingSystem.IsWindows())
-            {
-                File.GetUnixFileMode(path).HasFlag(UnixFileMode.UserExecute)
-                    .Should().BeTrue($"{relative} is called but not executable");
-            }
+            Repo.Exists(relative).Should().BeTrue($"{relative} is called but missing");
+            var invoked = Expected.Any(name => AllScripts(name).Contains("bash " + relative, StringComparison.Ordinal)
+                || AllScripts(name).Contains("sh " + relative, StringComparison.Ordinal));
+            invoked.Should().BeTrue($"{relative} must be invoked explicitly through bash or sh");
         }
     }
 
