@@ -203,12 +203,12 @@ jobs:
         env:
           SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
           SONAR_HOST_URL: ${{ secrets.SONAR_HOST_URL || vars.SONAR_HOST_URL }}
-          SONAR_PROJECT_KEY: ${{ secrets.SONAR_PROJECT_KEY || vars.SONAR_PROJECT_KEY }}
+          SONAR_PROJECT: ${{ secrets.SONAR_PROJECT || vars.SONAR_PROJECT }}
         run: |
           set -euo pipefail
-          if [[ -z ${SONAR_TOKEN} || -z ${SONAR_HOST_URL} || -z ${SONAR_PROJECT_KEY} ]]; then
+          if [[ -z ${SONAR_TOKEN} || -z ${SONAR_HOST_URL} || -z ${SONAR_PROJECT} ]]; then
             echo 'configured=false' >> "$GITHUB_OUTPUT"
-            echo '::warning::SonarQube is not fully configured. Set SONAR_TOKEN and SONAR_HOST_URL / SONAR_PROJECT_KEY as environment secrets or variables; the SonarQube gate is skipped, not passed.'
+            echo '::warning::SonarQube is not fully configured. Set SONAR_TOKEN and SONAR_HOST_URL / SONAR_PROJECT as environment secrets or variables; the SonarQube gate is skipped, not passed.'
           else
             echo 'configured=true' >> "$GITHUB_OUTPUT"
             dotnet tool install --global dotnet-sonarscanner --version 9.0.2
@@ -222,7 +222,7 @@ jobs:
         env:
           SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
           SONAR_HOST_URL: ${{ secrets.SONAR_HOST_URL || vars.SONAR_HOST_URL }}
-          PROJECT_KEY: ${{ secrets.SONAR_PROJECT_KEY || vars.SONAR_PROJECT_KEY }}
+          PROJECT_KEY: ${{ secrets.SONAR_PROJECT || vars.SONAR_PROJECT }}
           SHA_FULL: ${{ needs.meta.outputs.sha_full }}
           PR_NUMBER: ${{ needs.meta.outputs.pr_number }}
           VERSION_LABEL: ${{ needs.meta.outputs.version_label }}
@@ -231,7 +231,7 @@ jobs:
           HEAD_REF: ${{ github.head_ref }}
         run: |
           set -euo pipefail
-          : "${PROJECT_KEY:?Set SONAR_PROJECT_KEY as an environment secret or variable}"
+          : "${PROJECT_KEY:?Set SONAR_PROJECT as an environment secret or variable}"
           [[ -f $COVERAGE_REPORT ]] || { echo "missing coverage report: $COVERAGE_REPORT" >&2; exit 1; }
 
           begin=(
