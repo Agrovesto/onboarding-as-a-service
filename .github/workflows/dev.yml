@@ -302,9 +302,6 @@ jobs:
               "$(tail -c 1400 "$log" | tr '\n\r' '  ')"
             exit "$status"
           fi
-        # TEMPORARY: report dependency-gate findings without blocking dev while the
-        # current NuGet vulnerability baseline is being remediated. Other scans remain hard-fail.
-        # Remove this exception and its test allowance when the dependency gate is clean.
 
       - run: python3 -m pip install checkov==3.2.396 semgrep==1.116.0
 
