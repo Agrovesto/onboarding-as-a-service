@@ -64,9 +64,9 @@
 
   <!-- Health Checks -->
   <ItemGroup>
-    <PackageReference Include="AspNetCore.HealthChecks.Aws.S3" Version="10.0.0" />
-    <PackageReference Include="AspNetCore.HealthChecks.SqlServer" Version="10.0.0" />
-    <PackageReference Include="AspNetCore.HealthChecks.Uris" Version="10.0.0" />
+    <PackageReference Include="AspNetCore.HealthChecks.Aws.S3" Version="9.0.0" />
+    <PackageReference Include="AspNetCore.HealthChecks.SqlServer" Version="9.0.0" />
+    <PackageReference Include="AspNetCore.HealthChecks.Uris" Version="9.0.0" />
   </ItemGroup>
 
   <!-- AWS SDK -->
