@@ -65,7 +65,7 @@ public static class OpenTelemetryExtensions
                     .AddSqlClientInstrumentation(o =>
                     {
                         // SetDbStatementForText is the only db.statement switch in
-                        // OpenTelemetry.Instrumentation.SqlClient 1.11.0-beta.2; earlier releases had a
+                        // OpenTelemetry.Instrumentation.SqlClient 1.21.0 stable; earlier releases had a
                         // separate one for stored procedures. Leaving it off keeps command text out of
                         // spans, which is what the surrounding options are for.
                         o.SetDbStatementForText = false;
