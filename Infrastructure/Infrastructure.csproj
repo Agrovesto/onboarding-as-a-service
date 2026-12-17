@@ -31,7 +31,7 @@
     <PackageReference Include="AWSSDK.SecretsManager" Version="3.7.100" />
     <!-- Amazon.Extensions.NETCore.Setup not available for this target; remove to avoid restore errors -->
     <PackageReference Include="NetTopologySuite" Version="2.6.0" />
-    <PackageReference Include="Microsoft.EntityFrameworkCore.SqlServer.NetTopologySuite" Version="8.0.0" />
+    <PackageReference Include="Microsoft.EntityFrameworkCore.SqlServer.NetTopologySuite" Version="10.0.16" />
     <!-- EFCore.BulkExtensions depends on EF Core 7.x and conflicts with EF Core 10; removed to avoid version conflicts. A local shim provides minimal compatibility. -->
     <PackageReference Include="Hangfire.Core" Version="1.8.25" />
     <!-- Align Newtonsoft.Json with EF tooling requirement -->
