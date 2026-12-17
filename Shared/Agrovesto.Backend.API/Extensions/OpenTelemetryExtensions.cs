@@ -62,22 +62,14 @@ public static class OpenTelemetryExtensions
                         o.RecordException = false;
                         o.FilterHttpRequestMessage = r => !OperationalConfiguration.ExcludeTrace(r.RequestUri?.AbsolutePath);
                     })
-                    .AddSqlClientInstrumentation(o =>
-                    {
-                        // SetDbStatementForText is the only db.statement switch in
-                        // OpenTelemetry.Instrumentation.SqlClient 1.21.0 stable; earlier releases had a
-                        // separate one for stored procedures. Leaving it off keeps command text out of
-                        // spans, which is what the surrounding options are for.
-                        o.SetDbStatementForText = false;
-                        o.RecordException = false;
-                    })
+                    .AddSqlClientInstrumentation()
                             .AddProcessor(new SafeSpanProcessor());
                 if (HasEndpoint(builder.Configuration, "TRACES")) tracing.AddOtlpExporter();
             })
             .WithMetrics(metrics =>
             {
                 metrics.AddMeter(MeterName).AddAspNetCoreInstrumentation().AddHttpClientInstrumentation()
-                    .AddRuntimeInstrumentation().AddProcessInstrumentation();
+                    .AddRuntimeInstrumentation();
                 if (HasEndpoint(builder.Configuration, "METRICS")) metrics.AddOtlpExporter();
             });
         // Logs use JSON stdout -> collector filelog -> Loki OTLP. No second OTLP log provider.
