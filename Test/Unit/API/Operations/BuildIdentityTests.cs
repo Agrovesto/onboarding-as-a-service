@@ -19,7 +19,7 @@ public sealed class BuildIdentityTests
     {
         var identity = BuildIdentity.From(Config(
             ("OTEL_SERVICE_NAME", "onboarding-api"),
-            ("OTEL_SERVICE_NAMESPACE", "agrovesto.onboarding"),
+            ("OTEL_SERVICE_NAMESPACE", "agrovesto"),
             ("SERVICE_VERSION", "2.3.4"),
             ("GIT_SHA", "abc123def456"),
             ("DEPLOYMENT_ENVIRONMENT", "staging"),
@@ -27,7 +27,7 @@ public sealed class BuildIdentityTests
             ("DEPLOYMENT_SLOT", "blue")), "production");
 
         identity.Name.Should().Be("onboarding-api");
-        identity.Namespace.Should().Be("agrovesto.onboarding");
+        identity.Namespace.Should().Be("agrovesto");
         identity.Version.Should().Be("2.3.4");
         identity.Commit.Should().Be("abc123def456");
         // A declared deployment environment outranks the host's own name: a slot promoted by the
@@ -43,7 +43,7 @@ public sealed class BuildIdentityTests
         var identity = BuildIdentity.From(Config(), "staging");
 
         identity.Name.Should().Be("onboarding-api");
-        identity.Namespace.Should().Be("agrovesto.onboarding");
+        identity.Namespace.Should().Be("agrovesto");
         identity.Commit.Should().Be("unknown");
         identity.Environment.Should().Be("staging");
         identity.Instance.Should().Be(Environment.MachineName);
@@ -97,7 +97,7 @@ public sealed class BuildIdentityTests
 
         identity.Slot.Should().Be("green");
         identity.Name.Should().Be("onboarding-api");
-        identity.Namespace.Should().Be("agrovesto.onboarding");
+        identity.Namespace.Should().Be("agrovesto");
         identity.Commit.Should().Be("unknown");
         identity.Environment.Should().Be("staging");
     }
