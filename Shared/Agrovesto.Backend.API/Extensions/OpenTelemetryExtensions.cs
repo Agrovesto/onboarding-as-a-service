@@ -26,6 +26,8 @@ public static class OpenTelemetryExtensions
         // Configuration is a startup snapshot; changing exporters requires a restart.
         foreach (var pair in builder.Configuration.AsEnumerable().Where(p => p.Key.StartsWith("OTEL_", StringComparison.Ordinal) && !p.Key.Contains(':')))
             Environment.SetEnvironmentVariable(pair.Key, pair.Value);
+        if (string.IsNullOrWhiteSpace(Environment.GetEnvironmentVariable("OTEL_EXPORTER_OTLP_PROTOCOL")))
+            Environment.SetEnvironmentVariable("OTEL_EXPORTER_OTLP_PROTOCOL", "http/protobuf");
         if (string.Equals(builder.Configuration["OTEL_SDK_DISABLED"], "true", StringComparison.OrdinalIgnoreCase)) return builder;
 
         Activity.DefaultIdFormat = ActivityIdFormat.W3C;
