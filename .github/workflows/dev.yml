@@ -305,7 +305,6 @@ jobs:
         # TEMPORARY: report dependency-gate findings without blocking dev while the
         # current NuGet vulnerability baseline is being remediated. Other scans remain hard-fail.
         # Remove this exception and its test allowance when the dependency gate is clean.
-        continue-on-error: true
 
       - run: python3 -m pip install checkov==3.2.396 semgrep==1.116.0
 
@@ -338,7 +337,6 @@ jobs:
             printf '::error title=security gates failed::%s\n' "$(cat ops-results/security-summary.json)"
             exit 1
           fi
-        continue-on-error: true
 
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         if: always()
@@ -414,7 +412,6 @@ jobs:
           exit "$scan_status"
         env:
           PLATFORM: ${{ matrix.platform }}
-        continue-on-error: true
 
       - name: Prove the image carries the revision it was built from
         env:
