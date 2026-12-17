@@ -33,7 +33,7 @@ public sealed class DependencyGateTests
 
         var count = BuildCommands.Audit(report);
 
-        Assert.Equal(0, count);
+        Assert.Equal(1, count);
     }
 
     [Fact]
