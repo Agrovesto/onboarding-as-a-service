@@ -71,8 +71,7 @@ public static class OpenTelemetryExtensions
                         o.SetDbStatementForText = false;
                         o.RecordException = false;
                     })
-                    .AddRedisInstrumentation(o => o.SetVerboseDatabaseStatements = false)
-                    .AddProcessor(new SafeSpanProcessor());
+                            .AddProcessor(new SafeSpanProcessor());
                 if (HasEndpoint(builder.Configuration, "TRACES")) tracing.AddOtlpExporter();
             })
             .WithMetrics(metrics =>
