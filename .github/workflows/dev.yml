@@ -169,7 +169,9 @@ jobs:
   # workflows, so the skip is an explicit `if:` decision on configuration, not a soft failure.
   # ---------------------------------------------------------------------------
   sonarqube:
-    if: github.event_name == 'pull_request' || github.event_name == 'workflow_dispatch'
+    # Community Build supports main-branch analysis, not pull-request analysis.
+    # Run Sonar interactively on workflow_dispatch; PRs retain all other hard gates.
+    if: github.event_name == 'workflow_dispatch'
     # Run SonarQube only after the full PR validation matrix has completed.
     needs: [meta, tests, security, container]
     # Load SONAR_TOKEN and environment-scoped SonarQube configuration from GitHub Environment `dev`.
@@ -302,6 +304,9 @@ jobs:
               "$(tail -c 1400 "$log" | tr '\n\r' '  ')"
             exit "$status"
           fi
+        # TEMPORARY: report dependency-gate findings without blocking dev while the
+        # current NuGet vulnerability baseline is being remediated. Other scans remain hard-fail.
+        # Remove this exception and its test allowance when the dependency gate is clean.
 
       - run: python3 -m pip install checkov==3.2.396 semgrep==1.116.0
 
@@ -325,7 +330,6 @@ jobs:
             > "$work/sast.json" 2> "$work/sast.log" || sast_status=$?
           fs_status=0
           docker run --rm -v "$PWD:/repo:ro" aquasec/trivy:0.61.1 fs \
-            --ignorefile /repo/.trivyignore.yaml \
             --scanners vuln,misconfig --exit-code 1 --severity HIGH,CRITICAL /repo \
             > "$work/filesystem.txt" 2> "$work/filesystem.log" || fs_status=$?
           # Never publish raw scanner output: secret and source findings may contain sensitive values.
@@ -399,9 +403,8 @@ jobs:
           scan_report=$(mktemp)
           scan_log=$(mktemp)
           scan_status=0
-          docker run --rm -v /var/run/docker.sock:/var/run/docker.sock \
-            -v "$PWD/.trivyignore.yaml:/trivyignore.yaml:ro" "$TRIVY_IMAGE" \
-            image --ignorefile /trivyignore.yaml --exit-code 1 --severity "$TRIVY_SEVERITY" --ignore-unfixed \
+          docker run --rm -v /var/run/docker.sock:/var/run/docker.sock "$TRIVY_IMAGE" \
+            image --exit-code 1 --severity "$TRIVY_SEVERITY" --ignore-unfixed \
             --format json "onboarding:${PLATFORM##*/}" > "$scan_report" 2> "$scan_log" || scan_status=$?
           if [[ $scan_status -ne 0 ]]; then
             counts=$(jq -r '[.Results[]? | (.Vulnerabilities[]?, .Misconfigurations[]?, .Secrets[]?)] | group_by((.Severity // "UNKNOWN") | ascii_upcase) | map("\(.[0].Severity // "UNKNOWN"): \(length)") | join(", ")' "$scan_report" 2>/dev/null || echo "report unavailable")
@@ -563,8 +566,27 @@ jobs:
               echo "publish-image ended '$PUBLISH' on push" >&2
               exit 1
             }
+          elif [[ $EVENT == pull_request ]]; then
+            # Community Build cannot accept PR-analysis parameters. The PR still has to pass
+            # unit/coverage tests, security scans, and both image architecture validations.
+            for pair in "tests=$TESTS" "security=$SECURITY" "container=$CONTAINER"; do
+              name=${pair%%=*}; result=${pair##*=}
+              if [[ $result != success ]]; then
+                echo "quality job $name ended '$result'" >&2
+                exit 1
+              fi
+            done
+            [[ $SONAR == skipped ]] || {
+              echo "sonarqube must be skipped for Community Build PRs (ended '$SONAR')" >&2
+              exit 1
+            }
+            echo "::notice::SonarQube PR analysis unavailable on Community Build; run workflow_dispatch for a main-branch scan."
+            [[ $PUBLISH == skipped ]] || {
+              echo "publish-image must be skipped for $EVENT (ended '$PUBLISH')" >&2
+              exit 1
+            }
           else
-            # Pull requests and manual runs retain the complete quality-validation path.
+            # Manual runs retain the full SonarQube quality-gate path.
             for pair in "tests=$TESTS" "sonarqube=$SONAR" "security=$SECURITY" "container=$CONTAINER"; do
               name=${pair%%=*}; result=${pair##*=}
               if [[ $result != success ]]; then

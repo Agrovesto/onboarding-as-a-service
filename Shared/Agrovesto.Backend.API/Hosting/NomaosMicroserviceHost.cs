@@ -23,6 +23,7 @@ using VaultSharp.V1.AuthMethods.AppRole;
 using System.IdentityModel.Tokens.Jwt;
 using System.Security.Claims;
 using System.Text;
+using Serilog;
 
 namespace Agrovesto.Backend.API.Hosting;
 
@@ -38,6 +39,14 @@ public static class NomaosMicroserviceHost
         builder.Configuration.AddEnvironmentVariables(prefix: "NOMAOS_");
 
         AddOperationalDependencies(builder);
+
+        // Configure the existing redacting JSON logger and the service's OTel
+        // traces/metrics after Vault has contributed the effective configuration.
+        var identity = BuildIdentity.From(builder.Configuration, builder.Environment.EnvironmentName);
+        builder.Services.AddSingleton(identity);
+        Log.Logger = OperationalLogging.Create(identity, builder.Configuration, Console.Out);
+        builder.Host.UseSerilog();
+        builder.AddOpenTelemetryObservability();
 
         var allowedControllers = controllerTypeNames.ToHashSet(StringComparer.Ordinal);
         builder.Services.AddDbContext<DataContext>(options =>
@@ -138,6 +147,8 @@ public static class NomaosMicroserviceHost
 
         var app = builder.Build();
         app.Logger.LogInformation("Starting {ServiceName}", serviceName);
+        app.UseRouting();
+        app.UseNomaOsRequestLogging();
         app.UseMiddleware<GlobalExceptionMiddleware>();
         app.UseSwagger();
         app.UseSwaggerUI();

@@ -12,7 +12,7 @@
   },
   "containerDefinitions": [
     {
-      "name": "input-financing",
+      "name": "onboarding",
       "image": "__IMAGE_URI__",
       "essential": true,
       "portMappings": [
@@ -27,12 +27,16 @@
         { "name": "HEALTHCHECK_PORT", "value": "8080" },
         { "name": "AWS_REGION", "value": "__AWS_REGION__" },
         { "name": "Vault__Enabled", "value": "true" },
-        { "name": "Vault__ServiceName", "value": "input-financing" },
+        { "name": "Vault__ServiceName", "value": "onboarding" },
         { "name": "Vault__MountPoint", "value": "kv" },
-        { "name": "Vault__SecretPath", "value": "kv/input-financing/prod/appsetting" },
-        { "name": "OTEL_SERVICE_NAME", "value": "onboarding-api" },
+        { "name": "Vault__SecretPath", "value": "kv/onboarding/prod/appsettings" },
+        { "name": "OTEL_SERVICE_NAME", "value": "onboarding" },
         { "name": "OTEL_EXPORTER_OTLP_ENDPOINT", "value": "__PROD_OTEL_EXPORTER_OTLP_ENDPOINT__" },
         { "name": "OTEL_EXPORTER_OTLP_PROTOCOL", "value": "__PROD_OTEL_EXPORTER_OTLP_PROTOCOL__" },
+        { "name": "OTEL_TRACES_EXPORTER", "value": "otlp" },
+        { "name": "OTEL_METRICS_EXPORTER", "value": "otlp" },
+        { "name": "OTEL_LOGS_EXPORTER", "value": "otlp" },
+        { "name": "OTEL_PROPAGATORS", "value": "tracecontext" },
         { "name": "OTEL_TRACES_SAMPLER", "value": "parentbased_traceidratio" },
         { "name": "OTEL_TRACES_SAMPLER_ARG", "value": "__PROD_OTEL_TRACE_SAMPLING_RATIO__" }
       ],

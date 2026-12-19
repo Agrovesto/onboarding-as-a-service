@@ -27,15 +27,15 @@ public static class OpenTelemetryExtensions
         foreach (var pair in builder.Configuration.AsEnumerable().Where(p => p.Key.StartsWith("OTEL_", StringComparison.Ordinal) && !p.Key.Contains(':')))
             Environment.SetEnvironmentVariable(pair.Key, pair.Value);
         if (string.IsNullOrWhiteSpace(Environment.GetEnvironmentVariable("OTEL_EXPORTER_OTLP_PROTOCOL")))
-            Environment.SetEnvironmentVariable("OTEL_EXPORTER_OTLP_PROTOCOL", "http/protobuf");
+            Environment.SetEnvironmentVariable("OTEL_EXPORTER_OTLP_PROTOCOL", "grpc");
         if (string.Equals(builder.Configuration["OTEL_SDK_DISABLED"], "true", StringComparison.OrdinalIgnoreCase)) return builder;
 
         Activity.DefaultIdFormat = ActivityIdFormat.W3C;
         Activity.ForceDefaultIdFormat = true;
         // Empty baggage allowlist until an owner approves a finite, non-sensitive vocabulary.
         // Tracecontext still propagates; arbitrary inbound baggage is never forwarded.
-        var propagators = builder.Configuration["OTEL_PROPAGATORS"] ?? "tracecontext,baggage";
-        if (propagators != "tracecontext,baggage" && propagators != "tracecontext" && propagators != "none")
+        var propagators = builder.Configuration["OTEL_PROPAGATORS"] ?? "tracecontext";
+        if (propagators != "tracecontext" && propagators != "none")
             throw new InvalidOperationException("Unsupported OTEL_PROPAGATORS");
         Sdk.SetDefaultTextMapPropagator(propagators == "none" ? new CompositeTextMapPropagator([]) : new TraceContextPropagator());
 
@@ -65,13 +65,17 @@ public static class OpenTelemetryExtensions
                     // SQL command text remains excluded from spans by default.
                     .AddSqlClientInstrumentation()
                             .AddProcessor(new SafeSpanProcessor());
-                if (HasEndpoint(builder.Configuration, "TRACES")) tracing.AddOtlpExporter();
+                if (HasEndpoint(builder.Configuration, "TRACES") &&
+                    !string.Equals(builder.Configuration["OTEL_TRACES_EXPORTER"], "none", StringComparison.OrdinalIgnoreCase))
+                    tracing.AddOtlpExporter();
             })
             .WithMetrics(metrics =>
             {
                 metrics.AddMeter(MeterName).AddAspNetCoreInstrumentation().AddHttpClientInstrumentation()
                     .AddRuntimeInstrumentation();
-                if (HasEndpoint(builder.Configuration, "METRICS")) metrics.AddOtlpExporter();
+                if (HasEndpoint(builder.Configuration, "METRICS") &&
+                    !string.Equals(builder.Configuration["OTEL_METRICS_EXPORTER"], "none", StringComparison.OrdinalIgnoreCase))
+                    metrics.AddOtlpExporter();
             });
         // Logs use JSON stdout -> collector filelog -> Loki OTLP. No second OTLP log provider.
         return builder;
