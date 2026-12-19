@@ -302,10 +302,6 @@ jobs:
               "$(tail -c 1400 "$log" | tr '\n\r' '  ')"
             exit "$status"
           fi
-        # TEMPORARY: report dependency-gate findings without blocking dev while the
-        # current NuGet vulnerability baseline is being remediated. Other scans remain hard-fail.
-        # Remove this exception and its test allowance when the dependency gate is clean.
-        continue-on-error: true
 
       - run: python3 -m pip install checkov==3.2.396 semgrep==1.116.0
 
@@ -329,6 +325,7 @@ jobs:
             > "$work/sast.json" 2> "$work/sast.log" || sast_status=$?
           fs_status=0
           docker run --rm -v "$PWD:/repo:ro" aquasec/trivy:0.61.1 fs \
+            --ignorefile /repo/.trivyignore.yaml \
             --scanners vuln,misconfig --exit-code 1 --severity HIGH,CRITICAL /repo \
             > "$work/filesystem.txt" 2> "$work/filesystem.log" || fs_status=$?
           # Never publish raw scanner output: secret and source findings may contain sensitive values.
@@ -338,7 +335,6 @@ jobs:
             printf '::error title=security gates failed::%s\n' "$(cat ops-results/security-summary.json)"
             exit 1
           fi
-        continue-on-error: true
 
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         if: always()
@@ -403,8 +399,9 @@ jobs:
           scan_report=$(mktemp)
           scan_log=$(mktemp)
           scan_status=0
-          docker run --rm -v /var/run/docker.sock:/var/run/docker.sock "$TRIVY_IMAGE" \
-            image --exit-code 1 --severity "$TRIVY_SEVERITY" --ignore-unfixed \
+          docker run --rm -v /var/run/docker.sock:/var/run/docker.sock \
+            -v "$PWD/.trivyignore.yaml:/trivyignore.yaml:ro" "$TRIVY_IMAGE" \
+            image --ignorefile /trivyignore.yaml --exit-code 1 --severity "$TRIVY_SEVERITY" --ignore-unfixed \
             --format json "onboarding:${PLATFORM##*/}" > "$scan_report" 2> "$scan_log" || scan_status=$?
           if [[ $scan_status -ne 0 ]]; then
             counts=$(jq -r '[.Results[]? | (.Vulnerabilities[]?, .Misconfigurations[]?, .Secrets[]?)] | group_by((.Severity // "UNKNOWN") | ascii_upcase) | map("\(.[0].Severity // "UNKNOWN"): \(length)") | join(", ")' "$scan_report" 2>/dev/null || echo "report unavailable")
@@ -414,7 +411,6 @@ jobs:
           exit "$scan_status"
         env:
           PLATFORM: ${{ matrix.platform }}
-        continue-on-error: true
 
       - name: Prove the image carries the revision it was built from
         env:
