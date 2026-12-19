@@ -90,7 +90,7 @@ jobs:
   # Unit tests and the 95% line+branch coverage gate.
   # ---------------------------------------------------------------------------
   tests:
-    if: github.event_name == 'pull_request' || github.event_name == 'workflow_dispatch'
+    if: github.event_name == 'pull_request' || github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && github.ref == 'refs/heads/dev')
     needs: [meta]
     runs-on: ubuntu-24.04
     timeout-minutes: 30
@@ -169,9 +169,10 @@ jobs:
   # workflows, so the skip is an explicit `if:` decision on configuration, not a soft failure.
   # ---------------------------------------------------------------------------
   sonarqube:
-    if: github.event_name == 'pull_request' || github.event_name == 'workflow_dispatch'
-    # Run SonarQube only after the full PR validation matrix has completed.
-    needs: [meta, tests, security, container]
+    # Community Build has main-branch analysis only for PRs targeting non-main branches.
+    # Run the quality gate after the validated commit lands on dev, before staging promotion.
+    if: github.ref == 'refs/heads/dev' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
+    needs: [meta, tests]
     # Load SONAR_TOKEN and environment-scoped SonarQube configuration from GitHub Environment `dev`.
     environment: dev
     runs-on: ubuntu-24.04
@@ -224,11 +225,7 @@ jobs:
           SONAR_HOST_URL: ${{ secrets.SONAR_HOST_URL || vars.SONAR_HOST_URL }}
           PROJECT_KEY: ${{ secrets.SONAR_PROJECT || vars.SONAR_PROJECT }}
           SHA_FULL: ${{ needs.meta.outputs.sha_full }}
-          PR_NUMBER: ${{ needs.meta.outputs.pr_number }}
           VERSION_LABEL: ${{ needs.meta.outputs.version_label }}
-          EVENT_NAME: ${{ github.event_name }}
-          BASE_REF: ${{ github.base_ref }}
-          HEAD_REF: ${{ github.head_ref }}
         run: |
           set -euo pipefail
           : "${PROJECT_KEY:?Set SONAR_PROJECT as an environment secret or variable}"
@@ -246,15 +243,9 @@ jobs:
             "/d:sonar.cs.cobertura.reportsPaths=${COVERAGE_REPORT}"
             '/d:sonar.exclusions=**/bin/**,**/obj/**,**/wwwroot/**'
           )
-          if [[ $EVENT_NAME == pull_request && -n $PR_NUMBER ]]; then
-            begin+=(
-              "/d:sonar.pullrequest.key=${PR_NUMBER}"
-              "/d:sonar.pullrequest.branch=${HEAD_REF}"
-              "/d:sonar.pullrequest.base=${BASE_REF}"
-            )
-          else
-            begin+=("/d:sonar.branch.name=dev")
-          fi
+          # Do not set sonar.pullrequest.* or sonar.branch.name: this Community Build
+          # project is configured with dev as its main branch.
+
 
           dotnet sonarscanner begin "${begin[@]}"
           dotnet build "$SOLUTION" -c Release --no-incremental
@@ -567,29 +558,54 @@ jobs:
           [[ $META == success ]] || { echo "required job meta ended '$META'" >&2; exit 1; }
 
           if [[ $EVENT == push ]]; then
-            # A push to dev only builds and publishes the image. PR validation jobs must be skipped.
-            for pair in "tests=$TESTS" "sonarqube=$SONAR" "security=$SECURITY" "container=$CONTAINER"; do
+            # PR gates already validated this exact commit. Re-run tests/coverage and the
+            # Community Build main-branch quality gate after merge, before staging promotion.
+            for pair in "tests=$TESTS" "sonarqube=$SONAR"; do
               name=${pair%%=*}; result=${pair##*=}
-              if [[ $result != skipped ]]; then
-                echo "quality job $name should be skipped on push (ended '$result')" >&2
+              [[ $result == success ]] || {
+                echo "dev main-branch gate $name ended '$result'" >&2
                 exit 1
-              fi
+              }
+            done
+            for pair in "security=$SECURITY" "container=$CONTAINER"; do
+              name=${pair%%=*}; result=${pair##*=}
+              [[ $result == skipped ]] || {
+                echo "$name should be skipped on push (ended '$result')" >&2
+                exit 1
+              }
             done
             [[ $PUBLISH == success ]] || {
               echo "publish-image ended '$PUBLISH' on push" >&2
               exit 1
             }
+          elif [[ $EVENT == pull_request ]]; then
+            # Community Build cannot analyse PRs into dev/staging; Sonar runs on dev after merge.
+            for pair in "tests=$TESTS" "security=$SECURITY" "container=$CONTAINER"; do
+              name=${pair%%=*}; result=${pair##*=}
+              [[ $result == success ]] || {
+                echo "pull-request gate $name ended '$result'" >&2
+                exit 1
+              }
+            done
+            [[ $SONAR == skipped ]] || {
+              echo "SonarQube PR analysis must be deferred to the dev main-branch push (ended '$SONAR')" >&2
+              exit 1
+            }
+            [[ $PUBLISH == skipped ]] || {
+              echo "publish-image must be skipped for pull_request (ended '$PUBLISH')" >&2
+              exit 1
+            }
+            echo "SonarQube Community Build analysis is deferred to the dev push; all PR-capable gates passed."
           else
-            # Pull requests and manual runs retain the complete quality-validation path.
             for pair in "tests=$TESTS" "sonarqube=$SONAR" "security=$SECURITY" "container=$CONTAINER"; do
               name=${pair%%=*}; result=${pair##*=}
-              if [[ $result != success ]]; then
-                echo "quality job $name ended '$result'" >&2
+              [[ $result == success ]] || {
+                echo "manual validation gate $name ended '$result'" >&2
                 exit 1
-              fi
+              }
             done
             [[ $PUBLISH == skipped ]] || {
-              echo "publish-image must be skipped for $EVENT (ended '$PUBLISH')" >&2
+              echo "publish-image must be skipped for workflow_dispatch (ended '$PUBLISH')" >&2
               exit 1
             }
           fi
