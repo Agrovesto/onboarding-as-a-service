@@ -19,7 +19,7 @@ namespace NomaOS.Test.Unit.Operations;
 [Collection("Operations")]
 public sealed partial class WorkflowTests
 {
-    private static readonly string[] Expected = ["dev.yml", "staging.yml", "prod.yml"];
+    private static readonly string[] Expected = ["dev.yml", "staging.yml", "prod.yml", "platform-contract.yml"];
 
     /// <summary>
     /// Mechanisms reviewed and rejected for this repository. Checked against the parsed workflow, so
@@ -209,7 +209,7 @@ public sealed partial class WorkflowTests
     // ── inventory ────────────────────────────────────────────────────────────────────────
 
     [Fact]
-    public void Exactly_the_three_approved_workflows_exist() =>
+    public void Exactly_the_four_approved_workflows_exist() =>
         Directory.GetFiles(Repo.File(".github/workflows"))
             .Select(System.IO.Path.GetFileName)
             .Should().BeEquivalentTo(Expected);
@@ -329,7 +329,9 @@ public sealed partial class WorkflowTests
     public void The_promotion_chain_has_no_branch_served_by_two_pipelines()
     {
         // A branch firing two pipelines would build the same commit twice and race two deployments.
-        var branches = Expected
+        // platform-contract.yml validates deployment branches; it is not a release pipeline.
+        var deploymentWorkflows = new[] { "dev.yml", "staging.yml", "prod.yml" };
+        var branches = deploymentWorkflows
             .Select(name => Load(name).Section("on").Section("push").Strings("branches"))
             .SelectMany(branch => branch)
             .ToList();
@@ -346,7 +348,7 @@ public sealed partial class WorkflowTests
         var pullRequest = Load(name).Section("on").Section("pull_request").Strings("branches");
         if (name == "dev.yml")
         {
-            pullRequest.Should().BeEquivalentTo(push.Concat(["devops"]));
+            pullRequest.Should().BeEquivalentTo(push.Concat(["staging"]));
         }
         else
         {
@@ -373,12 +375,21 @@ public sealed partial class WorkflowTests
     }
 
     [Fact]
-    public void Sonarqube_is_skipped_explicitly_when_unconfigured()
+    public void Sonarqube_requires_configuration_and_runs_only_on_dev_main_branch_pushes()
     {
+        var job = Job("dev.yml", "sonarqube");
         var scripts = JobScripts("dev.yml", "sonarqube");
         scripts.Should().Contain("SONAR_TOKEN");
-        // A skip is a configuration decision recorded in the log.
-        scripts.Should().Contain("skipped");
+        scripts.Should().Contain("SONAR_HOST_URL");
+        scripts.Should().Contain("SONAR_PROJECT");
+        scripts.Should().Contain("Set SONAR_TOKEN");
+        // The installed SonarQube Community Build only supports main-branch analysis.
+        Text("dev.yml").Should().Contain("Community Build has main-branch analysis only");
+        job.Text("if").Should().Contain("github.event_name == 'push'")
+            .And.Contain("refs/heads/dev");
+        scripts.Should().NotContain("/d:sonar.pullrequest.key=");
+        scripts.Should().NotContain("/d:sonar.branch.name=");
+        scripts.Should().NotContain("configured=false");
     }
 
     [Fact]
@@ -416,9 +427,16 @@ public sealed partial class WorkflowTests
         var publish = Job("dev.yml", "publish-image");
         publish.Text("if").Should().Contain("github.event_name == 'push'")
             .And.Contain("github.ref == 'refs/heads/dev'");
-        publish.Strings("needs").Should().Equal("meta");
+        publish.Strings("needs").Should().Equal("meta", "tests", "sonarqube");
 
-        foreach (var job in new[] { "tests", "sonarqube", "security", "container" })
+        Job("dev.yml", "tests").Text("if")
+            .Should().Contain("github.event_name == 'pull_request'")
+            .And.Contain("github.event_name == 'workflow_dispatch'")
+            .And.Contain("github.event_name == 'push'");
+        Job("dev.yml", "sonarqube").Text("if")
+            .Should().Contain("github.event_name == 'push'")
+            .And.Contain("refs/heads/dev");
+        foreach (var job in new[] { "security", "container" })
         {
             Job("dev.yml", job).Text("if")
                 .Should().Contain("github.event_name == 'pull_request'")
@@ -887,11 +905,17 @@ public sealed partial class WorkflowTests
     [Fact]
     public void No_run_block_embeds_an_interpreted_script()
     {
-        // The whole toolchain is compiled now: an inline script in a run block would be unreviewed,
-        // untested code executing with the job's credentials. The single exception is installing the
-        // third-party IaC scanners, which ship no console entry point this workflow can rely on.
+        // The whole toolchain is compiled now. The only repository script exception is the
+        // pinned cross-service architecture verifier, executed by the platform-contract workflow.
         foreach (var (name, step, run) in RunBlocks())
         {
+            var allowedVerifier = name == "platform-contract.yml"
+                && run.Trim() == "python3 tests/architecture/verify_platform_contract.py";
+            if (allowedVerifier)
+            {
+                continue;
+            }
+
             foreach (Match match in InterpreterPattern().Matches(run))
             {
                 var invoked = run[match.Index..].Split('\n')[0];
