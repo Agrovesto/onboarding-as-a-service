@@ -26,6 +26,8 @@ public static class OpenTelemetryExtensions
         // Configuration is a startup snapshot; changing exporters requires a restart.
         foreach (var pair in builder.Configuration.AsEnumerable().Where(p => p.Key.StartsWith("OTEL_", StringComparison.Ordinal) && !p.Key.Contains(':')))
             Environment.SetEnvironmentVariable(pair.Key, pair.Value);
+        if (string.IsNullOrWhiteSpace(Environment.GetEnvironmentVariable("OTEL_EXPORTER_OTLP_PROTOCOL")))
+            Environment.SetEnvironmentVariable("OTEL_EXPORTER_OTLP_PROTOCOL", "http/protobuf");
         if (string.Equals(builder.Configuration["OTEL_SDK_DISABLED"], "true", StringComparison.OrdinalIgnoreCase)) return builder;
 
         Activity.DefaultIdFormat = ActivityIdFormat.W3C;
@@ -60,23 +62,15 @@ public static class OpenTelemetryExtensions
                         o.RecordException = false;
                         o.FilterHttpRequestMessage = r => !OperationalConfiguration.ExcludeTrace(r.RequestUri?.AbsolutePath);
                     })
-                    .AddSqlClientInstrumentation(o =>
-                    {
-                        // SetDbStatementForText is the only db.statement switch in
-                        // OpenTelemetry.Instrumentation.SqlClient 1.11.0-beta.2; earlier releases had a
-                        // separate one for stored procedures. Leaving it off keeps command text out of
-                        // spans, which is what the surrounding options are for.
-                        o.SetDbStatementForText = false;
-                        o.RecordException = false;
-                    })
-                    .AddRedisInstrumentation(o => o.SetVerboseDatabaseStatements = false)
-                    .AddProcessor(new SafeSpanProcessor());
+                    // SQL command text remains excluded from spans by default.
+                    .AddSqlClientInstrumentation()
+                            .AddProcessor(new SafeSpanProcessor());
                 if (HasEndpoint(builder.Configuration, "TRACES")) tracing.AddOtlpExporter();
             })
             .WithMetrics(metrics =>
             {
                 metrics.AddMeter(MeterName).AddAspNetCoreInstrumentation().AddHttpClientInstrumentation()
-                    .AddRuntimeInstrumentation().AddProcessInstrumentation();
+                    .AddRuntimeInstrumentation();
                 if (HasEndpoint(builder.Configuration, "METRICS")) metrics.AddOtlpExporter();
             });
         // Logs use JSON stdout -> collector filelog -> Loki OTLP. No second OTLP log provider.
