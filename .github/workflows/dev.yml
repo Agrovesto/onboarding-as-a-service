@@ -342,7 +342,7 @@ jobs:
           printf '{"secret_exit":%s,"iac_exit":%s,"sast_exit":%s,"filesystem_exit":%s}\n' \
             "$secret_status" "$iac_status" "$sast_status" "$fs_status" > ops-results/security-summary.json
           if [[ $secret_status -ne 0 || $iac_status -ne 0 || $sast_status -ne 0 || $fs_status -ne 0 ]]; then
-            printf '::error title=security gates failed::%s\\n' "$(cat ops-results/security-summary.json)"
+            printf '::error title=security gates failed::%s\n' "$(cat ops-results/security-summary.json)"
             if [[ $secret_status -ne 0 ]]; then
               echo "TruffleHog findings (detector, verified, file and line only; no secret values):"
               cat ops-results/secret-findings.txt
