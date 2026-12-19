@@ -250,6 +250,48 @@ jobs:
           dotnet sonarscanner end "/d:sonar.token=${SONAR_TOKEN}"
           echo "SonarQube quality gate passed for ${SHA_FULL}." >> "$GITHUB_STEP_SUMMARY"
 
+      - name: Report SonarQube quality gate conditions
+        if: always() && steps.sonar-config.outputs.configured == 'true'
+        env:
+          SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
+          SONAR_HOST_URL: ${{ secrets.SONAR_HOST_URL || vars.SONAR_HOST_URL }}
+          SONAR_PROJECT: ${{ secrets.SONAR_PROJECT || vars.SONAR_PROJECT }}
+        run: |
+          set -euo pipefail
+          report=.sonarqube/out/.sonar/report-task.txt
+          if [[ ! -s "$report" ]]; then
+            echo 'Sonar analysis metadata is unavailable; the original scanner result remains authoritative.' >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+
+          task_url=$(sed -n 's/^ceTaskUrl=//p' "$report")
+          server_url="${SONAR_HOST_URL:-$(sed -n 's/^serverUrl=//p' "$report")}"
+          if [[ -z "$task_url" || -z "$server_url" || -z "$SONAR_TOKEN" ]]; then
+            echo 'Sonar task metadata or API credentials are incomplete.' >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+
+          task_json=$(curl --fail --silent --show-error --user "$SONAR_TOKEN:" "$task_url") || {
+            echo 'Unable to retrieve Sonar analysis task details; the original scanner result remains authoritative.' >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          }
+          analysis_id=$(jq -r '.task.analysisId // empty' <<< "$task_json")
+          if [[ -z "$analysis_id" ]]; then
+            echo 'Sonar analysis has no completed analysis ID yet.' >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+
+          gate_json=$(curl --fail --silent --show-error --user "$SONAR_TOKEN:" "${server_url%/}/api/qualitygates/project_status?analysisId=$analysis_id") || {
+            echo 'Unable to retrieve Sonar quality gate conditions.' >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          }
+          {
+            echo '## SonarQube quality gate conditions'
+            echo ''
+            echo '| Metric | Status | Actual | Required threshold |'
+            echo '|---|---|---:|---:|'
+            jq -r '.projectStatus.conditions[]? | "| " + .metricKey + " | " + .status + " | " + (.actualValue // "n/a" | tostring) + " | " + (.errorThreshold // "n/a" | tostring) + " |"' <<< "$gate_json"
+          } >> "$GITHUB_STEP_SUMMARY"
   # ---------------------------------------------------------------------------
   # Dependency scanning: vulnerable NuGet packages (including transitive) plus
   # Trivy filesystem scan, Checkov on the deployment definitions the tool emits plus the
