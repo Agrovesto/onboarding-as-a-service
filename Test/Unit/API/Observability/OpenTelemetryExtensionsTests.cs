@@ -208,6 +208,26 @@ public sealed class OpenTelemetryExtensionsTests
         app.Services.GetRequiredService<MeterProvider>().Should().NotBeNull();
     }
 
+    [Fact]
+    public void NoneExporters_AreAccepted_WhenSignalEndpointsAreConfigured()
+    {
+        using var _ = new EnvironmentOverride(
+            ("OTEL_SDK_DISABLED", "false"),
+            ("OTEL_TRACES_EXPORTER", "none"),
+            ("OTEL_METRICS_EXPORTER", "none"));
+        var builder = Builder(
+            ("OTEL_TRACES_EXPORTER", "none"),
+            ("OTEL_METRICS_EXPORTER", "none"),
+            ("OTEL_EXPORTER_OTLP_TRACES_ENDPOINT", "http://collector:4317"),
+            ("OTEL_EXPORTER_OTLP_METRICS_ENDPOINT", "http://collector:4317"));
+
+        builder.AddOpenTelemetryObservability();
+
+        using var app = builder.Build();
+        app.Services.GetRequiredService<TracerProvider>().Should().NotBeNull();
+        app.Services.GetRequiredService<MeterProvider>().Should().NotBeNull();
+    }
+
     [Theory]
     [InlineData(null)]
     [InlineData("")]

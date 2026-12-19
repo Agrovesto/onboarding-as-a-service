@@ -1,7 +1,9 @@
+using Microsoft.Extensions.DependencyInjection;
 using System.Text.Json;
 using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.Diagnostics.HealthChecks;
 using NomaOS.Onboarding.API.HealthChecks;
+using NomaOS.Onboarding.API.Operations;
 
 namespace NomaOS.Test.Unit.API.HealthChecks;
 
@@ -260,6 +262,89 @@ public class HealthCheckJsonResponseWriterTests
     public void ToStatusString_UsesTheEnumNameForAnUnrecognisedStatus()
     {
         HealthCheckJsonResponseWriter.ToStatusString((HealthStatus)99).Should().Be("99");
+    }
+
+    [Fact]
+    public async Task WriteCompactAsync_Returns503_WhenNoCheckRan()
+    {
+        var ctx = Http();
+        var report = new HealthReport(new Dictionary<string, HealthReportEntry>(), TimeSpan.Zero);
+
+        await HealthCheckJsonResponseWriter.WriteCompactAsync(ctx, report);
+        var json = await ReadJsonAsync(ctx);
+
+        ctx.Response.StatusCode.Should().Be(StatusCodes.Status503ServiceUnavailable);
+        json.RootElement.GetProperty("status").GetString().Should().Be("Unhealthy");
+        json.RootElement.GetProperty("ready").GetBoolean().Should().BeFalse();
+        json.RootElement.GetProperty("checks").GetArrayLength().Should().Be(0);
+    }
+
+    [Fact]
+    public async Task WriteReadinessAsync_Returns503_WhenNoCheckRan()
+    {
+        var ctx = Http();
+        var report = new HealthReport(new Dictionary<string, HealthReportEntry>(), TimeSpan.Zero);
+
+        await HealthCheckJsonResponseWriter.WriteReadinessAsync(ctx, report);
+        var json = await ReadJsonAsync(ctx);
+
+        ctx.Response.StatusCode.Should().Be(StatusCodes.Status503ServiceUnavailable);
+        json.RootElement.GetProperty("ready").GetBoolean().Should().BeFalse();
+        json.RootElement.GetProperty("status").GetString().Should().Be("Unhealthy");
+    }
+
+    [Fact]
+    public async Task WriteReadinessAsync_UsesFixedErrorText_WhenDependencyThrows()
+    {
+        var report = new HealthReport(new Dictionary<string, HealthReportEntry>
+        {
+            ["vault"] = new(HealthStatus.Unhealthy, "unsafe provider detail", TimeSpan.FromMilliseconds(3),
+                new TimeoutException("private endpoint and credential"), new Dictionary<string, object>()),
+        }, TimeSpan.FromMilliseconds(3));
+        var ctx = Http();
+
+        await HealthCheckJsonResponseWriter.WriteReadinessAsync(ctx, report);
+        var body = (await ReadJsonAsync(ctx)).RootElement;
+
+        var check = body.GetProperty("checks").EnumerateArray().Single();
+        check.GetProperty("error").GetString().Should().Be("Dependency check failed");
+        body.GetRawText().Should().NotContain("private endpoint");
+        body.GetRawText().Should().NotContain("credential");
+        body.GetRawText().Should().NotContain("unsafe provider detail");
+    }
+
+    [Fact]
+    public async Task Writers_UseInjectedBuildIdentity_AndStatusWithoutReadyTagsIsNotReady()
+    {
+        var identity = new BuildIdentity("onboarding", "agrovesto", "2.0.0", "abc123", "staging", "task-7", "green");
+        using var services = new ServiceCollection().AddSingleton(identity).BuildServiceProvider();
+        DefaultHttpContext NewContext()
+        {
+            var context = Http();
+            context.RequestServices = services;
+            return context;
+        }
+
+        var healthy = BuildReport(("self", HealthStatus.Healthy, 1));
+        var compact = NewContext();
+        await HealthCheckJsonResponseWriter.WriteCompactAsync(compact, healthy);
+        (await ReadJsonAsync(compact)).RootElement.GetProperty("service").GetString().Should().Be("onboarding");
+
+        var readiness = NewContext();
+        await HealthCheckJsonResponseWriter.WriteReadinessAsync(readiness, healthy);
+        (await ReadJsonAsync(readiness)).RootElement.GetProperty("service").GetString().Should().Be("onboarding");
+
+        var status = NewContext();
+        await HealthCheckJsonResponseWriter.WriteStatusAsync(status, BuildReport(("redis", HealthStatus.Degraded, 2)));
+        using var statusJson = await ReadJsonAsync(status);
+        var statusRoot = statusJson.RootElement;
+        statusRoot.GetProperty("service").GetProperty("name").GetString().Should().Be("onboarding");
+        statusRoot.GetProperty("ready").GetBoolean().Should().BeFalse("no check is tagged as a readiness dependency");
+        statusRoot.GetProperty("summary").GetProperty("degraded").GetInt32().Should().Be(1);
+
+        var uptime = NewContext();
+        await HealthCheckJsonResponseWriter.WriteUptimeAsync(uptime, healthy);
+        (await ReadJsonAsync(uptime)).RootElement.GetProperty("service").GetString().Should().Be("onboarding");
     }
 
     [Fact]
