@@ -83,11 +83,12 @@ public class HealthEndpointsIntegrationTests : IAsyncLifetime
         var body = await response.Content.ReadAsStringAsync();
         using var doc = JsonDocument.Parse(body);
 
-        // Compact writer nests checks as a dictionary keyed by name
-        var checks = doc.RootElement.GetProperty("checks");
-        checks.TryGetProperty("self", out _).Should().BeTrue();
-        checks.TryGetProperty("sqlserver", out _).Should().BeFalse();
-        checks.TryGetProperty("redis", out _).Should().BeFalse();
+        // The common health writer emits checks as an array of named status objects.
+        var names = doc.RootElement.GetProperty("checks").EnumerateArray()
+            .Select(check => check.GetProperty("name").GetString())
+            .ToArray();
+        names.Should().Contain("self");
+        names.Should().NotContain(new[] { "sqlserver", "redis", "vault", "sendgrid" });
     }
 
     [Fact]

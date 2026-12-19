@@ -34,8 +34,8 @@ public static class OpenTelemetryExtensions
         Activity.ForceDefaultIdFormat = true;
         // Empty baggage allowlist until an owner approves a finite, non-sensitive vocabulary.
         // Tracecontext still propagates; arbitrary inbound baggage is never forwarded.
-        var propagators = builder.Configuration["OTEL_PROPAGATORS"] ?? "tracecontext,baggage";
-        if (propagators != "tracecontext,baggage" && propagators != "tracecontext" && propagators != "none")
+        var propagators = builder.Configuration["OTEL_PROPAGATORS"] ?? "tracecontext";
+        if (propagators != "tracecontext" && propagators != "tracecontext,baggage" && propagators != "none")
             throw new InvalidOperationException("Unsupported OTEL_PROPAGATORS");
         Sdk.SetDefaultTextMapPropagator(propagators == "none" ? new CompositeTextMapPropagator([]) : new TraceContextPropagator());
 

@@ -5,6 +5,8 @@ using Serilog;
 using Serilog.Core;
 using Serilog.Events;
 using Serilog.Formatting;
+using OpenTelemetry.Exporter;
+using Serilog.Sinks.OpenTelemetry;
 
 namespace NomaOS.Onboarding.API.Operations;
 
@@ -46,10 +48,45 @@ public static class OperationalLogging
     public static Logger Create(BuildIdentity identity, IConfiguration config, TextWriter output)
     {
         var level = Enum.TryParse<LogEventLevel>(config["LOG_LEVEL"], true, out var parsed) ? parsed : LogEventLevel.Information;
+        var formatter = new SafeJsonFormatter(identity);
+        Logger? otlpLogger = null;
+        if (string.Equals(config["OTEL_LOGS_EXPORTER"], "otlp", StringComparison.OrdinalIgnoreCase))
+        {
+            var endpoint = config["OTEL_EXPORTER_OTLP_LOGS_ENDPOINT"] ?? config["OTEL_EXPORTER_OTLP_ENDPOINT"];
+            if (string.IsNullOrWhiteSpace(endpoint))
+                throw new InvalidOperationException("OTEL_LOGS_EXPORTER=otlp requires an OTLP endpoint.");
+
+            var protocol = config["OTEL_EXPORTER_OTLP_PROTOCOL"] ?? "grpc";
+            var otlpProtocol = protocol.Equals("http/protobuf", StringComparison.OrdinalIgnoreCase)
+                ? OtlpProtocol.HttpProtobuf
+                : protocol.Equals("grpc", StringComparison.OrdinalIgnoreCase)
+                    ? OtlpProtocol.Grpc
+                    : throw new InvalidOperationException("Unsupported OTEL_EXPORTER_OTLP_PROTOCOL.");
+
+            if (otlpProtocol == OtlpProtocol.HttpProtobuf &&
+                !endpoint.TrimEnd('/').EndsWith("/v1/logs", StringComparison.OrdinalIgnoreCase))
+                endpoint = $"{endpoint.TrimEnd('/')}/v1/logs";
+
+            otlpLogger = new LoggerConfiguration()
+                .WriteTo.OpenTelemetry(options =>
+                {
+                    options.Endpoint = endpoint;
+                    options.Protocol = otlpProtocol;
+                    options.OnBeginSuppressInstrumentation = OpenTelemetry.SuppressInstrumentationScope.Begin;
+                    options.ResourceAttributes = new Dictionary<string, object>
+                    {
+                        ["service.name"] = identity.Name,
+                        ["service.namespace"] = identity.Namespace,
+                        ["deployment.environment.name"] = identity.Environment
+                    };
+                })
+                .CreateLogger();
+        }
+
         var logger = new LoggerConfiguration().MinimumLevel.Is(level)
             .MinimumLevel.Override("Microsoft", LogEventLevel.Warning)
             .MinimumLevel.Override("System.Net.Http", LogEventLevel.Warning)
-            .Enrich.FromLogContext().WriteTo.Sink(new SafeSink(output, new SafeJsonFormatter(identity)));
+            .Enrich.FromLogContext().WriteTo.Sink(new SafeSink(output, formatter, otlpLogger));
         if (!string.IsNullOrWhiteSpace(config["LOG_FILE_PATH"]))
             logger.WriteTo.File(new SafeJsonFormatter(identity), config["LOG_FILE_PATH"]!,
                 rollingInterval: RollingInterval.Day, retainedFileCountLimit: 7,
@@ -67,8 +104,23 @@ public sealed class SuppressedConsoleWriter : TextWriter
     public override void WriteLine(string? value) => Log.Warning("Operational: legacy console payload suppressed");
 }
 
-internal sealed class SafeSink(TextWriter output, ITextFormatter formatter) : ILogEventSink
+internal sealed class SafeSink(TextWriter output, ITextFormatter formatter, Logger? otlpLogger)
+    : ILogEventSink, IDisposable
 {
     private readonly object gate = new();
-    public void Emit(LogEvent logEvent) { lock (gate) formatter.Format(logEvent, output); }
+
+    public void Emit(LogEvent logEvent)
+    {
+        using var writer = new StringWriter();
+        formatter.Format(logEvent, writer);
+        var safeRecord = writer.ToString().TrimEnd('\r', '\n');
+
+        lock (gate)
+            output.WriteLine(safeRecord);
+
+        // Forward only the already-redacted JSON record to Loki through Alloy.
+        otlpLogger?.Information("Sanitized application log {SanitizedRecord}", safeRecord);
+    }
+
+    public void Dispose() => otlpLogger?.Dispose();
 }

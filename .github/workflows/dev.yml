@@ -169,7 +169,9 @@ jobs:
   # workflows, so the skip is an explicit `if:` decision on configuration, not a soft failure.
   # ---------------------------------------------------------------------------
   sonarqube:
-    if: github.event_name == 'pull_request' || github.event_name == 'workflow_dispatch'
+    # Community Build supports main-branch analysis, not pull-request analysis.
+    # Run Sonar interactively on workflow_dispatch; PRs retain all other hard gates.
+    if: github.event_name == 'workflow_dispatch'
     # Run SonarQube only after the full PR validation matrix has completed.
     needs: [meta, tests, security, container]
     # Load SONAR_TOKEN and environment-scoped SonarQube configuration from GitHub Environment `dev`.
@@ -316,6 +318,14 @@ jobs:
           secret_status=0
           docker run --rm -v "$work/tree:/tree:ro" trufflesecurity/trufflehog:3.88.23 \
             filesystem /tree --no-update --fail --json > "$work/secrets.json" 2> "$work/secrets.log" || secret_status=$?
+          # Publish finding metadata only. Never write raw or decoded secrets to logs or artifacts.
+          jq -s '[.[] | {
+            detector: (.DetectorName // .DetectorDescription // "unknown"),
+            verified: (.Verified // false),
+            file: (.SourceMetadata.Data.Filesystem.file // .SourceMetadata.Data.Filesystem.path // "unknown"),
+            line: (.SourceMetadata.Data.Filesystem.line // 0)
+          }]' "$work/secrets.json" > ops-results/secret-findings.sanitized.json
+          jq -r '"TruffleHog findings: " + (length|tostring)' ops-results/secret-findings.sanitized.json >> "$GITHUB_STEP_SUMMARY"
           dotnet run --project Tools/Operations/Operations.csproj --configuration Release -- \
             emit-deploy-tree --output "$work/iac"
           iac_status=0
@@ -340,7 +350,10 @@ jobs:
         if: always()
         with:
           name: security-summary
-          path: ops-results/security-summary.json
+          path: |
+            ops-results/security-summary.json
+            ops-results/secret-findings.sanitized.json
+            ops-results/filesystem-findings.sanitized.json
           retention-days: 14
           if-no-files-found: warn
 
@@ -563,8 +576,27 @@ jobs:
               echo "publish-image ended '$PUBLISH' on push" >&2
               exit 1
             }
+          elif [[ $EVENT == pull_request ]]; then
+            # Community Build cannot accept PR-analysis parameters. The PR still has to pass
+            # unit/coverage tests, security scans, and both image architecture validations.
+            for pair in "tests=$TESTS" "security=$SECURITY" "container=$CONTAINER"; do
+              name=${pair%%=*}; result=${pair##*=}
+              if [[ $result != success ]]; then
+                echo "quality job $name ended '$result'" >&2
+                exit 1
+              fi
+            done
+            [[ $SONAR == skipped ]] || {
+              echo "sonarqube must be skipped for Community Build PRs (ended '$SONAR')" >&2
+              exit 1
+            }
+            echo "::notice::SonarQube PR analysis unavailable on Community Build; run workflow_dispatch for a main-branch scan."
+            [[ $PUBLISH == skipped ]] || {
+              echo "publish-image must be skipped for $EVENT (ended '$PUBLISH')" >&2
+              exit 1
+            }
           else
-            # Pull requests and manual runs retain the complete quality-validation path.
+            # Manual runs retain the full SonarQube quality-gate path.
             for pair in "tests=$TESTS" "sonarqube=$SONAR" "security=$SECURITY" "container=$CONTAINER"; do
               name=${pair%%=*}; result=${pair##*=}
               if [[ $result != success ]]; then
