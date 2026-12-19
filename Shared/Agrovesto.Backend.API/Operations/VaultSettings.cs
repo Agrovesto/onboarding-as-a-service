@@ -6,7 +6,7 @@ namespace NomaOS.Onboarding.API.Operations;
 /// Resolved HashiCorp Vault configuration for the KV secret location the application reads its
 /// settings from.
 ///
-/// The KV location is declared in <c>appsettingss</c> per environment as a single combined value,
+/// The KV location is declared in <c>appsettings</c> per environment as a single combined value,
 /// for example <c>"Vault": { "Path": "kv/onboarding/staging/appsettings" }</c>. The first segment is
 /// the KV mount, the remainder is the secret path.
 ///
@@ -14,14 +14,14 @@ namespace NomaOS.Onboarding.API.Operations;
 /// <list type="number">
 ///   <item><c>Vault:Path</c> — combined <c>&lt;mount&gt;/&lt;secret-path&gt;</c>. Because this is read from
 ///     <see cref="IConfiguration"/>, an environment variable <c>Vault__Path</c> naturally overrides the
-///     appsettingss value through the standard provider order.</item>
+///     appsettings value through the standard provider order.</item>
 ///   <item><c>Vault:Mount</c> + <c>Vault:SecretPath</c> — explicit split form.</item>
 ///   <item><c>VAULT_KV_MOUNT</c> + <c>VAULT_SECRET_PATH</c> — the legacy deployment contract, still honoured
 ///     so existing host env files and task definitions keep working.</item>
 /// </list>
 ///
 /// AppRole credentials are resolved from the protected environment first
-/// (<c>VAULT_ROLE_ID</c> / <c>VAULT_SECRET_ID</c>) and are never expected in a checked-in appsettingss file.
+/// (<c>VAULT_ROLE_ID</c> / <c>VAULT_SECRET_ID</c>) and are never expected in a checked-in appsettings file.
 /// No resolved value is ever written to a log, an exception message or a health response: failures name
 /// configuration keys only.
 /// </summary>
