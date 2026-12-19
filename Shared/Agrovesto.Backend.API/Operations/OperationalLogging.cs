@@ -5,6 +5,7 @@ using Serilog;
 using Serilog.Core;
 using Serilog.Events;
 using Serilog.Formatting;
+using OpenTelemetry.Exporter;
 using Serilog.Sinks.OpenTelemetry;
 
 namespace NomaOS.Onboarding.API.Operations;
