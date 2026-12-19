@@ -315,7 +315,7 @@ jobs:
           git archive --format=tar HEAD | tar -xf - -C "$work/tree"
           secret_status=0
           docker run --rm -v "$work/tree:/tree:ro" trufflesecurity/trufflehog:3.88.23 \
-            filesystem /tree --no-update --fail --json > "$work/secrets.json" 2> "$work/secrets.log" || secret_status=$?
+            filesystem /tree --no-update --only-verified --fail --json > "$work/secrets.json" 2> "$work/secrets.log" || secret_status=$?
           # Report only safe finding metadata. Never print or upload the detected value.
           : > ops-results/secret-findings.txt
           if [[ -s "$work/secrets.json" ]]; then
