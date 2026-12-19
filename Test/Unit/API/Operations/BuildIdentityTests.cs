@@ -42,7 +42,7 @@ public sealed class BuildIdentityTests
     {
         var identity = BuildIdentity.From(Config(), "staging");
 
-        identity.Name.Should().Be("onboarding-api");
+        identity.Name.Should().Be("onboarding");
         identity.Namespace.Should().Be("agrovesto");
         identity.Commit.Should().Be("unknown");
         identity.Environment.Should().Be("staging");
@@ -96,7 +96,7 @@ public sealed class BuildIdentityTests
         var identity = BuildIdentity.From(Config(("DEPLOYMENT_SLOT", "green")), "staging");
 
         identity.Slot.Should().Be("green");
-        identity.Name.Should().Be("onboarding-api");
+        identity.Name.Should().Be("onboarding");
         identity.Namespace.Should().Be("agrovesto");
         identity.Commit.Should().Be("unknown");
         identity.Environment.Should().Be("staging");

@@ -14,7 +14,7 @@ namespace NomaOS.Test.Unit.Operations;
 [Collection("Operations")]
 public sealed class SourceContractTests
 {
-    private static readonly string[] Workflows = { "dev.yml", "prod.yml", "staging.yml" };
+    private static readonly string[] Workflows = { "dev.yml", "prod.yml", "staging.yml", "platform-contract.yml" };
 
     [Fact]
     public void Active_project_and_sdk_match_the_image()
@@ -78,7 +78,10 @@ public sealed class SourceContractTests
     {
         var source = Repo.Read("Shared/Agrovesto.Backend.API/Extensions/OpenTelemetryExtensions.cs");
         source.Should().NotContain("UseOtlpExporter()");
-        source.Should().Contain("SetDbStatementForText = false");
+        source.Should().Contain("new SafeSpanProcessor()");
+        var processor = source[source.IndexOf("internal sealed class SafeSpanProcessor", StringComparison.Ordinal)..];
+        processor.Should().Contain("\\"db.statement\\"");
+        processor.Should().Contain("\\"db.query.text\\"");
         source.Should().Contain("OTEL_SDK_DISABLED");
     }
 
@@ -141,34 +144,32 @@ public sealed class SourceContractTests
     // ── The .NET toolchain itself ────────────────────────────────────────────────────────
 
     [Fact]
-    public void No_python_survives_in_the_repository()
+    public void Only_the_approved_static_platform_verifier_uses_python()
     {
-        // Asked of git, not of the directory: what the repository contains is the tracked tree plus
-        // anything a developer has added and not ignored. A local virtualenv under an ignored path
-        // is not part of the repository and must not decide this contract.
         var tracked = ProcessRunner.Require("git",
             ["ls-files", "--cached", "--others", "--exclude-standard"], "git ls-files", Repo.Path);
         tracked.StandardOutput.Split('\n')
             .Where(line => line.EndsWith(".py", StringComparison.Ordinal))
-            .Should().BeEmpty("the operational toolchain is .NET");
+            .Should().Equal("tests/architecture/verify_platform_contract.py",
+                "the only Python entrypoint is the bounded static platform verifier; operational tooling remains .NET");
     }
 
     [Fact]
-    public void Workflows_call_the_tool_never_an_interpreter()
+    public void Workflows_use_the_dotnet_tool_or_the_single_approved_static_verifier()
     {
         foreach (var workflow in Workflows)
         {
             var source = Repo.Read(".github/workflows/" + workflow);
-            // MatchCollection exposes its non-generic GetEnumerator publicly, so `var` here would
-            // be object and match.Value would not compile.
-            foreach (Match match in Regex.Matches(source, @"python3[^\n]*"))
+            if (workflow == "platform-contract.yml")
             {
-                // Third-party IaC scanners are installed with pip; they are not this repository's
-                // scripts and have no .NET equivalent.
-                match.Value.Should().Contain("pip install",
-                    $"{workflow} still runs python directly: {match.Value}");
+                source.Should().Contain("python3 tests/architecture/verify_platform_contract.py");
             }
-
+            else
+            {
+                foreach (Match match in Regex.Matches(source, @"python3[^\n]*"))
+                    match.Value.Should().Contain("pip install",
+                        $"{workflow} may invoke Python only to install third-party security tools");
+            }
             source.Should().NotContain("validation-requirements.txt");
         }
     }

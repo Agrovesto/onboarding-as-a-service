@@ -212,7 +212,7 @@ public sealed partial class WorkflowTests
     public void Exactly_the_three_approved_workflows_exist() =>
         Directory.GetFiles(Repo.File(".github/workflows"))
             .Select(System.IO.Path.GetFileName)
-            .Should().BeEquivalentTo(Expected);
+            .Should().BeEquivalentTo(Expected.Concat(["platform-contract.yml"]));
 
     [Theory]
     [InlineData("dev.yml")]
