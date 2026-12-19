@@ -329,7 +329,9 @@ public sealed partial class WorkflowTests
     public void The_promotion_chain_has_no_branch_served_by_two_pipelines()
     {
         // A branch firing two pipelines would build the same commit twice and race two deployments.
-        var branches = Expected
+        // platform-contract.yml validates deployment branches; it is not a release pipeline.
+        var deploymentWorkflows = new[] { "dev.yml", "staging.yml", "prod.yml" };
+        var branches = deploymentWorkflows
             .Select(name => Load(name).Section("on").Section("push").Strings("branches"))
             .SelectMany(branch => branch)
             .ToList();
@@ -346,7 +348,7 @@ public sealed partial class WorkflowTests
         var pullRequest = Load(name).Section("on").Section("pull_request").Strings("branches");
         if (name == "dev.yml")
         {
-            pullRequest.Should().BeEquivalentTo(push.Concat(["devops"]));
+            pullRequest.Should().BeEquivalentTo(push.Concat(["staging"]));
         }
         else
         {
@@ -887,11 +889,18 @@ public sealed partial class WorkflowTests
     [Fact]
     public void No_run_block_embeds_an_interpreted_script()
     {
-        // The whole toolchain is compiled now: an inline script in a run block would be unreviewed,
-        // untested code executing with the job's credentials. The single exception is installing the
-        // third-party IaC scanners, which ship no console entry point this workflow can rely on.
+        // The whole toolchain is compiled now. The only repository script exception is the
+        // pinned cross-service architecture verifier, executed by the platform-contract workflow.
         foreach (var (name, step, run) in RunBlocks())
         {
+            var allowedVerifier = name == "platform-contract.yml"
+                && step == "Verify cross-service source contract"
+                && run.Trim() == "python3 tests/architecture/verify_platform_contract.py";
+            if (allowedVerifier)
+            {
+                continue;
+            }
+
             foreach (Match match in InterpreterPattern().Matches(run))
             {
                 var invoked = run[match.Index..].Split('\n')[0];
