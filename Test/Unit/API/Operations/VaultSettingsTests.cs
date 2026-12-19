@@ -4,7 +4,7 @@ using NomaOS.Onboarding.API.Operations;
 namespace NomaOS.Test.Unit.API.Operations;
 
 /// <summary>
-/// Contract tests for the appsettings-declared Vault KV location.
+/// Contract tests for the appsettingss-declared Vault KV location.
 ///
 /// Two things these tests deliberately pin down:
 ///   • a malformed declaration names the offending configuration key and NEVER echoes its value, because
@@ -23,7 +23,7 @@ public sealed class VaultSettingsTests
             .Build();
 
     private static IConfiguration Connected(
-        string path = "kv/onboarding/staging/appsetting",
+        string path = "kv/onboarding/staging/appsettings",
         bool development = false) =>
         Config(
             ("Vault:Path", path),
@@ -40,7 +40,7 @@ public sealed class VaultSettingsTests
 
         settings.Connect.Should().BeTrue();
         settings.Mount.Should().Be("kv");
-        settings.SecretPath.Should().Be("onboarding/staging/appsetting");
+        settings.SecretPath.Should().Be("onboarding/staging/appsettings");
         settings.Address.Should().Be(Address);
         settings.RoleId.Should().Be("role-sentinel");
         settings.SecretId.Should().Be(Secret);
@@ -50,20 +50,20 @@ public sealed class VaultSettingsTests
     public void Resolve_TrimsSurroundingWhitespace()
     {
         var settings = VaultSettings.Resolve(
-            Connected("  kv/onboarding/dev/appsetting  "), development: true);
+            Connected("  kv/onboarding/dev/appsettings  "), development: true);
 
         settings.Connect.Should().BeTrue();
         settings.Mount.Should().Be("kv");
-        settings.SecretPath.Should().Be("onboarding/dev/appsetting");
+        settings.SecretPath.Should().Be("onboarding/dev/appsettings");
     }
 
     [Fact]
     public void Resolve_AcceptsMultiSegmentSecretPath()
     {
         var settings = VaultSettings.Resolve(
-            Connected("kv/onboarding/production/appsetting"), development: false);
+            Connected("kv/onboarding/production/appsettings"), development: false);
 
-        settings.SecretPath.Should().Be("onboarding/production/appsetting");
+        settings.SecretPath.Should().Be("onboarding/production/appsettings");
     }
 
     [Fact]
@@ -79,7 +79,7 @@ public sealed class VaultSettingsTests
     public void Resolve_HonoursExplicitReloadOverrides()
     {
         var config = Config(
-            ("Vault:Path", "kv/onboarding/dev/appsetting"),
+            ("Vault:Path", "kv/onboarding/dev/appsettings"),
             ("Vault:Address", Address),
             ("VAULT_ROLE_ID", "r"), ("VAULT_SECRET_ID", "s"),
             ("Vault:ReloadOnChange", "false"),
@@ -113,7 +113,7 @@ public sealed class VaultSettingsTests
     public void Resolve_SplitKeysWinOverLegacyVariables()
     {
         var config = Config(
-            ("Vault:Mount", "kv"), ("Vault:SecretPath", "onboarding/staging/appsetting"),
+            ("Vault:Mount", "kv"), ("Vault:SecretPath", "onboarding/staging/appsettings"),
             ("VAULT_KV_MOUNT", "legacy"), ("VAULT_SECRET_PATH", "legacy/path"),
             ("Vault:Address", Address),
             ("VAULT_ROLE_ID", "r"), ("VAULT_SECRET_ID", "s"));
@@ -121,14 +121,14 @@ public sealed class VaultSettingsTests
         var settings = VaultSettings.Resolve(config, development: false);
 
         settings.Mount.Should().Be("kv");
-        settings.SecretPath.Should().Be("onboarding/staging/appsetting");
+        settings.SecretPath.Should().Be("onboarding/staging/appsettings");
     }
 
     [Fact]
     public void Resolve_LegacyEnvironmentContractStillWorks()
     {
         var config = Config(
-            ("VAULT_KV_MOUNT", "kv"), ("VAULT_SECRET_PATH", "onboarding/production/appsettings"),
+            ("VAULT_KV_MOUNT", "kv"), ("VAULT_SECRET_PATH", "onboarding/production/appsettingss"),
             ("VAULT_ADDR", Address),
             ("VAULT_ROLE_ID", "r"), ("VAULT_SECRET_ID", "s"));
 
@@ -136,19 +136,19 @@ public sealed class VaultSettingsTests
 
         settings.Connect.Should().BeTrue();
         settings.Mount.Should().Be("kv");
-        settings.SecretPath.Should().Be("onboarding/production/appsettings");
+        settings.SecretPath.Should().Be("onboarding/production/appsettingss");
     }
 
     [Fact]
     public void Resolve_CredentialsPreferProtectedEnvironmentOverAppsettings()
     {
         var config = Config(
-            ("Vault:Path", "kv/onboarding/dev/appsetting"),
+            ("Vault:Path", "kv/onboarding/dev/appsettings"),
             ("Vault:Address", Address),
             ("VAULT_ROLE_ID", "from-environment"),
-            ("Vault:RoleId", "from-appsettings"),
+            ("Vault:RoleId", "from-appsettingss"),
             ("VAULT_SECRET_ID", "secret-from-environment"),
-            ("Vault:SecretId", "secret-from-appsettings"));
+            ("Vault:SecretId", "secret-from-appsettingss"));
 
         var settings = VaultSettings.Resolve(config, development: true);
 
@@ -160,7 +160,7 @@ public sealed class VaultSettingsTests
     public void Resolve_FallsBackToAppsettingsCredentialsForLocalUserSecrets()
     {
         var config = Config(
-            ("Vault:Path", "kv/onboarding/dev/appsetting"),
+            ("Vault:Path", "kv/onboarding/dev/appsettings"),
             ("Vault:Address", Address),
             ("Vault:RoleId", "local-role"),
             ("Vault:SecretId", "local-secret"));
@@ -187,14 +187,14 @@ public sealed class VaultSettingsTests
     [Fact]
     public void Resolve_ExplicitDisableInDevelopmentDoesNotConnect()
     {
-        var config = Config(("Vault:Enabled", "false"), ("Vault:Path", "kv/onboarding/dev/appsetting"));
+        var config = Config(("Vault:Enabled", "false"), ("Vault:Path", "kv/onboarding/dev/appsettings"));
 
         var settings = VaultSettings.Resolve(config, development: true);
 
         settings.Connect.Should().BeFalse();
         // The declared location is retained for diagnostics even though it is not used.
         settings.Mount.Should().Be("kv");
-        settings.SecretPath.Should().Be("onboarding/dev/appsetting");
+        settings.SecretPath.Should().Be("onboarding/dev/appsettings");
     }
 
     [Fact]
@@ -221,7 +221,7 @@ public sealed class VaultSettingsTests
     [Fact]
     public void Resolve_ExplicitDisableOutsideDevelopmentThrows()
     {
-        var config = Config(("Vault:Enabled", "false"), ("Vault:Path", "kv/onboarding/staging/appsetting"));
+        var config = Config(("Vault:Enabled", "false"), ("Vault:Path", "kv/onboarding/staging/appsettings"));
 
         var action = () => VaultSettings.Resolve(config, development: false);
 
@@ -232,7 +232,7 @@ public sealed class VaultSettingsTests
     [Fact]
     public void Resolve_DeclaredPathWithoutCredentialsThrowsInEveryEnvironment()
     {
-        var config = Config(("Vault:Path", "kv/onboarding/dev/appsetting"));
+        var config = Config(("Vault:Path", "kv/onboarding/dev/appsettings"));
 
         foreach (var development in new[] { true, false })
         {
@@ -249,7 +249,7 @@ public sealed class VaultSettingsTests
     public void Resolve_DeclaredPathWithoutAddressThrows()
     {
         var config = Config(
-            ("Vault:Path", "kv/onboarding/staging/appsetting"),
+            ("Vault:Path", "kv/onboarding/staging/appsettings"),
             ("VAULT_ROLE_ID", "r"), ("VAULT_SECRET_ID", "s"));
 
         var action = () => VaultSettings.Resolve(config, development: false);
@@ -275,7 +275,7 @@ public sealed class VaultSettingsTests
     public void Resolve_SecretPathWithoutMountThrows()
     {
         var config = Config(
-            ("Vault:SecretPath", "onboarding/dev/appsetting"),
+            ("Vault:SecretPath", "onboarding/dev/appsettings"),
             ("Vault:Address", Address), ("VAULT_ROLE_ID", "r"), ("VAULT_SECRET_ID", "s"));
 
         var action = () => VaultSettings.Resolve(config, development: true);
@@ -291,7 +291,7 @@ public sealed class VaultSettingsTests
     public void Resolve_InvalidReloadSettingsThrow(string key, string value)
     {
         var config = Config(
-            ("Vault:Path", "kv/onboarding/dev/appsetting"),
+            ("Vault:Path", "kv/onboarding/dev/appsettings"),
             ("Vault:Address", Address), ("VAULT_ROLE_ID", "r"), ("VAULT_SECRET_ID", "s"),
             (key, value));
 
@@ -306,14 +306,14 @@ public sealed class VaultSettingsTests
     [InlineData("")]
     [InlineData("   ")]
     [InlineData("kvonly")]
-    [InlineData("/kv/onboarding/dev/appsetting")]
-    [InlineData("kv/onboarding/dev/appsetting/")]
+    [InlineData("/kv/onboarding/dev/appsettings")]
+    [InlineData("kv/onboarding/dev/appsettings/")]
     [InlineData("kv//onboarding")]
     [InlineData("kv/./onboarding")]
     [InlineData("kv/../onboarding")]
     [InlineData("kv/onboarding/..")]
-    [InlineData("kv/on boarding/appsetting")]
-    [InlineData("kv/onboarding\tappsetting")]
+    [InlineData("kv/on boarding/appsettings")]
+    [InlineData("kv/onboarding\tappsettings")]
     [InlineData(".")]
     [InlineData("..")]
     public void Split_RejectsMalformedCombinedPaths(string combined)
@@ -327,7 +327,7 @@ public sealed class VaultSettingsTests
     [Fact]
     public void Split_RejectsMountThatIsNotARealMountName()
     {
-        var action = () => VaultSettings.Split("./onboarding/appsetting");
+        var action = () => VaultSettings.Split("./onboarding/appsettings");
 
         action.Should().Throw<OperationalConfigurationException>().WithMessage("*KV mount*");
     }
@@ -335,10 +335,10 @@ public sealed class VaultSettingsTests
     [Fact]
     public void Split_AcceptsSingleSegmentSecretPath()
     {
-        var (mount, secretPath) = VaultSettings.Split("kv/appsetting");
+        var (mount, secretPath) = VaultSettings.Split("kv/appsettings");
 
         mount.Should().Be("kv");
-        secretPath.Should().Be("appsetting");
+        secretPath.Should().Be("appsettings");
     }
 
     [Theory]
@@ -363,10 +363,10 @@ public sealed class VaultSettingsTests
     [InlineData("   ")]
     [InlineData("/onboarding")]
     [InlineData("onboarding/")]
-    [InlineData("onboarding//appsetting")]
-    [InlineData("./appsetting")]
-    [InlineData("../appsetting")]
-    [InlineData("onboarding/./appsetting")]
+    [InlineData("onboarding//appsettings")]
+    [InlineData("./appsettings")]
+    [InlineData("../appsettings")]
+    [InlineData("onboarding/./appsettings")]
     public void ValidateSecretPath_RejectsInvalidPaths(string value)
     {
         var action = () => VaultSettings.ValidateSecretPath(value, VaultSettings.SecretPathKey);
@@ -376,8 +376,8 @@ public sealed class VaultSettingsTests
 
     [Fact]
     public void ValidateSecretPath_TrimsAndAcceptsNestedPath() =>
-        VaultSettings.ValidateSecretPath("  onboarding/staging/appsetting  ", VaultSettings.SecretPathKey)
-            .Should().Be("onboarding/staging/appsetting");
+        VaultSettings.ValidateSecretPath("  onboarding/staging/appsettings  ", VaultSettings.SecretPathKey)
+            .Should().Be("onboarding/staging/appsettings");
 
     // ── Primitive helpers ───────────────────────────────────────────────────────────────
 
@@ -449,7 +449,7 @@ public sealed class VaultSettingsTests
     {
         // A declared path with a present-but-invalid reload flag: the message must name keys only.
         var config = Config(
-            ("Vault:Path", "kv/onboarding/staging/appsetting"),
+            ("Vault:Path", "kv/onboarding/staging/appsettings"),
             ("Vault:Address", Address),
             ("VAULT_ROLE_ID", "role-sentinel"),
             ("VAULT_SECRET_ID", Secret),
