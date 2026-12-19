@@ -321,6 +321,14 @@ jobs:
           secret_status=0
           docker run --rm -v "$work/tree:/tree:ro" trufflesecurity/trufflehog:3.88.23 \
             filesystem /tree --no-update --fail --json > "$work/secrets.json" 2> "$work/secrets.log" || secret_status=$?
+          # Publish finding metadata only. Never write raw or decoded secrets to logs or artifacts.
+          jq -s '[.[] | {
+            detector: (.DetectorName // .DetectorDescription // "unknown"),
+            verified: (.Verified // false),
+            file: (.SourceMetadata.Data.Filesystem.file // .SourceMetadata.Data.Filesystem.path // "unknown"),
+            line: (.SourceMetadata.Data.Filesystem.line // 0)
+          }]' "$work/secrets.json" > ops-results/secret-findings.sanitized.json
+          jq -r '"TruffleHog findings: " + (length|tostring)' ops-results/secret-findings.sanitized.json >> "$GITHUB_STEP_SUMMARY"
           dotnet run --project Tools/Operations/Operations.csproj --configuration Release -- \
             emit-deploy-tree --output "$work/iac"
           iac_status=0
@@ -344,7 +352,9 @@ jobs:
         if: always()
         with:
           name: security-summary
-          path: ops-results/security-summary.json
+          path: |
+            ops-results/security-summary.json
+            ops-results/secret-findings.sanitized.json
           retention-days: 14
           if-no-files-found: warn
 
