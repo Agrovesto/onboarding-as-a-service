@@ -2,7 +2,7 @@ name: Platform Contract - .NET 10, Tests and NuGet Audit
 
 on:
   pull_request:
-    branches: [dev]
+    branches: [dev, staging]
   push:
     branches: [dev]
   workflow_dispatch:
@@ -47,19 +47,37 @@ jobs:
         if: steps.setup-dotnet.outcome == 'success'
         shell: bash
         run: |
-          set +e
-          dotnet list Nomaos.Onboarding.sln package --vulnerable --include-transitive | tee nuget-vulnerable.txt
-          dotnet list Nomaos.Onboarding.sln package --outdated --include-transitive | tee nuget-outdated.txt
+          set -euo pipefail
+          if dotnet list Nomaos.Onboarding.sln package --vulnerable --include-transitive | tee nuget-vulnerable.txt; then
+            vulnerable_status=0
+          else
+            vulnerable_status=$?
+          fi
+          if dotnet list Nomaos.Onboarding.sln package --outdated --include-transitive | tee nuget-outdated.txt; then
+            outdated_status=0
+          else
+            outdated_status=$?
+          fi
           {
             echo "## NuGet dependency audit"
             echo ""
             echo "### Vulnerable packages"
-            echo '  ' 
+            echo '```text'
             cat nuget-vulnerable.txt
+            echo '```'
             echo ""
             echo "### Outdated packages (informational)"
+            echo '```text'
             cat nuget-outdated.txt
+            echo '```'
           } >> "$GITHUB_STEP_SUMMARY"
+          if [[ "$vulnerable_status" -ne 0 ]]; then
+            echo "::error::NuGet vulnerability inventory command failed."
+            exit "$vulnerable_status"
+          fi
+          if [[ "$outdated_status" -ne 0 ]]; then
+            echo "::warning::Could not retrieve outdated package candidates."
+          fi
 
       - name: Publish test results and coverage
         if: always()

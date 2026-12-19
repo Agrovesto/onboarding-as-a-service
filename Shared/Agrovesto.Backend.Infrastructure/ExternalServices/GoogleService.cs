@@ -26,8 +26,10 @@ namespace Agrovesto.Backend.Infrastructure.ExternalServices
             _sharedDriveId = config["GoogleDrive:SharedDriveId"];
             _rootFolderId = config["GoogleDrive:RootFolderId"];
 
-            var credentialsJson = config["GoogleDrive:CredentialsJson"]
-                ?? Environment.GetEnvironmentVariable("GOOGLE_DRIVE_CREDENTIALS_JSON");
+            var credentialsJson = config["GoogleDrive:CredentialsJson"];
+            if (string.IsNullOrWhiteSpace(credentialsJson))
+                credentialsJson = Environment.GetEnvironmentVariable("GOOGLE_DRIVE_CREDENTIALS_JSON");
+
             GoogleCredential credential;
 
             if (!string.IsNullOrWhiteSpace(credentialsJson))
@@ -38,16 +40,29 @@ namespace Agrovesto.Backend.Infrastructure.ExternalServices
             }
             else
             {
-                var configuredPath = Environment.GetEnvironmentVariable("GOOGLE_APPLICATION_CREDENTIALS")
-                    ?? config["GoogleDrive:CredentialsPath"];
+                var configuredPath = Environment.GetEnvironmentVariable("GOOGLE_APPLICATION_CREDENTIALS");
                 if (string.IsNullOrWhiteSpace(configuredPath))
-                    throw new InvalidOperationException("Google Drive credentials are not configured.");
+                    configuredPath = config["GoogleDrive:CredentialsPath"];
+
+                if (string.IsNullOrWhiteSpace(configuredPath))
+                {
+                    throw new InvalidOperationException(
+                        "Google Drive credentials are not configured. Set GoogleDrive:CredentialsJson " +
+                        "or GoogleDrive:CredentialsPath (or GOOGLE_DRIVE_CREDENTIALS_JSON / " +
+                        "GOOGLE_APPLICATION_CREDENTIALS). Credential files must be mounted at runtime " +
+                        "and must not be committed.");
+                }
 
                 var credentialPath = Path.IsPathRooted(configuredPath)
                     ? configuredPath
                     : Path.Combine(environment.ContentRootPath, configuredPath);
                 if (!System.IO.File.Exists(credentialPath))
-                    throw new InvalidOperationException("Google Drive credentials file is not available.");
+                {
+                    throw new System.IO.FileNotFoundException(
+                        $"Google Drive credentials file was not found at '{credentialPath}'. " +
+                        "Check GoogleDrive:CredentialsPath or GOOGLE_APPLICATION_CREDENTIALS.",
+                        credentialPath);
+                }
 
                 using var stream = System.IO.File.OpenRead(credentialPath);
                 credential = GoogleCredential.FromStream(stream)
