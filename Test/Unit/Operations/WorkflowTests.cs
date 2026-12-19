@@ -379,7 +379,12 @@ public sealed partial class WorkflowTests
     {
         var scripts = JobScripts("dev.yml", "sonarqube");
         scripts.Should().Contain("SONAR_TOKEN");
-        // A skip is a configuration decision recorded in the log.
+        // The installed SonarQube Community Build only supports main-branch analysis.
+        scripts.Should().Contain("main branch");
+        scripts.Should().Contain("github.event_name == 'push'");
+        scripts.Should().NotContain("sonar.pullrequest.key");
+        scripts.Should().NotContain("sonar.branch.name");
+        // An unconfigured server is explicitly logged as skipped, not marked passed.
         scripts.Should().Contain("skipped");
     }
 
@@ -420,7 +425,14 @@ public sealed partial class WorkflowTests
             .And.Contain("github.ref == 'refs/heads/dev'");
         publish.Strings("needs").Should().Equal("meta");
 
-        foreach (var job in new[] { "tests", "sonarqube", "security", "container" })
+        Job("dev.yml", "tests").Text("if")
+            .Should().Contain("github.event_name == 'pull_request'")
+            .And.Contain("github.event_name == 'workflow_dispatch'")
+            .And.Contain("github.event_name == 'push'");
+        Job("dev.yml", "sonarqube").Text("if")
+            .Should().Contain("github.event_name == 'push'")
+            .And.Contain("refs/heads/dev");
+        foreach (var job in new[] { "security", "container" })
         {
             Job("dev.yml", job).Text("if")
                 .Should().Contain("github.event_name == 'pull_request'")
