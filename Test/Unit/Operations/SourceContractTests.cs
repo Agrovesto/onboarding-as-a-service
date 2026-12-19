@@ -80,8 +80,8 @@ public sealed class SourceContractTests
         source.Should().NotContain("UseOtlpExporter()");
         source.Should().Contain("new SafeSpanProcessor()");
         var processor = source[source.IndexOf("internal sealed class SafeSpanProcessor", StringComparison.Ordinal)..];
-        processor.Should().Contain("\\"db.statement\\"");
-        processor.Should().Contain("\\"db.query.text\\"");
+        processor.Should().Contain("\"db.statement\"");
+        processor.Should().Contain("\"db.query.text\"");
         source.Should().Contain("OTEL_SDK_DISABLED");
     }
 
