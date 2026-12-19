@@ -27,7 +27,7 @@ public sealed class BuildIdentityTests
             ("DEPLOYMENT_SLOT", "blue")), "production");
 
         identity.Name.Should().Be("onboarding");
-        identity.Namespace.Should().Be("agrovesto");
+        identity.Namespace.Should().Be("agrovesto.onboarding");
         identity.Version.Should().Be("2.3.4");
         identity.Commit.Should().Be("abc123def456");
         // A declared deployment environment outranks the host's own name: a slot promoted by the
