@@ -4,7 +4,7 @@ using NomaOS.Onboarding.API.Operations;
 namespace NomaOS.Test.Unit.API.Operations;
 
 /// <summary>
-/// Contract tests for the appsettingss-declared Vault KV location.
+/// Contract tests for the appsettings-declared Vault KV location.
 ///
 /// Two things these tests deliberately pin down:
 ///   • a malformed declaration names the offending configuration key and NEVER echoes its value, because
@@ -128,7 +128,7 @@ public sealed class VaultSettingsTests
     public void Resolve_LegacyEnvironmentContractStillWorks()
     {
         var config = Config(
-            ("VAULT_KV_MOUNT", "kv"), ("VAULT_SECRET_PATH", "onboarding/production/appsettingss"),
+            ("VAULT_KV_MOUNT", "kv"), ("VAULT_SECRET_PATH", "onboarding/production/appsettings"),
             ("VAULT_ADDR", Address),
             ("VAULT_ROLE_ID", "r"), ("VAULT_SECRET_ID", "s"));
 
@@ -136,7 +136,7 @@ public sealed class VaultSettingsTests
 
         settings.Connect.Should().BeTrue();
         settings.Mount.Should().Be("kv");
-        settings.SecretPath.Should().Be("onboarding/production/appsettingss");
+        settings.SecretPath.Should().Be("onboarding/production/appsettings");
     }
 
     [Fact]
@@ -146,9 +146,9 @@ public sealed class VaultSettingsTests
             ("Vault:Path", "kv/onboarding/dev/appsettings"),
             ("Vault:Address", Address),
             ("VAULT_ROLE_ID", "from-environment"),
-            ("Vault:RoleId", "from-appsettingss"),
+            ("Vault:RoleId", "from-appsettings"),
             ("VAULT_SECRET_ID", "secret-from-environment"),
-            ("Vault:SecretId", "secret-from-appsettingss"));
+            ("Vault:SecretId", "secret-from-appsettings"));
 
         var settings = VaultSettings.Resolve(config, development: true);
 
