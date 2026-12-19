@@ -33,7 +33,11 @@ public sealed record VaultSettings(
     string? Mount,
     string? SecretPath,
     bool ReloadOnChange,
-    int ReloadCheckIntervalSeconds)
+    int ReloadCheckIntervalSeconds,
+    string AuthMethod = "approle",
+    string? AwsRole = null,
+    string? AwsRegion = null,
+    string? AwsIamServerId = null)
 {
     public const string EnabledKey = "Vault:Enabled";
     public const string PathKey = "Vault:Path";
@@ -69,6 +73,10 @@ public sealed record VaultSettings(
         var address = FirstValue(configuration[AddressKey], configuration[AddressVariable]);
         var roleId = FirstValue(configuration[RoleIdVariable], configuration[RoleIdKey]);
         var secretId = FirstValue(configuration[SecretIdVariable], configuration[SecretIdKey]);
+        var authMethod = (FirstValue(configuration["VAULT_AUTH_METHOD"], configuration["Vault:AuthMethod"]) ?? "approle").ToLowerInvariant();
+        var awsRole = FirstValue(configuration["VAULT_AWS_ROLE"], configuration["Vault:AwsRole"]);
+        var awsRegion = FirstValue(configuration["VAULT_AWS_REGION"], configuration["Vault:AwsRegion"], configuration["AWS_REGION"]);
+        var awsIamServerId = FirstValue(configuration["VAULT_AWS_IAM_SERVER_ID"], configuration["Vault:AwsIamServerId"]);
         var reloadOnChange = Flag(configuration[ReloadOnChangeKey], DefaultReloadOnChange);
         var reloadInterval = Interval(configuration[ReloadIntervalKey], DefaultReloadCheckIntervalSeconds);
 
@@ -83,7 +91,7 @@ public sealed record VaultSettings(
             // The declared location is still parsed and retained: it is not used, but an operator
             // reading a startup log needs to see which KV path the deployment meant to use.
             var (disabledMount, disabledPath) = ResolvePath(configuration);
-            return NotConnected(address, roleId, secretId, disabledMount, disabledPath, reloadOnChange, reloadInterval);
+            return NotConnected(address, roleId, secretId, disabledMount, disabledPath, reloadOnChange, reloadInterval, authMethod, awsRole, awsRegion, awsIamServerId);
         }
 
         var (mount, secretPath) = ResolvePath(configuration);
@@ -94,28 +102,51 @@ public sealed record VaultSettings(
             if (!development)
                 throw new OperationalConfigurationException(PathKey,
                     "a KV location formatted '<mount>/<secret-path>' is required outside Development");
-            return NotConnected(address, roleId, secretId, mount, secretPath, reloadOnChange, reloadInterval);
+            return NotConnected(address, roleId, secretId, mount, secretPath, reloadOnChange, reloadInterval, authMethod, awsRole, awsRegion, awsIamServerId);
         }
 
         // A location is declared, so the connection settings are mandatory in every environment.
-        var missing = MissingConnectionSettings(address, roleId, secretId);
+        if (authMethod is not ("approle" or "aws"))
+            throw new OperationalConfigurationException("Vault:AuthMethod", "must be either 'approle' or 'aws'");
+
+        var missing = MissingConnectionSettings(address, roleId, secretId, authMethod, awsRole, awsRegion, awsIamServerId);
         if (missing.Length != 0)
             throw new OperationalConfigurationException(missing);
 
-        return new VaultSettings(true, address, roleId, secretId, mount, secretPath, reloadOnChange, reloadInterval);
+        return new VaultSettings(true, address, roleId, secretId, mount, secretPath,
+            reloadOnChange, reloadInterval, authMethod, awsRole, awsRegion, awsIamServerId);
     }
 
     private static VaultSettings NotConnected(string? address, string? roleId, string? secretId,
-        string? mount, string? secretPath, bool reloadOnChange, int reloadInterval) =>
-        new(false, address, roleId, secretId, mount, secretPath, reloadOnChange, reloadInterval);
+        string? mount, string? secretPath, bool reloadOnChange, int reloadInterval,
+        string authMethod, string? awsRole, string? awsRegion, string? awsIamServerId) =>
+        new(false, address, roleId, secretId, mount, secretPath, reloadOnChange,
+            reloadInterval, authMethod, awsRole, awsRegion, awsIamServerId);
 
     /// <summary>Names the connection settings that are absent. Values are never included.</summary>
-    public static string[] MissingConnectionSettings(string? address, string? roleId, string? secretId)
+    public static string[] MissingConnectionSettings(
+        string? address,
+        string? roleId,
+        string? secretId,
+        string authMethod = "approle",
+        string? awsRole = null,
+        string? awsRegion = null,
+        string? awsIamServerId = null)
     {
         var missing = new List<string>();
         if (address is null) missing.Add($"{AddressKey} or {AddressVariable}");
-        if (roleId is null) missing.Add($"{RoleIdVariable} or {RoleIdKey}");
-        if (secretId is null) missing.Add($"{SecretIdVariable} or {SecretIdKey}");
+
+        if (authMethod.Equals("aws", StringComparison.OrdinalIgnoreCase))
+        {
+            if (awsRole is null) missing.Add("VAULT_AWS_ROLE or Vault:AwsRole");
+            if (awsRegion is null) missing.Add("VAULT_AWS_REGION, AWS_REGION or Vault:AwsRegion");
+            if (awsIamServerId is null) missing.Add("VAULT_AWS_IAM_SERVER_ID or Vault:AwsIamServerId");
+        }
+        else
+        {
+            if (roleId is null) missing.Add($"{RoleIdVariable} or {RoleIdKey}");
+            if (secretId is null) missing.Add($"{SecretIdVariable} or {SecretIdKey}");
+        }
         return [.. missing];
     }
 
