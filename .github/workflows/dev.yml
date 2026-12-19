@@ -364,6 +364,12 @@ jobs:
           else
             printf '{"report_parse_error":true}\n' > ops-results/filesystem-findings.sanitized.json
           fi
+          if [[ $fs_status -ne 0 ]]; then
+            # Trivy stderr contains scanner diagnostics only; keep a short, non-secret summary
+            # so a failure can be remediated without exposing source contents.
+            grep -Ei 'FATAL|ERROR|WARN|failed|unsupported|unknown flag' "$work/filesystem.log" |
+              tail -n 25 | cut -c1-500 >> "$GITHUB_STEP_SUMMARY" || true
+          fi
           # Never publish raw scanner output: secret and source findings may contain sensitive values.
           printf '{"secret_exit":%s,"iac_exit":%s,"sast_exit":%s,"filesystem_exit":%s}\n' \
             "$secret_status" "$iac_status" "$sast_status" "$fs_status" > ops-results/security-summary.json
