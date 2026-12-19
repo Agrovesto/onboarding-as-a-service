@@ -375,19 +375,21 @@ public sealed partial class WorkflowTests
     }
 
     [Fact]
-    public void Sonarqube_is_skipped_explicitly_when_unconfigured()
+    public void Sonarqube_requires_configuration_and_runs_only_on_dev_main_branch_pushes()
     {
         var job = Job("dev.yml", "sonarqube");
         var scripts = JobScripts("dev.yml", "sonarqube");
         scripts.Should().Contain("SONAR_TOKEN");
+        scripts.Should().Contain("SONAR_HOST_URL");
+        scripts.Should().Contain("SONAR_PROJECT");
+        scripts.Should().Contain("Set SONAR_TOKEN");
         // The installed SonarQube Community Build only supports main-branch analysis.
         Text("dev.yml").Should().Contain("Community Build has main-branch analysis only");
         job.Text("if").Should().Contain("github.event_name == 'push'")
             .And.Contain("refs/heads/dev");
         scripts.Should().NotContain("sonar.pullrequest.key");
         scripts.Should().NotContain("sonar.branch.name");
-        // An unconfigured server is explicitly logged as skipped, not marked passed.
-        scripts.Should().Contain("skipped");
+        scripts.Should().NotContain("configured=false");
     }
 
     [Fact]
@@ -425,7 +427,7 @@ public sealed partial class WorkflowTests
         var publish = Job("dev.yml", "publish-image");
         publish.Text("if").Should().Contain("github.event_name == 'push'")
             .And.Contain("github.ref == 'refs/heads/dev'");
-        publish.Strings("needs").Should().Equal("meta");
+        publish.Strings("needs").Should().Equal("meta", "tests", "sonarqube");
 
         Job("dev.yml", "tests").Text("if")
             .Should().Contain("github.event_name == 'pull_request'")
