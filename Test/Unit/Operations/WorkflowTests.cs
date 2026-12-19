@@ -418,12 +418,24 @@ public sealed partial class WorkflowTests
             .And.Contain("github.ref == 'refs/heads/dev'");
         publish.Strings("needs").Should().Equal("meta");
 
-        foreach (var job in new[] { "tests", "sonarqube", "security", "container" })
+        foreach (var job in new[] { "tests", "security", "container" })
         {
             Job("dev.yml", job).Text("if")
                 .Should().Contain("github.event_name == 'pull_request'")
                 .And.Contain("github.event_name == 'workflow_dispatch'");
         }
+
+        // SonarQube Community Build has no PR-analysis support. Run its branch
+        // quality gate through workflow_dispatch; PRs still gate on tests,
+        // coverage, security and image validation.
+        Job("dev.yml", "sonarqube").Text("if")
+            .Should().Be("github.event_name == 'workflow_dispatch'");
+
+        var gate = JobScripts("dev.yml", "required");
+        gate.Should().Contain("sonarqube must be skipped for Community Build PRs");
+        gate.Should().Contain("tests=$TESTS");
+        gate.Should().Contain("security=$SECURITY");
+        gate.Should().Contain("container=$CONTAINER");
 
         var publisher = JobScripts("dev.yml", "publish-image");
         publisher.Should().Contain("docker buildx build");

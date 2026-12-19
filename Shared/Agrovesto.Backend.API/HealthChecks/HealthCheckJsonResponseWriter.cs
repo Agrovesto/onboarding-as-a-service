@@ -23,7 +23,7 @@ public static class HealthCheckJsonResponseWriter
 
     private static readonly string ServiceName =
         Environment.GetEnvironmentVariable("OTEL_SERVICE_NAME")
-        ?? "onboarding-api";
+        ?? "onboarding";
 
     private static readonly string ServiceVersion = ResolveVersion();
     private static readonly string GitSha = ResolveGitSha();

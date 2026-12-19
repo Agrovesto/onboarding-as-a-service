@@ -6,8 +6,8 @@ public sealed record BuildIdentity(string Name, string Namespace, string Version
     string Environment, string Instance, string Slot)
 {
     public static BuildIdentity From(IConfiguration config, string environment) => new(
-        config["OTEL_SERVICE_NAME"] ?? "onboarding-api",
-        config["OTEL_SERVICE_NAMESPACE"] ?? "agrovesto.onboarding",
+        config["OTEL_SERVICE_NAME"] ?? "onboarding",
+        config["OTEL_SERVICE_NAMESPACE"] ?? "agrovesto",
         config["SERVICE_VERSION"] ?? config["OTEL_SERVICE_VERSION"] ??
             typeof(BuildIdentity).Assembly.GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion ?? "unknown",
         config["GIT_SHA"] ?? config["COMMIT_SHA"] ?? "unknown",

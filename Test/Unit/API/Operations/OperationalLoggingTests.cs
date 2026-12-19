@@ -127,6 +127,119 @@ public sealed class OperationalLoggingTests
         }
     }
 
+
+    [Fact]
+    public void Create_RequiresAnEndpoint_WhenOtlpLogsAreEnabled()
+    {
+        var act = () => OperationalLogging.Create(
+            Identity,
+            Config(("OTEL_LOGS_EXPORTER", "otlp")),
+            new StringWriter());
+
+        act.Should().Throw<InvalidOperationException>()
+            .WithMessage("OTEL_LOGS_EXPORTER=otlp requires an OTLP endpoint.");
+    }
+
+    [Fact]
+    public void Create_RejectsAnUnsupportedOtlpProtocol()
+    {
+        var act = () => OperationalLogging.Create(
+            Identity,
+            Config(
+                ("OTEL_LOGS_EXPORTER", "otlp"),
+                ("OTEL_EXPORTER_OTLP_ENDPOINT", "http://127.0.0.1:4317"),
+                ("OTEL_EXPORTER_OTLP_PROTOCOL", "udp")),
+            new StringWriter());
+
+        act.Should().Throw<InvalidOperationException>()
+            .WithMessage("Unsupported OTEL_EXPORTER_OTLP_PROTOCOL.");
+    }
+
+    [Fact]
+    public void Create_AcceptsGrpcAndUsesTheSignalSpecificEndpoint()
+    {
+        var output = new StringWriter();
+        var config = Config(
+            ("OTEL_LOGS_EXPORTER", "otlp"),
+            ("OTEL_EXPORTER_OTLP_LOGS_ENDPOINT", "http://127.0.0.1:1"),
+            ("OTEL_EXPORTER_OTLP_ENDPOINT", "http://127.0.0.1:2"),
+            ("OTEL_EXPORTER_OTLP_PROTOCOL", "grpc"));
+
+        var act = () =>
+        {
+            using var logger = OperationalLogging.Create(Identity, config, output);
+        };
+
+        act.Should().NotThrow("the OTLP logger should accept a valid gRPC receiver URI");
+    }
+
+    [Theory]
+    [InlineData("http://127.0.0.1:1")]
+    [InlineData("http://127.0.0.1:1/v1/logs")]
+    public void Create_AcceptsHttpProtobufEndpoints_WithOrWithoutTheLogsSuffix(string endpoint)
+    {
+        var config = Config(
+            ("OTEL_LOGS_EXPORTER", "otlp"),
+            ("OTEL_EXPORTER_OTLP_ENDPOINT", endpoint),
+            ("OTEL_EXPORTER_OTLP_PROTOCOL", "http/protobuf"));
+
+        var act = () =>
+        {
+            using var logger = OperationalLogging.Create(Identity, config, new StringWriter());
+        };
+
+        act.Should().NotThrow("the exporter should normalise an OTLP HTTP logs endpoint exactly once");
+    }
+
+    [Fact]
+    public void Create_ForwardsOnlyTheSanitizedRecord_WhenOtlpLogsAreEnabled()
+    {
+        var output = new StringWriter();
+        var config = Config(
+            ("OTEL_LOGS_EXPORTER", "otlp"),
+            ("OTEL_EXPORTER_OTLP_ENDPOINT", "http://127.0.0.1:1"),
+            ("OTEL_EXPORTER_OTLP_PROTOCOL", "grpc"));
+
+        using (var logger = OperationalLogging.Create(Identity, config, output))
+        {
+            logger.Information(
+                "Customer payload {Email} {RequestPath}",
+                "private@example.invalid",
+                "/customers/customer-sensitive-id");
+        }
+
+        output.ToString().Should().Contain("Application event (payload suppressed)");
+        output.ToString().Should().NotContain("private@example.invalid");
+        output.ToString().Should().NotContain("customer-sensitive-id");
+    }
+
+    [Fact]
+    public void Create_SuppressesUnapprovedMessageTemplates_AndDropsNonAllowlistedProperties()
+    {
+        var output = new StringWriter();
+        using (var logger = OperationalLogging.Create(Identity, Config(), output))
+        {
+            logger.Information(
+                "Customer lookup completed for {CustomerEmail} at {RequestPath}",
+                "private@example.invalid",
+                "/customers/customer-sensitive-id");
+            logger.Information(
+                "Operational: request completed {Operation} with {StatusCode}",
+                "customer.lookup",
+                200);
+        }
+
+        var outputText = output.ToString();
+        outputText.Should().Contain("Application event (payload suppressed)");
+        outputText.Should().Contain("Operational: request completed {Operation} with {StatusCode}");
+        outputText.Should().Contain("customer.lookup");
+        outputText.Should().Contain("200");
+        outputText.Should().NotContain("private@example.invalid");
+        outputText.Should().NotContain("customer-sensitive-id");
+        outputText.Should().NotContain("CustomerEmail");
+        outputText.Should().NotContain("RequestPath");
+    }
+
     private sealed class CapturingSink(List<LogEvent> events) : ILogEventSink
     {
         public void Emit(LogEvent logEvent) => events.Add(logEvent);

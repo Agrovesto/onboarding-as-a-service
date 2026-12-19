@@ -71,13 +71,17 @@ public static class OpenTelemetryExtensions
                     })
                     .AddRedisInstrumentation(o => o.SetVerboseDatabaseStatements = false)
                     .AddProcessor(new SafeSpanProcessor());
-                if (HasEndpoint(builder.Configuration, "TRACES")) tracing.AddOtlpExporter();
+                if (HasEndpoint(builder.Configuration, "TRACES") &&
+                    !string.Equals(builder.Configuration["OTEL_TRACES_EXPORTER"], "none", StringComparison.OrdinalIgnoreCase))
+                    tracing.AddOtlpExporter();
             })
             .WithMetrics(metrics =>
             {
                 metrics.AddMeter(MeterName).AddAspNetCoreInstrumentation().AddHttpClientInstrumentation()
                     .AddRuntimeInstrumentation().AddProcessInstrumentation();
-                if (HasEndpoint(builder.Configuration, "METRICS")) metrics.AddOtlpExporter();
+                if (HasEndpoint(builder.Configuration, "METRICS") &&
+                    !string.Equals(builder.Configuration["OTEL_METRICS_EXPORTER"], "none", StringComparison.OrdinalIgnoreCase))
+                    metrics.AddOtlpExporter();
             });
         // Logs use JSON stdout -> collector filelog -> Loki OTLP. No second OTLP log provider.
         return builder;

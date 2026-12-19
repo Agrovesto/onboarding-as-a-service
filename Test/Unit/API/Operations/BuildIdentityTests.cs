@@ -18,7 +18,7 @@ public sealed class BuildIdentityTests
     public void From_UsesEveryConfiguredValue_AndIgnoresTheHostEnvironmentName()
     {
         var identity = BuildIdentity.From(Config(
-            ("OTEL_SERVICE_NAME", "onboarding-api"),
+            ("OTEL_SERVICE_NAME", "onboarding"),
             ("OTEL_SERVICE_NAMESPACE", "agrovesto.onboarding"),
             ("SERVICE_VERSION", "2.3.4"),
             ("GIT_SHA", "abc123def456"),
@@ -26,7 +26,7 @@ public sealed class BuildIdentityTests
             ("OTEL_SERVICE_INSTANCE_ID", "task-1"),
             ("DEPLOYMENT_SLOT", "blue")), "production");
 
-        identity.Name.Should().Be("onboarding-api");
+        identity.Name.Should().Be("onboarding");
         identity.Namespace.Should().Be("agrovesto.onboarding");
         identity.Version.Should().Be("2.3.4");
         identity.Commit.Should().Be("abc123def456");
@@ -42,8 +42,8 @@ public sealed class BuildIdentityTests
     {
         var identity = BuildIdentity.From(Config(), "staging");
 
-        identity.Name.Should().Be("onboarding-api");
-        identity.Namespace.Should().Be("agrovesto.onboarding");
+        identity.Name.Should().Be("onboarding");
+        identity.Namespace.Should().Be("agrovesto");
         identity.Commit.Should().Be("unknown");
         identity.Environment.Should().Be("staging");
         identity.Instance.Should().Be(Environment.MachineName);
@@ -96,8 +96,8 @@ public sealed class BuildIdentityTests
         var identity = BuildIdentity.From(Config(("DEPLOYMENT_SLOT", "green")), "staging");
 
         identity.Slot.Should().Be("green");
-        identity.Name.Should().Be("onboarding-api");
-        identity.Namespace.Should().Be("agrovesto.onboarding");
+        identity.Name.Should().Be("onboarding");
+        identity.Namespace.Should().Be("agrovesto");
         identity.Commit.Should().Be("unknown");
         identity.Environment.Should().Be("staging");
     }
