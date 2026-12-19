@@ -169,7 +169,9 @@ jobs:
   # workflows, so the skip is an explicit `if:` decision on configuration, not a soft failure.
   # ---------------------------------------------------------------------------
   sonarqube:
-    if: github.event_name == 'pull_request' || github.event_name == 'workflow_dispatch'
+    # Community Build supports main-branch analysis, not pull-request analysis.
+    # Run Sonar interactively on workflow_dispatch; PRs retain all other hard gates.
+    if: github.event_name == 'workflow_dispatch'
     # Run SonarQube only after the full PR validation matrix has completed.
     needs: [meta, tests, security, container]
     # Load SONAR_TOKEN and environment-scoped SonarQube configuration from GitHub Environment `dev`.
@@ -567,8 +569,27 @@ jobs:
               echo "publish-image ended '$PUBLISH' on push" >&2
               exit 1
             }
+          elif [[ $EVENT == pull_request ]]; then
+            # Community Build cannot accept PR-analysis parameters. The PR still has to pass
+            # unit/coverage tests, security scans, and both image architecture validations.
+            for pair in "tests=$TESTS" "security=$SECURITY" "container=$CONTAINER"; do
+              name=${pair%%=*}; result=${pair##*=}
+              if [[ $result != success ]]; then
+                echo "quality job $name ended '$result'" >&2
+                exit 1
+              fi
+            done
+            [[ $SONAR == skipped ]] || {
+              echo "sonarqube must be skipped for Community Build PRs (ended '$SONAR')" >&2
+              exit 1
+            }
+            echo "::notice::SonarQube PR analysis unavailable on Community Build; run workflow_dispatch for a main-branch scan."
+            [[ $PUBLISH == skipped ]] || {
+              echo "publish-image must be skipped for $EVENT (ended '$PUBLISH')" >&2
+              exit 1
+            }
           else
-            # Pull requests and manual runs retain the complete quality-validation path.
+            # Manual runs retain the full SonarQube quality-gate path.
             for pair in "tests=$TESTS" "sonarqube=$SONAR" "security=$SECURITY" "container=$CONTAINER"; do
               name=${pair%%=*}; result=${pair##*=}
               if [[ $result != success ]]; then
