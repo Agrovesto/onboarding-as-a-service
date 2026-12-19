@@ -207,14 +207,12 @@ jobs:
           SONAR_PROJECT: ${{ secrets.SONAR_PROJECT || vars.SONAR_PROJECT }}
         run: |
           set -euo pipefail
-          if [[ -z ${SONAR_TOKEN} || -z ${SONAR_HOST_URL} || -z ${SONAR_PROJECT} ]]; then
-            echo 'configured=false' >> "$GITHUB_OUTPUT"
-            echo '::warning::SonarQube is not fully configured. Set SONAR_TOKEN and SONAR_HOST_URL / SONAR_PROJECT as environment secrets or variables; the SonarQube gate is skipped, not passed.'
-          else
-            echo 'configured=true' >> "$GITHUB_OUTPUT"
-            dotnet tool install --global dotnet-sonarscanner --version 9.0.2
-            echo "$HOME/.dotnet/tools" >> "$GITHUB_PATH"
-          fi
+          : "${SONAR_TOKEN:?Set SONAR_TOKEN in the dev environment}"
+          : "${SONAR_HOST_URL:?Set SONAR_HOST_URL in the dev environment}"
+          : "${SONAR_PROJECT:?Set SONAR_PROJECT in the dev environment}"
+          echo 'configured=true' >> "$GITHUB_OUTPUT"
+          dotnet tool install --global dotnet-sonarscanner --version 9.0.2
+          echo "$HOME/.dotnet/tools" >> "$GITHUB_PATH"
 
       # .NET analysis wraps the compiler: begin → build → end. Rebuilding here is deliberate;
       # the scanner must observe this exact compilation to produce accurate analysis.
@@ -438,7 +436,7 @@ jobs:
   publish-image:
     name: Publish image to ECR
     if: github.event_name == 'push' && github.ref == 'refs/heads/dev'
-    needs: [meta]
+    needs: [meta, tests, sonarqube]
     runs-on: ${{ vars.BUILD_RUNNER || 'ubuntu-24.04' }}
     environment: dev
     timeout-minutes: 30
