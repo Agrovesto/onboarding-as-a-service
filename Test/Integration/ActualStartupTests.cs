@@ -105,7 +105,7 @@ public sealed class ActualStartupTests
         using var liveJson = JsonDocument.Parse(await live.Content.ReadAsStringAsync());
         liveJson.RootElement.GetProperty("uptimeSeconds").GetDouble().Should().BeGreaterThanOrEqualTo(0);
         // Liveness still runs exactly one dependency-free check.
-        liveJson.RootElement.GetProperty("checks").EnumerateObject().Select(c => c.Name).Should().Equal("self");
+        liveJson.RootElement.GetProperty("checks").EnumerateArray().Select(c => c.GetProperty("name").GetString()).Should().Equal("self");
 
         var uptime = await client.GetAsync("/health/uptime");
         uptime.StatusCode.Should().Be(HttpStatusCode.OK);
