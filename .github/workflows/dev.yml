@@ -304,9 +304,6 @@ jobs:
               "$(tail -c 1400 "$log" | tr '\n\r' '  ')"
             exit "$status"
           fi
-        # TEMPORARY: report dependency-gate findings without blocking dev while the
-        # current NuGet vulnerability baseline is being remediated. Other scans remain hard-fail.
-        # Remove this exception and its test allowance when the dependency gate is clean.
 
       - run: python3 -m pip install checkov==3.2.396 semgrep==1.116.0
 
@@ -337,39 +334,10 @@ jobs:
           semgrep scan --config .github/security/security-rules.yml --error --json . \
             > "$work/sast.json" 2> "$work/sast.log" || sast_status=$?
           fs_status=0
-          docker run --rm -v "$PWD:/repo:ro" aquasec/trivy:0.61.1 fs --ignorefile /repo/.trivyignore.yaml \
-            --scanners vuln,misconfig --exit-code 1 --severity HIGH,CRITICAL --format json /repo \
-            > "$work/filesystem.json" 2> "$work/filesystem.log" || fs_status=$?
-          # The filesystem scan uses vulnerability and misconfiguration scanners only (no secret scanner).
-          # Publish package/advisory/path metadata for remediation, never raw source snippets.
-          if jq -e . "$work/filesystem.json" >/dev/null 2>&1; then
-            jq '{
-              results: [
-                .Results[]? |
-                select(((.Vulnerabilities // []) | length) > 0 or ((.Misconfigurations // []) | length) > 0) |
-                {
-                  target: .Target,
-                  type: .Type,
-                  vulnerabilities: [
-                    .Vulnerabilities[]? |
-                    {id: .VulnerabilityID, package: .PkgName, installed: .InstalledVersion, fixed: .FixedVersion, severity: .Severity}
-                  ],
-                  misconfigurations: [
-                    .Misconfigurations[]? |
-                    {id: .ID, title: .Title, severity: .Severity}
-                  ]
-                }
-              ]
-            }' "$work/filesystem.json" > ops-results/filesystem-findings.sanitized.json
-          else
-            printf '{"report_parse_error":true}\n' > ops-results/filesystem-findings.sanitized.json
-          fi
-          if [[ $fs_status -ne 0 ]]; then
-            # Trivy stderr contains scanner diagnostics only; keep a short, non-secret summary
-            # so a failure can be remediated without exposing source contents.
-            grep -Ei 'FATAL|ERROR|WARN|failed|unsupported|unknown flag' "$work/filesystem.log" |
-              tail -n 25 | cut -c1-500 >> "$GITHUB_STEP_SUMMARY" || true
-          fi
+          docker run --rm -v "$PWD:/repo:ro" aquasec/trivy:0.61.1 fs \
+            --ignorefile /repo/.trivyignore.yaml \
+            --scanners vuln,misconfig --exit-code 1 --severity HIGH,CRITICAL /repo \
+            > "$work/filesystem.txt" 2> "$work/filesystem.log" || fs_status=$?
           # Never publish raw scanner output: secret and source findings may contain sensitive values.
           printf '{"secret_exit":%s,"iac_exit":%s,"sast_exit":%s,"filesystem_exit":%s}\n' \
             "$secret_status" "$iac_status" "$sast_status" "$fs_status" > ops-results/security-summary.json
@@ -444,8 +412,9 @@ jobs:
           scan_report=$(mktemp)
           scan_log=$(mktemp)
           scan_status=0
-          docker run --rm -v /var/run/docker.sock:/var/run/docker.sock -v "$PWD/.trivyignore.yaml:/repo/.trivyignore.yaml:ro" "$TRIVY_IMAGE" \
-            image --ignorefile /repo/.trivyignore.yaml --exit-code 1 --severity "$TRIVY_SEVERITY" --ignore-unfixed \
+          docker run --rm -v /var/run/docker.sock:/var/run/docker.sock \
+            -v "$PWD/.trivyignore.yaml:/trivyignore.yaml:ro" "$TRIVY_IMAGE" \
+            image --ignorefile /trivyignore.yaml --exit-code 1 --severity "$TRIVY_SEVERITY" --ignore-unfixed \
             --format json "onboarding:${PLATFORM##*/}" > "$scan_report" 2> "$scan_log" || scan_status=$?
           if [[ $scan_status -ne 0 ]]; then
             counts=$(jq -r '[.Results[]? | (.Vulnerabilities[]?, .Misconfigurations[]?, .Secrets[]?)] | group_by((.Severity // "UNKNOWN") | ascii_upcase) | map("\(.[0].Severity // "UNKNOWN"): \(length)") | join(", ")' "$scan_report" 2>/dev/null || echo "report unavailable")

@@ -41,13 +41,13 @@ namespace Agrovesto.Backend.Infrastructure.ExternalServices
                 var configuredPath = Environment.GetEnvironmentVariable("GOOGLE_APPLICATION_CREDENTIALS")
                     ?? config["GoogleDrive:CredentialsPath"];
                 if (string.IsNullOrWhiteSpace(configuredPath))
-                    throw new InvalidOperationException("Google Drive credentials are not configured. Set GoogleDrive:CredentialsJson or GoogleDrive:CredentialsPath; credentials must not be committed to source control.");
+                    throw new InvalidOperationException("Google Drive credentials are not configured.");
 
                 var credentialPath = Path.IsPathRooted(configuredPath)
                     ? configuredPath
                     : Path.Combine(environment.ContentRootPath, configuredPath);
                 if (!System.IO.File.Exists(credentialPath))
-                    throw new FileNotFoundException($"Google Drive credentials file was not found at '{credentialPath}'.", credentialPath);
+                    throw new InvalidOperationException("Google Drive credentials file is not available.");
 
                 using var stream = System.IO.File.OpenRead(credentialPath);
                 credential = GoogleCredential.FromStream(stream)

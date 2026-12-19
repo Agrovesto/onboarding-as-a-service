@@ -27,7 +27,7 @@ public static class OpenTelemetryExtensions
         foreach (var pair in builder.Configuration.AsEnumerable().Where(p => p.Key.StartsWith("OTEL_", StringComparison.Ordinal) && !p.Key.Contains(':')))
             Environment.SetEnvironmentVariable(pair.Key, pair.Value);
         if (string.IsNullOrWhiteSpace(Environment.GetEnvironmentVariable("OTEL_EXPORTER_OTLP_PROTOCOL")))
-            Environment.SetEnvironmentVariable("OTEL_EXPORTER_OTLP_PROTOCOL", "grpc");
+            Environment.SetEnvironmentVariable("OTEL_EXPORTER_OTLP_PROTOCOL", "http/protobuf");
         if (string.Equals(builder.Configuration["OTEL_SDK_DISABLED"], "true", StringComparison.OrdinalIgnoreCase)) return builder;
 
         Activity.DefaultIdFormat = ActivityIdFormat.W3C;
@@ -65,17 +65,13 @@ public static class OpenTelemetryExtensions
                     // SQL command text remains excluded from spans by default.
                     .AddSqlClientInstrumentation()
                             .AddProcessor(new SafeSpanProcessor());
-                if (HasEndpoint(builder.Configuration, "TRACES") &&
-                    !string.Equals(builder.Configuration["OTEL_TRACES_EXPORTER"], "none", StringComparison.OrdinalIgnoreCase))
-                    tracing.AddOtlpExporter();
+                if (HasEndpoint(builder.Configuration, "TRACES")) tracing.AddOtlpExporter();
             })
             .WithMetrics(metrics =>
             {
                 metrics.AddMeter(MeterName).AddAspNetCoreInstrumentation().AddHttpClientInstrumentation()
                     .AddRuntimeInstrumentation();
-                if (HasEndpoint(builder.Configuration, "METRICS") &&
-                    !string.Equals(builder.Configuration["OTEL_METRICS_EXPORTER"], "none", StringComparison.OrdinalIgnoreCase))
-                    metrics.AddOtlpExporter();
+                if (HasEndpoint(builder.Configuration, "METRICS")) metrics.AddOtlpExporter();
             });
         // Logs use JSON stdout -> collector filelog -> Loki OTLP. No second OTLP log provider.
         return builder;
