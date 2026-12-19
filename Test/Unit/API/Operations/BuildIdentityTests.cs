@@ -26,7 +26,7 @@ public sealed class BuildIdentityTests
             ("OTEL_SERVICE_INSTANCE_ID", "task-1"),
             ("DEPLOYMENT_SLOT", "blue")), "production");
 
-        identity.Name.Should().Be("onboarding-api");
+        identity.Name.Should().Be("onboarding");
         identity.Namespace.Should().Be("agrovesto.onboarding");
         identity.Version.Should().Be("2.3.4");
         identity.Commit.Should().Be("abc123def456");
