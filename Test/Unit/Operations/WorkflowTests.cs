@@ -377,11 +377,13 @@ public sealed partial class WorkflowTests
     [Fact]
     public void Sonarqube_is_skipped_explicitly_when_unconfigured()
     {
+        var job = Job("dev.yml", "sonarqube");
         var scripts = JobScripts("dev.yml", "sonarqube");
         scripts.Should().Contain("SONAR_TOKEN");
         // The installed SonarQube Community Build only supports main-branch analysis.
         Text("dev.yml").Should().Contain("Community Build has main-branch analysis only");
-        scripts.Should().Contain("github.event_name == 'push'");
+        job.Text("if").Should().Contain("github.event_name == 'push'")
+            .And.Contain("refs/heads/dev");
         scripts.Should().NotContain("sonar.pullrequest.key");
         scripts.Should().NotContain("sonar.branch.name");
         // An unconfigured server is explicitly logged as skipped, not marked passed.
