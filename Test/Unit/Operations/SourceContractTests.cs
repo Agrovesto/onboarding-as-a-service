@@ -78,7 +78,12 @@ public sealed class SourceContractTests
     {
         var source = Repo.Read("Shared/Agrovesto.Backend.API/Extensions/OpenTelemetryExtensions.cs");
         source.Should().NotContain("UseOtlpExporter()");
-        source.Should().Contain("SetDbStatementForText = false");
+        // SqlClient 1.21.0 emits db.query.text; the processor removes both current and
+        // legacy statement attributes before any exporter receives the activity.
+        source.Should().Contain("SafeSpanProcessor");
+        source.Should().Contain("\"db.statement\"");
+        source.Should().Contain("\"db.query.text\"");
+        source.Should().Contain("activity.SetTag(tag.Key, null)");
         source.Should().Contain("OTEL_SDK_DISABLED");
     }
 
