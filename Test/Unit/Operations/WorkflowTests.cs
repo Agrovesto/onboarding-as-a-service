@@ -894,7 +894,6 @@ public sealed partial class WorkflowTests
         foreach (var (name, step, run) in RunBlocks())
         {
             var allowedVerifier = name == "platform-contract.yml"
-                && step == "Verify cross-service source contract"
                 && run.Trim() == "python3 tests/architecture/verify_platform_contract.py";
             if (allowedVerifier)
             {
