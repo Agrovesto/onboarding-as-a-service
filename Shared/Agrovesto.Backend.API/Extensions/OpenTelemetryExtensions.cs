@@ -63,7 +63,7 @@ public static class OpenTelemetryExtensions
                         o.FilterHttpRequestMessage = r => !OperationalConfiguration.ExcludeTrace(r.RequestUri?.AbsolutePath);
                     })
                     // SQL command text remains excluded from spans by default.
-                    .AddSqlClientInstrumentation()
+                    .AddSqlClientInstrumentation(o => o.SetDbStatementForText = false)
                             .AddProcessor(new SafeSpanProcessor());
                 if (HasEndpoint(builder.Configuration, "TRACES")) tracing.AddOtlpExporter();
             })
