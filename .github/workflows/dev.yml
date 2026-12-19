@@ -337,7 +337,7 @@ jobs:
           semgrep scan --config .github/security/security-rules.yml --error --json . \
             > "$work/sast.json" 2> "$work/sast.log" || sast_status=$?
           fs_status=0
-          docker run --rm -v "$PWD:/repo:ro" aquasec/trivy:0.61.1 fs --ignorefile .trivyignore.yaml \
+          docker run --rm -v "$PWD:/repo:ro" aquasec/trivy:0.61.1 fs --ignorefile /repo/.trivyignore.yaml \
             --scanners vuln,misconfig --exit-code 1 --severity HIGH,CRITICAL --format json /repo \
             > "$work/filesystem.json" 2> "$work/filesystem.log" || fs_status=$?
           # The filesystem scan uses vulnerability and misconfiguration scanners only (no secret scanner).
@@ -361,6 +361,7 @@ jobs:
                 }
               ]
             }' "$work/filesystem.json" > ops-results/filesystem-findings.sanitized.json
+            ops-results/filesystem-diagnostics.sanitized.txt
           else
             printf '{"report_parse_error":true}\n' > ops-results/filesystem-findings.sanitized.json
           fi
@@ -444,8 +445,8 @@ jobs:
           scan_report=$(mktemp)
           scan_log=$(mktemp)
           scan_status=0
-          docker run --rm -v /var/run/docker.sock:/var/run/docker.sock "$TRIVY_IMAGE" \
-            image --ignorefile .trivyignore.yaml --exit-code 1 --severity "$TRIVY_SEVERITY" --ignore-unfixed \
+          docker run --rm -v /var/run/docker.sock:/var/run/docker.sock -v "$PWD/.trivyignore.yaml:/repo/.trivyignore.yaml:ro" "$TRIVY_IMAGE" \
+            image --ignorefile /repo/.trivyignore.yaml --exit-code 1 --severity "$TRIVY_SEVERITY" --ignore-unfixed \
             --format json "onboarding:${PLATFORM##*/}" > "$scan_report" 2> "$scan_log" || scan_status=$?
           if [[ $scan_status -ne 0 ]]; then
             counts=$(jq -r '[.Results[]? | (.Vulnerabilities[]?, .Misconfigurations[]?, .Secrets[]?)] | group_by((.Severity // "UNKNOWN") | ascii_upcase) | map("\(.[0].Severity // "UNKNOWN"): \(length)") | join(", ")' "$scan_report" 2>/dev/null || echo "report unavailable")
