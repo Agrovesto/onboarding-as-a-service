@@ -19,7 +19,7 @@ namespace NomaOS.Test.Unit.Operations;
 [Collection("Operations")]
 public sealed partial class WorkflowTests
 {
-    private static readonly string[] Expected = ["dev.yml", "staging.yml", "prod.yml"];
+    private static readonly string[] Expected = ["dev.yml", "staging.yml", "prod.yml", "platform-contract.yml"];
 
     /// <summary>
     /// Mechanisms reviewed and rejected for this repository. Checked against the parsed workflow, so
@@ -209,7 +209,7 @@ public sealed partial class WorkflowTests
     // ── inventory ────────────────────────────────────────────────────────────────────────
 
     [Fact]
-    public void Exactly_the_three_approved_workflows_exist() =>
+    public void Exactly_the_four_approved_workflows_exist() =>
         Directory.GetFiles(Repo.File(".github/workflows"))
             .Select(System.IO.Path.GetFileName)
             .Should().BeEquivalentTo(Expected);
