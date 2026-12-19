@@ -23,7 +23,7 @@ public static class HealthCheckJsonResponseWriter
 
     private static readonly string ServiceName =
         Environment.GetEnvironmentVariable("OTEL_SERVICE_NAME")
-        ?? "onboarding";
+        ?? "onboarding-api";
 
     private static readonly string ServiceVersion = ResolveVersion();
     private static readonly string GitSha = ResolveGitSha();
@@ -44,21 +44,24 @@ public static class HealthCheckJsonResponseWriter
         var payload = new
         {
             status = report.Entries.Count == 0 ? "Unhealthy" : ToStatusString(report.Status),
-            timestamp = DateTime.UtcNow.ToString("yyyy-MM-ddTHH:mm:ssZ"),
+            timestamp = DateTimeOffset.UtcNow.ToString("O"),
+            ready = report.Entries.Count > 0 && report.Status != HealthStatus.Unhealthy,
             service = context.RequestServices?.GetService<BuildIdentity>()?.Name ?? ServiceName,
+            version = context.RequestServices?.GetService<BuildIdentity>()?.Version ?? ServiceVersion,
+            environment = context.RequestServices?.GetService<BuildIdentity>()?.Environment
+                ?? Environment.GetEnvironmentVariable("ASPNETCORE_ENVIRONMENT") ?? "Unknown",
             gitSha = context.RequestServices?.GetService<BuildIdentity>()?.Commit ?? GitSha,
             slot = context.RequestServices?.GetService<BuildIdentity>()?.Slot ?? "standalone",
             processStartUtc = UptimeHealthCheck.StartUtc.ToString("o"),
             uptimeSeconds = Math.Round(UptimeHealthCheck.Elapsed.TotalSeconds, 3),
             totalDurationMs = Math.Round(report.TotalDuration.TotalMilliseconds, 2),
-            checks = report.Entries.ToDictionary(
-                e => e.Key,
-                e => new
-                {
-                    status = ToStatusString(e.Value.Status),
-                    durationMs = Math.Round(e.Value.Duration.TotalMilliseconds, 2),
-                    description = e.Value.Status == HealthStatus.Healthy ? "Check passed" : "Check requires attention",
-                }),
+            checks = report.Entries.Select(e => new
+            {
+                name = e.Key,
+                status = ToStatusString(e.Value.Status),
+                durationMs = Math.Round(e.Value.Duration.TotalMilliseconds, 2),
+                description = e.Value.Status == HealthStatus.Healthy ? "Check passed" : "Check requires attention",
+            }).ToArray(),
         };
 
         await context.Response.WriteAsync(
@@ -87,10 +90,14 @@ public static class HealthCheckJsonResponseWriter
         {
             status = report.Entries.Count == 0 ? "Unhealthy" : ToStatusString(report.Status),
             ready = !withholdTraffic,
-            timestamp = DateTime.UtcNow.ToString("yyyy-MM-ddTHH:mm:ssZ"),
+            timestamp = DateTimeOffset.UtcNow.ToString("O"),
             service = context.RequestServices?.GetService<BuildIdentity>()?.Name ?? ServiceName,
+            version = context.RequestServices?.GetService<BuildIdentity>()?.Version ?? ServiceVersion,
+            environment = context.RequestServices?.GetService<BuildIdentity>()?.Environment
+                ?? Environment.GetEnvironmentVariable("ASPNETCORE_ENVIRONMENT") ?? "Unknown",
             gitSha = context.RequestServices?.GetService<BuildIdentity>()?.Commit ?? GitSha,
             slot = context.RequestServices?.GetService<BuildIdentity>()?.Slot ?? "standalone",
+            uptimeSeconds = Math.Round(UptimeHealthCheck.Elapsed.TotalSeconds, 3),
             totalDurationMs = Math.Round(report.TotalDuration.TotalMilliseconds, 2),
             checks = report.Entries.Select(e => new
             {
@@ -128,7 +135,7 @@ public static class HealthCheckJsonResponseWriter
         var payload = new
         {
             status = report.Entries.Count == 0 ? "Unhealthy" : ToStatusString(report.Status),
-            timestamp = DateTime.UtcNow.ToString("yyyy-MM-ddTHH:mm:ssZ"),
+            timestamp = DateTimeOffset.UtcNow.ToString("O"),
             service = new
             {
                 name = identity?.Name ?? ServiceName,
@@ -206,7 +213,7 @@ public static class HealthCheckJsonResponseWriter
         var payload = new
         {
             status = report.Entries.Count == 0 ? "Unhealthy" : ToStatusString(report.Status),
-            timestamp = DateTime.UtcNow.ToString("yyyy-MM-ddTHH:mm:ssZ"),
+            timestamp = DateTimeOffset.UtcNow.ToString("O"),
             service = identity?.Name ?? ServiceName,
             version = identity?.Version ?? ServiceVersion,
             gitSha = identity?.Commit ?? GitSha,

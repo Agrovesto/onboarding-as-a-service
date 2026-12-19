@@ -18,40 +18,40 @@ namespace Agrovesto.Backend.Infrastructure.ExternalServices
     {
         //
         private readonly DriveService _driveService;
-        private readonly string _jsonFilePath;
         private readonly string _sharedDriveId;
         private readonly string? _rootFolderId;
 
         public GoogleDriveService(IConfiguration config, IHostEnvironment environment)
         {
-            _sharedDriveId = config["GoogleDrive:SharedDriveId"]; // From appsettings.json
+            _sharedDriveId = config["GoogleDrive:SharedDriveId"];
+            _rootFolderId = config["GoogleDrive:RootFolderId"];
 
-            // The service-account key is never committed to this repository. It arrives inline as
-            // GoogleDrive:CredentialsJson (a Vault KV value or an environment variable, both of
-            // which land in IConfiguration) or as GoogleDrive:CredentialsPath, a mounted key file
-            // that may be absolute or relative to the content root. Path.Combine leaves a rooted
-            // path untouched, so both forms work.
-            var inlineJson = config["GoogleDrive:CredentialsJson"];
-            var credentialsPath = config["GoogleDrive:CredentialsPath"];
-
+            var credentialsJson = config["GoogleDrive:CredentialsJson"]
+                ?? Environment.GetEnvironmentVariable("GOOGLE_DRIVE_CREDENTIALS_JSON");
             GoogleCredential credential;
-            if (!string.IsNullOrWhiteSpace(inlineJson))
+
+            if (!string.IsNullOrWhiteSpace(credentialsJson))
             {
-                credential = GoogleCredential.FromJson(inlineJson);
-            }
-            else if (!string.IsNullOrWhiteSpace(credentialsPath))
-            {
-                var jsonPath = Path.Combine(environment.ContentRootPath, credentialsPath);
-                using var stream = new FileStream(jsonPath, FileMode.Open, FileAccess.Read);
-                credential = GoogleCredential.FromStream(stream);
+                using var stream = new MemoryStream(Encoding.UTF8.GetBytes(credentialsJson));
+                credential = GoogleCredential.FromStream(stream)
+                    .CreateScoped(DriveService.Scope.Drive);
             }
             else
             {
-                throw new InvalidOperationException(
-                    "No Google Drive service-account credential is configured. Provide " +
-                    "\"GoogleDrive:CredentialsJson\" as a Vault secret or environment variable, or " +
-                    "\"GoogleDrive:CredentialsPath\" pointing at a mounted key file. The key " +
-                    "itself must not be committed to the repository.");
+                var configuredPath = Environment.GetEnvironmentVariable("GOOGLE_APPLICATION_CREDENTIALS")
+                    ?? config["GoogleDrive:CredentialsPath"];
+                if (string.IsNullOrWhiteSpace(configuredPath))
+                    throw new InvalidOperationException("Google Drive credentials are not configured. Set GoogleDrive:CredentialsJson or GoogleDrive:CredentialsPath; credentials must not be committed to source control.");
+
+                var credentialPath = Path.IsPathRooted(configuredPath)
+                    ? configuredPath
+                    : Path.Combine(environment.ContentRootPath, configuredPath);
+                if (!System.IO.File.Exists(credentialPath))
+                    throw new FileNotFoundException($"Google Drive credentials file was not found at '{credentialPath}'.", credentialPath);
+
+                using var stream = System.IO.File.OpenRead(credentialPath);
+                credential = GoogleCredential.FromStream(stream)
+                    .CreateScoped(DriveService.Scope.Drive);
             }
 
             _driveService = new DriveService(new BaseClientService.Initializer()

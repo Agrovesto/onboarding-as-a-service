@@ -18,16 +18,16 @@ public sealed class BuildIdentityTests
     public void From_UsesEveryConfiguredValue_AndIgnoresTheHostEnvironmentName()
     {
         var identity = BuildIdentity.From(Config(
-            ("OTEL_SERVICE_NAME", "onboarding"),
-            ("OTEL_SERVICE_NAMESPACE", "agrovesto.onboarding"),
+            ("OTEL_SERVICE_NAME", "onboarding-api"),
+            ("OTEL_SERVICE_NAMESPACE", "agrovesto"),
             ("SERVICE_VERSION", "2.3.4"),
             ("GIT_SHA", "abc123def456"),
             ("DEPLOYMENT_ENVIRONMENT", "staging"),
             ("OTEL_SERVICE_INSTANCE_ID", "task-1"),
             ("DEPLOYMENT_SLOT", "blue")), "production");
 
-        identity.Name.Should().Be("onboarding");
-        identity.Namespace.Should().Be("agrovesto.onboarding");
+        identity.Name.Should().Be("onboarding-api");
+        identity.Namespace.Should().Be("agrovesto");
         identity.Version.Should().Be("2.3.4");
         identity.Commit.Should().Be("abc123def456");
         // A declared deployment environment outranks the host's own name: a slot promoted by the

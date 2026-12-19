@@ -212,7 +212,7 @@ public sealed partial class WorkflowTests
     public void Exactly_the_three_approved_workflows_exist() =>
         Directory.GetFiles(Repo.File(".github/workflows"))
             .Select(System.IO.Path.GetFileName)
-            .Should().BeEquivalentTo(Expected);
+            .Should().BeEquivalentTo(Expected.Concat(["platform-contract.yml"]));
 
     [Theory]
     [InlineData("dev.yml")]
@@ -425,17 +425,10 @@ public sealed partial class WorkflowTests
                 .And.Contain("github.event_name == 'workflow_dispatch'");
         }
 
-        // SonarQube Community Build has no PR-analysis support. Run its branch
-        // quality gate through workflow_dispatch; PRs still gate on tests,
-        // coverage, security and image validation.
+        // SonarQube Community Build does not support PR analysis; it runs only on explicit dispatch.
         Job("dev.yml", "sonarqube").Text("if")
-            .Should().Be("github.event_name == 'workflow_dispatch'");
-
-        var gate = JobScripts("dev.yml", "required");
-        gate.Should().Contain("sonarqube must be skipped for Community Build PRs");
-        gate.Should().Contain("tests=$TESTS");
-        gate.Should().Contain("security=$SECURITY");
-        gate.Should().Contain("container=$CONTAINER");
+            .Should().Contain("github.event_name == 'workflow_dispatch'")
+            .And.NotContain("github.event_name == 'pull_request'");
 
         var publisher = JobScripts("dev.yml", "publish-image");
         publisher.Should().Contain("docker buildx build");

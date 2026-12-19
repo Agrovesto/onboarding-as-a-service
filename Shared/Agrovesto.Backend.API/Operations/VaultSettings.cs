@@ -7,7 +7,7 @@ namespace NomaOS.Onboarding.API.Operations;
 /// settings from.
 ///
 /// The KV location is declared in <c>appsettings</c> per environment as a single combined value,
-/// for example <c>"Vault": { "Path": "kv/onboarding/staging/appsetting" }</c>. The first segment is
+/// for example <c>"Vault": { "Path": "kv/onboarding/staging/appsettings" }</c>. The first segment is
 /// the KV mount, the remainder is the secret path.
 ///
 /// Resolution precedence, highest first:
@@ -140,8 +140,8 @@ public sealed record VaultSettings(
 
     /// <summary>
     /// Splits a combined <c>&lt;mount&gt;/&lt;secret-path&gt;</c> declaration.
-    /// <c>"kv/onboarding/staging/appsetting"</c> becomes mount <c>kv</c> and secret path
-    /// <c>onboarding/staging/appsetting</c>.
+    /// <c>"kv/onboarding/staging/appsettings"</c> becomes mount <c>kv</c> and secret path
+    /// <c>onboarding/staging/appsettings</c>.
     /// </summary>
     public static (string Mount, string SecretPath) Split(string combined)
     {

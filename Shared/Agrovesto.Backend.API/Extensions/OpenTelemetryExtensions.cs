@@ -26,14 +26,16 @@ public static class OpenTelemetryExtensions
         // Configuration is a startup snapshot; changing exporters requires a restart.
         foreach (var pair in builder.Configuration.AsEnumerable().Where(p => p.Key.StartsWith("OTEL_", StringComparison.Ordinal) && !p.Key.Contains(':')))
             Environment.SetEnvironmentVariable(pair.Key, pair.Value);
+        if (string.IsNullOrWhiteSpace(Environment.GetEnvironmentVariable("OTEL_EXPORTER_OTLP_PROTOCOL")))
+            Environment.SetEnvironmentVariable("OTEL_EXPORTER_OTLP_PROTOCOL", "grpc");
         if (string.Equals(builder.Configuration["OTEL_SDK_DISABLED"], "true", StringComparison.OrdinalIgnoreCase)) return builder;
 
         Activity.DefaultIdFormat = ActivityIdFormat.W3C;
         Activity.ForceDefaultIdFormat = true;
         // Empty baggage allowlist until an owner approves a finite, non-sensitive vocabulary.
         // Tracecontext still propagates; arbitrary inbound baggage is never forwarded.
-        var propagators = builder.Configuration["OTEL_PROPAGATORS"] ?? "tracecontext,baggage";
-        if (propagators != "tracecontext,baggage" && propagators != "tracecontext" && propagators != "none")
+        var propagators = builder.Configuration["OTEL_PROPAGATORS"] ?? "tracecontext";
+        if (propagators != "tracecontext" && propagators != "tracecontext,baggage" && propagators != "none")
             throw new InvalidOperationException("Unsupported OTEL_PROPAGATORS");
         Sdk.SetDefaultTextMapPropagator(propagators == "none" ? new CompositeTextMapPropagator([]) : new TraceContextPropagator());
 
@@ -60,17 +62,9 @@ public static class OpenTelemetryExtensions
                         o.RecordException = false;
                         o.FilterHttpRequestMessage = r => !OperationalConfiguration.ExcludeTrace(r.RequestUri?.AbsolutePath);
                     })
-                    .AddSqlClientInstrumentation(o =>
-                    {
-                        // SetDbStatementForText is the only db.statement switch in
-                        // OpenTelemetry.Instrumentation.SqlClient 1.11.0-beta.2; earlier releases had a
-                        // separate one for stored procedures. Leaving it off keeps command text out of
-                        // spans, which is what the surrounding options are for.
-                        o.SetDbStatementForText = false;
-                        o.RecordException = false;
-                    })
-                    .AddRedisInstrumentation(o => o.SetVerboseDatabaseStatements = false)
-                    .AddProcessor(new SafeSpanProcessor());
+                    // SQL command text remains excluded from spans by default.
+                    .AddSqlClientInstrumentation()
+                            .AddProcessor(new SafeSpanProcessor());
                 if (HasEndpoint(builder.Configuration, "TRACES") &&
                     !string.Equals(builder.Configuration["OTEL_TRACES_EXPORTER"], "none", StringComparison.OrdinalIgnoreCase))
                     tracing.AddOtlpExporter();
@@ -78,7 +72,7 @@ public static class OpenTelemetryExtensions
             .WithMetrics(metrics =>
             {
                 metrics.AddMeter(MeterName).AddAspNetCoreInstrumentation().AddHttpClientInstrumentation()
-                    .AddRuntimeInstrumentation().AddProcessInstrumentation();
+                    .AddRuntimeInstrumentation();
                 if (HasEndpoint(builder.Configuration, "METRICS") &&
                     !string.Equals(builder.Configuration["OTEL_METRICS_EXPORTER"], "none", StringComparison.OrdinalIgnoreCase))
                     metrics.AddOtlpExporter();

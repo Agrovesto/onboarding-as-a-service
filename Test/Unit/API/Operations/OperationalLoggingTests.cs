@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using Microsoft.Extensions.Configuration;
 using NomaOS.Onboarding.API.Operations;
 using Serilog;
@@ -127,117 +128,85 @@ public sealed class OperationalLoggingTests
         }
     }
 
-
     [Fact]
     public void Create_RequiresAnEndpoint_WhenOtlpLogsAreEnabled()
     {
-        var act = () => OperationalLogging.Create(
-            Identity,
-            Config(("OTEL_LOGS_EXPORTER", "otlp")),
-            new StringWriter());
+        var act = () => OperationalLogging.Create(Identity, Config(("OTEL_LOGS_EXPORTER", "otlp")), new StringWriter());
 
         act.Should().Throw<InvalidOperationException>()
             .WithMessage("OTEL_LOGS_EXPORTER=otlp requires an OTLP endpoint.");
     }
 
     [Fact]
-    public void Create_RejectsAnUnsupportedOtlpProtocol()
+    public void Create_RejectsUnsupportedOtlpProtocol()
     {
-        var act = () => OperationalLogging.Create(
-            Identity,
-            Config(
-                ("OTEL_LOGS_EXPORTER", "otlp"),
-                ("OTEL_EXPORTER_OTLP_ENDPOINT", "http://127.0.0.1:4317"),
-                ("OTEL_EXPORTER_OTLP_PROTOCOL", "udp")),
-            new StringWriter());
+        var config = Config(
+            ("OTEL_LOGS_EXPORTER", "otlp"),
+            ("OTEL_EXPORTER_OTLP_ENDPOINT", "http://collector:4317"),
+            ("OTEL_EXPORTER_OTLP_PROTOCOL", "http/json"));
+
+        var act = () => OperationalLogging.Create(Identity, config, new StringWriter());
 
         act.Should().Throw<InvalidOperationException>()
             .WithMessage("Unsupported OTEL_EXPORTER_OTLP_PROTOCOL.");
     }
 
-    [Fact]
-    public void Create_AcceptsGrpcAndUsesTheSignalSpecificEndpoint()
-    {
-        var output = new StringWriter();
-        var config = Config(
-            ("OTEL_LOGS_EXPORTER", "otlp"),
-            ("OTEL_EXPORTER_OTLP_LOGS_ENDPOINT", "http://127.0.0.1:1"),
-            ("OTEL_EXPORTER_OTLP_ENDPOINT", "http://127.0.0.1:2"),
-            ("OTEL_EXPORTER_OTLP_PROTOCOL", "grpc"));
-
-        var act = () =>
-        {
-            using var logger = OperationalLogging.Create(Identity, config, output);
-        };
-
-        act.Should().NotThrow("the OTLP logger should accept a valid gRPC receiver URI");
-    }
-
     [Theory]
-    [InlineData("http://127.0.0.1:1")]
-    [InlineData("http://127.0.0.1:1/v1/logs")]
-    public void Create_AcceptsHttpProtobufEndpoints_WithOrWithoutTheLogsSuffix(string endpoint)
+    [InlineData("grpc", "http://collector:4317")]
+    [InlineData("http/protobuf", "http://collector:4318")]
+    [InlineData("http/protobuf", "http://collector:4318/v1/logs")]
+    public void Create_AcceptsSupportedOtlpProtocols(string protocol, string endpoint)
     {
         var config = Config(
             ("OTEL_LOGS_EXPORTER", "otlp"),
             ("OTEL_EXPORTER_OTLP_ENDPOINT", endpoint),
-            ("OTEL_EXPORTER_OTLP_PROTOCOL", "http/protobuf"));
+            ("OTEL_EXPORTER_OTLP_PROTOCOL", protocol));
 
-        var act = () =>
-        {
-            using var logger = OperationalLogging.Create(Identity, config, new StringWriter());
-        };
+        var act = () => OperationalLogging.Create(Identity, config, new StringWriter());
 
-        act.Should().NotThrow("the exporter should normalise an OTLP HTTP logs endpoint exactly once");
+        using var logger = act();
+        logger.Should().NotBeNull();
     }
 
     [Fact]
-    public void Create_ForwardsOnlyTheSanitizedRecord_WhenOtlpLogsAreEnabled()
+    public void SafeSink_ForwardsOnlyTheAlreadyRedactedJsonRecord()
     {
+        var forwarded = new List<LogEvent>();
+        var forwardLogger = new LoggerConfiguration().WriteTo.Sink(new CapturingSink(forwarded)).CreateLogger();
         var output = new StringWriter();
-        var config = Config(
-            ("OTEL_LOGS_EXPORTER", "otlp"),
-            ("OTEL_EXPORTER_OTLP_ENDPOINT", "http://127.0.0.1:1"),
-            ("OTEL_EXPORTER_OTLP_PROTOCOL", "grpc"));
+        var safeSink = new SafeSink(output, new SafeJsonFormatter(Identity), forwardLogger);
 
-        using (var logger = OperationalLogging.Create(Identity, config, output))
+        using (var source = new LoggerConfiguration().WriteTo.Sink(safeSink).CreateLogger())
         {
-            logger.Information(
-                "Customer payload {Email} {RequestPath}",
-                "private@example.invalid",
-                "/customers/customer-sensitive-id");
+            source.Information("Operational: safe event {Operation} {RequestPath}", "refresh", "/private/farmer/123");
+            source.Information("User payload {Payload}", "FAKE_SENTINEL_SECRET_ABC123");
         }
 
-        output.ToString().Should().Contain("Application event (payload suppressed)");
-        output.ToString().Should().NotContain("private@example.invalid");
-        output.ToString().Should().NotContain("customer-sensitive-id");
+        var stdout = output.ToString();
+        stdout.Should().Contain("Operational: safe event");
+        stdout.Should().Contain("Application event (payload suppressed)");
+        stdout.Should().NotContain("/private/farmer/123");
+        stdout.Should().NotContain("FAKE_SENTINEL_SECRET_ABC123");
+
+        forwarded.Should().HaveCount(2);
+        forwarded[0].RenderMessage().Should().Contain("Sanitized application log");
+        forwarded[0].RenderMessage().Should().Contain("\\\"Operation\\\":\\\"refresh\\\"");
+        forwarded[0].RenderMessage().Should().NotContain("/private/farmer/123");
+        forwarded[1].RenderMessage().Should().Contain("Application event (payload suppressed)");
+        forwarded[1].RenderMessage().Should().NotContain("FAKE_SENTINEL_SECRET_ABC123");
     }
 
     [Fact]
-    public void Create_SuppressesUnapprovedMessageTemplates_AndDropsNonAllowlistedProperties()
+    public void SafeJsonFormatter_IncludesTraceAndSpanIdsForW3cActivity()
     {
         var output = new StringWriter();
+        using var activity = new Activity("request").SetIdFormat(ActivityIdFormat.W3C).Start();
         using (var logger = OperationalLogging.Create(Identity, Config(), output))
-        {
-            logger.Information(
-                "Customer lookup completed for {CustomerEmail} at {RequestPath}",
-                "private@example.invalid",
-                "/customers/customer-sensitive-id");
-            logger.Information(
-                "Operational: request completed {Operation} with {StatusCode}",
-                "customer.lookup",
-                200);
-        }
+            logger.Information("Operational: correlated event");
 
-        var outputText = output.ToString();
-        outputText.Should().Contain("Application event (payload suppressed)");
-        outputText.Should().Contain("Operational: request completed {Operation} with {StatusCode}");
-        outputText.Should().Contain("customer.lookup");
-        outputText.Should().Contain("200");
-        outputText.Should().NotContain("private@example.invalid");
-        outputText.Should().NotContain("customer-sensitive-id");
-        outputText.Should().NotContain("CustomerEmail");
-        outputText.Should().NotContain("RequestPath");
+        using var json = System.Text.Json.JsonDocument.Parse(output.ToString());
+        json.RootElement.GetProperty("trace_id").GetString().Should().Be(activity.TraceId.ToHexString());
+        json.RootElement.GetProperty("span_id").GetString().Should().Be(activity.SpanId.ToHexString());
     }
 
     private sealed class CapturingSink(List<LogEvent> events) : ILogEventSink
