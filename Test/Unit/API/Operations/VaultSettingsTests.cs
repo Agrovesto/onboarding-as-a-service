@@ -172,6 +172,45 @@ public sealed class VaultSettingsTests
         settings.SecretId.Should().Be("local-secret");
     }
 
+
+    [Fact]
+    public void Resolve_AwsIamAuthenticationDoesNotRequireAppRoleSecretIds()
+    {
+        var config = Config(
+            ("Vault:Path", "kv/onboarding/prod/appsettings"),
+            ("Vault:Address", Address),
+            ("VAULT_AUTH_METHOD", "aws"),
+            ("VAULT_AWS_ROLE", "onboarding"),
+            ("VAULT_AWS_REGION", "eu-west-1"),
+            ("VAULT_AWS_IAM_SERVER_ID", "agrovesto-prod-vault"));
+
+        var settings = VaultSettings.Resolve(config, development: false);
+
+        settings.Connect.Should().BeTrue();
+        settings.AuthMethod.Should().Be("aws");
+        settings.AwsRole.Should().Be("onboarding");
+        settings.AwsRegion.Should().Be("eu-west-1");
+        settings.AwsIamServerId.Should().Be("agrovesto-prod-vault");
+        settings.RoleId.Should().BeNull();
+        settings.SecretId.Should().BeNull();
+    }
+
+    [Fact]
+    public void Resolve_AwsIamRequiresServerId()
+    {
+        var config = Config(
+            ("Vault:Path", "kv/onboarding/prod/appsettings"),
+            ("Vault:Address", Address),
+            ("VAULT_AUTH_METHOD", "aws"),
+            ("VAULT_AWS_ROLE", "onboarding"),
+            ("VAULT_AWS_REGION", "eu-west-1"));
+
+        var action = () => VaultSettings.Resolve(config, development: false);
+
+        action.Should().Throw<OperationalConfigurationException>()
+            .WithMessage("*VAULT_AWS_IAM_SERVER_ID*");
+    }
+
     // ── Not connected ───────────────────────────────────────────────────────────────────
 
     [Fact]

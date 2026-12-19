@@ -26,6 +26,8 @@ using System.Security.Claims;
 using System.Text;
 using VaultSharp.Extensions.Configuration;
 using VaultSharp.V1.AuthMethods.AppRole;
+using VaultSharp.V1.AuthMethods;
+using Agrovesto.Backend.API.Vault;
 
 var originalStdout = Console.Out;
 var originalStderr = Console.Error;
@@ -58,9 +60,12 @@ try
     builder.Services.AddSingleton(vault);
     if (vault.Connect)
     {
+        IAuthMethodInfo authMethod = vault.AuthMethod.Equals("aws", StringComparison.OrdinalIgnoreCase)
+            ? VaultAwsIamAuth.Create(vault.Address!, vault.AwsRole!, vault.AwsRegion!, vault.AwsIamServerId!)
+            : new AppRoleAuthMethodInfo(vault.RoleId!, vault.SecretId!);
+
         ((IConfigurationBuilder)builder.Configuration).AddVaultConfiguration(
-            () => new VaultOptions(vault.Address!,
-                new AppRoleAuthMethodInfo(vault.RoleId!, vault.SecretId!),
+            () => new VaultOptions(vault.Address!, authMethod,
                 reloadOnChange: vault.ReloadOnChange, reloadCheckIntervalSeconds: vault.ReloadCheckIntervalSeconds),
             vault.SecretPath!, vault.Mount!);
     }
