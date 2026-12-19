@@ -85,7 +85,7 @@ dev_workflow = ROOT / ".github/workflows/dev.yml"
 require(dev_workflow.is_file(), "Dev workflow is missing")
 if dev_workflow.is_file():
     dev = dev_workflow.read_text(encoding="utf-8", errors="replace")
-    require("dotnet test" in dev, "Dev workflow must run the service test suite")
+    require("dotnet test" in dev or "run-tests-with-coverage.sh" in dev, "Dev workflow must run the service test suite")
     require("coverage" in dev.lower(), "Dev workflow must collect and gate code coverage")
     require("continue-on-error: true" not in dev, "Dev PR quality/security gates must not be fail-soft")
 
