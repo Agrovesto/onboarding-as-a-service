@@ -18,7 +18,7 @@ public sealed class BuildIdentityTests
     public void From_UsesEveryConfiguredValue_AndIgnoresTheHostEnvironmentName()
     {
         var identity = BuildIdentity.From(Config(
-            ("OTEL_SERVICE_NAME", "onboarding-api"),
+            ("OTEL_SERVICE_NAME", "onboarding"),
             ("OTEL_SERVICE_NAMESPACE", "agrovesto.onboarding"),
             ("SERVICE_VERSION", "2.3.4"),
             ("GIT_SHA", "abc123def456"),
