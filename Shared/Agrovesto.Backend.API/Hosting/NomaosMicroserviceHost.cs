@@ -43,6 +43,7 @@ public static class NomaosMicroserviceHost
         // Configure the existing redacting JSON logger and the service's OTel
         // traces/metrics after Vault has contributed the effective configuration.
         var identity = BuildIdentity.From(builder.Configuration, builder.Environment.EnvironmentName);
+        builder.Services.AddSingleton(identity);
         Log.Logger = OperationalLogging.Create(identity, builder.Configuration, Console.Out);
         builder.Host.UseSerilog();
         builder.AddOpenTelemetryObservability();
