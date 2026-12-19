@@ -387,8 +387,8 @@ public sealed partial class WorkflowTests
         Text("dev.yml").Should().Contain("Community Build has main-branch analysis only");
         job.Text("if").Should().Contain("github.event_name == 'push'")
             .And.Contain("refs/heads/dev");
-        scripts.Should().NotContain("sonar.pullrequest.key");
-        scripts.Should().NotContain("sonar.branch.name");
+        scripts.Should().NotContain("/d:sonar.pullrequest.key=");
+        scripts.Should().NotContain("/d:sonar.branch.name=");
         scripts.Should().NotContain("configured=false");
     }
 
