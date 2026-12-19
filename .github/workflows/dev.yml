@@ -316,6 +316,16 @@ jobs:
           secret_status=0
           docker run --rm -v "$work/tree:/tree:ro" trufflesecurity/trufflehog:3.88.23 \
             filesystem /tree --no-update --fail --json > "$work/secrets.json" 2> "$work/secrets.log" || secret_status=$?
+          # Report only safe finding metadata. Never print or upload the detected value.
+          : > ops-results/secret-findings.txt
+          if [[ -s "$work/secrets.json" ]]; then
+            jq -r '[
+              (.DetectorName // "unknown"),
+              ((.Verified // false) | tostring),
+              (.SourceMetadata.Data.Filesystem.file // "unknown"),
+              ((.SourceMetadata.Data.Filesystem.line // "unknown") | tostring)
+            ] | @tsv' "$work/secrets.json" > ops-results/secret-findings.txt
+          fi
           dotnet run --project Tools/Operations/Operations.csproj --configuration Release -- \
             emit-deploy-tree --output "$work/iac"
           iac_status=0
@@ -332,7 +342,11 @@ jobs:
           printf '{"secret_exit":%s,"iac_exit":%s,"sast_exit":%s,"filesystem_exit":%s}\n' \
             "$secret_status" "$iac_status" "$sast_status" "$fs_status" > ops-results/security-summary.json
           if [[ $secret_status -ne 0 || $iac_status -ne 0 || $sast_status -ne 0 || $fs_status -ne 0 ]]; then
-            printf '::error title=security gates failed::%s\n' "$(cat ops-results/security-summary.json)"
+            printf '::error title=security gates failed::%s\\n' "$(cat ops-results/security-summary.json)"
+            if [[ $secret_status -ne 0 ]]; then
+              echo "TruffleHog findings (detector, verified, file and line only; no secret values):"
+              cat ops-results/secret-findings.txt
+            fi
             exit 1
           fi
 
@@ -340,7 +354,9 @@ jobs:
         if: always()
         with:
           name: security-summary
-          path: ops-results/security-summary.json
+          path: |
+            ops-results/security-summary.json
+            ops-results/secret-findings.txt
           retention-days: 14
           if-no-files-found: warn
 
