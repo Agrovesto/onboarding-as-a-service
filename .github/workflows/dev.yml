@@ -338,8 +338,32 @@ jobs:
             > "$work/sast.json" 2> "$work/sast.log" || sast_status=$?
           fs_status=0
           docker run --rm -v "$PWD:/repo:ro" aquasec/trivy:0.61.1 fs --ignorefile .trivyignore.yaml \
-            --scanners vuln,misconfig --exit-code 1 --severity HIGH,CRITICAL /repo \
-            > "$work/filesystem.txt" 2> "$work/filesystem.log" || fs_status=$?
+            --scanners vuln,misconfig --exit-code 1 --severity HIGH,CRITICAL --format json /repo \
+            > "$work/filesystem.json" 2> "$work/filesystem.log" || fs_status=$?
+          # The filesystem scan uses vulnerability and misconfiguration scanners only (no secret scanner).
+          # Publish package/advisory/path metadata for remediation, never raw source snippets.
+          if jq -e . "$work/filesystem.json" >/dev/null 2>&1; then
+            jq '{
+              results: [
+                .Results[]? |
+                select(((.Vulnerabilities // []) | length) > 0 or ((.Misconfigurations // []) | length) > 0) |
+                {
+                  target: .Target,
+                  type: .Type,
+                  vulnerabilities: [
+                    .Vulnerabilities[]? |
+                    {id: .VulnerabilityID, package: .PkgName, installed: .InstalledVersion, fixed: .FixedVersion, severity: .Severity}
+                  ],
+                  misconfigurations: [
+                    .Misconfigurations[]? |
+                    {id: .ID, title: .Title, severity: .Severity}
+                  ]
+                }
+              ]
+            }' "$work/filesystem.json" > ops-results/filesystem-findings.sanitized.json
+          else
+            printf '{"report_parse_error":true}\n' > ops-results/filesystem-findings.sanitized.json
+          fi
           # Never publish raw scanner output: secret and source findings may contain sensitive values.
           printf '{"secret_exit":%s,"iac_exit":%s,"sast_exit":%s,"filesystem_exit":%s}\n' \
             "$secret_status" "$iac_status" "$sast_status" "$fs_status" > ops-results/security-summary.json
@@ -355,6 +379,7 @@ jobs:
           path: |
             ops-results/security-summary.json
             ops-results/secret-findings.sanitized.json
+            ops-results/filesystem-findings.sanitized.json
           retention-days: 14
           if-no-files-found: warn
 

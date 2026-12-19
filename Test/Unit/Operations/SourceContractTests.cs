@@ -150,7 +150,7 @@ public sealed class SourceContractTests
             ["ls-files", "--cached", "--others", "--exclude-standard"], "git ls-files", Repo.Path);
         tracked.StandardOutput.Split('\n')
             .Where(line => line.EndsWith(".py", StringComparison.Ordinal))
-            .Should().Equal("tests/architecture/verify_platform_contract.py",
+            .Should().Equal(new[] { "tests/architecture/verify_platform_contract.py" },
                 "the only Python entrypoint is the bounded static platform verifier; operational tooling remains .NET");
     }
 

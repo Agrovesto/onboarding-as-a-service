@@ -418,12 +418,17 @@ public sealed partial class WorkflowTests
             .And.Contain("github.ref == 'refs/heads/dev'");
         publish.Strings("needs").Should().Equal("meta");
 
-        foreach (var job in new[] { "tests", "sonarqube", "security", "container" })
+        foreach (var job in new[] { "tests", "security", "container" })
         {
             Job("dev.yml", job).Text("if")
                 .Should().Contain("github.event_name == 'pull_request'")
                 .And.Contain("github.event_name == 'workflow_dispatch'");
         }
+
+        // SonarQube Community Build does not support PR analysis; it runs only on explicit dispatch.
+        Job("dev.yml", "sonarqube").Text("if")
+            .Should().Contain("github.event_name == 'workflow_dispatch'")
+            .And.NotContain("github.event_name == 'pull_request'");
 
         var publisher = JobScripts("dev.yml", "publish-image");
         publisher.Should().Contain("docker buildx build");
