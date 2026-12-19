@@ -380,7 +380,7 @@ public sealed partial class WorkflowTests
         var scripts = JobScripts("dev.yml", "sonarqube");
         scripts.Should().Contain("SONAR_TOKEN");
         // The installed SonarQube Community Build only supports main-branch analysis.
-        scripts.Should().Contain("main branch");
+        Text("dev.yml").Should().Contain("Community Build has main-branch analysis only");
         scripts.Should().Contain("github.event_name == 'push'");
         scripts.Should().NotContain("sonar.pullrequest.key");
         scripts.Should().NotContain("sonar.branch.name");
