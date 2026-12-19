@@ -42,7 +42,7 @@ public sealed class VaultAppSettingsContractTests
         const string file = "API/appsettings.Development.json";
         var vault = JsonNode.Parse(Repo.Read(file))!["Vault"]!.AsObject();
 
-        vault["Path"]!.GetValue<string>().Should().Be("onboarding/staging/appsettings");
+        vault["Path"]!.GetValue<string>().Should().Be("kv/onboarding/staging/appsettings");
 
         foreach (var credential in new[] { "RoleId", "SecretId", "RoleID", "SecretID", "Token", "Address" })
         {
