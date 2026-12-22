@@ -241,9 +241,12 @@ jobs:
             "/d:sonar.cs.cobertura.reportsPaths=${COVERAGE_REPORT}"
             '/d:sonar.exclusions=**/bin/**,**/obj/**,**/wwwroot/**'
           )
-          # Do not set sonar.pullrequest.* or sonar.branch.name: Community Build does not support PR analysis;
-          # this runs a blocking main-branch analysis of the exact PR merge commit.
-
+          # Community Build analyses the PR merge commit as the main-branch revision.
+          # Use the PR target as the new-code reference so only this PR's diff is quality-gated.
+          if [[ -n "${GITHUB_BASE_REF:-}" ]]; then
+            echo "Using PR target branch as SonarQube new-code reference: ${GITHUB_BASE_REF}"
+            begin+=("/d:sonar.newCode.referenceBranch=${GITHUB_BASE_REF}")
+          fi
 
           dotnet sonarscanner begin "${begin[@]}"
           dotnet build "$SOLUTION" -c Release --no-incremental
