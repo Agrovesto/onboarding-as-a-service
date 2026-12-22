@@ -45,8 +45,8 @@ public sealed class SourceContractTests
     public void Startup_has_a_single_health_registration_and_mapper()
     {
         var source = Repo.Read("Shared/Agrovesto.Backend.API/Program.cs");
-        Count(source, "AddNomaOsHealthChecks(").Should().Be(1);
-        Count(source, "MapNomaOsHealthEndpoints(").Should().Be(1);
+        ((source.Split("AddNomaOsHealthChecks(", StringSplitOptions.None).Length - 1)).Should().Be(1);
+        ((source.Split("MapNomaOsHealthEndpoints(", StringSplitOptions.None).Length - 1)).Should().Be(1);
         source.Should().Contain("ConnectionMultiplexerFactory");
         source.Should().NotContain("Console.WriteLine(");
         source.Should().NotContain("KnownProxies.Clear");
