@@ -201,6 +201,7 @@ jobs:
 
       - name: Decide whether Sonar is configured
         id: sonar-config
+        if: github.ref == 'refs/heads/dev' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
         env:
           SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
           SONAR_HOST_URL: ${{ secrets.SONAR_HOST_URL || vars.SONAR_HOST_URL }}
@@ -288,7 +289,17 @@ jobs:
             echo '|---|---|---:|---:|'
             jq -r '.projectStatus.conditions[]? | "| " + .metricKey + " | " + .status + " | " + (.actualValue // "n/a" | tostring) + " | " + (.errorThreshold // "n/a" | tostring) + " |"' <<< "$gate_json"
           } >> "$GITHUB_STEP_SUMMARY"
-  # ---------------------------------------------------------------------------
+        - name: Explain SonarQube Community Build PR limitation
+        if: github.event_name == 'pull_request'
+        shell: bash
+        run: |
+          {
+            echo "## SonarQube"
+            echo "SonarQube Community Build does not support branch or pull-request analysis."
+            echo "Build, tests, coverage and security gates ran for this PR. The SonarQube quality gate runs on the dev push after merge and must pass before promotion."
+          } >> "$GITHUB_STEP_SUMMARY"
+
+# ---------------------------------------------------------------------------
   # Dependency scanning: vulnerable NuGet packages (including transitive) plus
   # Trivy filesystem scan, Checkov on the deployment definitions the tool emits plus the
   # Dockerfile, semgrep and
