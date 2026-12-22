@@ -297,11 +297,15 @@ public sealed partial class WorkflowTests
     [Theory]
     [InlineData("dev.yml")]
     [InlineData("prod.yml")]
-    public void Concurrency_never_cancels_a_run_that_can_deploy(string name) =>
-        // Cancelling is allowed only while a pull request is being superseded. Anything that can
-        // publish or deploy is serialized and runs to completion.
-        Load(name).Section("concurrency").Text("cancel-in-progress")
-            .Should().Be("False", "production release runs must never be cancelled mid-deployment");
+    public void Concurrency_never_cancels_a_run_that_can_deploy(string name)
+    {
+        // PR validation may be superseded; a production release must never be cancelled mid-deployment.
+        var expected = name == "prod.yml"
+            ? "False"
+            : "${{ github.event_name == 'pull_request' }}";
+
+        Load(name).Section("concurrency").Text("cancel-in-progress").Should().Be(expected);
+    }
 
     [Fact]
     public void A_staging_release_is_never_cancelled_in_flight()
