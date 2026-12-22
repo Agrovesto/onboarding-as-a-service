@@ -970,7 +970,13 @@ public sealed partial class WorkflowTests
         referenced.Should().NotBeEmpty("the workflows must call something");
         foreach (var relative in referenced)
         {
-            Repo.Exists(relative).Should().BeTrue($"{relative} is called but missing");
+            // Staging packages the deploy/ directory onto the host, where these scripts are
+            // addressed relative to that extracted directory. In the repository they live under
+            // deploy/scripts, not at the repository root.
+            var repositoryPath = relative.StartsWith("scripts/", StringComparison.Ordinal)
+                ? "deploy/" + relative
+                : relative;
+            Repo.Exists(repositoryPath).Should().BeTrue($"{relative} maps to missing repository file {repositoryPath}");
             var invoked = Expected.Any(name => AllScripts(name).Contains("bash " + relative, StringComparison.Ordinal)
                 || AllScripts(name).Contains("sh " + relative, StringComparison.Ordinal));
             var sourcedLibrary = relative.EndsWith("/lib.sh", StringComparison.Ordinal)
