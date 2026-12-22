@@ -285,7 +285,7 @@ public sealed partial class WorkflowTests
 
     [Theory]
     [InlineData("dev.yml", "publish-image")]
-    [InlineData("staging.yml", "release")]
+    [InlineData("staging.yml", "deploy")]
     [InlineData("prod.yml", "build-push")]
     [InlineData("prod.yml", "deploy-ecs")]
     [InlineData("prod.yml", "rollback-ecs")]
@@ -419,7 +419,7 @@ public sealed partial class WorkflowTests
         var publish = Job("dev.yml", "publish-image");
         publish.Text("if").Should().Contain("github.event_name == 'push'")
             .And.Contain("github.ref == 'refs/heads/dev'");
-        publish.Strings("needs").Should().Equal("meta", "tests", "sonarqube");
+        publish.Strings("needs").Should().Equal("meta", "tests", "sonarqube", "security");
 
         Job("dev.yml", "tests").Text("if")
             .Should().Contain("github.event_name == 'pull_request'")
@@ -437,7 +437,8 @@ public sealed partial class WorkflowTests
 
         var publisher = JobScripts("dev.yml", "publish-image");
         publisher.Should().Contain("docker buildx build");
-        publisher.Should().Contain("--push");
+        publisher.Should().Contain("--load");
+        publisher.Should().Contain("docker push");
         publisher.Should().Contain("docker login");
         publisher.Should().Contain("aws sts get-caller-identity");
         publisher.Should().Contain(".dkr.ecr.");
