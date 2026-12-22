@@ -169,9 +169,9 @@ jobs:
   # workflows, so the skip is an explicit `if:` decision on configuration, not a soft failure.
   # ---------------------------------------------------------------------------
   sonarqube:
-    # Community Build has main-branch analysis only for PRs targeting non-main branches.
-    # Run the quality gate after the validated commit lands on dev, before staging promotion.
-    if: github.ref == 'refs/heads/dev' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
+    # Community Build has no PR decoration; analyse the PR merge commit as the project main-branch revision
+    # so the quality gate runs before dev/staging promotion.
+    if: github.event_name == 'pull_request' || (github.ref == 'refs/heads/dev' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch'))
     needs: [meta, tests]
     # Load SONAR_TOKEN and environment-scoped SonarQube configuration from GitHub Environment `dev`.
     environment: dev
@@ -241,8 +241,8 @@ jobs:
             "/d:sonar.cs.cobertura.reportsPaths=${COVERAGE_REPORT}"
             '/d:sonar.exclusions=**/bin/**,**/obj/**,**/wwwroot/**'
           )
-          # Do not set sonar.pullrequest.* or sonar.branch.name: this Community Build
-          # project is configured with dev as its main branch.
+          # Do not set sonar.pullrequest.* or sonar.branch.name: Community Build does not support PR analysis;
+          # this runs a blocking main-branch analysis of the exact PR merge commit.
 
 
           dotnet sonarscanner begin "${begin[@]}"
@@ -650,3 +650,26 @@ jobs:
             }
           fi
           echo 'All required dev gates passed.'
+
+  notify-slack:
+    name: Optional Slack notification
+    if: always()
+    needs: [meta, tests, sonarqube, security, container, publish-image, required]
+    runs-on: ubuntu-latest
+    steps:
+      - name: Notify the dev channel when configured
+        if: ${{ env.SLACK_WEBHOOK_URL != '' }}
+        env:
+          SLACK_WEBHOOK_URL: ${{ secrets.SLACK_WEBHOOK_URL }}
+          PIPELINE_NEEDS: ${{ toJSON(needs) }}
+        continue-on-error: true
+        shell: bash
+        run: |
+          set -euo pipefail
+          if jq -e 'to_entries | any(.value.result == "failure" or .value.result == "cancelled")' <<< "$PIPELINE_NEEDS" >/dev/null; then
+            state="FAILED"
+          else
+            state="SUCCEEDED"
+          fi
+          payload="$(jq -n --arg text "DEV pipeline ${state}: ${GITHUB_REPOSITORY} (${GITHUB_REF_NAME}) — ${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}" '{text:$text}')"
+          curl --fail --silent --show-error --max-time 10 -H 'Content-Type: application/json' -d "$payload" "$SLACK_WEBHOOK_URL" || echo "::warning::Slack notification failed; this does not affect the pipeline."
