@@ -130,7 +130,7 @@ jobs:
   # stay possible when the branch head does not currently pass.
   # ---------------------------------------------------------------------------
   tests:
-    if: github.event.inputs.action != 'rollback'
+    if: github.ref == 'refs/heads/master' && (github.event.inputs.action != 'rollback')
     needs: [meta]
     runs-on: ubuntu-24.04
     timeout-minutes: 30
@@ -190,7 +190,7 @@ jobs:
           if-no-files-found: error
 
   sonarqube:
-    if: github.event.inputs.action != 'rollback'
+    if: github.ref == 'refs/heads/master' && (github.event.inputs.action != 'rollback')
     needs: [meta, tests]
     runs-on: ubuntu-24.04
     timeout-minutes: 40
@@ -275,7 +275,7 @@ jobs:
           dotnet sonarscanner end "/d:sonar.token=${SONAR_TOKEN}"
 
   security:
-    if: github.event.inputs.action != 'rollback'
+    if: github.ref == 'refs/heads/master' && (github.event.inputs.action != 'rollback')
     needs: [meta]
     runs-on: ubuntu-24.04
     timeout-minutes: 30
@@ -344,7 +344,7 @@ jobs:
           if-no-files-found: warn
 
   container:
-    if: github.event.inputs.action != 'rollback'
+    if: github.ref == 'refs/heads/master' && (github.event.inputs.action != 'rollback')
     needs: [meta, tests, security]
     strategy:
       fail-fast: false
@@ -441,7 +441,7 @@ jobs:
   # ---------------------------------------------------------------------------
   build-push:
     name: Build and push image
-    if: github.event.inputs.action != 'rollback'
+    if: github.ref == 'refs/heads/master' && (github.event.inputs.action != 'rollback')
     needs: [meta, tests, sonarqube, security, container]
     runs-on: ${{ vars.BUILD_RUNNER || 'ubuntu-24.04' }}
     environment: production
@@ -605,7 +605,7 @@ jobs:
   # ---------------------------------------------------------------------------
   deploy-ecs:
     name: Deploy to ECS
-    if: github.event_name == 'push' || github.event.inputs.action == 'deploy'
+    if: github.ref == 'refs/heads/master' && (github.event_name == 'push' || github.event.inputs.action == 'deploy')
     needs: [meta, build-push]
     runs-on: ubuntu-24.04
     environment: production
@@ -767,7 +767,7 @@ jobs:
   # ---------------------------------------------------------------------------
   rollback-ecs:
     name: Roll back ECS service
-    if: github.event.inputs.action == 'rollback'
+    if: github.ref == 'refs/heads/master' && (github.event.inputs.action == 'rollback')
     runs-on: ubuntu-24.04
     environment: production
     permissions:
@@ -874,7 +874,7 @@ jobs:
   # ---------------------------------------------------------------------------
   required:
     name: Production gate
-    if: always()
+    if: github.ref == 'refs/heads/master' && (always())
     needs: [meta, tests, sonarqube, security, container, build-push, deploy-ecs, rollback-ecs]
     runs-on: ubuntu-24.04
     timeout-minutes: 5
@@ -924,7 +924,7 @@ jobs:
 
   notify-slack-prod:
     name: Optional production Slack notification
-    if: always()
+    if: always() && github.ref == 'refs/heads/master'
     needs: [meta, tests, sonarqube, security, container, build-push, deploy-ecs, rollback-ecs, required]
     runs-on: ubuntu-latest
     timeout-minutes: 5
