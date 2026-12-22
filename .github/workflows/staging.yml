@@ -54,7 +54,7 @@ jobs:
             echo "::error::No valid dev-latest digest found in $ECR_REPOSITORY."
             exit 1
           }
-          echo "image=${{ steps.ecr.outputs.registry }}/${ECR_REPOSITORY}@${digest}" >> "$GITHUB_OUTPUT"
+          echo "image=$REGISTRY/${ECR_REPOSITORY}@${digest}" >> "$GITHUB_OUTPUT"
 
   deploy:
     name: Deploy immutable image via SSM and Compose blue/green
@@ -153,6 +153,7 @@ jobs:
           INSTANCE_ID: ${{ steps.instance.outputs.id }}
         shell: bash
         run: |
+          set -euo pipefail
           {
             echo "## Onboarding API staging deployment"
             echo
@@ -178,7 +179,6 @@ jobs:
         if: env.SLACK_WEBHOOK_URL != ''
         env:
           NEEDS: ${{ toJSON(needs) }}
-        continue-on-error: true
         shell: bash
         run: |
           set -euo pipefail
