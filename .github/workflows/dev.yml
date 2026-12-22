@@ -499,7 +499,8 @@ jobs:
           role-to-assume: ${{ secrets.AWS_DEPLOY_ROLE_ARN }}
           aws-region: ${{ env.AWS_REGION }}
 
-      - name: Build and push the image to ECR
+      - name: Build image locally (no push yet)
+        id: build-local
         env:
           PLATFORM: linux/amd64
           SHA_FULL: ${{ needs.meta.outputs.sha_full }}
@@ -577,11 +578,13 @@ jobs:
           docker buildx build "${args[@]}" .
           echo "IMAGE=$IMAGE" >> "$GITHUB_ENV"
           echo "SHA_FULL=$SHA_FULL" >> "$GITHUB_ENV"
+          echo "image=$IMAGE" >> "$GITHUB_OUTPUT"
+          echo "sha_full=$SHA_FULL" >> "$GITHUB_OUTPUT"
 
       - name: Trivy scan before publish
         uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
         with:
-          image-ref: ${{ env.IMAGE }}:${{ env.SHA_FULL }}
+          image-ref: ${{ steps.build-local.outputs.image }}:${{ steps.build-local.outputs.sha_full }}
           scanners: vuln,secret
           ignore-unfixed: true
           format: table
@@ -589,6 +592,9 @@ jobs:
           severity: HIGH,CRITICAL
 
       - name: Push scan-gated image to ECR
+        env:
+          IMAGE: ${{ steps.build-local.outputs.image }}
+          SHA_FULL: ${{ steps.build-local.outputs.sha_full }}
         run: |
           set -euo pipefail
           docker push "$IMAGE:$SHA_FULL"
