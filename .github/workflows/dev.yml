@@ -672,11 +672,13 @@ jobs:
     if: always()
     needs: [meta, tests, sonarqube, security, container, publish-image, required]
     runs-on: ubuntu-latest
+    environment: dev
+    env:
+      SLACK_WEBHOOK_URL: ${{ secrets.SLACK_WEBHOOK_URL }}
     steps:
       - name: Notify the dev channel when configured
-        if: ${{ env.SLACK_WEBHOOK_URL != '' }}
+        if: env.SLACK_WEBHOOK_URL != ''
         env:
-          SLACK_WEBHOOK_URL: ${{ secrets.SLACK_WEBHOOK_URL }}
           PIPELINE_NEEDS: ${{ toJSON(needs) }}
         continue-on-error: true
         shell: bash
