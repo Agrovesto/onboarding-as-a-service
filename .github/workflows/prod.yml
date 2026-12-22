@@ -925,3 +925,28 @@ jobs:
               ;;
           esac
           echo "Production gate satisfied for $EVENT/${ACTION:-none}."
+
+  notify-slack-prod:
+    name: Optional production Slack notification
+    if: always()
+    needs: [meta, tests, sonarqube, security, container, build-push, deploy-ecs, rollback-ecs, required]
+    runs-on: ubuntu-latest
+    environment: prod
+    env:
+      SLACK_WEBHOOK_URL: ${{ secrets.SLACK_WEBHOOK_PROD }}
+    steps:
+      - name: Notify prod channel when configured
+        if: env.SLACK_WEBHOOK_URL != ''
+        env:
+          PIPELINE_NEEDS: ${{ toJSON(needs) }}
+        continue-on-error: true
+        shell: bash
+        run: |
+          set -euo pipefail
+          if jq -e 'to_entries | any(.value.result == "failure" or .value.result == "cancelled")' <<< "$PIPELINE_NEEDS" >/dev/null; then
+            state="FAILED"
+          else
+            state="SUCCEEDED"
+          fi
+          payload="$(jq -n --arg text "PRODUCTION pipeline ${state}: ${GITHUB_REPOSITORY} (${GITHUB_SHA::12}) — ${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}" '{text:$text}')"
+          curl --fail --silent --show-error --max-time 10 -H 'Content-Type: application/json' -d "$payload" "$SLACK_WEBHOOK_URL" || echo "::warning::Slack notification failed; it does not affect production deployment."
