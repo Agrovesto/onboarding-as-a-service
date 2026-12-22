@@ -277,3 +277,4 @@ public sealed class SourceContractTests
         staging.Should().NotContain("dotnet publish");
         staging.Should().NotContain("emit-deploy-tree");
     }
+}
