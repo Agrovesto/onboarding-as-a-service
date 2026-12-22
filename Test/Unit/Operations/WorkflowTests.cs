@@ -301,7 +301,7 @@ public sealed partial class WorkflowTests
         // Cancelling is allowed only while a pull request is being superseded. Anything that can
         // publish or deploy is serialized and runs to completion.
         Load(name).Section("concurrency").Text("cancel-in-progress")
-            .Should().Be("${{ github.event_name == 'pull_request' }}");
+            .Should().Be("False", "production release runs must never be cancelled mid-deployment");
 
     [Fact]
     public void A_staging_release_is_never_cancelled_in_flight()
