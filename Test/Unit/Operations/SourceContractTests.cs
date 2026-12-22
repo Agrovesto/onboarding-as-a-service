@@ -243,29 +243,27 @@ public sealed class SourceContractTests
             source.Should().Contain("Tools/Operations/Operations.csproj",
                 $"{workflow} must use the compiled operational CLI for repository-specific operations");
         }
+
         var staging = Repo.Read(".github/workflows/staging.yml");
-        staging.Should().Contain(".github/scripts/staging-ssm-command.sh");
-        staging.Should().Contain(".github/scripts/staging-deploy.sh");
-        staging.Should().NotContain("scripts/deploy/");
+        staging.Should().Contain("deploy/scripts/deploy.sh");
+        staging.Should().Contain("deploy/scripts/lib.sh");
+        staging.Should().Contain("deploy/compose/docker-compose.app.yml");
+        staging.Should().Contain("aws ssm send-command");
+        staging.Should().Contain("bash scripts/deploy.sh --app");
+        staging.Should().NotContain("ssh ");
     }
-
     [Fact]
-    public void Production_triggers_on_the_branch_that_carries_the_operational_tree()
-
+    public void Production_triggers_only_on_master_push_and_has_no_master_pr_trigger()
     {
-        // Production is promoted only after dev and staging have passed; master is the
-        // sole branch that is allowed to deploy the production ECS service.
+        // This implementation deliberately does not open or validate PRs to master.
+        // Production is triggered only after an already-approved push to master.
         var document = YamlNavigation.AsMap(YamlReader.Parse(Repo.Read(".github/workflows/prod.yml")), "prod.yml");
         var on = YamlNavigation.AsMap(YamlNavigation.Child(document, "on", "prod.yml"), "prod.yml triggers");
-        foreach (var trigger in new[] { "pull_request", "push" })
-        {
-            var branches = YamlNavigation.AsSequence(
-                YamlNavigation.Child(YamlNavigation.Child(on, trigger, trigger), "branches", trigger),
-                trigger + " branches");
-            branches.Should().Equal("master");
-        }
+        on.ContainsKey("pull_request").Should().BeFalse();
+        var push = YamlNavigation.AsMap(YamlNavigation.Child(on, "push", "prod.yml"), "prod.yml push");
+        YamlNavigation.AsSequence(YamlNavigation.Child(push, "branches", "prod.yml"), "prod branches")
+            .Should().Equal("master");
     }
-
     [Fact]
     public void The_tool_project_stays_framework_dependent_and_has_no_external_packages()
     {
@@ -273,12 +271,9 @@ public sealed class SourceContractTests
         project.Descendants().Select(element => element.Name.LocalName).Should().NotContain("PackageReference");
         project.Descendants().Select(element => element.Name.LocalName).Should().NotContain("RuntimeIdentifier");
         var staging = Repo.Read(".github/workflows/staging.yml");
-        staging.Should().Contain("sparse-checkout: .github/scripts");
-        staging.Should().Contain("bash .github/scripts/staging-ssm-command.sh");
+        staging.Should().Contain("sparse-checkout:");
+        staging.Should().Contain("deploy/scripts/deploy.sh");
+        staging.Should().Contain("bash scripts/deploy.sh --app");
         staging.Should().NotContain("dotnet publish");
         staging.Should().NotContain("emit-deploy-tree");
     }
-
-    private static int Count(string text, string needle) =>
-        Regex.Matches(text, Regex.Escape(needle)).Count;
-}
