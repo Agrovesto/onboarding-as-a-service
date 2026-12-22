@@ -1,8 +1,7 @@
 # =============================================================================
 # NomaOS Onboarding API — production pipeline (ECS Fargate)
 # -----------------------------------------------------------------------------
-# pull_request → master     : production gates, without publishing or deploying.
-# push         → master      : the same gates, then an ECS release after merge.
+# push         → master      : production gates, then an ECS release after the commit is merged.
 # workflow_dispatch          : deploy an explicit digest, or roll the service back.
 #
 # The ECS release is a render-and-register flow, deliberately not
@@ -65,10 +64,9 @@ permissions:
   contents: read
 
 concurrency:
-  # Pull requests are per-ref and may be superseded; anything that can touch the service is
-  # serialized behind one non-cancellable group.
-  group: ${{ github.event_name == 'pull_request' && format('prod-pr-{0}', github.ref) || 'prod-release' }}
-  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+  # Serialize all production releases; master pushes are the only automatic trigger.
+  group: prod-release
+  cancel-in-progress: false
 
 env:
   SOLUTION: NomaOS.Onboarding.slnx
