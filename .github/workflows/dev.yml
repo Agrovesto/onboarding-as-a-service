@@ -474,6 +474,23 @@ jobs:
 
   # ---------------------------------------------------------------------------
   # Push to ECR. Only on a push to dev: a pull request must never publish.
+      - name: Trivy scan before publish
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with:
+          image-ref: ${{ env.IMAGE }}:${{ env.SHA_FULL }}
+          scanners: vuln,secret
+          ignore-unfixed: true
+          format: table
+          exit-code: "1"
+          severity: HIGH,CRITICAL
+
+      - name: Push scan-gated image to ECR
+        run: |
+          set -euo pipefail
+          docker push "$IMAGE:$SHA_FULL"
+          docker push "$IMAGE:dev-latest"
+
+
   # ---------------------------------------------------------------------------
   publish-image:
     name: Publish image to ECR
@@ -565,7 +582,7 @@ jobs:
             --tag "$IMAGE:$SHA_FULL"
             --tag "$IMAGE:dev-latest"
             --provenance=false
-            --push
+            --load
           )
 
           while IFS= read -r label; do
@@ -575,6 +592,8 @@ jobs:
           done <<< "$OCI_LABELS"
 
           docker buildx build "${args[@]}" .
+          echo "IMAGE=$IMAGE" >> "$GITHUB_ENV"
+          echo "SHA_FULL=$SHA_FULL" >> "$GITHUB_ENV"
   # ---------------------------------------------------------------------------
   # The single required status check. Push-only jobs may be legitimately skipped.
   # ---------------------------------------------------------------------------
@@ -619,23 +638,20 @@ jobs:
               exit 1
             }
           elif [[ $EVENT == pull_request ]]; then
-            # Community Build cannot analyse PRs into dev/staging; Sonar runs on dev after merge.
-            for pair in "tests=$TESTS" "security=$SECURITY" "container=$CONTAINER"; do
+            # All required gates, including the Community Build main-branch analysis of this PR
+            # merge commit, must pass before the PR can be merged.
+            for pair in "tests=$TESTS" "sonarqube=$SONAR" "security=$SECURITY" "container=$CONTAINER"; do
               name=${pair%%=*}; result=${pair##*=}
               [[ $result == success ]] || {
                 echo "pull-request gate $name ended '$result'" >&2
                 exit 1
               }
             done
-            [[ $SONAR == skipped ]] || {
-              echo "SonarQube PR analysis must be deferred to the dev main-branch push (ended '$SONAR')" >&2
-              exit 1
-            }
             [[ $PUBLISH == skipped ]] || {
               echo "publish-image must be skipped for pull_request (ended '$PUBLISH')" >&2
               exit 1
             }
-            echo "SonarQube Community Build analysis is deferred to the dev push; all PR-capable gates passed."
+            echo "All PR validation gates passed."
           else
             for pair in "tests=$TESTS" "sonarqube=$SONAR" "security=$SECURITY" "container=$CONTAINER"; do
               name=${pair%%=*}; result=${pair##*=}
