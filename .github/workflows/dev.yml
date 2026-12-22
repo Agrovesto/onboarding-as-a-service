@@ -299,7 +299,7 @@ jobs:
   # trufflehog. the workflow keeps raw scanner output in a temporary directory and publishes only exit-code summaries.
   # ---------------------------------------------------------------------------
   security:
-    if: github.event_name == 'pull_request' || github.event_name == 'workflow_dispatch'
+    if: github.event_name == 'pull_request' || (github.event_name == 'push' && github.ref == 'refs/heads/dev') || github.event_name == 'workflow_dispatch'
     needs: [meta]
     runs-on: ubuntu-24.04
     timeout-minutes: 30
@@ -474,28 +474,11 @@ jobs:
 
   # ---------------------------------------------------------------------------
   # Push to ECR. Only on a push to dev: a pull request must never publish.
-      - name: Trivy scan before publish
-        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
-        with:
-          image-ref: ${{ env.IMAGE }}:${{ env.SHA_FULL }}
-          scanners: vuln,secret
-          ignore-unfixed: true
-          format: table
-          exit-code: "1"
-          severity: HIGH,CRITICAL
-
-      - name: Push scan-gated image to ECR
-        run: |
-          set -euo pipefail
-          docker push "$IMAGE:$SHA_FULL"
-          docker push "$IMAGE:dev-latest"
-
-
   # ---------------------------------------------------------------------------
   publish-image:
     name: Publish image to ECR
     if: github.event_name == 'push' && github.ref == 'refs/heads/dev'
-    needs: [meta, tests, sonarqube]
+    needs: [meta, tests, sonarqube, security]
     runs-on: ${{ vars.BUILD_RUNNER || 'ubuntu-24.04' }}
     environment: dev
     timeout-minutes: 30
@@ -594,6 +577,22 @@ jobs:
           docker buildx build "${args[@]}" .
           echo "IMAGE=$IMAGE" >> "$GITHUB_ENV"
           echo "SHA_FULL=$SHA_FULL" >> "$GITHUB_ENV"
+
+      - name: Trivy scan before publish
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with:
+          image-ref: ${{ env.IMAGE }}:${{ env.SHA_FULL }}
+          scanners: vuln,secret
+          ignore-unfixed: true
+          format: table
+          exit-code: "1"
+          severity: HIGH,CRITICAL
+
+      - name: Push scan-gated image to ECR
+        run: |
+          set -euo pipefail
+          docker push "$IMAGE:$SHA_FULL"
+          docker push "$IMAGE:dev-latest"
   # ---------------------------------------------------------------------------
   # The single required status check. Push-only jobs may be legitimately skipped.
   # ---------------------------------------------------------------------------
@@ -626,13 +625,14 @@ jobs:
                 exit 1
               }
             done
-            for pair in "security=$SECURITY" "container=$CONTAINER"; do
-              name=${pair%%=*}; result=${pair##*=}
-              [[ $result == skipped ]] || {
-                echo "$name should be skipped on push (ended '$result')" >&2
-                exit 1
-              }
-            done
+            [[ $SECURITY == success ]] || {
+              echo "security gate ended '$SECURITY' on dev push" >&2
+              exit 1
+            }
+            [[ $CONTAINER == skipped ]] || {
+              echo "container PR validation should be skipped on dev push (ended '$CONTAINER')" >&2
+              exit 1
+            }
             [[ $PUBLISH == success ]] || {
               echo "publish-image ended '$PUBLISH' on push" >&2
               exit 1
