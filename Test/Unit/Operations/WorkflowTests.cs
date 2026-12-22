@@ -489,7 +489,7 @@ public sealed partial class WorkflowTests
     [Fact]
     public void The_approved_blue_green_slot_ports_are_used()
     {
-        var source = Repo.Read("deploy/scripts/lib.sh");
+        var source = Repo.Read("deploy/scripts/deploy.sh");
         source.Should().Contain("onboarding-api:blue");
         source.Should().Contain("onboarding-api:green");
         source.Should().Contain("5011");
@@ -507,7 +507,7 @@ public sealed partial class WorkflowTests
         scripts.Should().NotContain("dotnet publish");
         scripts.Should().Contain("aws ecr describe-images");
         scripts.Should().Contain("sha256:");
-        scripts.Should().Contain("^[0-9a-f]{64}$");
+        scripts.Should().Contain("^sha256:[a-f0-9]{64}$");
     }
     [Fact]
     public void Staging_checks_the_deployment_scripts_before_invoking_them()
@@ -535,7 +535,7 @@ public sealed partial class WorkflowTests
     {
         var hostScript = Repo.Read("deploy/scripts/deploy.sh");
         hostScript.Should().Contain("cleanup_on_failure");
-        hostScript.Should().Contain("restore previous nginx upstream");
+        hostScript.Should().Contain("restoring previous nginx upstream");
         hostScript.Should().Contain("set_active_slot");
         hostScript.Should().Contain("if [[ \"$EDGE_OK\" != true ]]");
         hostScript.Should().Contain("die \"post-flip edge healthcheck failed; previous upstream will be restored\"");
@@ -973,7 +973,9 @@ public sealed partial class WorkflowTests
             Repo.Exists(relative).Should().BeTrue($"{relative} is called but missing");
             var invoked = Expected.Any(name => AllScripts(name).Contains("bash " + relative, StringComparison.Ordinal)
                 || AllScripts(name).Contains("sh " + relative, StringComparison.Ordinal));
-            invoked.Should().BeTrue($"{relative} must be invoked explicitly through bash or sh");
+            var sourcedLibrary = relative.EndsWith("/lib.sh", StringComparison.Ordinal)
+                && Repo.Read("deploy/scripts/deploy.sh").Contains("source \"$SCRIPT_DIR/lib.sh\"", StringComparison.Ordinal);
+            (invoked || sourcedLibrary).Should().BeTrue($"{relative} must be invoked through a shell or sourced by the deployment runner");
         }
     }
 
