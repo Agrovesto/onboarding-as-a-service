@@ -25,6 +25,7 @@ jobs:
   resolve-image:
     name: Resolve immutable image from dev ECR
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     environment: staging
     permissions:
       contents: read
@@ -145,11 +146,30 @@ jobs:
             exit 1
           }
 
+      - name: Release summary
+        if: success()
+        env:
+          IMAGE: ${{ needs.resolve-image.outputs.image }}
+          INSTANCE_ID: ${{ steps.instance.outputs.id }}
+        shell: bash
+        run: |
+          {
+            echo "## Onboarding API staging deployment"
+            echo
+            echo "- Result: **SUCCESS**"
+            echo "- Image: `$IMAGE`"
+            echo "- EC2 target: `$INSTANCE_ID`"
+            echo "- Deployment: Docker Compose blue/green through SSM"
+            echo "- Database: pending EF Core migrations applied before cutover; skipped when none were pending"
+            echo "- Edge health: required; failure triggers upstream rollback"
+          } >> "$GITHUB_STEP_SUMMARY"
+
   notify-slack-staging:
     name: Optional staging deployment Slack alert
     if: always()
     needs: [resolve-image, deploy]
     runs-on: ubuntu-latest
+    timeout-minutes: 5
     environment: staging
     env:
       SLACK_WEBHOOK_URL: ${{ secrets.SLACK_WEBHOOK_URL }}
