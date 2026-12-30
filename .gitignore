@@ -375,3 +375,6 @@ ops-results/
 release.json
 # IDE project language-server caches
 *.csproj.lscache
+
+# Runtime-only Google service-account credentials
+**/googledrive.json

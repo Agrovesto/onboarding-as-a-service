@@ -50,7 +50,11 @@ public class HealthCheckJsonResponseWriterTests
         ctx.Response.StatusCode.Should().Be(StatusCodes.Status200OK);
         ctx.Response.ContentType.Should().StartWith("application/json");
         json.RootElement.GetProperty("status").GetString().Should().Be("Healthy");
-        json.RootElement.GetProperty("checks").GetProperty("self").GetProperty("status").GetString()
+        json.RootElement.GetProperty("ready").GetBoolean().Should().BeTrue();
+        json.RootElement.GetProperty("version").GetString().Should().NotBeNullOrWhiteSpace();
+        json.RootElement.GetProperty("environment").GetString().Should().NotBeNullOrWhiteSpace();
+        json.RootElement.GetProperty("totalDurationMs").GetDouble().Should().BeGreaterThanOrEqualTo(0);
+        json.RootElement.GetProperty("checks").EnumerateArray().Single().GetProperty("status").GetString()
             .Should().Be("Healthy");
     }
 
@@ -179,7 +183,7 @@ public class HealthCheckJsonResponseWriterTests
         DateTimeOffset.Parse(json.RootElement.GetProperty("processStartUtc").GetString()!)
             .UtcDateTime.Should().BeCloseTo(UptimeHealthCheck.StartUtc, TimeSpan.FromSeconds(5));
         // Liveness keeps a single check entry: uptime is reported as top-level fields, not as a check.
-        json.RootElement.GetProperty("checks").EnumerateObject().Should().ContainSingle();
+        json.RootElement.GetProperty("checks").EnumerateArray().Should().ContainSingle();
     }
 
     [Fact]

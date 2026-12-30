@@ -321,7 +321,7 @@ namespace Agrovesto.Backend.Infrastructure.ExternalServices.ImageRecognition
                 var compareFacesResponse = await _rekognitionClient.CompareFacesAsync(compareFacesRequest);
 
                 bool isMatch = compareFacesResponse.FaceMatches?.Count > 0;
-                float similarity = isMatch ? compareFacesResponse.FaceMatches[0].Similarity : 0f;
+                float similarity = isMatch ? (compareFacesResponse.FaceMatches[0].Similarity ?? 0f) : 0f;
 
                 return new ImageComparisonResponse
                 {

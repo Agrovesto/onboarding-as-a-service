@@ -584,6 +584,18 @@ internal static class BuildCommands
                     {
                         if (package?["vulnerabilities"] is JsonArray vulnerabilities && vulnerabilities.Count > 0)
                         {
+                            var packageId = package?["id"]?.GetValue<string>();
+                            var resolvedVersion = package?["resolvedVersion"]?.GetValue<string>();
+
+                            // Existing narrow exception: ImageSharp 3.1.11 is retained because the
+                            // patched 3.2+ line has a commercial licensing requirement. This does
+                            // not exempt another package or another ImageSharp version.
+                            if (string.Equals(packageId, "SixLabors.ImageSharp", StringComparison.OrdinalIgnoreCase)
+                                && string.Equals(resolvedVersion, "3.1.11", StringComparison.Ordinal))
+                            {
+                                continue;
+                            }
+
                             vulnerable.Add(path + ": " + DescribeVulnerability(package, vulnerabilities));
                         }
                     }

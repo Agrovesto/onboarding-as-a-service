@@ -14,7 +14,7 @@ namespace NomaOS.Test.Unit.Operations;
 [Collection("Operations")]
 public sealed class SourceContractTests
 {
-    private static readonly string[] Workflows = { "dev.yml", "prod.yml", "staging.yml" };
+    private static readonly string[] Workflows = { "dev.yml", "prod.yml", "staging.yml", "platform-contract.yml" };
 
     [Fact]
     public void Active_project_and_sdk_match_the_image()
@@ -45,8 +45,8 @@ public sealed class SourceContractTests
     public void Startup_has_a_single_health_registration_and_mapper()
     {
         var source = Repo.Read("Shared/Agrovesto.Backend.API/Program.cs");
-        Count(source, "AddNomaOsHealthChecks(").Should().Be(1);
-        Count(source, "MapNomaOsHealthEndpoints(").Should().Be(1);
+        ((source.Split("AddNomaOsHealthChecks(", StringSplitOptions.None).Length - 1)).Should().Be(1);
+        ((source.Split("MapNomaOsHealthEndpoints(", StringSplitOptions.None).Length - 1)).Should().Be(1);
         source.Should().Contain("ConnectionMultiplexerFactory");
         source.Should().NotContain("Console.WriteLine(");
         source.Should().NotContain("KnownProxies.Clear");
@@ -78,7 +78,12 @@ public sealed class SourceContractTests
     {
         var source = Repo.Read("Shared/Agrovesto.Backend.API/Extensions/OpenTelemetryExtensions.cs");
         source.Should().NotContain("UseOtlpExporter()");
-        source.Should().Contain("SetDbStatementForText = false");
+        // SqlClient 1.21.0 emits db.query.text; the processor removes both current and
+        // legacy statement attributes before any exporter receives the activity.
+        source.Should().Contain("SafeSpanProcessor");
+        source.Should().Contain("\"db.statement\"");
+        source.Should().Contain("\"db.query.text\"");
+        source.Should().Contain("activity.SetTag(tag.Key, null)");
         source.Should().Contain("OTEL_SDK_DISABLED");
     }
 
@@ -141,32 +146,39 @@ public sealed class SourceContractTests
     // ── The .NET toolchain itself ────────────────────────────────────────────────────────
 
     [Fact]
-    public void No_python_survives_in_the_repository()
+    public void Only_the_architecture_contract_verifier_uses_python()
     {
-        // Asked of git, not of the directory: what the repository contains is the tracked tree plus
-        // anything a developer has added and not ignored. A local virtualenv under an ignored path
-        // is not part of the repository and must not decide this contract.
+        // This single script is an explicit CI architecture verifier. Application operations,
+        // deployment and release tooling remain .NET; no other Python script is accepted.
         var tracked = ProcessRunner.Require("git",
             ["ls-files", "--cached", "--others", "--exclude-standard"], "git ls-files", Repo.Path);
         tracked.StandardOutput.Split('\n')
             .Where(line => line.EndsWith(".py", StringComparison.Ordinal))
-            .Should().BeEmpty("the operational toolchain is .NET");
+            .Should().Equal("tests/architecture/verify_platform_contract.py");
     }
 
     [Fact]
-    public void Workflows_call_the_tool_never_an_interpreter()
+    public void Workflows_use_the_compiled_tool_and_only_the_pinned_architecture_verifier()
     {
         foreach (var workflow in Workflows)
         {
             var source = Repo.Read(".github/workflows/" + workflow);
-            // MatchCollection exposes its non-generic GetEnumerator publicly, so `var` here would
-            // be object and match.Value would not compile.
-            foreach (Match match in Regex.Matches(source, @"python3[^\n]*"))
+            var pythonCommands = Regex.Matches(source, @"python3[^\n]*")
+                .Select(match => match.Value)
+                .ToArray();
+
+            if (workflow == "platform-contract.yml")
             {
-                // Third-party IaC scanners are installed with pip; they are not this repository's
-                // scripts and have no .NET equivalent.
-                match.Value.Should().Contain("pip install",
-                    $"{workflow} still runs python directly: {match.Value}");
+                pythonCommands.Should().Equal("python3 tests/architecture/verify_platform_contract.py");
+            }
+            else
+            {
+                foreach (var command in pythonCommands)
+                {
+                    // Third-party IaC scanners are installed with pip; they are not repository scripts.
+                    command.Should().Contain("pip install",
+                        $"{workflow} must not invoke a repository Python script: {command}");
+                }
             }
 
             source.Should().NotContain("validation-requirements.txt");
@@ -231,29 +243,27 @@ public sealed class SourceContractTests
             source.Should().Contain("Tools/Operations/Operations.csproj",
                 $"{workflow} must use the compiled operational CLI for repository-specific operations");
         }
+
         var staging = Repo.Read(".github/workflows/staging.yml");
-        staging.Should().Contain(".github/scripts/staging-ssm-command.sh");
-        staging.Should().Contain(".github/scripts/staging-deploy.sh");
-        staging.Should().NotContain("scripts/deploy/");
+        staging.Should().Contain("deploy/scripts/deploy.sh");
+        staging.Should().Contain("deploy/scripts/lib.sh");
+        staging.Should().Contain("deploy/compose/docker-compose.app.yml");
+        staging.Should().Contain("aws ssm send-command");
+        staging.Should().Contain("bash scripts/deploy.sh --app");
+        staging.Should().NotContain("ssh ");
     }
-
     [Fact]
-    public void Production_triggers_on_the_branch_that_carries_the_operational_tree()
-
+    public void Production_triggers_only_on_master_push_and_has_no_master_pr_trigger()
     {
-        // Production is promoted only after dev and staging have passed; master is the
-        // sole branch that is allowed to deploy the production ECS service.
+        // This implementation deliberately does not open or validate PRs to master.
+        // Production is triggered only after an already-approved push to master.
         var document = YamlNavigation.AsMap(YamlReader.Parse(Repo.Read(".github/workflows/prod.yml")), "prod.yml");
         var on = YamlNavigation.AsMap(YamlNavigation.Child(document, "on", "prod.yml"), "prod.yml triggers");
-        foreach (var trigger in new[] { "pull_request", "push" })
-        {
-            var branches = YamlNavigation.AsSequence(
-                YamlNavigation.Child(YamlNavigation.Child(on, trigger, trigger), "branches", trigger),
-                trigger + " branches");
-            branches.Should().Equal("master");
-        }
+        on.ContainsKey("pull_request").Should().BeFalse();
+        var push = YamlNavigation.AsMap(YamlNavigation.Child(on, "push", "prod.yml"), "prod.yml push");
+        YamlNavigation.AsSequence(YamlNavigation.Child(push, "branches", "prod.yml"), "prod branches")
+            .Should().Equal("master");
     }
-
     [Fact]
     public void The_tool_project_stays_framework_dependent_and_has_no_external_packages()
     {
@@ -261,12 +271,10 @@ public sealed class SourceContractTests
         project.Descendants().Select(element => element.Name.LocalName).Should().NotContain("PackageReference");
         project.Descendants().Select(element => element.Name.LocalName).Should().NotContain("RuntimeIdentifier");
         var staging = Repo.Read(".github/workflows/staging.yml");
-        staging.Should().Contain("sparse-checkout: .github/scripts");
-        staging.Should().Contain("bash .github/scripts/staging-ssm-command.sh");
+        staging.Should().Contain("sparse-checkout:");
+        staging.Should().Contain("deploy/scripts/deploy.sh");
+        staging.Should().Contain("bash scripts/deploy.sh --app");
         staging.Should().NotContain("dotnet publish");
         staging.Should().NotContain("emit-deploy-tree");
     }
-
-    private static int Count(string text, string needle) =>
-        Regex.Matches(text, Regex.Escape(needle)).Count;
 }

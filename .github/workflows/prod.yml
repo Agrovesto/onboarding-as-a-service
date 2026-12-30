@@ -1,8 +1,7 @@
 # =============================================================================
 # NomaOS Onboarding API — production pipeline (ECS Fargate)
 # -----------------------------------------------------------------------------
-# pull_request → master     : production gates, without publishing or deploying.
-# push         → master      : the same gates, then an ECS release after merge.
+# push         → master      : production gates, then an ECS release after the commit is merged.
 # workflow_dispatch          : deploy an explicit digest, or roll the service back.
 #
 # The ECS release is a render-and-register flow, deliberately not
@@ -46,8 +45,6 @@
 name: Production pipeline
 
 on:
-  pull_request:
-    branches: [master]
   push:
     branches: [master]
   workflow_dispatch:
@@ -67,10 +64,9 @@ permissions:
   contents: read
 
 concurrency:
-  # Pull requests are per-ref and may be superseded; anything that can touch the service is
-  # serialized behind one non-cancellable group.
-  group: ${{ github.event_name == 'pull_request' && format('prod-pr-{0}', github.ref) || 'prod-release' }}
-  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+  # Serialize all production releases; master pushes are the only automatic trigger.
+  group: prod-release
+  cancel-in-progress: false
 
 env:
   SOLUTION: NomaOS.Onboarding.slnx
@@ -134,7 +130,7 @@ jobs:
   # stay possible when the branch head does not currently pass.
   # ---------------------------------------------------------------------------
   tests:
-    if: github.event.inputs.action != 'rollback'
+    if: github.ref == 'refs/heads/master' && (github.event.inputs.action != 'rollback')
     needs: [meta]
     runs-on: ubuntu-24.04
     timeout-minutes: 30
@@ -194,7 +190,7 @@ jobs:
           if-no-files-found: error
 
   sonarqube:
-    if: github.event.inputs.action != 'rollback'
+    if: github.ref == 'refs/heads/master' && (github.event.inputs.action != 'rollback')
     needs: [meta, tests]
     runs-on: ubuntu-24.04
     timeout-minutes: 40
@@ -279,7 +275,7 @@ jobs:
           dotnet sonarscanner end "/d:sonar.token=${SONAR_TOKEN}"
 
   security:
-    if: github.event.inputs.action != 'rollback'
+    if: github.ref == 'refs/heads/master' && (github.event.inputs.action != 'rollback')
     needs: [meta]
     runs-on: ubuntu-24.04
     timeout-minutes: 30
@@ -348,7 +344,7 @@ jobs:
           if-no-files-found: warn
 
   container:
-    if: github.event.inputs.action != 'rollback'
+    if: github.ref == 'refs/heads/master' && (github.event.inputs.action != 'rollback')
     needs: [meta, tests, security]
     strategy:
       fail-fast: false
@@ -445,7 +441,7 @@ jobs:
   # ---------------------------------------------------------------------------
   build-push:
     name: Build and push image
-    if: github.event.inputs.action != 'rollback'
+    if: github.ref == 'refs/heads/master' && (github.event.inputs.action != 'rollback')
     needs: [meta, tests, sonarqube, security, container]
     runs-on: ${{ vars.BUILD_RUNNER || 'ubuntu-24.04' }}
     environment: production
@@ -609,7 +605,7 @@ jobs:
   # ---------------------------------------------------------------------------
   deploy-ecs:
     name: Deploy to ECS
-    if: github.event_name == 'push' || github.event.inputs.action == 'deploy'
+    if: github.ref == 'refs/heads/master' && (github.event_name == 'push' || github.event.inputs.action == 'deploy')
     needs: [meta, build-push]
     runs-on: ubuntu-24.04
     environment: production
@@ -771,7 +767,7 @@ jobs:
   # ---------------------------------------------------------------------------
   rollback-ecs:
     name: Roll back ECS service
-    if: github.event.inputs.action == 'rollback'
+    if: github.ref == 'refs/heads/master' && (github.event.inputs.action == 'rollback')
     runs-on: ubuntu-24.04
     environment: production
     permissions:
@@ -878,7 +874,7 @@ jobs:
   # ---------------------------------------------------------------------------
   required:
     name: Production gate
-    if: always()
+    if: github.ref == 'refs/heads/master' && (always())
     needs: [meta, tests, sonarqube, security, container, build-push, deploy-ecs, rollback-ecs]
     runs-on: ubuntu-24.04
     timeout-minutes: 5
@@ -925,3 +921,28 @@ jobs:
               ;;
           esac
           echo "Production gate satisfied for $EVENT/${ACTION:-none}."
+
+  notify-slack-prod:
+    name: Optional production Slack notification
+    if: always() && github.ref == 'refs/heads/master'
+    needs: [meta, tests, sonarqube, security, container, build-push, deploy-ecs, rollback-ecs, required]
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    environment: prod
+    env:
+      SLACK_WEBHOOK_URL: ${{ secrets.SLACK_WEBHOOK_PROD }}
+    steps:
+      - name: Notify prod channel when configured
+        if: env.SLACK_WEBHOOK_URL != ''
+        env:
+          PIPELINE_NEEDS: ${{ toJSON(needs) }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          if jq -e 'to_entries | any(.value.result == "failure" or .value.result == "cancelled")' <<< "$PIPELINE_NEEDS" >/dev/null; then
+            state="FAILED"
+          else
+            state="SUCCEEDED"
+          fi
+          payload="$(jq -n --arg text "PRODUCTION pipeline ${state}: ${GITHUB_REPOSITORY} (${GITHUB_SHA::12}) — ${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}" '{text:$text}')"
+          curl --fail --silent --show-error --max-time 10 -H 'Content-Type: application/json' -d "$payload" "$SLACK_WEBHOOK_URL" || echo "::warning::Slack notification failed; it does not affect production deployment."
