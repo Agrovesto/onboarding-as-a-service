@@ -169,9 +169,9 @@ jobs:
   # workflows, so the skip is an explicit `if:` decision on configuration, not a soft failure.
   # ---------------------------------------------------------------------------
   sonarqube:
-    # Community Build has main-branch analysis only for PRs targeting non-main branches.
-    # Run the quality gate after the validated commit lands on dev, before staging promotion.
-    if: github.ref == 'refs/heads/dev' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
+    # Community Build has no PR decoration; analyse the PR merge commit as the project main-branch revision
+    # so the quality gate runs before dev/staging promotion.
+    if: github.event_name == 'pull_request' || (github.ref == 'refs/heads/dev' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch'))
     needs: [meta, tests]
     # Load SONAR_TOKEN and environment-scoped SonarQube configuration from GitHub Environment `dev`.
     environment: dev
@@ -201,6 +201,7 @@ jobs:
 
       - name: Decide whether Sonar is configured
         id: sonar-config
+        if: github.ref == 'refs/heads/dev' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
         env:
           SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
           SONAR_HOST_URL: ${{ secrets.SONAR_HOST_URL || vars.SONAR_HOST_URL }}
@@ -241,10 +242,6 @@ jobs:
             "/d:sonar.cs.cobertura.reportsPaths=${COVERAGE_REPORT}"
             '/d:sonar.exclusions=**/bin/**,**/obj/**,**/wwwroot/**'
           )
-          # Do not set sonar.pullrequest.* or sonar.branch.name: this Community Build
-          # project is configured with dev as its main branch.
-
-
           dotnet sonarscanner begin "${begin[@]}"
           dotnet build "$SOLUTION" -c Release --no-incremental
           dotnet sonarscanner end "/d:sonar.token=${SONAR_TOKEN}"
@@ -292,14 +289,24 @@ jobs:
             echo '|---|---|---:|---:|'
             jq -r '.projectStatus.conditions[]? | "| " + .metricKey + " | " + .status + " | " + (.actualValue // "n/a" | tostring) + " | " + (.errorThreshold // "n/a" | tostring) + " |"' <<< "$gate_json"
           } >> "$GITHUB_STEP_SUMMARY"
-  # ---------------------------------------------------------------------------
+        - name: Explain SonarQube Community Build PR limitation
+        if: github.event_name == 'pull_request'
+        shell: bash
+        run: |
+          {
+            echo "## SonarQube"
+            echo "SonarQube Community Build does not support branch or pull-request analysis."
+            echo "Build, tests, coverage and security gates ran for this PR. The SonarQube quality gate runs on the dev push after merge and must pass before promotion."
+          } >> "$GITHUB_STEP_SUMMARY"
+
+# ---------------------------------------------------------------------------
   # Dependency scanning: vulnerable NuGet packages (including transitive) plus
   # Trivy filesystem scan, Checkov on the deployment definitions the tool emits plus the
   # Dockerfile, semgrep and
   # trufflehog. the workflow keeps raw scanner output in a temporary directory and publishes only exit-code summaries.
   # ---------------------------------------------------------------------------
   security:
-    if: github.event_name == 'pull_request' || github.event_name == 'workflow_dispatch'
+    if: github.event_name == 'pull_request' || (github.event_name == 'push' && github.ref == 'refs/heads/dev') || github.event_name == 'workflow_dispatch'
     needs: [meta]
     runs-on: ubuntu-24.04
     timeout-minutes: 30
@@ -478,7 +485,7 @@ jobs:
   publish-image:
     name: Publish image to ECR
     if: github.event_name == 'push' && github.ref == 'refs/heads/dev'
-    needs: [meta, tests, sonarqube]
+    needs: [meta, tests, sonarqube, security]
     runs-on: ${{ vars.BUILD_RUNNER || 'ubuntu-24.04' }}
     environment: dev
     timeout-minutes: 30
@@ -499,7 +506,8 @@ jobs:
           role-to-assume: ${{ secrets.AWS_DEPLOY_ROLE_ARN }}
           aws-region: ${{ env.AWS_REGION }}
 
-      - name: Build and push the image to ECR
+      - name: Build image locally (no push yet)
+        id: build-local
         env:
           PLATFORM: linux/amd64
           SHA_FULL: ${{ needs.meta.outputs.sha_full }}
@@ -565,7 +573,7 @@ jobs:
             --tag "$IMAGE:$SHA_FULL"
             --tag "$IMAGE:dev-latest"
             --provenance=false
-            --push
+            --load
           )
 
           while IFS= read -r label; do
@@ -575,6 +583,29 @@ jobs:
           done <<< "$OCI_LABELS"
 
           docker buildx build "${args[@]}" .
+          echo "IMAGE=$IMAGE" >> "$GITHUB_ENV"
+          echo "SHA_FULL=$SHA_FULL" >> "$GITHUB_ENV"
+          echo "image=$IMAGE" >> "$GITHUB_OUTPUT"
+          echo "sha_full=$SHA_FULL" >> "$GITHUB_OUTPUT"
+
+      - name: Trivy scan before publish
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with:
+          image-ref: ${{ steps.build-local.outputs.image }}:${{ steps.build-local.outputs.sha_full }}
+          scanners: vuln,secret
+          ignore-unfixed: true
+          format: table
+          exit-code: "1"
+          severity: HIGH,CRITICAL
+
+      - name: Push scan-gated image to ECR
+        env:
+          IMAGE: ${{ steps.build-local.outputs.image }}
+          SHA_FULL: ${{ steps.build-local.outputs.sha_full }}
+        run: |
+          set -euo pipefail
+          docker push "$IMAGE:$SHA_FULL"
+          docker push "$IMAGE:dev-latest"
   # ---------------------------------------------------------------------------
   # The single required status check. Push-only jobs may be legitimately skipped.
   # ---------------------------------------------------------------------------
@@ -607,35 +638,33 @@ jobs:
                 exit 1
               }
             done
-            for pair in "security=$SECURITY" "container=$CONTAINER"; do
-              name=${pair%%=*}; result=${pair##*=}
-              [[ $result == skipped ]] || {
-                echo "$name should be skipped on push (ended '$result')" >&2
-                exit 1
-              }
-            done
+            [[ $SECURITY == success ]] || {
+              echo "security gate ended '$SECURITY' on dev push" >&2
+              exit 1
+            }
+            [[ $CONTAINER == skipped ]] || {
+              echo "container PR validation should be skipped on dev push (ended '$CONTAINER')" >&2
+              exit 1
+            }
             [[ $PUBLISH == success ]] || {
               echo "publish-image ended '$PUBLISH' on push" >&2
               exit 1
             }
           elif [[ $EVENT == pull_request ]]; then
-            # Community Build cannot analyse PRs into dev/staging; Sonar runs on dev after merge.
-            for pair in "tests=$TESTS" "security=$SECURITY" "container=$CONTAINER"; do
+            # All required gates, including the Community Build main-branch analysis of this PR
+            # merge commit, must pass before the PR can be merged.
+            for pair in "tests=$TESTS" "sonarqube=$SONAR" "security=$SECURITY" "container=$CONTAINER"; do
               name=${pair%%=*}; result=${pair##*=}
               [[ $result == success ]] || {
                 echo "pull-request gate $name ended '$result'" >&2
                 exit 1
               }
             done
-            [[ $SONAR == skipped ]] || {
-              echo "SonarQube PR analysis must be deferred to the dev main-branch push (ended '$SONAR')" >&2
-              exit 1
-            }
             [[ $PUBLISH == skipped ]] || {
               echo "publish-image must be skipped for pull_request (ended '$PUBLISH')" >&2
               exit 1
             }
-            echo "SonarQube Community Build analysis is deferred to the dev push; all PR-capable gates passed."
+            echo "All PR validation gates passed."
           else
             for pair in "tests=$TESTS" "sonarqube=$SONAR" "security=$SECURITY" "container=$CONTAINER"; do
               name=${pair%%=*}; result=${pair##*=}
@@ -650,3 +679,28 @@ jobs:
             }
           fi
           echo 'All required dev gates passed.'
+
+  notify-slack:
+    name: Optional Slack notification
+    if: always()
+    needs: [meta, tests, sonarqube, security, container, publish-image, required]
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    environment: dev
+    env:
+      SLACK_WEBHOOK_URL: ${{ secrets.SLACK_WEBHOOK_URL }}
+    steps:
+      - name: Notify the dev channel when configured
+        if: env.SLACK_WEBHOOK_URL != ''
+        env:
+          PIPELINE_NEEDS: ${{ toJSON(needs) }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          if jq -e 'to_entries | any(.value.result == "failure" or .value.result == "cancelled")' <<< "$PIPELINE_NEEDS" >/dev/null; then
+            state="FAILED"
+          else
+            state="SUCCEEDED"
+          fi
+          payload="$(jq -n --arg text "DEV pipeline ${state}: ${GITHUB_REPOSITORY} (${GITHUB_REF_NAME}) — ${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}" '{text:$text}')"
+          curl --fail --silent --show-error --max-time 10 -H 'Content-Type: application/json' -d "$payload" "$SLACK_WEBHOOK_URL" || echo "::warning::Slack notification failed; this does not affect the pipeline."

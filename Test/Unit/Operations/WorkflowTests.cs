@@ -285,7 +285,7 @@ public sealed partial class WorkflowTests
 
     [Theory]
     [InlineData("dev.yml", "publish-image")]
-    [InlineData("staging.yml", "release")]
+    [InlineData("staging.yml", "deploy")]
     [InlineData("prod.yml", "build-push")]
     [InlineData("prod.yml", "deploy-ecs")]
     [InlineData("prod.yml", "rollback-ecs")]
@@ -297,11 +297,15 @@ public sealed partial class WorkflowTests
     [Theory]
     [InlineData("dev.yml")]
     [InlineData("prod.yml")]
-    public void Concurrency_never_cancels_a_run_that_can_deploy(string name) =>
-        // Cancelling is allowed only while a pull request is being superseded. Anything that can
-        // publish or deploy is serialized and runs to completion.
-        Load(name).Section("concurrency").Text("cancel-in-progress")
-            .Should().Be("${{ github.event_name == 'pull_request' }}");
+    public void Concurrency_never_cancels_a_run_that_can_deploy(string name)
+    {
+        // PR validation may be superseded; a production release must never be cancelled mid-deployment.
+        var expected = name == "prod.yml"
+            ? "False"
+            : "${{ github.event_name == 'pull_request' }}";
+
+        Load(name).Section("concurrency").Text("cancel-in-progress").Should().Be(expected);
+    }
 
     [Fact]
     public void A_staging_release_is_never_cancelled_in_flight()
@@ -339,23 +343,14 @@ public sealed partial class WorkflowTests
         branches.Should().BeEquivalentTo(["dev", "staging", "master"]);
     }
 
-    [Theory]
-    [InlineData("dev.yml")]
-    [InlineData("prod.yml")]
-    public void A_pull_request_against_the_pipeline_branch_runs_the_gates(string name)
+    [Fact]
+    public void A_pull_request_against_dev_runs_the_gates_but_production_has_no_pr_trigger()
     {
-        var push = Load(name).Section("on").Section("push").Strings("branches");
-        var pullRequest = Load(name).Section("on").Section("pull_request").Strings("branches");
-        if (name == "dev.yml")
-        {
-            pullRequest.Should().BeEquivalentTo(push.Concat(["staging"]));
-        }
-        else
-        {
-            pullRequest.Should().BeEquivalentTo(push);
-        }
+        var push = Load("dev.yml").Section("on").Section("push").Strings("branches");
+        var pullRequest = Load("dev.yml").Section("on").Section("pull_request").Strings("branches");
+        pullRequest.Should().BeEquivalentTo(push.Concat(["staging"]));
+        Load("prod.yml").Section("on").Contains("pull_request").Should().BeFalse();
     }
-
     [Fact]
     public void The_requested_gates_all_run_on_a_pull_request()
     {
@@ -375,7 +370,7 @@ public sealed partial class WorkflowTests
     }
 
     [Fact]
-    public void Sonarqube_requires_configuration_and_runs_only_on_dev_main_branch_pushes()
+    public void Sonarqube_requires_configuration_and_runs_for_dev_prs_and_dev_pushes()
     {
         var job = Job("dev.yml", "sonarqube");
         var scripts = JobScripts("dev.yml", "sonarqube");
@@ -383,15 +378,16 @@ public sealed partial class WorkflowTests
         scripts.Should().Contain("SONAR_HOST_URL");
         scripts.Should().Contain("SONAR_PROJECT");
         scripts.Should().Contain("Set SONAR_TOKEN");
-        // The installed SonarQube Community Build only supports main-branch analysis.
-        Text("dev.yml").Should().Contain("Community Build has main-branch analysis only");
-        job.Text("if").Should().Contain("github.event_name == 'push'")
+        // Community Build has no PR decoration; the PR merge commit is analysed as the
+        // project's main-branch revision before the PR can be merged.
+        Text("dev.yml").Should().Contain("Community Build has no PR decoration");
+        job.Text("if").Should().Contain("github.event_name == 'pull_request'")
+            .And.Contain("github.event_name == 'push'")
             .And.Contain("refs/heads/dev");
         scripts.Should().NotContain("/d:sonar.pullrequest.key=");
         scripts.Should().NotContain("/d:sonar.branch.name=");
         scripts.Should().NotContain("configured=false");
     }
-
     [Fact]
     public void The_image_scan_fails_the_build_on_high_and_critical()
     {
@@ -427,7 +423,7 @@ public sealed partial class WorkflowTests
         var publish = Job("dev.yml", "publish-image");
         publish.Text("if").Should().Contain("github.event_name == 'push'")
             .And.Contain("github.ref == 'refs/heads/dev'");
-        publish.Strings("needs").Should().Equal("meta", "tests", "sonarqube");
+        publish.Strings("needs").Should().Equal("meta", "tests", "sonarqube", "security");
 
         Job("dev.yml", "tests").Text("if")
             .Should().Contain("github.event_name == 'pull_request'")
@@ -445,7 +441,8 @@ public sealed partial class WorkflowTests
 
         var publisher = JobScripts("dev.yml", "publish-image");
         publisher.Should().Contain("docker buildx build");
-        publisher.Should().Contain("--push");
+        publisher.Should().Contain("--load");
+        publisher.Should().Contain("docker push");
         publisher.Should().Contain("docker login");
         publisher.Should().Contain("aws sts get-caller-identity");
         publisher.Should().Contain(".dkr.ecr.");
@@ -487,28 +484,24 @@ public sealed partial class WorkflowTests
     public void Staging_deploys_to_ec2_over_ssm()
     {
         var scripts = AllScripts("staging.yml");
-        scripts.Should().Contain("bash .github/scripts/staging-ssm-command.sh");
+        scripts.Should().Contain("aws ssm send-command");
+        scripts.Should().Contain("aws ssm get-command-invocation");
+        scripts.Should().Contain("bash scripts/deploy.sh --app");
+        scripts.Should().Contain("aws ecr get-login-password");
         scripts.Should().NotContain("ssh ");
-        var ssm = Repo.Read(".github/scripts/staging-ssm-command.sh");
-        ssm.Should().Contain("aws ssm send-command");
-        ssm.Should().Contain("aws ssm get-command-invocation");
     }
-
     [Fact]
     public void The_approved_blue_green_slot_ports_are_used()
     {
-        var source = Repo.Read(".github/scripts/staging-deploy.sh");
-        source.Should().Contain("BLUE_PORT:-5011");
-        source.Should().Contain("GREEN_PORT:-5012");
+        var source = Repo.Read("deploy/scripts/deploy.sh");
+        source.Should().Contain("onboarding-api:blue");
+        source.Should().Contain("onboarding-api:green");
         source.Should().Contain("5011");
         source.Should().Contain("5012");
         source.Should().Contain("slot_port");
-        source.Should().Contain("TARGET_PORT");
         var workflow = Text("staging.yml");
-        workflow.Should().Contain("BLUE_PORT: '5011'");
-        workflow.Should().Contain("GREEN_PORT: '5012'");
+        workflow.Should().Contain("APP_NAME: onboarding-api");
     }
-
     [Fact]
     public void Staging_resolves_an_immutable_ecr_image_without_building_it()
     {
@@ -518,79 +511,67 @@ public sealed partial class WorkflowTests
         scripts.Should().NotContain("dotnet publish");
         scripts.Should().Contain("aws ecr describe-images");
         scripts.Should().Contain("sha256:");
-        scripts.Should().Contain("^[0-9a-f]{40}$");
+        scripts.Should().Contain("^sha256:[a-f0-9]{64}$");
     }
-
     [Fact]
     public void Staging_checks_the_deployment_scripts_before_invoking_them()
     {
         var scripts = AllScripts("staging.yml");
-        scripts.Should().Contain("sparse-checkout=.github/scripts");
-        scripts.Should().Contain("bash -n .github/scripts/staging-deploy.sh");
-        scripts.Should().Contain("bash -n .github/scripts/staging-ssm-command.sh");
-        scripts.Should().Contain("bash .github/scripts/staging-ssm-command.sh");
+        scripts.Should().Contain("deploy/scripts/deploy.sh");
+        scripts.Should().Contain("deploy/scripts/lib.sh");
+        scripts.Should().Contain("deploy/compose/docker-compose.app.yml");
+        scripts.Should().Contain("bash -n deploy/scripts/deploy.sh");
+        scripts.Should().Contain("bash -n deploy/scripts/lib.sh");
+        scripts.Should().Contain("bash scripts/deploy.sh --app");
     }
-
     [Fact]
-    public void Staging_dispatch_supports_only_deploy_and_rollback_modes()
+    public void Staging_dispatch_deploys_only_the_approved_immutable_image()
     {
         var dispatch = Load("staging.yml").Section("on").Section("workflow_dispatch");
-        dispatch.Contains("inputs").Should().BeFalse(
-            "the release mode is selected by the protected STAGING_ONBOARDING_API_ACTION variable");
-        var scripts = JobScripts("staging.yml", "release");
-        scripts.Should().Contain("STAGING_ONBOARDING_API_ACTION");
-        scripts.Should().Contain("deploy");
-        scripts.Should().Contain("rollback");
+        dispatch.Contains("inputs").Should().BeFalse("manual staging dispatch uses the same approved release as a staging push");
+        var scripts = JobScripts("staging.yml", "deploy");
+        scripts.Should().Contain("needs.resolve-image.outputs.image");
+        scripts.Should().Contain("bash scripts/deploy.sh --app");
         scripts.Should().NotContain("recover");
-        scripts.Should().NotContain("status");
     }
-
     [Fact]
-    public void Staging_rolls_back_when_external_health_validation_fails()
+    public void Staging_rolls_back_when_the_post_flip_edge_health_check_fails()
     {
-        var release = JobScripts("staging.yml", "release");
-        release.Should().Contain("Automatically roll back after failed external check");
-        var rollback = Steps("staging.yml", "release")
-            .Single(step => step.Text("name") == "Automatically roll back after failed external check");
-        var condition = rollback.Text("if");
-        condition.Should().Contain("failure()");
-        condition.Should().Contain("steps.mode.outputs.mode == 'deploy'");
-        condition.Should().Contain("steps.ssm.outcome == 'success'");
-        condition.Should().Contain("steps.external-health.outcome == 'failure'");
-        var hostScript = Repo.Read(".github/scripts/staging-deploy.sh");
+        var hostScript = Repo.Read("deploy/scripts/deploy.sh");
         hostScript.Should().Contain("cleanup_on_failure");
-        hostScript.Should().Contain("restore_upstream");
+        hostScript.Should().Contain("restoring previous nginx upstream");
+        hostScript.Should().Contain("set_active_slot");
+        hostScript.Should().Contain("if [[ \"$EDGE_OK\" != true ]]");
+        hostScript.Should().Contain("die \"post-flip edge healthcheck failed; previous upstream will be restored\"");
+        hostScript.Should().Contain("trap cleanup_on_failure EXIT");
         hostScript.Should().Contain("previous slot");
     }
-
     [Fact]
     public void Staging_resolves_exactly_one_running_ec2_instance_before_ssm()
     {
-        var release = JobScripts("staging.yml", "release");
+        var release = JobScripts("staging.yml", "deploy");
         release.Should().Contain("describe-instances");
-        release.Should().Contain("Name=tag:Name,Values=agrovesto-dev-os-apps");
+        release.Should().Contain("Name=tag:$INSTANCE_TAG_KEY,Values=$INSTANCE_TAG_VALUE");
         release.Should().Contain("Name=instance-state-name,Values=running");
         release.Should().Contain("wc -w <<< \"$ids\"");
-        release.Should().Contain("Expected one running EC2 instance tagged agrovesto-dev-os-apps");
-        release.Should().Contain("bash .github/scripts/staging-ssm-command.sh");
-        var ssm = Repo.Read(".github/scripts/staging-ssm-command.sh");
-        ssm.Should().Contain("--instance-ids \"$INSTANCE_ID\"");
-        ssm.Should().Contain("aws ssm send-command");
+        release.Should().Contain("Expected exactly one running shared staging EC2 instance");
+        release.Should().Contain("aws ssm send-command");
+        var order = release.IndexOf("describe-instances", StringComparison.Ordinal)
+            .Should().BeLessThan(release.IndexOf("aws ssm send-command", StringComparison.Ordinal));
     }
-
     [Fact]
-    public void Staging_runs_an_optional_external_health_check_and_emits_a_release_summary()
+    public void Staging_runs_host_and_edge_health_checks_and_emits_a_release_summary()
     {
-        var scripts = JobScripts("staging.yml", "release");
-        scripts.Should().Contain("External staging health check");
-        scripts.Should().Contain("HEALTH_URL");
-        scripts.Should().Contain("curl --fail");
+        var scripts = JobScripts("staging.yml", "deploy");
         scripts.Should().Contain("Release summary");
         scripts.Should().Contain("GITHUB_STEP_SUMMARY");
+        scripts.Should().Contain("Database: pending EF Core migrations");
+        var hostScript = Repo.Read("deploy/scripts/deploy.sh");
+        hostScript.Should().Contain("HOST_HEALTH_URL");
+        hostScript.Should().Contain("EDGE_HEALTH_HOST");
+        hostScript.Should().Contain("wget");
+        hostScript.Should().Contain("post-flip edge healthcheck failed");
     }
-
-    // ── prod ─────────────────────────────────────────────────────────────────────────────
-
     [Fact]
     public void A_push_to_the_operational_branch_deploys_to_ecs()
     {
@@ -993,10 +974,18 @@ public sealed partial class WorkflowTests
         referenced.Should().NotBeEmpty("the workflows must call something");
         foreach (var relative in referenced)
         {
-            Repo.Exists(relative).Should().BeTrue($"{relative} is called but missing");
+            // Staging packages the deploy/ directory onto the host, where these scripts are
+            // addressed relative to that extracted directory. In the repository they live under
+            // deploy/scripts, not at the repository root.
+            var repositoryPath = relative.StartsWith("scripts/", StringComparison.Ordinal)
+                ? "deploy/" + relative
+                : relative;
+            Repo.Exists(repositoryPath).Should().BeTrue($"{relative} maps to missing repository file {repositoryPath}");
             var invoked = Expected.Any(name => AllScripts(name).Contains("bash " + relative, StringComparison.Ordinal)
                 || AllScripts(name).Contains("sh " + relative, StringComparison.Ordinal));
-            invoked.Should().BeTrue($"{relative} must be invoked explicitly through bash or sh");
+            var sourcedLibrary = relative.EndsWith("/lib.sh", StringComparison.Ordinal)
+                && Repo.Read("deploy/scripts/deploy.sh").Contains("source \"$SCRIPT_DIR/lib.sh\"", StringComparison.Ordinal);
+            (invoked || sourcedLibrary).Should().BeTrue($"{relative} must be invoked through a shell or sourced by the deployment runner");
         }
     }
 

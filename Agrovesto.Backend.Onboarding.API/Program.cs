@@ -1,5 +1,11 @@
 using Agrovesto.Backend.API.Hosting;
 
+if (DatabaseMigrationRunner.TryGetDatabaseMigrationArguments(args, out var applicationArgs))
+{
+    await DatabaseMigrationRunner.ApplyPendingMigrationsAsync(applicationArgs, "onboarding");
+    return;
+}
+
 var app = NomaosMicroserviceHost.Build(args, "onboarding", [
     "Agrovesto.Backend.API.Controllers.V2.Internal.AgentController",
     "Agrovesto.Backend.API.Controllers.V2.Internal.AuthenticationController",
